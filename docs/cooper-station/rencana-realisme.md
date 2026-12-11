@@ -53,13 +53,23 @@ Kolom Effort, Model, Thinking mengikuti tabel di `CLAUDE.md`. Semua langkah dike
 | 33g | Klas material | `matDetailK`: kayu (urat memanjang, simpul), beton (pori, noda air, tepi kotor), cat (goresan, pudar di tepi atas), karet; dipilih lewat `specMat(..., { klas })`, uniform `uMatK` per material (tanpa program baru), koordinat lokal lewat varying `vLitLocal` hanya untuk material yang memintanya | High | Opus 5.5 | xhigh (NaN M1) | `patchLit()`, `specMat()`, potongan GLSL baru `MATK_GLSL` (tidak mengubah `LIGHT_GLSL` yang ada, `matDetail` tetap untuk klas 0) |
 | 33h | Air | Gradasi kedalaman (dangkal pucat kehijauan, dalam gelap), buih tipis di garis tepi (sungai dari `hgC`, danau dari tepi `waterM`), keruh di tepi, pantulan tidak berubah | High | Opus 5.5 | xhigh | blok air `if (waterM > 0.01)` di shader `groundMat`, uniform `uReal` |
 | 33i | Medan dan ladang jauh | Variasi makro warna petak lahan (derau frekuensi rendah dan arah baris yang terbaca dari jauh), tanah terbuka di lereng curam bukit dari normal `TER` (hanya tampilan, tinggi tidak disentuh) | High | Opus 5.5 | xhigh | shader `groundMat` bagian `big` / `vegM` / `fieldM`, uniform `uReal` |
-| 33j | Bayangan tiang lampu dan perabot | Tiang lampu ikut `SHP.stat` (dipilih per kotak kamera bayangan) dan melempar bayangan sunline | High | Opus 5.5 | high | `SHP` blok statis, `poles.userData.noShadow`, lapisan bayangan |
+| 33j | Bayangan tiang lampu dan perabot | DIBATALKAN setelah dicoba: bayangan tiang lewat `SHP.stat` menimbulkan bintik pada batang tiang sendiri dan hampir tidak terlihat di tanah (lihat Catatan keamanan 33j) | High | Opus 5.5 | high | tidak ada perubahan kode di cabang |
 
 ## Catatan keamanan langkah High
 
-Ditulis sebelum tiap langkah High dikerjakan (kode terkait dibaca dulu). Diisi bertahap di bawah ini.
+Ditulis sebelum tiap langkah High dikerjakan (kode terkait dibaca dulu). Diisi bertahap di bawah ini. Larangan umum yang tetap dipegang: tidak mengubah fisika, kecepatan putar, koordinat, tinggi tanah untuk tabrakan / pejalan kaki (`groundH`, `TER`), dan tidak mengubah `LIGHT_GLSL` / `shUnroll`.
 
-(belum ada)
+### 33j Bayangan tiang lampu (SHP): DIBATALKAN (diuji, dikembalikan)
+
+Dicoba dan dikembalikan sebelum komit (tidak ada komit untuk langkah ini; kode tidak ada di cabang).
+
+| Hal | Isi |
+| --- | --- |
+| Kode yang dibaca | `SHP` (blok 20d: `shpStatic`, `shpIn`, `shpBox`, `shpBegin`, `shpEnd`), `shadowPass` (pass 0, cincin cap, 640 m, 2048 px), `sunShadowPass` (pass 1, sunline, 300 m, texel 0,15 m, tertambat ke kisi texel), `sunShadowNear` (40 m, 2 cm), `depthMat` + `SH_UNROLL_VS`, penerima `sunShMap` / `sunlineShadow` / `stationShadow` di `LIGHT_GLSL`, traverse akhir yang memberi lapisan 1, blok tiang lampu (`poles` tersembunyi di dalam blok) |
+| Yang dicoba | Daftar `SHP_EXTRA` di samping `cityMeshes`, `poles` didaftarkan hanya untuk pass 1 (pass 0 tidak tertambat ke texel, tiang selebar 0,15 m berkedip), `noShadow` dilepas, `shpStatic` melewati pass yang bukan miliknya. `shUnroll`, `depthMat`, shader cahaya tidak disentuh |
+| Uji | `ukur_muat.py cooper-station --cek` lulus (153 program saat muat, 0 di frame pertama dan saat tombol); SHP memilih 36 tiang di kotak 300 m (k = [0, 36]), lapisan tiang = 3 |
+| Mengapa dibatalkan | (1) Tangkapan layar dekat: deret bintik hitam di sepanjang batang tiang sendiri (peta dekat, penyaring PCF berderau per piksel) dan garis gelap samar di peta jauh (peta dekat dimatikan); dengan pelempar bayangan dimatikan batang bersih. Penyaring `sunShMap` dirancang untuk pelempar lebar (gedung, tajuk), bukan batang 0,15 m. (2) Manfaat hampir nol: sunline selebar 12 m dengan bentang sumbu 0,75 x tinggi, jadi bayangan batang 8 m yang lebar 0,2 m menutup sekitar 2% garis cahaya (hampir tak terlihat), hanya kepala dan kap yang meninggalkan noda kecil. (3) Jarak tiang 45 m sama persis dengan jangkauan cari penghalang peta jauh (1,0 x 45 m), jadi tiang tetangga selalu terdeteksi sebagai penghalang |
+| Keputusan | Tiang tetap `noShadow` seperti sebelumnya. Bila kelak diinginkan, jalan yang aman: geometri bayangan pengganti (kepala dan lengan saja, mesh instans terpisah di lapisan 1 saja) dan penerima tiang tanpa peta bayangan sunline, yang menyentuh `patchLit` / `LIGHT_GLSL` untuk manfaat yang sangat kecil |
 
 ## Uji per langkah
 
