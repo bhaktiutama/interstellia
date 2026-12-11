@@ -1530,16 +1530,80 @@ const SPEC_GLSL = (glass, ssr) => `{
   ${glass === 3 ? 'diffuseColor.a = inS ? max(diffuseColor.a, min(mix(diffuseColor.a, 1.0, Fr), 0.3)) : max(diffuseColor.a, min(mix(diffuseColor.a, 1.0, Fr), 0.6));' : glass === 2 ? 'diffuseColor.a = inS ? max(diffuseColor.a, min(mix(diffuseColor.a, 1.0, Fr), 0.35)) : mix(diffuseColor.a, 1.0, Fr);' : glass ? 'diffuseColor.a = mix(diffuseColor.a, 1.0, Fr);' : ''}
 }
 `;
-function specMat(m, r, f0 = 0.04, metal = 0, glass = false, noDetail = false) { m.userData.spec = { r, f0, metal, glass, noDetail }; return m; }   // 26a: noDetail = tanpa matDetail (cat mobil clearcoat)
+function specMat(m, r, f0 = 0.04, metal = 0, glass = false, noDetail = false, klas = 0) { m.userData.spec = { r, f0, metal, glass, noDetail, klas }; return m; }   // 26a: noDetail = tanpa matDetail (cat mobil clearcoat); 33g: klas = 1 kayu, 2 beton, 3 cat logam (matDetailK, hanya REALISME.on)
+// 33g: klas material (rencana docs/cooper-station/rencana-realisme.md). Tidak mengubah LIGHT_GLSL: potongan ini hanya ditambahkan patchLit untuk material
+// berklas (specMat ... klas). vLitLoc = koordinat lokal geometri (m; per instance digeser acak agar pola tidak sama antar benda), uMatK = klas.
+// matDetailK mengembalikan pengali warna dasar (1 = tidak berubah) sebelum pencahayaan: tidak menyentuh normal, kekasaran, bayangan, pantulan.
+// Syarat sama dengan matDetail: uL_Detail (Ultra dan Tinggi), dalam 50 m, memudar 20-50 m, fitur halus hilang sebelum jejak piksel (fpx) melebihi ukurannya.
+const KLAS_VS = `
+        vLitLoc = transformed;
+        #ifdef USE_INSTANCING
+          vLitLoc.xz += vec2(37.0, 29.0) * vec2(fract(instanceMatrix[3].x * 0.0137 + instanceMatrix[3].z * 0.0071 + instanceMatrix[3].y * 0.0113), fract(instanceMatrix[3].x * 0.0059 + instanceMatrix[3].z * 0.0127 + instanceMatrix[3].y * 0.0083));
+        #endif`;
+const MATK_GLSL = /* glsl */`
+  uniform float uMatK;
+  varying vec3 vLitLoc;
+  vec3 matDetailK(float kl, vec3 loc, vec3 p, vec3 n, vec3 col) {
+    if (uL_Detail < 0.5) return vec3(1.0);
+    vec3 dv = p - cameraPosition; float d2 = dot(dv, dv);
+    if (d2 > 2500.0) return vec3(1.0);                                      // > 50 m: tidak terlihat, tidak dihitung
+    float fade = 1.0 - smoothstep(400.0, 2500.0, d2);                       // pudar 20-50 m
+    float fpx = 0.0012 * sqrt(d2);                                          // ukuran satu piksel di permukaan (m), sama dengan matDetail
+    float mx = max(col.r, max(col.g, col.b)), mn = min(col.r, min(col.g, col.b));
+    float sat = (mx - mn) / max(mx, 1e-3);
+    float h = loc.y;                                                        // tinggi dari alas (m); koordinat lokal perabot memakai y ke atas
+    float hz = loc.x + loc.z;                                               // koordinat mendatar di muka tegak (x konstan di muka +-x, z konstan di muka +-z)
+    vec3 m = vec3(1.0);
+    if (kl < 1.5) {
+      // kayu: urat memanjang sepanjang papan (sumbu x lokal), simpul kecil; hanya bagian berwarna cokelat (rangka besi abu-abu tidak)
+      float wood = smoothstep(0.3, 0.45, sat);
+      float ac = h + loc.z;                                                 // melintang papan (papan duduk: z, papan sandaran: y dan z)
+      float kM = 1.0 - smoothstep(0.012, 0.04, fpx), kF = 1.0 - smoothstep(0.004, 0.012, fpx);
+      float g1 = mdNoiseD(vec2(loc.x * 1.3, ac * 24.0)).x - 0.5;            // urat lebar (petak 4 cm)
+      float g2 = mdNoiseD(vec2(loc.x * 3.7 + 9.0, ac * 90.0)).x - 0.5;      // urat halus (petak 1 cm)
+      float gr = g1 * kM + 0.7 * g2 * kF;
+      float kn = smoothstep(0.86, 0.95, mdNoiseD(vec2(loc.x * 9.0 + 3.0, ac * 22.0)).x);   // simpul: bercak gelap 2-4 cm
+      m = vec3(1.0 + 0.62 * gr, 1.0 + 0.7 * gr, 1.0 + 0.88 * gr);            // urat gelap lebih cokelat jenuh
+      m *= 1.0 - 0.32 * kn * kM;
+      m = mix(vec3(1.0), m, wood);
+    } else if (kl < 2.5) {
+      // beton: butir agregat, pori gelap kecil, noda air mengalir turun di muka tegak; hanya bagian abu-abu terang sedang (tanah, semak, bunga tidak)
+      float conc = (1.0 - smoothstep(0.12, 0.28, sat)) * (1.0 - smoothstep(0.72, 0.85, mx));
+      vec3 an = abs(n);
+      vec2 uvp = an.z > max(an.x, an.y) ? p.xy : (an.x > an.y ? p.yz : p.xz);
+      float kM = 1.0 - smoothstep(0.02, 0.07, fpx), kF = 1.0 - smoothstep(0.006, 0.02, fpx);
+      float agg = (mdNoiseD(uvp * 13.0).x - 0.5) * kM + 0.6 * (mdNoiseD(uvp * 41.0 + 5.0).x - 0.5) * kF;
+      float pore = smoothstep(0.8, 0.92, mdNoiseD(uvp * 47.0 + 11.0).x) * kF;
+      float rr = max(length(p.xy), 1.0);
+      float side = 1.0 - smoothstep(0.35, 0.75, abs(dot(n, vec3(p.xy / rr, 0.0))));   // muka tegak (normal tegak lurus arah atas lokal)
+      float stain = smoothstep(0.52, 0.85, mdNoiseD(vec2(hz * 8.0 + 13.0, h * 0.8)).x) * side;
+      m = vec3(1.0 + 0.22 * agg);
+      m *= 1.0 - 0.22 * pore;
+      m *= mix(vec3(1.0), vec3(0.8, 0.82, 0.78), 0.8 * stain);
+      m = mix(vec3(1.0), m, conc);
+    } else {
+      // cat logam: debu dan lumpur di alas, serpihan cat terkelupas memperlihatkan logam di bagian bawah (tersenggol)
+      float low = 1.0 - smoothstep(0.0, 0.5, h);
+      float dust = low * (0.4 + 0.6 * mdNoiseD(vec2(hz * 6.0, h * 10.0)).x);
+      m = mix(vec3(1.0), vec3(0.6, 0.58, 0.52), 0.6 * dust);
+      float kF = 1.0 - smoothstep(0.006, 0.02, fpx);
+      float zone = 1.0 - smoothstep(0.4, 1.6, h);
+      float chip = smoothstep(0.9, 0.97, mdNoiseD(vec2(hz * 37.0, h * 37.0 + hz * 3.0)).x) * zone * kF;
+      m = mix(m, vec3(0.3) / max(col, vec3(0.04)), 0.5 * chip);             // logam terbuka abu-abu gelap
+    }
+    return mix(vec3(1.0), m, fade);
+  }
+`;
 function patchLit(mat) {
   if (mat.userData.lit) return;
   mat.userData.lit = true;
-  const cabin = !!mat.userData.cabin, sp = mat.userData.spec, glass = sp && sp.glass ? (sp.glass === 3 ? 3 : sp.glass === 2 ? 2 : 1) : 0, noTram = !!mat.userData.noTramLight, ssr = !!(sp && sp.ssr), noDet = !!(sp && sp.noDetail);   // 26a: noDet = tanpa matDetail (kunci cache program ikut membedakan); 20a: trem tidak disinari cahayanya sendiri
+  const cabin = !!mat.userData.cabin, sp = mat.userData.spec, glass = sp && sp.glass ? (sp.glass === 3 ? 3 : sp.glass === 2 ? 2 : 1) : 0, noTram = !!mat.userData.noTramLight, ssr = !!(sp && sp.ssr), noDet = !!(sp && sp.noDetail), klas = REALISME.on && sp && !glass && !noDet && sp.klas > 0 ? (sp.klas | 0) : 0;   // 33g: klas material (0 = tanpa; kunci cache ikut membedakan); 26a: noDet = tanpa matDetail (kunci cache program ikut membedakan); 20a: trem tidak disinari cahayanya sendiri
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LIGHT.uniforms);
     if (cabin) Object.assign(sh.uniforms, CABIN_LIGHT);
     if (sp) { sh.uniforms.uSpec = { value: new THREE.Vector3(sp.r, sp.f0, sp.metal) }; mat.userData.specU = sh.uniforms.uSpec; }
-    sh.vertexShader = 'varying vec3 vLitWorld;\nvarying vec3 vLitNormal;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    if (klas) sh.uniforms.uMatK = { value: klas };
+    sh.vertexShader = 'varying vec3 vLitWorld;\nvarying vec3 vLitNormal;\n' + (klas ? 'varying vec3 vLitLoc;\n' : '') + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       {
         vec4 lw = vec4(transformed, 1.0); vec3 ln = normal;
         #ifdef USE_INSTANCING
@@ -1548,13 +1612,14 @@ function patchLit(mat) {
         #endif
         vLitWorld = (modelMatrix * lw).xyz;
         vec3 wn = mat3(modelMatrix) * ln; vLitNormal = wn * inversesqrt(max(dot(wn, wn), 1e-12));   // normal nol tetap nol (tanpa NaN)
+        ${klas ? KLAS_VS : ''}
       }`);
-    sh.fragmentShader = (noTram ? '#define NO_TRAM_LIGHT\n' : '') + 'varying vec3 vLitWorld;\nvarying vec3 vLitNormal;\n' + LIGHT_GLSL +
-      sh.fragmentShader.replace('#include <opaque_fragment>', 'float nl2 = dot(vLitNormal, vLitNormal); vec3 litN = nl2 > 1e-8 ? vLitNormal * inversesqrt(nl2) : vec3(-vLitWorld.xy, 0.0) * inversesqrt(max(dot(vLitWorld.xy, vLitWorld.xy), 1e-6));   // tanpa normal: pakai arah atas lokal (ke sumbu)\n' + (sp ? 'vec2 mdD = vec2(0.0);\n' : '') + (sp && !glass && !noDet ? 'mdD = matDetail(vLitWorld, litN, smoothstep(0.1, 0.3, uSpec.x), 0.0012 * length(vLitWorld - cameraPosition)); outgoingLight *= 1.0 - 0.12 * mdD.y;   // V1: detail material (kaca, air, krom tanpa detail)\n' : '') + 'outgoingLight *= stationLight(vLitWorld, litN) + nightLight(vLitWorld, litN);\n' + (cabin ? 'outgoingLight += diffuseColor.rgb * uCabin;\n' : '') + (sp ? SPEC_GLSL(glass, ssr) : '') + '#include <opaque_fragment>');
+    sh.fragmentShader = (noTram ? '#define NO_TRAM_LIGHT\n' : '') + 'varying vec3 vLitWorld;\nvarying vec3 vLitNormal;\n' + LIGHT_GLSL + (klas ? MATK_GLSL : '') +
+      sh.fragmentShader.replace('#include <opaque_fragment>', 'float nl2 = dot(vLitNormal, vLitNormal); vec3 litN = nl2 > 1e-8 ? vLitNormal * inversesqrt(nl2) : vec3(-vLitWorld.xy, 0.0) * inversesqrt(max(dot(vLitWorld.xy, vLitWorld.xy), 1e-6));   // tanpa normal: pakai arah atas lokal (ke sumbu)\n' + (sp ? 'vec2 mdD = vec2(0.0);\n' : '') + (sp && !glass && !noDet ? 'mdD = matDetail(vLitWorld, litN, smoothstep(0.1, 0.3, uSpec.x), 0.0012 * length(vLitWorld - cameraPosition)); outgoingLight *= 1.0 - 0.12 * mdD.y;   // V1: detail material (kaca, air, krom tanpa detail)\n' : '') + (klas ? 'outgoingLight *= matDetailK(uMatK, vLitLoc, vLitWorld, litN, diffuseColor.rgb);   // 33g: klas material\n' : '') + 'outgoingLight *= stationLight(vLitWorld, litN) + nightLight(vLitWorld, litN);\n' + (cabin ? 'outgoingLight += diffuseColor.rgb * uCabin;\n' : '') + (sp ? SPEC_GLSL(glass, ssr) : '') + '#include <opaque_fragment>');
     if (cabin) sh.fragmentShader = 'uniform vec3 uCabin;\n' + sh.fragmentShader;
     if (sp) sh.fragmentShader = 'uniform vec3 uSpec;\n' + sh.fragmentShader;
   };
-  mat.customProgramCacheKey = () => 'stationLit' + (cabin ? 'Cabin' : '') + (sp ? (glass === 3 ? 'WinT' : glass === 2 ? 'Win' : glass ? 'Glass' : 'Spec') : '') + (ssr ? 'Ssr' : '') + (noDet ? 'NoDet' : '') + (noTram ? 'NoTram' : '');
+  mat.customProgramCacheKey = () => 'stationLit' + (cabin ? 'Cabin' : '') + (sp ? (glass === 3 ? 'WinT' : glass === 2 ? 'Win' : glass ? 'Glass' : 'Spec') : '') + (ssr ? 'Ssr' : '') + (noDet ? 'NoDet' : '') + (klas ? 'K' : '') + (noTram ? 'NoTram' : '');
   mat.needsUpdate = true;
 }
 
@@ -13410,7 +13475,7 @@ const TRAFFIC = {};
     ]),
   ]);
   const headGeo = new THREE.BoxGeometry(0.28, 0.04, 0.5).translate(0, 7.77, 1.5);
-  const poles = new THREE.InstancedMesh(poleGeo, specMat(new THREE.MeshBasicMaterial({ vertexColors: true }), 0.4, 0.05), lamps.length);   // 17b: cat logam
+  const poles = new THREE.InstancedMesh(poleGeo, specMat(new THREE.MeshBasicMaterial({ vertexColors: true }), 0.4, 0.05, 0, false, false, 3), lamps.length);   // 17b: cat logam; 33g: klas 3 (cat logam)
   const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), lamps.length + propRingLampCount());
   const m4 = new THREE.Matrix4(), rot = new THREE.Matrix4();
   lamps.forEach(([s, za, fs, fz], i) => {                             // lengan lampu mengarah ke tengah jalan
@@ -14693,7 +14758,7 @@ const FURN = { kinds: {}, lastS: 1e9, lastZ: 1e9, total: 0, sigMeta: [], glow: {
   // 33b: geometri baru (rencana docs/cooper-station/rencana-realisme.md). Lokal sama dengan yang lama (bangku menghadap +z, lampu
   // lalu lintas: lengan ke +z, kepala lampu di z 4,75-5,05), jadi penempatan, kolider, LOD, dan lampu merah-kuning-hijau tidak
   // berubah. Bayangan sentuh dibakar ke warna titik (G33.tone), benda bulat memakai normal bawaan, tepi besar bermiring (G33.box).
-  const SPEC33 = { bench: [0.62, 0.03, 0], bin: [0.38, 0.05, 0.15], hydrant: [0.32, 0.05, 0.2], planter: [0.85, 0.03, 0], cabinet: [0.4, 0.05, 0.12], mailbox: [0.3, 0.06, 0.2], signal: [0.42, 0.05, 0.25] };
+  const SPEC33 = { bench: [0.62, 0.03, 0, 1], bin: [0.38, 0.05, 0.15, 3], hydrant: [0.32, 0.05, 0.2, 3], planter: [0.85, 0.03, 0, 2], cabinet: [0.4, 0.05, 0.12, 3], mailbox: [0.3, 0.06, 0.2, 3], signal: [0.42, 0.05, 0.25, 3] };   // [kekasaran, F0, logam, klas 33g]
   const hv33 = (s, za, k) => { const x = Math.sin(s * 12.9898 + za * 78.233 + k * 37.719) * 43758.5453; return x - Math.floor(x); };   // acak tetap per posisi (bukan rnd() kota)
   const TINT33 = {                                                  // pengali warna per instance: variasi cat, kayu, dan kecerahan
     bench: (s, za, c, o) => { const b = 0.84 + 0.3 * hv33(s, za, 1), w = hv33(s, za, 2) - 0.5; c[o] = b * (1 + 0.1 * w); c[o + 1] = b; c[o + 2] = b * (1 - 0.14 * w); },
@@ -14974,7 +15039,7 @@ const FURN = { kinds: {}, lastS: 1e9, lastZ: 1e9, total: 0, sigMeta: [], glow: {
     const sp33 = REALISME.on && SPEC33[kind];                         // 33b: bahan mengilap (Fresnel + pantulan lingkungan) dan warna per instance
     const mat = kind === 'signalLamp' ? signalLampMat : kind === 'zebra'
       ? new THREE.MeshBasicMaterial({ color: 0xd9d9d4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, depthWrite: false })   // V3 revisi: tanpa tulis kedalaman (offset membuat garis tercatat lebih dekat -> GTAO melihat lempeng tebal)
-      : sp33 ? specMat(new THREE.MeshBasicMaterial({ vertexColors: true }), sp33[0], sp33[1], sp33[2])
+      : sp33 ? specMat(new THREE.MeshBasicMaterial({ vertexColors: true }), sp33[0], sp33[1], sp33[2], false, false, sp33[3])
       : new THREE.MeshBasicMaterial({ vertexColors: true });
     const mesh = new THREE.InstancedMesh(geo, mat, n);
     const mats = new Float32Array(n * 16), m4 = new THREE.Matrix4(), rot = new THREE.Matrix4();
