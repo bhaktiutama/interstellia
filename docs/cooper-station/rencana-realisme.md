@@ -1,0 +1,76 @@
+# Rencana tahap 33: realisme objek Copper Corn Station
+
+Permintaan pemilik (Bhakti): "improve visual di interstellia experience copper corn station, terutama membuat realisme semua objek-nya lebih meningkat". Cakupan diperluas: semua langkah, termasuk High, dengan syarat satu commit per langkah High.
+
+## Ringkasan
+
+| Hal | Isi |
+| --- | --- |
+| Temuan audit | Bangunan, jalan, mobil, orang, pohon, rumput, air, langit, lambung luar, dan shuttle sudah melewati banyak tahap realisme (21-32, V1-V5, X1-X4). Yang masih paling kasar di mata pemain: benda kecil dari kotak berwarna datar (tiang lampu, bangku, tempat sampah, hidran, pot, kotak surat, kotak panel, lampu lalu lintas), halte dan badan trem, serta air yang warnanya sama di seluruh badan air |
+| Pendekatan | Geometri lebih benar (penampang bulat / segi delapan, lengkung, bevel, kap), bayangan sentuh dibakar ke warna titik, `specMat` per jenis (kilap cat, kayu, beton), variasi warna per instance, lalu langkah High di shader (klas material, tepi air, makro medan) dan bayangan tiang |
+| Tanpa aset baru | Semua prosedural (geometri kode dan GLSL), tidak ada aset pihak ketiga baru, tidak ada teks UI baru (tidak ada entri `I18N.en` baru) |
+| Saklar | `?realisme=0` = tampilan sebelum tahap 33 (objek lama, shader lama). Bagian shader ikut `uL_Detail` (hanya Ultra dan Tinggi) |
+| Urutan | 1. Low dan Medium (33a-33f) satu commit; 2. High (33g-33j) satu commit per langkah supaya bisa di-`git revert` sendiri |
+| Uji | `tools/ukur_muat.py cooper-station --cek` (0 program baru di frame pertama dan saat tombol), uji bawaan terkait (`uji_pantulan.py`, `uji_cahaya_lanjut.py`, `uji_suasana.py`), pemeriksaan manual NaN M1 di tiap shader baru. Visual dan FPS dinilai pemilik di GTX 1060 dan M1 |
+
+## Audit realisme saat ini
+
+Nilai 1-5 (5 = sudah meyakinkan dari dekat). Dasar: baca kode tiap area dan tangkapan layar audit di titik bangku, hidran, pusat kota, halte, danau, bukit, rumah Cooper, baseball.
+
+| Kelompok objek | Nilai | Yang sudah ada | Celah yang tersisa | Langkah |
+| --- | --- | --- | --- | --- |
+| Gedung kota | 4 | `BUILD_FS`: jendela, ruangan, bata, batu, pelapukan, papan nama (21, 22, 32) | Detail kecil di atap; tidak disentuh | - |
+| Jalan, trotoar | 4 | Aspal berjalur ban, retak, tambalan, petak beton (32) | Cukup | - |
+| Mobil | 4 | Bentuk detail dan cat berlapis (26) | Cukup | - |
+| Orang | 3 | Model GLB, animasi, payung (28) | Gaya kartun asetnya; tidak bisa diperbaiki tanpa aset baru | - |
+| Pohon, rumput, jagung | 4 | 21 jenis, tajuk padat, rumput FluffyGrass (25, 27, 29) | Cukup | - |
+| Air (sungai, danau, kolam) | 3 | Gelombang, Fresnel, pantulan ruang layar (23) | Satu warna dalam untuk semua; tepi tanpa buih; tidak ada gradasi kedalaman | 33h |
+| Medan dan ladang jauh | 3 | Peta lahan, baris tanaman dekat, jalan tanah | Petak jauh rata (warna datar), lereng bukit hanya rumput | 33i |
+| Langit, Saturnus, bulan | 5 | Cincin, bayangan cincin dan planet, bulan prosedural (7, 30, 31) | Cukup | - |
+| Lambung luar | 4 | Blok, jendela, utilitas, cahaya planet (X1, X2) | Cukup | - |
+| Shuttle KS-07, motor | 4 | Panel, kotor, kokpit; motor GLB (V2, M3e, 19c) | Shuttle dipakai bersama Millar dan Gargantua; tidak diubah di tahap ini | - |
+| Tiang lampu jalan | 2 | `specMat` cat logam | Tiang persegi dari kotak, lengan lurus, kepala berupa pelat; ribuan di setiap jalan | 33a |
+| Perabot kota (bangku, tempat sampah, hidran, pot, kotak surat, kotak panel, lampu lalu lintas) | 2 | Instancing, LOD radius, bayangan | `MeshBasicMaterial` warna titik datar, tanpa kilap, kotak polos, warna sama semua instance | 33b |
+| Halte trem | 1 | Atap dan peron dari kotak `prop` | Atap pelat, dua tiang, bangku balok; tanpa dinding, tanpa papan jadwal | 33c |
+| Badan trem | 3 | Interior, kursi, lampu malam, kaca bening | Ujung kotak datar, tanpa pantograf, tanpa rok, tanpa detail pintu | 33d |
+| Lapangan baseball | 3 | Decal bergaris, pagar, tribun | Pola potong terlalu pudar, tanah infield rata | 33e |
+| Benda `props` (rel, peron, rak, meja) | 2 | Kotak instans | Tanpa kilap dan detail material | 33f |
+| Detail material (kayu, beton, cat) | 3 | `matDetail` satu rumus untuk semua | Tidak membedakan kayu, beton, cat | 33g |
+| Bayangan tiang dan perabot | 2 | Perabot bergambar bayangan lewat lapisan 1 | Tiang lampu tidak melempar bayangan | 33j |
+
+## Langkah
+
+Kolom Effort, Model, Thinking mengikuti tabel di `CLAUDE.md`. Semua langkah dikerjakan di sesi ini oleh Sonnet 5.5; langkah High (33g-33j) sebaiknya ditinjau ulang oleh Opus 5.5 sebelum dianggap final.
+
+| Langkah | Objek | Perubahan | Effort | Model | Thinking | File / fungsi yang disentuh |
+| --- | --- | --- | --- | --- | --- | --- |
+| 33a | Tiang lampu jalan | Tiang segi delapan meruncing, alas bertingkat, kerah, lengan melengkung lima titik, rumah lampu dan kap berbentuk frustum; bayangan sentuh dibakar ke warna titik; kepala bercahaya (`heads`) tidak bergeser (kolam cahaya analitik tetap benar). Tiang cincin 9 m (kotak di `prop`) tidak diubah | Medium | Sonnet 5.5 | medium | `index.html` `G33` (pembantu geometri), `lampPole33()` di blok `poleGeo` TAHAP 10, `REALISME` |
+| 33b | Perabot kota | Bangku (4 papan duduk, 3 papan sandaran miring, rangka besi cor dengan sandaran tangan dan palang), tempat sampah (badan bulat, dua sabuk, bibir, kubah tutup, lubang buang), hidran (flens, laras meruncing, kubah bonet, mur lima sisi, dua nozzle samping dan satu nozzle pompa bertutup kuningan), pot (beton bertepi miring, tanah, semak bergumpal, bunga di permukaan semak), kotak surat (badan bertepi miring, kubah, celah, gagang, kaki berpalang), kotak panel (alas, atap menjorok, celah pintu, gagang, kisi), lampu lalu lintas (tiang meruncing berkerah, lengan melengkung, kepala bertepi miring dengan visor, kotak penyeberang, tombol, papan nama berbingkai); `specMat` per jenis (`SPEC33`); warna per instance lewat `instanceColor` (`TINT33`, hash posisi, bukan `rnd()` kota); bayangan sentuh dibakar. Bangku terminal ikut geometri baru | Medium | Sonnet 5.5 | medium | `FURN` blok `GEO`, `furn33()`, `SPEC33`, `TINT33`, pembuatan mesh (`FURN.kinds[kind].cols`), `updateFurniture()` (sudah menyalin `K.cols`) |
+| 33c | Halte trem | Atap miring 2,3 derajat berlapis (penutup, lapisan bawah, fasia, talang), kasau dengan celah untuk lampu halte, balok belakang, pelat kaki tiang, bangku 5 papan bersandaran, papan nama berpiktogram trem, decal lantai peron (sambungan pelat beton, jalur pemandu kuning bertitik). Tanpa dinding kaca dan tanpa tiang baru: tiang berkolider tetap dari `prop()` supaya tabrakan tidak berubah | Medium | Sonnet 5.5 | medium | `index.html` loop `TRAM.stops` di blok `prop`, blok `STOPX` (setelah `STOP_LIGHT`), `G33.cat` |
+| 33d | Badan trem | Ujung membulat (hidung bawah dan visor atas, bumper gelap, strip emas mengikuti permukaan), kaca depan dipasang (perbaikan: dulu terpotong komentar), bingkai karet dan wiper parkir, lampu depan dan belakang miring mengikuti hidung, papan tujuan melengkung, rok bawah, antena sirip, unit atap kecil. Tanpa pantograf (dunia tidak punya kabel udara) | Medium | Sonnet 5.5 | medium | `index.html` blok `tramMesh` (TAHAP 10), `N33`, `TRAM_PARTS.lights` |
+| 33e | Lapangan baseball | Jalur potong 4,6 m sejajar garis tengah di luar lapangan, belah ketupat 3 m di infield, helai rumput, kerikil dan bekas garu di warning track, tanah infield digaru berlapis (lengkung bekas garu, bercak lembap dan kering, tanah terinjak di base, home, gundukan) | Low | Sonnet 5.5 | low | `ballparkModel()` (decal) |
+| 33f | Benda `props` | `specMat` kekasaran 0,78 (peron, rel, rak, meja, tiang cincin memperoleh Fresnel dan `matDetail` di Ultra dan Tinggi) | Low | Sonnet 5.5 | low | blok `props` setelah `propList` |
+| 33g | Klas material | `matDetailK`: kayu (urat memanjang, simpul), beton (pori, noda air, tepi kotor), cat (goresan, pudar di tepi atas), karet; dipilih lewat `specMat(..., { klas })`, uniform `uMatK` per material (tanpa program baru), koordinat lokal lewat varying `vLitLocal` hanya untuk material yang memintanya | High | Opus 5.5 | xhigh (NaN M1) | `patchLit()`, `specMat()`, potongan GLSL baru `MATK_GLSL` (tidak mengubah `LIGHT_GLSL` yang ada, `matDetail` tetap untuk klas 0) |
+| 33h | Air | Gradasi kedalaman (dangkal pucat kehijauan, dalam gelap), buih tipis di garis tepi (sungai dari `hgC`, danau dari tepi `waterM`), keruh di tepi, pantulan tidak berubah | High | Opus 5.5 | xhigh | blok air `if (waterM > 0.01)` di shader `groundMat`, uniform `uReal` |
+| 33i | Medan dan ladang jauh | Variasi makro warna petak lahan (derau frekuensi rendah dan arah baris yang terbaca dari jauh), tanah terbuka di lereng curam bukit dari normal `TER` (hanya tampilan, tinggi tidak disentuh) | High | Opus 5.5 | xhigh | shader `groundMat` bagian `big` / `vegM` / `fieldM`, uniform `uReal` |
+| 33j | Bayangan tiang lampu dan perabot | Tiang lampu ikut `SHP.stat` (dipilih per kotak kamera bayangan) dan melempar bayangan sunline | High | Opus 5.5 | high | `SHP` blok statis, `poles.userData.noShadow`, lapisan bayangan |
+
+## Catatan keamanan langkah High
+
+Ditulis sebelum tiap langkah High dikerjakan (kode terkait dibaca dulu). Diisi bertahap di bawah ini.
+
+(belum ada)
+
+## Uji per langkah
+
+| Uji | Perintah |
+| --- | --- |
+| Muat tanpa program baru di frame pertama dan saat tombol | `THREE_LOCAL=<folder three build> CHROMIUM=<chrome> python tools/ukur_muat.py cooper-station --cek` |
+| Pantulan dan kilap (`specMat` terkompilasi, tanpa nilai tidak valid) | `python tools/uji_pantulan.py` |
+| Cahaya lanjut (bayangan, lampu malam) | `python tools/uji_cahaya_lanjut.py` |
+| Suasana (kafe, lampu untaian, tanpa normal nol) | `python tools/uji_suasana.py` |
+| Bahasa | `python tools/uji_bahasa.py` (hanya bila ada teks UI baru; tahap ini tidak menambah) |
+
+## Risiko visual yang perlu dicek pemilik
+
+Diisi di akhir tiap langkah (lihat laporan akhir).
