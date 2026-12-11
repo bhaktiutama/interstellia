@@ -2524,6 +2524,27 @@ const groundMat = new THREE.ShaderMaterial({ name: 'tanah',
       // variasi skala besar (terlihat dari jauh): petak lembap, rumput tidak rata
       float big = fbm2(P / 38.0);
       col *= mix(1.0, 0.86 + 0.28 * big, vegM);
+      #if defined(TERRAIN) && defined(REAL33)
+      if (uL_Detail > 0.5 && vegM > 0.01) {
+        // 33i: bukit (hanya warna; tinggi tanah, kolider, dan fisika tidak disentuh). Sinus kemiringan dari normal mesh tanah (vNrm) terhadap arah
+        // atas lokal: lereng landai tetap rumput, lereng curam (sekitar 7 derajat ke atas) berbercak tanah terbuka, puncak lebih kering dan kuning,
+        // dan lajur kontur samar searah garis tinggi (jejak ternak) di lereng. hgC di sini = tinggi tanah di atas permukaan nominal (m).
+        float rw0 = max(length(vWorld.xy), 1.0);
+        float cs0 = clamp(dot(vNrm, vec3(-vWorld.xy / rw0, 0.0)) / max(length(vNrm), 1e-4), 0.0, 1.0);
+        float sinA = sqrt(max(1.0 - cs0 * cs0, 0.0));
+        float sl = smoothstep(0.04, 0.12, sinA);
+        float hh0 = uR - length(vWorld.xy);
+        col *= mix(vec3(1.0), vec3(1.09, 1.03, 0.80), 0.55 * smoothstep(2.0, 12.0, hh0) * vegM);
+        if (sinA > 0.04) {                                        // derau hanya di lereng (tanah datar tidak membayar)
+          float soilN = 0.6 * vnoise(P / 6.0 + 2.0) + 0.4 * vnoise(P / 1.7 + 9.0);
+          float soilM = smoothstep(0.5, 0.8, soilN + 3.2 * (sinA - 0.12)) * smoothstep(0.07, 0.13, sinA) * (1.0 - smoothstep(60.0, 260.0, eyeDist));
+          float strata = smoothstep(0.35, 0.65, fract(hh0 * 1.6 + 0.9 * vnoise(P / 14.0))) - 0.5;
+          col *= 1.0 + 0.07 * strata * sl * vegM * (1.0 - smoothstep(30.0, 140.0, eyeDist));
+          col = mix(col, vec3(0.27, 0.20, 0.13) * (0.8 + 0.4 * grainN(P * 2.4)) * (0.9 + 0.2 * vnoise(P / 3.0)), soilM * vegM);
+          vegM *= 1.0 - 0.8 * soilM;
+        }
+      }
+      #endif
       col *= mix(1.0, 0.94 + 0.12 * vnoise(P / 9.0), concM + asphM);
       // tanggul batu di tepi sungai dan danau
       bool bankNew = false;
@@ -2757,6 +2778,20 @@ const groundMat = new THREE.ShaderMaterial({ name: 'tanah',
       }
       // dari jauh ladang tetap sedikit lebih gelap (tanah terlihat di sela baris)
       col = mix(col, col * (abs(fd.b - 0.502) < 0.03 ? 0.98 : 0.86), fieldM * (1.0 - detail));
+      #ifdef REAL33
+      if (uL_Detail > 0.5 && fieldM > 0.01) {
+        // 33i: petak ladang tidak lagi satu warna rata dari jauh: lajur memanjang searah baris (jalur traktor, pertumbuhan tidak merata; lebar sekitar
+        // 3-7 m, panjang 45-110 m) dan petak basah / kering 20-60 m yang berbeda per petak (benih dari fd.g). Amplitudo memudar sebelum jejak piksel
+        // mendekati lebar lajur (tanpa berkedip), dan dari dekat tanaman 3D dan baris dari blok di atas yang berlaku.
+        float ang2 = corn ? 0.5 * PI : fd.r * PI;
+        vec2 dir2 = vec2(cos(ang2), sin(ang2));
+        float u2 = dot(P, vec2(-dir2.y, dir2.x)), al2 = dot(P, dir2);
+        float st = 0.6 * vnoise(vec2(al2 / 110.0, u2 / 7.0 + 31.0 * fd.g)) + 0.4 * vnoise(vec2(al2 / 45.0, u2 / 3.1 + 7.0));
+        float mt = fbm2(P / 23.0 + 17.0 * fd.g);
+        float fk = 1.0 - smoothstep(1.2, 4.0, fp);
+        col *= mix(1.0, 0.86 + 0.3 * mt, fieldM) * mix(1.0, 0.8 + 0.4 * st, fieldM * fk);
+      }
+      #endif
 
       // ---- cahaya ----
       // cincin struktur tiap 1 km: dek pelat baja + strip peringatan kuning-hitam di tepi (bukan jalan)
