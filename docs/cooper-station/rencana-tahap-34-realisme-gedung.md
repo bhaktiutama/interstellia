@@ -1,6 +1,6 @@
 # Rencana tahap 34: realisme gedung Copper Corn Station
 
-Per 11 Desember 2026 · Status: rencana, belum dikerjakan · Cabang: `claude/realisme-gedung` (dari `main` setelah PR #1)
+Per 11 Desember 2026 · Status: 34a selesai (saklar dan skrip banding), 34b dan seterusnya menunggu · Cabang: `claude/realisme-gedung` (dari `main` setelah PR #1), dilanjutkan di `claude/project-thread-0i6c84`
 
 ## Ringkasan
 
@@ -98,3 +98,11 @@ Urutan kerja yang disarankan: 34a, lalu 34b dan 34c (dampak terbesar per milidet
 - Biaya per langkah adalah perkiraan, bukan hasil ukur; sandbox SwiftShader tidak bisa mengukur waktu GPU asli.
 - Dampak tahap 33 terhadap FPS belum diukur, jadi anggaran 1,5 ms mungkin sudah terpakai sebagian.
 - Data M1 untuk kota Copper belum pernah diambil.
+
+## Catatan pengerjaan
+
+| Langkah | Hasil | Uji |
+| --- | --- | --- |
+| 34a | `GEDUNG` / `GEDUNG_DEF` (`#define GEDUNG34` di `BUILD_VS` dan `BUILD_FS`, belum dipakai: tampilan identik), `window.__station.GEDUNG`, skrip `tools/uji_gedung_banding.py` (G1-G6, baru dan `?gedung=0`, memakai ulang `uji_gpu_lokal.py`) | Sintaks JS lulus (`node --check` pada skrip modul). Sandbox sesi Claude Duet tidak punya Chromium dan tidak bisa mengambil three.js dari CDN, jadi uji muat `--cek` dan skrip banding belum dijalankan di sini |
+
+Angka dasar yang diminta dari Bhakti sebelum 34b: `python tools/uji_gedung_banding.py --preset ultra,tinggi` di GTX 1060 dan M1 (di M1 juga `--preset tinggi,sedang` bila Tinggi terlalu berat). Karena 34a belum mengubah tampilan, kolom baru dan lama seharusnya sama; selisih yang muncul = derau ukur, berguna untuk menilai langkah berikutnya.
