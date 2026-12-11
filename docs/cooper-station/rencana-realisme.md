@@ -10,7 +10,7 @@ Permintaan pemilik (Bhakti): "improve visual di interstellia experience copper c
 | Pendekatan | Geometri lebih benar (penampang bulat / segi delapan, lengkung, bevel, kap), bayangan sentuh dibakar ke warna titik, `specMat` per jenis (kilap cat, kayu, beton), variasi warna per instance, lalu langkah High di shader (klas material, tepi air, makro medan) dan bayangan tiang |
 | Tanpa aset baru | Semua prosedural (geometri kode dan GLSL), tidak ada aset pihak ketiga baru, tidak ada teks UI baru (tidak ada entri `I18N.en` baru) |
 | Saklar | `?realisme=0` = tampilan sebelum tahap 33 (objek lama, shader lama). Bagian shader ikut `uL_Detail` (hanya Ultra dan Tinggi) |
-| Urutan | 1. Low dan Medium (33a-33f) satu commit; 2. High (33g-33j) satu commit per langkah supaya bisa di-`git revert` sendiri |
+| Urutan | 1. Low dan Medium (33a-33f) satu komit (`4b4ecd9`); 2. High satu komit per langkah supaya bisa di-`git revert` sendiri: 33h `357b226`, 33i `b0b397d`, 33g `5cd0e3e`; 33j dibatalkan (`98839cd`, hanya dokumen) |
 | Uji | `tools/ukur_muat.py cooper-station --cek` (0 program baru di frame pertama dan saat tombol), uji bawaan terkait (`uji_pantulan.py`, `uji_cahaya_lanjut.py`, `uji_suasana.py`), pemeriksaan manual NaN M1 di tiap shader baru. Visual dan FPS dinilai pemilik di GTX 1060 dan M1 |
 
 ## Audit realisme saat ini
@@ -50,9 +50,9 @@ Kolom Effort, Model, Thinking mengikuti tabel di `CLAUDE.md`. Semua langkah dike
 | 33d | Badan trem | Ujung membulat (hidung bawah dan visor atas, bumper gelap, strip emas mengikuti permukaan), kaca depan dipasang (perbaikan: dulu terpotong komentar), bingkai karet dan wiper parkir, lampu depan dan belakang miring mengikuti hidung, papan tujuan melengkung, rok bawah, antena sirip, unit atap kecil. Tanpa pantograf (dunia tidak punya kabel udara) | Medium | Sonnet 5.5 | medium | `index.html` blok `tramMesh` (TAHAP 10), `N33`, `TRAM_PARTS.lights` |
 | 33e | Lapangan baseball | Jalur potong 4,6 m sejajar garis tengah di luar lapangan, belah ketupat 3 m di infield, helai rumput, kerikil dan bekas garu di warning track, tanah infield digaru berlapis (lengkung bekas garu, bercak lembap dan kering, tanah terinjak di base, home, gundukan) | Low | Sonnet 5.5 | low | `ballparkModel()` (decal) |
 | 33f | Benda `props` | `specMat` kekasaran 0,78 (peron, rel, rak, meja, tiang cincin memperoleh Fresnel dan `matDetail` di Ultra dan Tinggi) | Low | Sonnet 5.5 | low | blok `props` setelah `propList` |
-| 33g | Klas material | `matDetailK`: kayu (urat memanjang, simpul), beton (pori, noda air, tepi kotor), cat (goresan, pudar di tepi atas), karet; dipilih lewat `specMat(..., { klas })`, uniform `uMatK` per material (tanpa program baru), koordinat lokal lewat varying `vLitLocal` hanya untuk material yang memintanya | High | Opus 5.5 | xhigh (NaN M1) | `patchLit()`, `specMat()`, potongan GLSL baru `MATK_GLSL` (tidak mengubah `LIGHT_GLSL` yang ada, `matDetail` tetap untuk klas 0) |
-| 33h | Air | Gradasi kedalaman (dangkal pucat kehijauan, dalam gelap), buih tipis di garis tepi (sungai dari `hgC`, danau dari tepi `waterM`), keruh di tepi, pantulan tidak berubah | High | Opus 5.5 | xhigh | blok air `if (waterM > 0.01)` di shader `groundMat`, uniform `uReal` |
-| 33i | Medan dan ladang jauh | Variasi makro warna petak lahan (derau frekuensi rendah dan arah baris yang terbaca dari jauh), tanah terbuka di lereng curam bukit dari normal `TER` (hanya tampilan, tinggi tidak disentuh) | High | Opus 5.5 | xhigh | shader `groundMat` bagian `big` / `vegM` / `fieldM`, uniform `uReal` |
+| 33g | Klas material | Selesai (`5cd0e3e`). `matDetailK`: kayu (urat memanjang, simpul), beton (butir, pori, noda air), cat logam (debu di alas, serpihan terkelupas); dipilih lewat parameter ketujuh `specMat(..., klas)`, uniform `uMatK` per material, koordinat lokal lewat varying `vLitLoc` (digeser acak per instance) hanya untuk material berklas. Klas karet tidak dikerjakan (tidak ada benda karet di perabot). Material tanpa klas tidak berubah | High | Opus 5.5 (dikerjakan Sonnet 5.5) | xhigh (NaN M1) | `patchLit()`, `specMat()`, `KLAS_VS`, `MATK_GLSL` (tidak mengubah `LIGHT_GLSL`), `SPEC33` elemen keempat, material `poles` |
+| 33h | Air dan tepi danau | Selesai (`357b226`). Gradasi kedalaman (dangkal hijau kebiruan dengan dasar berbintik, dalam gelap), buih tipis di garis tepi (sungai dan danau), endapan di tepi sungai, petak ganggang; tepi danau berpasir dan berkerikil menggantikan satu warna abu-abu; pantulan tidak berubah | High | Opus 5.5 (dikerjakan Sonnet 5.5) | xhigh | blok air `if (waterM > 0.01)` dan blok tepi di shader `groundMat`, `REAL_DEF`, uniform `uLakes`, fungsi `lakeSD()` |
+| 33i | Medan dan ladang jauh | Selesai (`b0b397d`). Lajur memanjang dan petak basah / kering di ladang jauh, puncak bukit lebih kering, lajur kontur dan bercak tanah terbuka di lereng curam dari normal mesh tanah `vNrm` (hanya warna, `TER` dan `groundH` tidak disentuh) | High | Opus 5.5 (dikerjakan Sonnet 5.5) | xhigh | shader `groundMat` bagian `big` / `vegM` dan blok ladang `fieldM` |
 | 33j | Bayangan tiang lampu dan perabot | DIBATALKAN setelah dicoba: bayangan tiang lewat `SHP.stat` menimbulkan bintik pada batang tiang sendiri dan hampir tidak terlihat di tanah (lihat Catatan keamanan 33j) | High | Opus 5.5 | high | tidak ada perubahan kode di cabang |
 
 ## Catatan keamanan langkah High
@@ -106,14 +106,26 @@ Dicoba dan dikembalikan sebelum komit (tidak ada komit untuk langkah ini; kode t
 
 ## Uji per langkah
 
-| Uji | Perintah |
-| --- | --- |
-| Muat tanpa program baru di frame pertama dan saat tombol | `THREE_LOCAL=<folder three build> CHROMIUM=<chrome> python tools/ukur_muat.py cooper-station --cek` |
-| Pantulan dan kilap (`specMat` terkompilasi, tanpa nilai tidak valid) | `python tools/uji_pantulan.py` |
-| Cahaya lanjut (bayangan, lampu malam) | `python tools/uji_cahaya_lanjut.py` |
-| Suasana (kafe, lampu untaian, tanpa normal nol) | `python tools/uji_suasana.py` |
-| Bahasa | `python tools/uji_bahasa.py` (hanya bila ada teks UI baru; tahap ini tidak menambah) |
+| Uji | Perintah | Hasil (SwiftShader, sesi ini) |
+| --- | --- | --- |
+| Muat tanpa program baru di frame pertama dan saat tombol | `THREE_LOCAL=<folder three build> CHROMIUM=<chrome> python tools/ukur_muat.py cooper-station --cek` | Sebelum tahap 33: program saat muat 151. Sesudah Low dan Medium: 153. Sesudah 33h: 153, sesudah 33i: 153, sesudah 33g: 155 (varian instans dengan dan tanpa `instanceColor` untuk klas material). Di semua tahap: frame pertama 0, bermain 0, tombol P / 8 / 1 / C / 7 / N / Q masing-masing 0 program. `CEK: lulus` |
+| Pantulan dan kilap (`specMat` terkompilasi, tanpa nilai tidak valid) | `python tools/uji_pantulan.py` | Semua OK (45 material berkilap terkompilasi, trem berkilap, tanpa nilai tidak valid) |
+| Cahaya lanjut (bayangan, lampu malam) | `python tools/uji_cahaya_lanjut.py` | 15 OK, 1 INFO, 0 GAGAL; semua evaluasi shader tanpa nilai tidak valid |
+| Suasana (kafe, lampu untaian, tanpa normal nol) | `python tools/uji_suasana.py` | 7 OK, titik dengan normal nol 0 |
+| Trem malam dan rel | `python tools/uji_trem_malam.py`, `python tools/uji_rel_trem.py` | 6 OK dan 3 OK (benda di koridor rel 0, kolider di atas rel 0) |
+| Bahasa | `python tools/uji_bahasa.py` | Tidak dijalankan: tahap ini tidak menambah teks UI |
+| Tangkapan layar pembanding | `?realisme=0` (tampilan sebelum tahap 33) dan `?detail=0` (mematikan semua detail shader 33g / 33h / 33i sekaligus, seperti detail material V1) | Dilihat per langkah di titik bangku, hidran, pot, tempat sampah, kotak panel, kotak surat, lampu lalu lintas, tiang, halte, trem, danau, sungai, bukit, ladang; tidak ada galat halaman |
+
+Alat `uji_pantulan.py`, `uji_cahaya_lanjut.py`, `uji_suasana.py`, `uji_trem_malam.py`, dan `uji_rel_trem.py` tidak menyediakan `THREE_LOCAL`; di sandbox dijalankan lewat pembungkus sementara yang mengalihkan permintaan three.js dari CDN ke berkas lokal (di luar repo). SwiftShader tidak menampakkan NaN, jadi keamanan M1 hanya diperiksa lewat pembacaan kode (lihat catatan tiap langkah High).
 
 ## Risiko visual yang perlu dicek pemilik
 
-Diisi di akhir tiap langkah (lihat laporan akhir).
+Semua perubahan bisa dibandingkan langsung: `?realisme=0` (tampilan sebelum tahap 33), `?detail=0` (tanpa detail shader dekat: 33g, 33h, 33i), dan preset di bawah Tinggi (tidak membayar detail sama sekali). Visual dan FPS di GTX 1060 dan M1 belum dinilai; yang dicek di sandbox hanya muat tanpa galat, tanpa program baru di frame pertama, dan tangkapan layar SwiftShader.
+
+| Langkah (komit) | Yang perlu dicek di GTX 1060 dan M1 | Risiko khusus |
+| --- | --- | --- |
+| 33a-33f (`4b4ecd9`) | Tiang lampu, bangku, tempat sampah, hidran, pot, kotak surat, kotak panel, lampu lalu lintas, halte, badan trem, baseball, `props` | Tiang lampu sekitar 132 segitiga per tiang (dulu 72): kira-kira +336 ribu segitiga per pass utama untuk 4.200-5.600 tiang; periksa FPS saat menatap jalan panjang di Ultra. Tambahan dua draw call (mesh halte `STOPX` dan decal). Kaca depan trem kini terpasang (dulu hilang karena baris terkomentar): periksa pandangan dari dalam trem dan cahaya kabin malam. Warna tempat sampah bervariasi (hijau, biru, merah, jingga) dan kayu bangku bervariasi per instance: periksa selera |
+| 33h (`357b226`) | Air sungai dan danau (warna dangkal hijau kebiruan, gradasi ke biru tua, buih di tepi), tepi danau berpasir dan berkerikil | Warna air bisa terasa terlalu hijau atau tropis; `lakeSD` hampiran orde pertama, lebar pita pasir bisa sedikit berbeda di ujung elips danau; `uLakes` hanya tiga danau pertama (`LAKES` ke-4 dan seterusnya tidak mendapat tepi baru); di M1 periksa titik putih berkedip di dekat tepi air (pembagi sudah dijaga, tapi SwiftShader tidak membuktikannya) |
+| 33i (`b0b397d`) | Ladang dari jauh (lajur memanjang dan petak basah / kering), bukit dari jarak 100-250 m (puncak kekuningan, lajur kontur, bercak tanah) | Variasi ladang sengaja halus (sekitar 10 persen); bila terasa berulang atau seperti ubin dari dekat horizon, periksa tepi petak; bercak tanah hanya muncul di lereng sekitar 7 derajat ke atas (bukit paling curam di dunia ini sekitar 13,5 derajat), jadi sebagian besar bukit tetap rumput; di M1 periksa kedip di ladang jauh dekat end cap (lajur memudar sebelum jejak piksel 4 m) |
+| 33g (`5cd0e3e`) | Urat kayu bangku, butir beton pot, debu dan serpihan cat di alas tempat sampah, hidran, kotak panel, kotak surat, lampu lalu lintas, dan tiang lampu, dari jarak 1-20 m | Serpihan cat pada tiang bisa terlihat seperti bintik terang bila terlalu padat; pola memudar di jarak 20-50 m, periksa kedip saat berjalan menjauh; dua program baru (varian instans) menambah waktu kompilasi muat sedikit; di M1 periksa tidak ada noktah putih di perabot dan tiang |
+| 33j (dibatalkan, `98839cd`) | - | Tidak ada perubahan kode; bayangan tiang lampu tetap seperti sebelum tahap 33 |
