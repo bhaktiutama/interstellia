@@ -2272,6 +2272,7 @@ const TEKS_DEF = TEKS.lama ? '#define TEKS_LAMA' : '';
 // 33: tahap 33 realisme objek (rencana docs/cooper-station/rencana-realisme.md). ?realisme=0 = tiang lampu, perabot kota, halte, trem,
 // lapangan baseball, air, dan medan seperti sebelum tahap 33 (geometri dan shader lama); bagian shader ikut uL_Detail (Ultra dan Tinggi).
 const REALISME = { on: new URLSearchParams(location.search).get('realisme') !== '0' };
+const REAL_DEF = REALISME.on ? '#define REAL33' : '';              // 33h / 33i: bagian shader tanah baru (hanya dengan uL_Detail, Ultra dan Tinggi)
 const SIDEWALK = { in: 12, w: 5, blvdIn: 20,                        // 15c: sama dengan SIDEWALK_GLSL
   d(s, za) {                                                        // jarak dari kerb (0-5 m) bila di trotoar, -1 bila bukan
     if (za < 225 || za > 2517) return -1;
@@ -2331,6 +2332,7 @@ const groundMat = new THREE.ShaderMaterial({ name: 'tanah',
     uLand: { value: null }, uR: { value: CONFIG.R }, uHalfL: { value: HALF_L }, uL: { value: CONFIG.L },
     uFieldTex: { value: null }, uCloudTex: { value: null }, uTime: { value: 0 }, uArt: { value: TAU * CONFIG.R / 26 },
     uCloudK: { value: 0.2 }, uFieldZ: { value: new THREE.Vector2(3200, 7850) }, uCityZ: { value: new THREE.Vector2(250, 2500) },
+    uLakes: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },   // 33h: (s, za, rs, rz) tiap danau, diisi setelah LAKES
     uReal: { value: new THREE.Vector4(-1e9, -1e9, -1e9, -1e9) }, uShadeTex: { value: null }, uGrassR: { value: 0 }, uCornR: { value: 0 }, uGapHalf: { value: 0 }, uNight: { value: 0 },
     uWet: { value: 0 }, uRainNow: { value: 0 }, uCropT: { value: 0 }, uPathTex: { value: PATHSDF.tex }, uRoadM: { value: null }, uYardTex: { value: YARDM.tex }, uYardZ: { value: YARDM.z },
     uTram: LIGHT.uniforms.uL_Tram,                                     // 15a: (s, za, arah, malam) trem untuk kolam cahaya (17e: dibagi dengan LIGHT)
@@ -2354,6 +2356,7 @@ const groundMat = new THREE.ShaderMaterial({ name: 'tanah',
     }`,
   fragmentShader: /* glsl */`
     ${TEKS_DEF}
+    ${REAL_DEF}
     #include <fog_pars_fragment>
     uniform sampler2D uLand, uFieldTex, uCloudTex, uShadeTex, uRoadM;
     uniform float uR, uHalfL, uL, uTime, uArt, uCloudK, uGrassR, uCornR, uGapHalf, uNight, uWet, uRainNow, uCropT;
@@ -2416,6 +2419,22 @@ const groundMat = new THREE.ShaderMaterial({ name: 'tanah',
     float laneTracks(float d, float c) { float x = abs(abs(d - c) - 0.8); return 1.0 - smoothstep(0.12, 0.42, x); }
     // 32d / 32e: kotak bertepi AA, jarak bertanda (m) ke tepi persegi pusat c setengah ukuran h
     float boxSD(vec2 p, vec2 c, vec2 h) { vec2 q = abs(p - c) - h; return max(q.x, q.y); }
+    #ifdef REAL33
+    uniform vec4 uLakes[3];
+    // 33h: jarak bertanda (m) ke tepi danau terdekat, negatif di dalam air. Hampiran orde pertama untuk elips (rho - 1) / |grad rho|: cukup
+    // dekat sampai sekitar 30 m dari tepi (hanya dipakai di sana). Penyebut dijaga: rho dan |grad| tidak pernah dibagi nol.
+    float lakeSD(float s, float za) {
+      float C = 2.0 * PI * uR, sd = 1e4;
+      for (int i = 0; i < 3; i++) {
+        vec4 L = uLakes[i]; vec2 ab = max(L.zw, vec2(1.0));         // jari-jari dijaga >= 1 m (uniform belum terisi = bukan NaN)
+        float ds = s - L.x; ds -= C * floor(ds / C + 0.5);
+        vec2 d = vec2(ds, za - L.y), e = d / ab;
+        float rho = length(e), g = length(d / (ab * ab)) / max(rho, 1e-4);
+        sd = min(sd, (rho - 1.0) / max(g, 1e-5));
+      }
+      return sd;
+    }
+    #endif
     void main() {
       float a = atan(vPos.y, vPos.x);
       float za = vPos.z + uHalfL;
@@ -2507,7 +2526,25 @@ const groundMat = new THREE.ShaderMaterial({ name: 'tanah',
       col *= mix(1.0, 0.86 + 0.28 * big, vegM);
       col *= mix(1.0, 0.94 + 0.12 * vnoise(P / 9.0), concM + asphM);
       // tanggul batu di tepi sungai dan danau
-      col = mix(col, vec3(0.30, 0.28, 0.25) * (0.85 + 0.3 * vnoise(P * 0.8)), shoreM);
+      bool bankNew = false;
+      #ifdef REAL33
+      float sdLk = 1e4;                                           // 33h: jarak bertanda ke tepi danau (m); hanya dihitung di air dan tepi
+      if (uL_Detail > 0.5 && (shoreM > 0.01 || waterM > 0.01)) sdLk = lakeSD(s, za);
+      if (uL_Detail > 0.5 && shoreM > 0.01 && sdLk > -3.0 && sdLk < 14.0) {
+        // 33h: tepi danau (dulu satu warna abu-abu rata selebar 8 m): pasir basah gelap dekat air, kerikil, pasir kering, batas luar bergelombang
+        float wetB = 1.0 - smoothstep(0.0, 1.6 + 1.4 * vnoise(P * 0.45), sdLk);
+        float fq = 1.0 - smoothstep(0.04, 0.35, fp);                // butir memudar sebelum jejak piksel mendekati ukurannya (tanpa berkedip)
+        float gN = mix(0.5, grainN(P * 7.0), fq), pebN = mix(0.5, grainN(P * 13.0 + 8.0), fq), pebM = smoothstep(0.55, 0.75, grainN(P * 3.1 + 5.0));
+        vec3 sand = vec3(0.40, 0.35, 0.26) * (0.78 + 0.44 * gN);
+        vec3 peb = vec3(0.34, 0.33, 0.31) * (0.6 + 0.8 * pebN);   // derau halus, bukan sel kotak (revisi V1 membuang pola sel)
+        vec3 bank = mix(sand, peb, pebM * 0.65);
+        bank = mix(bank, bank * vec3(0.52, 0.50, 0.46), wetB);
+        float smk = shoreM * smoothstep(0.15, 0.5, shoreM + (vnoise(P * 0.55) - 0.5) * 0.7);
+        col = mix(col, bank, smk);
+        bankNew = true;
+      }
+      #endif
+      if (!bankNew) col = mix(col, vec3(0.30, 0.28, 0.25) * (0.85 + 0.3 * vnoise(P * 0.8)), shoreM);
       #ifdef TERRAIN
       if (hgC < -0.25) {                                          // 23d: pasangan batu tebing: lajur 0,45 m per tinggi, sambungan berselang
         float rowI = floor(hgC / 0.45), jx = fract(s / 1.1 + 0.5 * rowI);
@@ -2877,11 +2914,39 @@ const groundMat = new THREE.ShaderMaterial({ name: 'tanah',
         float cosT = max(dot(N, V), 0.0);
         float F = 0.02 + 0.98 * pow(1.0 - cosT, 5.0);
         vec3 deep = vec3(0.012, 0.045, 0.07) * light * 2.2;
+        float foam = 0.0; vec3 foamK = vec3(0.0);
+        #ifdef REAL33
+        if (uL_Detail > 0.5) {
+          // 33h: kedalaman perkiraan dm (m). Sungai: dari jarak ke as (alur dipahat di TER, dasar rata); danau: dari jarak ke tepi elips
+          // (lakeSD dari data LAKES); air lain tetap dalam. Dangkal di tepi = dasar terlihat (pasir dan ganggang, keruh di tepi sungai),
+          // makin ke tengah makin dalam dan gelap. Pantulan, riak, dan kilau di bawah tidak berubah.
+          float dmR = 3.4 * smoothstep(0.0, 0.6, 1.0 - across);
+          float dmL = 3.0 * smoothstep(0.0, 24.0, -sdLk);
+          float known = max(rivK, 1.0 - smoothstep(0.0, 6.0, sdLk));
+          float dm = mix(3.0, mix(dmL, dmR, rivK), known);
+          vec3 bodyC = mix(vec3(0.060, 0.150, 0.115), vec3(0.012, 0.045, 0.07), smoothstep(0.15, 2.6, dm)) * light * 2.2;
+          float shal = 1.0 - smoothstep(0.0, 1.0, dm);
+          vec3 bedC = vec3(0.20, 0.17, 0.12) * (0.6 + 0.8 * grainN(P * 5.0 + 3.0)) * light * 1.6;
+          bodyC = mix(bodyC, bedC, shal * 0.5);
+          float turb = rivK * smoothstep(0.45, 1.0, across);
+          bodyC = mix(bodyC, vec3(0.12, 0.105, 0.065) * light * 1.7, turb * 0.35);
+          float pat = smoothstep(0.35, 0.8, vnoise(P * 0.035 + 11.0));
+          bodyC *= mix(vec3(1.0), vec3(0.88, 1.14, 0.94), pat * (1.0 - 0.6 * smoothstep(0.5, 3.0, dm)));
+          deep = bodyC;
+          // buih tipis di garis tepi: pita sempit di sisi air batas waterM, bergumpal oleh derau, berdenyut pelan, memudar dengan jarak
+          float edgeB = smoothstep(0.50, 0.78, waterM) * (1.0 - smoothstep(0.84, 1.0, waterM));
+          float fn = 0.6 * vnoise(P * 2.2 + vec2(uTime * 0.09, 0.0)) + 0.4 * vnoise(P * 6.3 - vec2(0.0, uTime * 0.06));
+          float lap = 0.7 + 0.3 * sin(uTime * 0.8 + 8.0 * vnoise(P * 0.35));
+          foam = edgeB * smoothstep(0.32, 0.72, fn) * lap * (1.0 - smoothstep(50.0, 200.0, eyeDist)) * 0.8;
+          foamK = vec3(0.68, 0.72, 0.73) * light;
+        }
+        #endif
         vec3 Rf = reflect(-V, N);
         vec3 sky = ssrRefl(vWorld, Rf, farEnv(vWorld, Rf, 0.1, 0.0));   // 17d: daratan seberang; 22a: gedung dan pohon dekat dari layar
         float g = dot(normalize(Rf.xy + vec2(1e-5)), up.xy) * step(0.0, dot(Rf, up));
         float glint = pow(max(g, 0.0), 900.0) * 6.0 + pow(max(g, 0.0), 40.0) * 0.25;
         vec3 wcol = mix(deep, sky, F) + uL_SunlineCol * uL_Sunline * glint * (0.3 + F);
+        wcol = mix(wcol, foamK, foam);                              // 33h: buih (0 bila uL_Detail mati atau ?realisme=0)
         col = mix(col, wcol, waterM);
       }
       gl_FragColor = vec4(col, 1.0);
@@ -3769,6 +3834,7 @@ const FARMS = [[3200, 6400], [6900, 7850]];
 const SKY_S = WIN.theta * R;                                    // strip jendela = promenade linear
 const RIVER = { width: 40, z0: 2500, a1: 110, k1: 3, p1: 0.7, a2: 55, k2: 7, p2: 2.1 };
 const LAKES = [{ s: 900, za: 2950, rs: 90, rz: 60 }, { s: 1800, za: 4300, rs: 180, rz: 110 }, { s: 4100, za: 5600, rs: 220, rz: 140 }];
+LAKES.forEach((L, i) => { if (i < 3) groundMat.uniforms.uLakes.value[i].set(L.s, L.za, L.rs, L.rz); });   // 33h: shader tanah memuat tepat 3 danau (uLakes[3])
 const TRAM = { s: 0, stops: [
   { za: 120, name: 'Spaceport' }, { za: 625, name: 'New York' }, { za: 1125, name: 'Pasar New York' }, { za: 2125, name: 'Kairo' },   // 12b: halte di tengah blok; 16b: nama distrik
   { za: 2950, name: 'Taman Nil' }, { za: 4800, name: 'Pampas' }, { za: 6650, name: 'Utilitas' }, { za: 7250, name: 'Museum Cooper' } ],
