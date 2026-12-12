@@ -6008,8 +6008,15 @@ const BUILD_FS = /* glsl */`
         if (dd > 1e-4) {
           float bw = min(rm, nB - rb * rm) * bayE, lu = clamp(u + shU - (rb * rm / nB - 0.5) * W, 0.0, bw), ly = clamp(yy + shY - fi * fh, 0.0, fh);   // 34b: titik di bidang kaca yang mundur (shU / shY = 0 tanpa GEDUNG34)   // 21d: lebar dan awal modul ruangan (rm = 1: satu bay seperti 14c)
           float D = offI ? clamp(0.45 * (fz ? vScale.z : vScale.x), 5.0, 12.0) : varW ? clamp(0.45 * (fz ? vScale.z : vScale.x), 3.5, 8.0) : clamp(0.45 * (fz ? vScale.z : vScale.x), 2.5, 5.5);   // 21d: lantai kantor lebih dalam
+          float fhI = fh;
+          #ifdef GEDUNG34
+          if (uL_Detail > 0.5) {
+            D *= offI ? 0.85 + 0.3 * hash1(vec2(wid * 3.1, 5.5)) : 0.75 + 0.5 * hash1(vec2(wid * 3.1, 5.5));   // 34g: kedalaman ruangan bervariasi
+            if (code == 1.0 && fi < 1.5 && hg - vO.y < 12.0 && H > 40.0) { fhI = 2.0 * fh; ly = clamp(yy + shY, 0.0, fhI); }   // 34g: lobi menara tinggi ganda
+          }
+          #endif
           float tx = da > 1e-5 ? (bw - lu) / da : (da < -1e-5 ? -lu / da : 1e9);
-          float ty = dv > 1e-5 ? (fh - ly) / dv : (dv < -1e-5 ? -ly / dv : 1e9);
+          float ty = dv > 1e-5 ? (fhI - ly) / dv : (dv < -1e-5 ? -ly / dv : 1e9);
           float tz = D / dd, tt = min(tx, min(ty, tz));
           vec3 h = vec3(lu + da * tt, ly + dv * tt, dd * tt);            // titik kena di ruangan (x sepanjang, y tegak, z dalam)
           float rh = hash1(vec2(wid * 13.1, fi + 3.0)), office = offI ? 1.0 : 0.0, wideR = bw > 5.5 ? 1.0 : 0.0;   // 21e: modul lebar = perabot dan lampu berulang
@@ -6018,7 +6025,7 @@ const BUILD_FS = /* glsl */`
             : pi6 < 4.0 ? vec3(0.86, 0.7, 0.6) : pi6 < 5.0 ? vec3(0.72, 0.72, 0.72) : vec3(0.85, 0.78, 0.55);
           wallC = mix(wallC, vec3(0.76, 0.77, 0.79), office);
           vec3 c;
-          float fx2 = h.x / max(bw, 1e-3), fy2 = h.y / max(fh, 1e-3), fz2 = h.z / D;
+          float fx2 = h.x / max(bw, 1e-3), fy2 = h.y / max(fhI, 1e-3), fz2 = h.z / D;
           if (tt == tz) {                                                // dinding belakang: perabot dan bingkai gambar
             c = wallC;
             float fxd = office > 0.5 ? fract(h.x / 2.6) : wideR > 0.5 ? fract(h.x / 3.2) : fx2;   // 21e: hunian lebar = perabot tiap 3,2 m           // 21d: kantor = deretan meja tiap 2,6 m sepanjang modul, bukan satu set per ruangan
@@ -6028,19 +6035,46 @@ const BUILD_FS = /* glsl */`
             float pic = step(abs(fx2 - 0.5), 0.14) * step(abs(fy2 - 0.62), 0.1) * (1.0 - office);
             c = mix(c, mix(vec3(0.2, 0.18, 0.15), vec3(0.4, 0.55, 0.65) * (0.7 + 0.5 * hash1(vec2(wid, 4.0))), step(abs(fx2 - 0.5), 0.12) * step(abs(fy2 - 0.62), 0.08)), pic);
             if (office > 0.5) c = mix(c, vec3(0.08, 0.1, 0.12), step(abs(fxd - 0.5), 0.1) * step(abs(fy2 - 0.36), 0.06));   // layar
+            #ifdef GEDUNG34
+            if (uL_Detail > 0.5 && hash1(vec2(wid, 23.0)) < (office > 0.5 ? 0.3 : 0.25)) {   // 34g: tanaman pot di salah satu sudut
+              float px = step(0.5, hash1(vec2(wid, 24.0))) > 0.5 ? 0.12 : 0.88, hy = h.y, dx = (fx2 - px) * bw;
+              float pot = step(abs(dx), 0.17) * step(hy, 0.42);
+              float lf = length(vec2(dx * 1.1, (hy - 0.95) * 0.85)) + 0.06 * sin(atan(hy - 0.95, dx) * 7.0 + wid * 9.0);
+              c = mix(c, vec3(0.32, 0.22, 0.16), pot);
+              c = mix(c, vec3(0.1, 0.2, 0.08) * (0.8 + 0.4 * hash1(vec2(floor(dx * 9.0), floor(hy * 9.0)))), step(lf, 0.42) * (1.0 - pot));
+            }
+            #endif
           } else if (tt == ty) {
             if (dv < 0.0) {                                              // lantai kayu berbilah atau karpet
               float wood = step(0.4, hash1(vec2(wid, 7.0))) * (1.0 - office);
               c = mix(vec3(0.36, 0.36, 0.4), vec3(0.46, 0.31, 0.19) * (0.85 + 0.15 * step(0.5, fract(h.x * 5.0))), wood);
             } else c = vec3(0.86, 0.86, 0.84);                           // plafon
-          } else c = wallC * 0.82;                                       // dinding samping
+          } else {
+            c = wallC * 0.82;                                            // dinding samping
+            #ifdef GEDUNG34
+            if (uL_Detail > 0.5 && hash1(vec2(wid, 25.0)) < 0.3 && h.y < 2.1 && fz2 > 0.35 && fz2 < 0.85) {   // 34g: rak buku / lemari
+              float row = floor(h.y / 0.38), sh = step(fract(h.y / 0.38), 0.08);
+              vec3 bk = mix(vec3(0.5, 0.18, 0.12), vec3(0.18, 0.28, 0.42), step(0.5, hash1(vec2(floor(h.z / 0.07), row + wid))));
+              bk = mix(bk, vec3(0.75, 0.7, 0.55), step(0.75, hash1(vec2(floor(h.z / 0.07) + 3.0, row))));
+              c = mix(bk * 0.8, vec3(0.38, 0.27, 0.18), sh);
+            }
+            #endif
+          }
           float onR = mix(on0 * (1.0 - mech), 1.0, lobby) * uNight;   // 21c: sama dengan pola nyala bertingkat
           float amb = dot(light, vec3(0.333)) * 0.45 * mix(1.0, 0.45, fz2);   // siang: terang dekat jendela, redup ke belakang
-          vec3 lamp = warm * onR * (office > 0.5 ? 0.7 + 0.4 * (1.0 - fz2) : 0.55 + 0.6 * max(0.0, 1.0 - length(vec2(fx2 - 0.5, fz2 - 0.5)) * 1.4));   // 21d: lantai kantor disinari merata
+          vec3 lampC = warm; float ceilK = 1.0;
+          #ifdef GEDUNG34
+          if (uL_Detail > 0.5 && office < 0.5) {                         // 34g: lampu hunian bervariasi: LED putih, TV biru berkedip
+            float hl = hash1(vec2(wid, 21.0));
+            lampC = hl < 0.2 ? vec3(0.92, 0.94, 1.0) * length(warm) * 0.6 : hl < 0.27 ? vec3(0.45, 0.6, 1.0) * (0.55 + 0.25 * sin(uTime * 6.3 + wid * 40.0) + 0.2 * sin(uTime * 17.0 + wid * 9.0)) : warm;
+            ceilK = hl >= 0.2 && hl < 0.27 ? 0.0 : 1.0;                 // TV: lampu plafon mati
+          }
+          #endif
+          vec3 lamp = lampC * onR * (office > 0.5 ? 0.7 + 0.4 * (1.0 - fz2) : 0.55 + 0.6 * max(0.0, 1.0 - length(vec2(fx2 - 0.5, fz2 - 0.5)) * 1.4));   // 21d: lantai kantor disinari merata
           vec3 room = c * (amb + lamp);
           if (tt == ty && dv > 0.0) {                                                                       // lampu plafon
             vec2 lp = max(office, wideR) > 0.5 ? (vec2(fract(h.x / 3.0), fract(h.z / 3.0)) - 0.5) * 3.0 : vec2((fx2 - 0.5) * bw, (fz2 - 0.5) * D);   // 21d: kantor = kisi lampu tiap 3 m
-            room += warm * onR * 2.2 * step(length(lp), 0.28);
+            room += lampC * ceilK * onR * 2.2 * step(length(lp), 0.28);
           }
           // tirai (sisi) atau kerai (atas) di sebagian jendela, di bidang kaca
           float ch = hash1(vec2(wid * 7.3, 2.0)), wf = (fxP - wx0) / max(wx1 - wx0, 1e-3), wv = (fyP - wy0) / max(wy1 - wy0, 1e-3);   // 34b: tirai di bidang kaca (fxP = fx tanpa GEDUNG34)
