@@ -1068,6 +1068,7 @@ const T36 = (() => { const q = new URLSearchParams(location.search), all = q.get
 // Pencatat frame panjang (?prof=1 atau ?tersendat=1): tiap frame > 33 ms dicatat dengan waktu tiap blok pembaruan (lfMark) dan
 // jeda di luar frame (GC, sinkron GPU, tab lain). Ringkasan: window.__station.tersendat() dan console tiap 10 s.
 const LANCAR = { on: T35.on('lancar'), dynT: -1e9 };
+const TINT36 = { on: T36.on('rona') };                               // 36e: ?rona=0 = ambient satu warna (cara lama)
 const LF = { on: T35.q.has('tersendat') || T35.q.get('prof') === '1', last: 0, t0: 0, end: 0, seg: {}, log: [], ev: [], n: 0, nLong: 0, rep: 0 };
 function lfMark(name) { if (!LF.on) return; const n = performance.now(); LF.seg[name] = (LF.seg[name] || 0) + n - LF.last; LF.last = n; }
 function lfEvent(e) { if (LF.on) LF.ev.push(e); }
@@ -1209,6 +1210,7 @@ const LIGHT = { uniforms: {
   uL_Ssr: { value: null }, uL_SsrVP: { value: new THREE.Matrix4() }, uL_SsrK: { value: new THREE.Vector4(0, 0, 0, 0) },
   // 36d: peta cahaya sekitar (dibakar saat muat, lihat BAKED). K = (kekuatan 0 = mati, 1 / keliling, 1 / panjang, pantulan lampu malam)
   uL_AmbMap: { value: null }, uL_AmbK: { value: new THREE.Vector4(0, 1, 1, 0) },
+  uL_AmbTint: { value: 0 }, uL_LandAvg: { value: new THREE.Vector3(0.311, 0.351, 0.14) },   // 36e: warna ambient dari daratan tepat di seberang
 } };
 // 18b-3: peta bayangan dirender dalam koordinat silinder terbuka: tiap titik dipindah ke bidang singgung di sudut th0 dengan
 // busur (di jari-jari R) dan jarak dari sumbu tetap. Kolom peta = arah atas lokal di mana pun, arah cahaya cincin cap sama
@@ -1239,6 +1241,7 @@ const LIGHT_GLSL = /* glsl */`
   vec3 stF(vec3 v) { return vec3(uL_Rot.x * v.x - uL_Rot.y * v.y, uL_Rot.y * v.x + uL_Rot.x * v.y, v.z); }
   uniform sampler2D uL_ShadowMap, uL_Land, uL_Cloud, uL_SunSh, uL_SunShN;
   uniform sampler2D uL_AmbMap; uniform vec4 uL_AmbK;                 // 36d
+  uniform float uL_AmbTint; uniform vec3 uL_LandAvg;                 // 36e
   uniform mat4 uL_SunShNMat; uniform vec3 uL_SunShNK; uniform float uL_SunShNOn, uL_SunShNTh;   // revisi V1: peta bayangan sunline dekat
   uniform mat4 uL_ShadowMat, uL_SunShMat;
   uniform vec3 uL_FarLight, uL_FarAvg, uL_FogCol, uL_CloudCol, uL_SunShK;
@@ -1554,6 +1557,15 @@ const LIGHT_GLSL = /* glsl */`
     float v = h < 20.0 ? mix(m.r, m.g, clamp((h - 1.0) / 19.0, 0.0, 1.0)) : mix(m.g, 1.0, clamp((h - 20.0) / max(hs - 20.0, 1.0), 0.0, 1.0));
     return mix(1.0, max(v, 0.2), uL_AmbK.x);
   }
+  // 36e: probe warna sekitar. Ambient siang = pantulan sisi seberang; warnanya kini dari daratan tepat di seberang (mip kasar,
+  // sekitar 500 m), dibanding rata-rata seluruh daratan. Rona saja: luminans dinormalkan ke 1, dibatasi 0,6..1,6. Aman NaN.
+  vec3 ambTint(vec3 p, float r) {
+    if (uL_AmbTint < 0.001 || r < 1.0) return vec3(1.0);
+    vec2 uv = vec2(fract(atan(-p.y, -p.x) / 6.2831853 + 1.0), clamp((p.z + uL_HalfL) / (2.0 * uL_HalfL), 0.0, 1.0));
+    vec3 q = textureLod(uL_Land, uv, 7.5).rgb / max(uL_LandAvg, vec3(0.02));
+    q /= max(dot(q, vec3(0.2126, 0.7152, 0.0722)), 0.05);
+    return mix(vec3(1.0), clamp(q, vec3(0.6), vec3(1.6)), uL_AmbTint);
+  }
   vec3 stationLight(vec3 p, vec3 n) {
     p = stF(p); n = stF(n);                                            // X2
     float r = length(p.xy);
@@ -1562,7 +1574,7 @@ const LIGHT_GLSL = /* glsl */`
     float roof, vis = sunlineShadow(p, n, roof);
     vec3 col = uL_SunlineCol * uL_Sunline * max(0.55 + 0.45 * d, 0.1) * vis;   // sunline (cahaya garis di sumbu), 17f: bayangan
     float av = ambVis(p, n);                                                    // 36d: gang, halaman dalam, bawah tajuk lebih teduh
-    col += uL_AmbCol * (0.7 + 0.3 * d) * (1.0 - 0.75 * roof) * av;             // pantulan dari sisi seberang (17d: warna daratan); atap menghalangi
+    col += uL_AmbCol * (0.7 + 0.3 * d) * (1.0 - 0.75 * roof) * av * ambTint(p, r);             // pantulan dari sisi seberang (17d: warna daratan); atap menghalangi
     vec2 rim = r > 1.0 ? p.xy / r : vec2(1.0, 0.0);
     for (int k = 0; k < 2; k++) {                                           // cincin lampu end cap A dan B
       float sz = k == 0 ? -uL_HalfL : uL_HalfL;
@@ -6548,6 +6560,7 @@ const FAR = { land: [0.311, 0.351, 0.14] };
   let r = 0, g = 0, b = 0, n = 0;
   for (let i = 0; i < d.length; i += 64) { r += lin(d[i]); g += lin(d[i + 1]); b += lin(d[i + 2]); n++; }
   if (n) FAR.land = [r / n, g / n, b / n];
+  LIGHT.uniforms.uL_LandAvg.value.set(FAR.land[0], FAR.land[1], FAR.land[2]);   // 36e
 }
 
 // --- kotak lain: rel trem, peron, rumah Cooper, base, plakat, tiang lampu cincin ---
@@ -9654,6 +9667,7 @@ function updateLighting() {
   let amb = mixV(mixV([0.02, 0.025, 0.045], ambDay, day), [0.2, 0.14, 0.09], golden * 0.6 * (1 - 0.6 * ov));
   amb = mixV(amb, [0.16 * (0.15 + day), 0.17 * (0.15 + day), 0.19 * (0.15 + day)], 0.6 * ov);
   U.uL_AmbCol.value.set(amb[0], amb[1], amb[2]);
+  U.uL_AmbTint.value = TINT36.on ? 0.65 * day * (1 - 0.6 * ov) : 0;   // 36e: hanya siang (malam ambient bukan pantulan daratan)
   U.uL_CapI.value = 0.05 + 0.25 * day + 1.1 * golden * (1 - 0.35 * ov);
   U.uL_SunI.value = 0.12 * ECL.k;                                   // 17a: sinar Matahari lewat end cap padam saat gerhana
   RAYS.str = U.uL_Sunline.value * (0.7 + 0.9 * golden) * (1 - 0.6 * ov);   // tahap 11b: berkas paling jelas pagi dan senja
@@ -21364,7 +21378,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { T36, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { T36, TINT36, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
