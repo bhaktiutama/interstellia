@@ -862,6 +862,19 @@ Object.assign(I18N.en, {
   "TAA di Tinggi: {s}": "TAA on High: {s}",
   " (hanya Tinggi)": " (High only)",
   " (mati: ?grade=0)": " (off: ?grade=0)",
+  "Kemudikan mobil": "Drive the car",
+  "Keluar dari mobil": "Get out of the car",
+  "mengemudi": "driving",
+  "Mobil {v} km/h · gigi {g} · berat terasa {w} g{d} · {k}": "Car {v} km/h · gear {g} · felt weight {w} g{d} · {k}",
+  "C atau E keluar · Space klakson · V kamera belakang": "C or E to get out · Space horn · V rear camera",
+  "Space klakson · V kamera belakang · pelankan untuk keluar": "Space horn · V rear camera · slow down to get out",
+  "Tabrakan pada {v} km/h. Mobil berhenti.": "Crash at {v} km/h. The car stops.",
+  "Mobil berhenti di tepi air.": "The car stops at the water's edge.",
+  "{g} g (terasa di mobil)": "{g} g (felt in the car)",
+  "Pelankan dulu (di bawah 10 km/h) untuk keluar.": "Slow down first (below 10 km/h) to get out.",
+  "Keluar dari mobil. E di dekat mobil = kemudikan lagi.": "Out of the car. E next to a parked car to drive it.",
+  "Mengemudikan mobil.": "Driving the car.",
+  "Mengemudi: W gas, S rem / mundur, A/D setir, Shift sport, Space klakson, V kamera belakang, C atau E keluar (di bawah 10 km/h). Mobil diparkir di tempat Anda keluar.": "Driving: W throttle, S brake / reverse, A/D steer, Shift sport, Space horn, V rear camera, C or E to get out (below 10 km/h). The car stays where you get out.",
   "otomatis": "auto",
   "netral": "neutral",
   "hangat": "warm",
@@ -1075,6 +1088,7 @@ const LANCAR = { on: T35.on('lancar'), dynT: -1e9 };
 const TINT36 = { on: T36.on('rona') };
 const ORN36 = { on: T36.on('ornamen'), count: {} };                // 36k: ornamen rumah (?ornamen=0 = mati)
 const KOTA36 = { on: T36.on('kota') };                              // 36l: ornamen kota (?kota=0 = mati)
+const CAR36 = { on: T36.on('mobil'), ok: false, active: false, chase: false, slot: [], probe: [0] };   // 36m: kemudikan mobil parkir (?mobil=0 = mati)
 const TAAM = { on: T36.on('taamask'), px: 0, fwd: new THREE.Vector3(0, 0, -1), sharp: 0.22 };   // 36g: topeng objek bergerak untuk TAA; ?taamask=0 = TAA V5 apa adanya                               // 36e: ?rona=0 = ambient satu warna (cara lama)
 const LF = { on: T35.q.has('tersendat') || T35.q.get('prof') === '1', last: 0, t0: 0, end: 0, seg: {}, log: [], ev: [], n: 0, nLong: 0, rep: 0 };
 function lfMark(name) { if (!LF.on) return; const n = performance.now(); LF.seg[name] = (LF.seg[name] || 0) + n - LF.last; LF.last = n; }
@@ -7555,7 +7569,7 @@ try { const v = localStorage.getItem('cooperStation.bob'); if (v !== null && BOB
 // maju = (cos, sin) di bidang (za, s)), v m/s (negatif = mundur), yaw laju belok rad/s, lean miring rad (+ = ke kanan),
 // look = pandangan kepala relatif arah motor (mouse), gFelt = berat terasa (g) karena bergerak di kerangka berputar.
 // parked = diparkir di (s, za, hd) dengan standar samping. Model, lampu, dasbor, suara di bagian "TAHAP 19".
-const MOTO = { on: false, parked: false, s: 0, za: 0, h: 0, hd: 0, v: 0, yaw: 0, steer: 0, lean: 0, pitch: 0, look: 0, lookIdle: 0,
+const MOTO = { on: false, parked: false, car: false, s: 0, za: 0, h: 0, hd: 0, v: 0, yaw: 0, steer: 0, lean: 0, pitch: 0, look: 0, lookIdle: 0,
   thr: 0, acc: 0, rpm: 0, gear: 0, sport: false, horn: 0, gFelt: 1, surf: 'hard', surfT: 0, sy: 0, svy: 0, vh: 0, hPrev: 0,
   shake: 0, crashT: 0, hint: false, WB: 1.34, vMax: 16.9, vSport: 42.3, vRev: 1.6, vhS: 0,   // 19c: pembatas: puncak sekitar 60 dan 150 km/h
   GEARS: [11, 17, 24, 31, 37, 43.5] };                                  // batas atas kecepatan gigi 1-6 (m/s), V-twin 7.800 rpm
@@ -7621,7 +7635,7 @@ const SWIM = { depth: 1.25, wadeK: 0.45, speed: 1.1, fast: 1.7, eye: 0.3, near: 
 // 23h: bidang dekat kamera 0,25 m memotong permukaan air tepat di bawah mata perenang (0,25 m di atas air, ayunan kayuhan
 // +-5 cm): bagian bawah layar tembus ke luar silinder (bintang). Selama di air bidang dekat diturunkan ke SWIM.near.
 function waterNear() {
-  const want = player.state === 'ground' && !MOTO.on && !ext.active && (player.swim || player.wade > 0.15) ? SWIM.near : 0.25;
+  const want = player.state === 'ground' && !ext.active && (MOTO.car ? !CAR36.chase : !MOTO.on && (player.swim || player.wade > 0.15)) ? SWIM.near : 0.25;   // 36m: di kabin mobil juga (setir, pilar dekat mata)
   if (want === SWIM.near ? camera.near !== want : SWIM.nearOn) {
     SWIM.nearOn = want === SWIM.near;
     if (SWIM.nearOn || (player.state === 'ground' && !ext.active)) { camera.near = want; camera.updateProjectionMatrix(); }
@@ -7684,7 +7698,7 @@ function stepMoto(dt) {
   let a = 0;
   if (M.v >= -0.1) {
     // 19c: dorongan = min(batas awal, daya / v) (sport 5 m/s^2, daya 190 W/kg), pembatas kecepatan 1,5 m/s sebelum vmax, dibatasi ban
-    const push = Math.min(M.sport ? 5.0 : 3.2, 190 / Math.max(M.v, 1)) * Math.max(0, Math.min(1, (vmax - M.v) / 1.5));
+    const push = Math.min(M.car ? (M.sport ? 4.0 : 2.7) : M.sport ? 5.0 : 3.2, (M.car ? 75 : 190) / Math.max(M.v, 1)) * Math.max(0, Math.min(1, (vmax - M.v) / 1.5));
     a += M.thr * Math.min(push, mu * gA);
     if (brk > 0) a -= M.v > 0.3 ? brk * 0.9 * mu * gA : brk * 1.2;   // rem; hampir diam = mundur (kaki mendorong)
     if (thr < 0.05 && M.v > 1) a -= 0.5;                            // rem mesin
@@ -7693,7 +7707,7 @@ function stepMoto(dt) {
     if (brk > 0) a -= brk * 1.2;
   }
   const sg = Math.sign(M.v);
-  a -= sg * ((paved ? 0.012 : 0.05) * gA + 0.00095 * M.v * M.v);   // hambatan gulir + udara
+  a -= sg * ((paved ? 0.012 : 0.05) * gA + (M.car ? 0.0005 : 0.00095) * M.v * M.v);   // 36m: mobil: hambatan udara per massa lebih kecil   // hambatan gulir + udara
   const v0 = M.v;
   M.v += a * dt;
   if (brk < 0.05 && Math.sign(M.v) !== sg && sg !== 0 && thr < 0.05) M.v = 0;   // rem dan hambatan tidak membalik arah
@@ -7706,30 +7720,40 @@ function stepMoto(dt) {
   const av = Math.abs(M.v), yawMax = Math.min(av / M.WB * Math.tan(0.6), 0.75 * mu * gA / Math.max(av, 0.5), 1.4);
   M.yaw = -M.steer * yawMax * (M.v < 0 ? -1 : 1);                  // kanan = heading berkurang
   M.hd += M.yaw * dt;
-  const leanT = Math.max(-0.8, Math.min(0.8, Math.atan(-M.v * M.yaw / gA)));   // miring: tan = v omega / g'
+  const leanT = M.car ? Math.max(-0.045, Math.min(0.045, 0.012 * M.v * M.yaw))   // 36m: mobil: guling bodi kecil ke luar tikungan
+    : Math.max(-0.8, Math.min(0.8, Math.atan(-M.v * M.yaw / gA)));   // miring: tan = v omega / g'
   M.lean += (leanT - M.lean) * (1 - Math.exp(-dt / 0.18));
   // gerak dan tabrakan (collider sama dengan pejalan kaki, radius 0,45 m)
   const s0 = M.s, z0 = M.za, c2 = Math.cos(M.hd), s2 = Math.sin(M.hd);
   M.za = Math.min(CONFIG.L - 2, Math.max(2, M.za + M.v * c2 * dt));
   M.s = modS(M.s + M.v * s2 * dt);
   player.theta = M.s / R; player.za = M.za;
-  if (collide(0.45)) {
-    const ps = wrapS(player.theta * R - M.s), pz = player.za - M.za, len = Math.hypot(ps, pz);
+  let hit = false, ps = 0, pz = 0;
+  if (M.car) {                                                      // 36m: mobil: tiga titik di sumbu (depan, tengah, belakang), radius 0,95 m
+    for (const o of CAR36.probe) {
+      const a0 = modS(M.s + o * s2), b0 = M.za + o * c2;
+      player.theta = a0 / R; player.za = b0;
+      if (collide(0.95)) { const ds = wrapS(player.theta * R - a0), dz = player.za - b0; M.s = modS(M.s + ds); M.za += dz; ps += ds; pz += dz; hit = true; }
+    }
+    player.theta = M.s / R; player.za = M.za;
+  } else if (collide(0.45)) { hit = true; ps = wrapS(player.theta * R - M.s); pz = player.za - M.za; }
+  if (hit) {
+    const len = Math.hypot(ps, pz);
     if (len > 1e-5) {
       const into = -(ps * s2 + pz * c2) / len * (M.v < 0 ? -1 : 1);   // 1 = menabrak tepat dari depan
       if (into > 0.3) { if (Math.abs(M.v) > 3.5 && into > 0.6) motoCrash(Math.abs(M.v)); M.v *= 1 - into; }
     }
     M.s = modS(player.theta * R); M.za = player.za;
   }
-  if (inWater(M.s, M.za, 0.6)) {                                    // tidak bisa masuk sungai atau danau
-    M.s = s0; M.za = z0; if (Math.abs(M.v) > 1 && clock.sim - M.crashT > 2) { M.crashT = clock.sim; setLabText('Motor berhenti di tepi air.'); }
+  if (inWater(M.s, M.za, M.car ? 1.4 : 0.6)) {                     // tidak bisa masuk sungai atau danau
+    M.s = s0; M.za = z0; if (Math.abs(M.v) > 1 && clock.sim - M.crashT > 2) { M.crashT = clock.sim; setLabText(M.car ? 'Mobil berhenti di tepi air.' : 'Motor berhenti di tepi air.'); }
     M.v = 0;
   }
   if ((M.za <= 2 || M.za >= CONFIG.L - 2) && Math.abs(M.v) > 3.5) motoCrash(Math.abs(M.v));   // dinding end cap
   if (M.za <= 2 || M.za >= CONFIG.L - 2) M.v = 0;
   // tinggi, pitch lereng + angguk rem/gas, suspensi (pegas digerakkan percepatan naik-turun tanah)
   M.h = groundH(M.s, M.za);
-  const hf = groundH(modS(M.s + s2 * 0.67), M.za + c2 * 0.67), hb = groundH(modS(M.s - s2 * 0.67), M.za - c2 * 0.67);
+  const hx = M.car ? M.WB / 2 : 0.67, hf = groundH(modS(M.s + s2 * hx), M.za + c2 * hx), hb = groundH(modS(M.s - s2 * hx), M.za - c2 * hx);   // 36m: mobil: as roda
   const dive = M.acc < 0 ? -0.035 * Math.min(1, -M.acc / 8) : 0.012 * Math.min(1, M.acc / 4);
   M.pitch += (Math.atan2(hf - hb, M.WB) + dive - M.pitch) * (1 - Math.exp(-dt / 0.12));
   // 19c: kecepatan naik-turun tanah dihaluskan 0,08 s (tepi segitiga tanah 8 m tidak lagi jadi hentakan), pegas lebih teredam
@@ -7746,14 +7770,15 @@ function stepMoto(dt) {
   if (av < 0.3 && thr < 0.05) g = 0;
   else { g = Math.max(1, g); while (g < 6 && av > M.GEARS[g - 1] * 0.95) g++; while (g > 1 && av < M.GEARS[g - 2] * 0.7) g--; }
   M.gear = g;
-  const rpmT = g === 0 ? 1100 + 3800 * M.thr : Math.min(7800, 1800 + 6000 * av / M.GEARS[g - 1] * (0.85 + 0.15 * M.thr));
+  const rpmT = M.car ? (g === 0 ? 800 + 2600 * M.thr : Math.min(6400, 1300 + 4800 * av / M.GEARS[g - 1] * (0.85 + 0.15 * M.thr)))   // 36m: mesin 4 silinder
+    : g === 0 ? 1100 + 3800 * M.thr : Math.min(7800, 1800 + 6000 * av / M.GEARS[g - 1] * (0.85 + 0.15 * M.thr));
   M.rpm += (rpmT - M.rpm) * (1 - Math.exp(-dt / 0.09));
   // pemain = pengendara
   player.theta = M.s / R; player.za = M.za; player.h = M.h;
   player.vA = M.v * c2; player.vT = M.v * s2;
   player.distance += av * dt;
   player.heading = M.hd + M.look;
-  player.mode = 'naik motor';
+  player.mode = M.car ? 'mengemudi' : 'naik motor';
 }
 function motoCanRide() { return player.state === 'ground' && !player.deck && !ext.active && !TOUR.on && !ext.flight; }
 function motoMount() {                                             // naik: motor yang diparkir dekat, atau motor datang ke sebelah pemain
@@ -7775,6 +7800,7 @@ function motoMount() {                                             // naik: moto
 function motoPark() {                                              // motor diam di tempat dengan standar samping
   const M = MOTO;
   if (!M.on) return;
+  if (M.car) { carLeave(); return; }                                // 36m: mobil ditinggal di tempat (respawn, lift, tur, pindah)
   Object.assign(M, { on: false, parked: true, v: 0, yaw: 0, lean: 0, thr: 0, look: 0, sy: 0, svy: 0 });
   player.vA = player.vT = 0;
   if (player.mode === 'naik motor') player.mode = 'jalan';
@@ -7783,6 +7809,7 @@ function motoPark() {                                              // motor diam
 function motoDismount() {                                          // turun ke sisi kiri (sisi standar), bila terhalang ke kanan
   const M = MOTO;
   if (!M.on) return;
+  if (M.car) { carExit(); return; }                                 // 36m
   if (Math.abs(M.v) > 2.8) { setLabText('Pelankan dulu (di bawah 10 km/h) untuk turun.'); return; }
   const look = M.look;
   motoPark();
@@ -7802,7 +7829,7 @@ function toggleMoto() { if (MOTO.on) motoDismount(); else motoMount(); }
 function motoCrash(v) {
   const M = MOTO;
   M.v = 0; M.shake = Math.min(1, v / 12);
-  if (clock.sim - M.crashT > 1.5) { M.crashT = clock.sim; setLabText(t('Tabrakan pada {v} km/h. Motor berhenti.', { v: fmtInt(v * 3.6) })); motoThud(Math.min(1, v / 15)); }
+  if (clock.sim - M.crashT > 1.5) { M.crashT = clock.sim; setLabText(M.car ? t('Tabrakan pada {v} km/h. Mobil berhenti.', { v: fmtInt(v * 3.6) }) : t('Tabrakan pada {v} km/h. Motor berhenti.', { v: fmtInt(v * 3.6) })); motoThud(Math.min(1, v / 15)); }
 }
 function motoHorn() {
   if (!MOTO.on) return;
@@ -8197,7 +8224,7 @@ function availableAction() {
   if (player.state === 'tram') return tram.dwell > 0 ? { key: 'alight', label: t('Turun di {stop}', { stop: t(tramStopName()) }) } : { key: null, label: t('Di dalam trem · tunggu halte berikutnya') };
   if (player.state === 'float' && player.float.pos.z < -HALF_L + HUB.zaMin + 5 && Math.hypot(player.float.pos.x, player.float.pos.y) < 5.5) return { key: 'port', label: t('Masuk terowongan ke dermaga despun') };
   if (player.state !== 'ground') return null;
-  if (MOTO.on) return Math.abs(MOTO.v) < 2.8 ? { key: 'motooff', label: t('Turun dari motor') } : null;   // 19b
+  if (MOTO.on) return Math.abs(MOTO.v) < 2.8 ? { key: 'motooff', label: t(MOTO.car ? 'Keluar dari mobil' : 'Turun dari motor') } : null;   // 19b; 36m
   if (tram.dwell > 0 && nearDist(TRAM.s, tram.za) < 14) return { key: 'board', label: t('Naik trem (berikutnya: {stop})', { stop: t(TRAM.stops[tram.target].name) }) };
   if (nearDist(PLAQUE_POS.s, PLAQUE_POS.za) < 4) return { key: 'plaque', label: t('Baca plakat') };
   if (nearDist(FOUNT.plaque.s, FOUNT.plaque.za) < 3.5) return { key: 'fount', label: t('Baca plakat air mancur Coriolis') };
@@ -8206,6 +8233,7 @@ function availableAction() {
   if (player.deck) return { key: 'towerdown', label: t('Turun ke lobi menara') };
   if (nearDist(TERM.gate.s, TERM.gate.za) < 4 && player.za > TERM.za - TERM.d / 2) return { key: 'gate', label: t('Gerbang B1: lift ke hub, terowongan, lalu pilihan wahana (otomatis)') };
   if (MOTO.parked && !player.deck && nearDist(MOTO.s, MOTO.za) < 2.5) return { key: 'moto', label: t('Naik motor') };   // 19b
+  if (CAR36.ok && !player.deck && CAR36.nearest()) return { key: 'car', label: t('Kemudikan mobil') };   // 36m
   return null;
 }
 const plaqueEl = document.getElementById('plaque');
@@ -8232,6 +8260,7 @@ function doAction() {
   else if (a.key === 'skip') { player.lift.r = LIFT.topR; player.lift.v = 0; portBoard(); }   // kabin lift menunggu di atas
   else if (a.key === 'moto') motoMount();                           // 19b
   else if (a.key === 'motooff') motoDismount();
+  else if (a.key === 'car') carBoard();                             // 36m
 }
 function stepTramRider() {
   const [x, z] = TRAM_SEATS[player.seat || 0];
@@ -8713,6 +8742,7 @@ function headBob(dt) {
 // Posisi mata = titik di atas jok dalam kerangka motor penuh (ikut miring), + suspensi dan guncangan jalan.
 const _mb = new THREE.Matrix4(), _mF = new THREE.Vector3(), _mU = new THREE.Vector3(), _mR = new THREE.Vector3();
 function motoCamera() {
+  if (MOTO.car) { carCamera(); return; }                            // 36m
   // 19c: getaran jalan dikurangi (aspal 0,5 mm, tanah 2 mm, guling 0,03-0,1 derajat), diskalakan level gerak kepala (Mati = 0)
   const M = MOTO, lv = PHOTO.on ? 0 : BOB.level, rough = (M.surf === 'hard' || M.surf === 'wood' ? 0.0005 : 0.002) * Math.min(1, Math.abs(M.v) / 10) * lv;
   const d = player.distance, sh = M.shake, st = clock.sim;
@@ -8952,7 +8982,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyI') jumpToEclipse();                           // 17a
   if (e.code === 'KeyE') doAction();
   if (e.code === 'KeyM') toggleMap();
-  if (e.code === 'KeyV') toggleExterior();
+  if (e.code === 'KeyV') { if (MOTO.car) CAR36.chase = !CAR36.chase; else toggleExterior(); }   // 36m: di mobil V = kamera belakang
   if (ext.active && !ext.flight && extKey(e.code)) return;                          // kamera luar: tombol sendiri
   if (e.code === 'KeyC' && (MOTO.on || player.state === 'ground')) toggleMoto();       // 19b: naik / turun motor
   if (e.code === 'Digit1') teleport('cooper');
@@ -9226,6 +9256,8 @@ function updatePrompt() {
 function motoPrompt(a) {
   const M = MOTO, sa = Math.sin(M.hd) * Math.sign(M.v);
   const dir = Math.abs(M.v) < 0.5 ? '' : sa > 0.5 ? 'searah putaran' : sa < -0.5 ? 'melawan putaran' : 'sejajar sumbu';
+  if (M.car) return t('Mobil {v} km/h · gigi {g} · berat terasa {w} g{d} · {k}', { v: fmtInt(Math.abs(M.v) * 3.6), g: M.gear || 'N', w: fmtN(M.gFelt, 2),   // 36m
+    d: dir ? ` (${t(dir)})` : '', k: a && a.key === 'motooff' ? t('C atau E keluar · Space klakson · V kamera belakang') : t('Space klakson · V kamera belakang · pelankan untuk keluar') });
   return t('Motor {v} km/h · gigi {g} · berat terasa {w} g{d} · {k}', { v: fmtInt(Math.abs(M.v) * 3.6), g: M.gear || 'N', w: fmtN(M.gFelt, 2),
     d: dir ? ` (${t(dir)})` : '', k: a && a.key === 'motooff' ? t('C atau E turun · Space klakson') : t('Space klakson · pelankan untuk turun') });
 }
@@ -9286,7 +9318,7 @@ function updateStats(dt) {
   if (document.activeElement !== inHour) { inHour.value = clock.hour.toFixed(1); inHourV.textContent = fmtHour(clock.hour); }
   if (GTERASA.on) gFeltHud();                                         // 35c
   else hEl.g.textContent = player.state === 'air' ? t('{g} g (jatuh bebas)', { g: localG().toFixed(3) })
-    : MOTO.on && player.state === 'ground' ? t('{g} g (terasa di motor)', { g: MOTO.gFelt.toFixed(3) }) : localG().toFixed(3) + ' g';   // 19b
+    : MOTO.on && player.state === 'ground' ? (MOTO.car ? t('{g} g (terasa di mobil)', { g: MOTO.gFelt.toFixed(3) }) : t('{g} g (terasa di motor)', { g: MOTO.gFelt.toFixed(3) })) : localG().toFixed(3) + ' g';   // 19b
   stats.frames = 0; stats.time = 0;
 }
 
@@ -20191,6 +20223,7 @@ function motoMatrix(m, lean, pitch) {                               // kerangka 
 }
 // tiap frame: posisi dan kemudi model, bagian yang terlihat, lampu (depan, belakang, rem), dasbor, sorot lampu di shader
 function motoVisual() {
+  if (MOTO.car) { MOTO.mesh.visible = false; carVisual(); return; }   // 36m: motor disimpan selama mengemudi
   const M = MOTO, U = LIGHT.uniforms, show = (M.on || M.parked) && !ext.active;
   M.mesh.visible = show;
   if (!show) { U.uL_Head.value.w = 0; return; }
@@ -20287,12 +20320,12 @@ function motoAudio(t, inside) {
     A.wf = ctx.createBiquadFilter(); A.wf.type = 'bandpass'; A.wf.frequency.value = 600; A.wf.Q.value = 0.5;
     A.wg = ctx.createGain(); A.wg.gain.value = 0; src.connect(A.wf).connect(A.wg).connect(AUDIO.sfx); src.start();
   }
-  const M = MOTO, A = AUDIO.moto, on = M.on && player.state === 'ground' && inside ? 1 : 0, cyc = Math.max(3, M.rpm / 120);
+  const M = MOTO, A = AUDIO.moto, on = M.on && player.state === 'ground' && inside ? 1 : 0, cyc = Math.max(3, M.rpm / (M.car ? 60 : 120));   // 36m: mobil 4 silinder (dua letupan per putaran)
   A.o2.frequency.setTargetAtTime(cyc, t, 0.03); A.o1.frequency.setTargetAtTime(cyc * 2, t, 0.03);
   A.o3.frequency.setTargetAtTime(cyc * 4.02, t, 0.03); A.lfo.frequency.setTargetAtTime(cyc, t, 0.03);
-  A.lp.frequency.setTargetAtTime(170 + M.rpm * 0.085 + 450 * M.thr, t, 0.05);
-  A.bus.gain.setTargetAtTime(on * (0.05 + 0.075 * M.thr) * Math.min(1, M.rpm / 900), t, 0.08);
-  A.wg.gain.setTargetAtTime(on * 0.07 * Math.min(1, (M.v / 42) ** 2), t, 0.2); A.wf.frequency.setTargetAtTime(450 + 30 * Math.abs(M.v), t, 0.3);
+  A.lp.frequency.setTargetAtTime(M.car ? 120 + M.rpm * 0.05 + 280 * M.thr : 170 + M.rpm * 0.085 + 450 * M.thr, t, 0.05);   // 36m: kabin meredam
+  A.bus.gain.setTargetAtTime(on * (M.car ? 0.035 + 0.05 * M.thr : 0.05 + 0.075 * M.thr) * Math.min(1, M.rpm / 900), t, 0.08);
+  A.wg.gain.setTargetAtTime(on * (M.car ? 0.03 : 0.07) * Math.min(1, (M.v / 42) ** 2), t, 0.2); A.wf.frequency.setTargetAtTime(450 + 30 * Math.abs(M.v), t, 0.3);
 }
 function motoStartSound() {                                         // starter elektrik, lalu mesin hidup (rpm naik dari 300)
   if (!motoAudioReady()) return;
@@ -20320,7 +20353,7 @@ function motoThud(k) {                                              // benturan:
   ng.gain.setValueAtTime(0.08 * k, t); ng.gain.exponentialRampToValueAtTime(0.0005, t + 0.25); n.connect(nf).connect(ng).connect(AUDIO.sfx); n.start(t, Math.random(), 0.3);
 }
 // --- panel: tab Gerak (motor, tingkat gerak kepala), tombol sentuh Motor
-function motoLabel() { uiLabel('labMoto', () => `<kbd>C</kbd>${t(MOTO.on ? 'Turun dari motor' : 'Naik motor')}`, true); }
+function motoLabel() { uiLabel('labMoto', () => `<kbd>C</kbd>${t(MOTO.car ? 'Keluar dari mobil' : MOTO.on ? 'Turun dari motor' : 'Naik motor')}`, true); }
 function bobLabel() { uiLabel('labBob', () => t('Gerak kepala: {x}', { x: t(BOB_LEVELS.find((x) => x[0] === BOB.level)[1]) })); }
 function cycleBob() {
   const i = BOB_LEVELS.findIndex((x) => x[0] === BOB.level);
@@ -20332,6 +20365,187 @@ on('labMoto', () => toggleMoto());
 on('labBob', () => cycleBob());
 on('btnMoto', () => toggleMoto());
 motoLabel(); bobLabel();
+
+// --- 36m: mengemudikan mobil parkir dari dalam (?mobil=0 = mati; ?mobil=lama juga mati karena tanpa bentuk mobil detail) -----------
+// E di dekat mobil parkir (dalam 2,8 m, menghadap mobilnya) = kemudikan. Fisika: stepMoto dengan MOTO.car (parameter mobil, tanpa miring,
+// guling bodi kecil ke luar tikungan, tabrakan tiga titik di sumbu mobil). Mobil di slot parkirnya disembunyikan (pz jauh di kind cat,
+// kaca, roda, lampu) dan kolidernya dimatikan; saat keluar mobil ditaruh di tempat berhenti (matriks, ps / pz, kolider baru) dan bisa
+// dikemudikan lagi. Model: CARGEO[t] + CAR_NEAR.mat (1 instance, warna dan benih mobil asli), kabin kotak sederhana (material dasar +
+// patchLit, program sama dengan pengendara motor), setir berputar, dasbor motor (kanvas sama). Pengemudi di kanan (lalu lintas lajur
+// kiri). V = kamera belakang. Motor pemain (posisi, parkir) disimpan dan dikembalikan saat keluar. Spion dalam hanya kotak gelap.
+if (CAR36.on && CAR_NEAR.mat && CARGEO) {
+  const C = CAR36;
+  C.kinds = Object.keys(FURN.kinds).filter((k) => /^r2[24]car/.test(k)).map((k) => FURN.kinds[k]);
+  C.paint = C.kinds.filter((K) => K.carNear);
+  C.GEARS = [9, 15, 22, 29, 36, 43];                                   // batas atas gigi 1-6 (m/s)
+  const G = C.group = new THREE.Group(); G.matrixAutoUpdate = false; G.visible = false; scene.add(G);
+  const mt = C.mat = { floor: motoMat(0x1a1b1d), dash: motoMat(0x24262a), dark: motoMat(0x161719), door: motoMat(0x3a3c40), trim: motoMat(0x2c2e31),
+    pillar: motoMat(0x5e5d5a), liner: motoMat(0x9a968e), seat: motoMat(0x2e3034), screen: motoEmit(0x0a1824) };
+  if (TAAM.on) for (const m of Object.values(mt)) if (!m.userData.emit) m.userData.taaMove = true;   // 36g: ikut kamera, riwayat TAA dikurangi
+  const quiet = (g) => { g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.userData.noShadow = true; } }); return g; };
+  C.types = CAR_TYPES.map((T, t) => {
+    if (t === 6) return null;                                           // bus tidak dikemudikan
+    const src = CARGEO[t], geo = new THREE.BufferGeometry();
+    for (const k of Object.keys(src.attributes)) geo.setAttribute(k, src.attributes[k]);
+    geo.setIndex(src.index); geo.userData = src.userData;
+    geo.setAttribute('aCarCol', new THREE.InstancedBufferAttribute(new Float32Array(3), 3));
+    geo.setAttribute('aCarSeed', new THREE.InstancedBufferAttribute(new Float32Array(1), 1));
+    const body = new THREE.InstancedMesh(geo, CAR_NEAR.mat, 1);
+    body.setMatrixAt(0, new THREE.Matrix4()); body.frustumCulled = false; body.layers.enable(1); body.userData.noLight = true;
+    const wx = T.wx, bt = T.bt, ct = T.ct, c0 = T.c0, c1 = T.c1, hw = 0.8 * wx, dx = -0.37 * wx, cz = (c0 + c1) / 2, cl = c1 - c0;
+    const eyeY = Math.min(ct - 0.25, bt + 0.27 + 0.25 * Math.max(0, ct - bt - 0.52)), eyeZ = c1 - 1.15, topZ = c1 - 1.1 * (ct - bt);
+    const L = [];
+    mkBox(L, mt.floor, 2 * hw, 0.04, cl + 0.5, 0, 0.3, cz + 0.15);                         // lantai
+    mkBox(L, mt.dash, 2 * hw, 0.3, 0.5, 0, bt - 0.1, c1 - 0.2);                            // dasbor
+    mkBox(L, mt.dark, 0.46, 0.09, 0.2, dx, bt + 0.09, c1 - 0.36);                          // tudung instrumen
+    mkBox(L, mt.dash, 0.28, 0.32, 0.85, 0, 0.47, c1 - 0.85);                               // konsol tengah
+    mkBox(L, mt.screen, 0.22, 0.13, 0.015, 0, bt - 0.04, c1 - 0.455);                      // layar tengah (menyala redup)
+    for (const sx of [-1, 1]) {
+      const x = sx * 0.37 * wx;
+      mkBox(L, mt.door, 0.05, bt - 0.32, cl + 0.15, sx * hw, (bt + 0.32) / 2, cz);          // panel pintu sampai ambang jendela
+      mkBox(L, mt.trim, 0.09, 0.05, 0.55, sx * (hw - 0.05), bt - 0.2, eyeZ + 0.1);          // sandaran lengan
+      mkRod(L, mt.pillar, 0.045, 0.04, [sx * hw, bt + 0.02, c1 - 0.02], [sx * (hw - 0.1), ct - 0.07, topZ], 8);   // pilar A
+      if (c1 - 1.45 > c0 + 0.3) mkBox(L, mt.pillar, 0.08, ct - bt, 0.12, sx * (hw - 0.04), (bt + ct) / 2, c1 - 1.45);   // pilar B
+      mkBox(L, mt.pillar, 0.08, ct - bt, 0.2, sx * (hw - 0.04), (bt + ct) / 2, c0 + 0.1);   // pilar C
+      mkBox(L, mt.liner, 0.4, 0.02, 0.17, x, ct - 0.1, topZ - 0.12);                       // pelindung matahari
+      mkBox(L, mt.seat, 0.5, 0.14, 0.5, x, 0.5, eyeZ + 0.12);                              // jok
+      mkBox(L, mt.seat, 0.5, 0.62, 0.12, x, 0.86, eyeZ - 0.2, -0.18);                       // sandaran
+      mkBox(L, mt.seat, 0.26, 0.18, 0.1, x, eyeY + 0.08, eyeZ - 0.3);                       // sandaran kepala
+    }
+    mkBox(L, mt.liner, 2 * hw, 0.03, cl - 0.05, 0, ct - 0.06, cz);                         // plafon
+    mkBox(L, mt.liner, 2 * hw, 0.07, 0.1, 0, ct - 0.09, topZ);                             // rangka atas kaca depan
+    if (cl > 1.9) mkBox(L, mt.seat, 2 * hw - 0.1, 0.45, 0.5, 0, 0.62, c0 + 0.45);          // jok belakang
+    mkRod(L, mt.trim, 0.012, 0.012, [0, ct - 0.08, topZ - 0.04], [0, ct - 0.15, topZ - 0.06], 6);   // tangkai spion
+    mkBox(L, MOTO_MT.black, 0.25, 0.07, 0.035, 0, ct - 0.18, topZ - 0.07);                // spion dalam (kotak gelap)
+    const cabin = quiet(mkMerge(L));
+    G.add(body, cabin);
+    const dialM = new THREE.Matrix4().makeTranslation(dx, bt - 0.03, c1 - 0.475).multiply(new THREE.Matrix4().makeRotationX(0.3));
+    return { body, cabin, dialM, eye: new THREE.Vector3(dx, eyeY, eyeZ), wheel: new THREE.Vector3(dx, bt - 0.14, c1 - 0.72),
+      lamp: new THREE.Vector3(0, 0.75, T.h), WB: T.af + T.ar, hl: Math.max(0.4, T.h - 0.95), chaseY: ct + 0.6, chaseD: 5.2 + T.h };
+  });
+  const WL = [];                                                       // setir menghadap pengemudi (bidang XY), tiang ke depan (+z)
+  WL.push([new THREE.TorusGeometry(0.18, 0.022, 8, 28), MOTO_MT.black]);
+  mkBox(WL, MOTO_MT.black, 0.3, 0.035, 0.025, 0, 0, 0);
+  mkBox(WL, MOTO_MT.black, 0.035, 0.15, 0.025, 0, -0.085, 0);
+  mkBox(WL, mt.trim, 0.1, 0.08, 0.05, 0, 0, 0.01);
+  mkRod(WL, mt.dark, 0.03, 0.035, [0, 0, 0.03], [0, 0, 0.36], 8);
+  C.wheel = quiet(mkMerge(WL)); C.wheel.matrixAutoUpdate = false; G.add(C.wheel);
+  const cv = MOTO_V.dashG.canvas, asp = cv.height / cv.width, dw = asp > 0.8 ? 0.17 : 0.26;
+  C.dial = new THREE.Mesh(new THREE.PlaneGeometry(dw, dw * asp).rotateY(Math.PI), MOTO_V.dash);
+  C.dial.userData.noLight = C.dial.userData.noShadow = true; C.dial.matrixAutoUpdate = false; C.dial.frustumCulled = false; G.add(C.dial);
+  C.T = C.types[0]; C.t = 0; C.dial.matrix.copy(C.T.dialM);
+  // mobil parkir terdekat (cache 0,15 s): dalam 2,8 m dan tidak di belakang pemain (sudut ke mobil < 60 derajat dari arah pandang)
+  C.seen = -1e9; C.near = null;
+  C.nearest = () => {
+    const now = performance.now(); if (now - C.seen < 150) return C.near;
+    C.seen = now; C.near = null;
+    const s = player.theta * R, za = player.za, fs = Math.sin(player.heading), fz = Math.cos(player.heading);
+    let best = 7.84;
+    for (const K of C.paint) for (let i = 0; i < K.n; i++) {
+      const ds = wrapS(K.ps[i] - s), dz = K.pz[i] - za, d2 = ds * ds + dz * dz;
+      if (d2 >= best || (d2 > 1 && ds * fs + dz * fz < 0.5 * Math.sqrt(d2)) || !C.types[K.carNear.ty[i]]) continue;
+      best = d2; C.near = { K, i };
+    }
+    return C.near;
+  };
+  C.ok = true;
+}
+function carBoard() {
+  const C = CAR36, M = MOTO;
+  if (!C.ok || M.on || !motoCanRide()) return;
+  const c = C.nearest(); if (!c) return;
+  const K = c.K, i = c.i, t = K.carNear.ty[i], TT = C.types[t]; if (!TT) return;
+  const s0 = K.ps[i], z0 = K.pz[i], o = i * 16, th = s0 / R;
+  const fx = K.mats[o + 8], fy = K.mats[o + 9], fz = K.mats[o + 10], hd = Math.atan2(-fx * Math.sin(th) + fy * Math.cos(th), fz);   // arah depan di bidang (s, za)
+  C.bike = { s: M.s, za: M.za, h: M.h, hd: M.hd, parked: M.parked, WB: M.WB, vMax: M.vMax, vSport: M.vSport, vRev: M.vRev, GEARS: M.GEARS };
+  C.slot = [];
+  for (const Q of C.kinds) for (let j = 0; j < Q.n; j++) if (Q.ps[j] === s0 && Q.pz[j] === z0) { C.slot.push([Q, j]); Q.pz[j] = -1e6; Q.grid = null; }   // sembunyikan di slot parkir
+  for (const it of COL.items) if (it[2] > 0 && Math.abs(it[0] - s0) < 0.01 && Math.abs(it[1] - z0) < 0.01) { it[2] = -100; it[3] = -100; }   // kolider mobil mati
+  FURN.lastS = FURN.lastZ = 1e9; C.near = null; C.seen = -1e9;
+  const ga = TT.body.geometry.attributes;
+  ga.aCarCol.array.set(K.cols.subarray(i * 3, i * 3 + 3)); ga.aCarCol.needsUpdate = true;
+  ga.aCarSeed.array[0] = K.carNear.sd[i]; ga.aCarSeed.needsUpdate = true;
+  C.types.forEach((X) => { if (X) X.body.visible = X.cabin.visible = X === TT; });
+  C.t = t; C.T = TT; C.dial.matrix.copy(TT.dialM); C.probe = [TT.hl, 0, -TT.hl];
+  Object.assign(M, { car: true, WB: TT.WB, vMax: 16.7, vSport: 33.4, vRev: 4.2, GEARS: C.GEARS, s: s0, za: z0, hd });
+  Object.assign(M, { on: true, parked: false, v: 0, yaw: 0, steer: 0, lean: 0, look: 0, lookIdle: 0, thr: 0, rpm: 300, gear: 0, sy: 0, svy: 0, shake: 0, surfT: 0 });
+  M.h = M.hPrev = groundH(M.s, M.za); M.vh = M.vhS = 0; M.pitch = 0;
+  player.theta = M.s / R; player.za = M.za; player.h = M.h; player.vA = player.vT = 0;
+  player.heading = M.hd; player.pitch = -5 * DEG; player.mode = 'mengemudi'; input.auto = false;
+  C.active = true; C.chase = false; C.group.visible = true;
+  motoStartSound();
+  if (!C.hint) { C.hint = true; setLabText('Mengemudi: W gas, S rem / mundur, A/D setir, Shift sport, Space klakson, V kamera belakang, C atau E keluar (di bawah 10 km/h). Mobil diparkir di tempat Anda keluar.'); }
+  else setLabText('Mengemudikan mobil.');
+  motoLabel();
+}
+function carLeave() {                                                // mobil ditinggal di tempat (dipanggil motoPark), motor dikembalikan
+  const C = CAR36, M = MOTO, T = CAR_TYPES[C.t];
+  const s = modS(M.s), za = M.za, m4 = surfaceMatrix(_mq, s / R, za, groundH(s, za)).multiply(_mq2.makeRotationY(M.hd));
+  for (const [Q, j] of C.slot) { m4.toArray(Q.mats, j * 16); Q.ps[j] = s; Q.pz[j] = za; Q.grid = null; }
+  const hl = T.h + 0.05, hw = 0.95 * T.wx, sa = Math.abs(Math.sin(M.hd)), ca = Math.abs(Math.cos(M.hd));
+  if (C.slot.length) addCollider(s, za, sa * hl + ca * hw, ca * hl + sa * hw);
+  FURN.lastS = FURN.lastZ = 1e9; C.near = null; C.seen = -1e9;
+  C.slot = []; C.active = false; C.chase = false; C.group.visible = false;
+  const B = C.bike;
+  Object.assign(M, { car: false, on: false, v: 0, yaw: 0, steer: 0, lean: 0, thr: 0, look: 0, sy: 0, svy: 0, shake: 0,
+    WB: B.WB, vMax: B.vMax, vSport: B.vSport, vRev: B.vRev, GEARS: B.GEARS, s: B.s, za: B.za, h: B.h, hd: B.hd, parked: B.parked });
+  player.vA = player.vT = 0;
+  if (player.mode === 'mengemudi') player.mode = 'jalan';
+  motoLabel();
+}
+function carExit() {                                                 // keluar lewat pintu pengemudi (kanan); bila terhalang lewat kiri
+  const M = MOTO, C = CAR36;
+  if (Math.abs(M.v) > 2.8) { setLabText('Pelankan dulu (di bawah 10 km/h) untuk keluar.'); return; }
+  const look = M.look, hd = M.hd, s = M.s, za = M.za, off = 0.95 * CAR_TYPES[C.t].wx + 0.55, ez = C.T.eye.z;
+  carLeave();
+  const ca = Math.cos(hd), sa = Math.sin(hd);
+  for (const side of [-1, 1]) {                                     // lokal +x mobil (kiri) = arah (cos, -sin) di bidang (s, za)
+    const ps = modS(s + side * ca * off + sa * ez), pz = za - side * sa * off + ca * ez;
+    player.theta = ps / R; player.za = pz;
+    collide(0.35);
+    if (!inWater(player.theta * R, player.za, 0.3) && Math.abs(wrapS(player.theta * R - ps)) + Math.abs(player.za - pz) < 0.3) break;
+  }
+  player.h = groundH(player.theta * R, player.za);
+  player.heading = hd + look; player.pitch = 0;
+  setLabText('Keluar dari mobil. E di dekat mobil = kemudikan lagi.');
+}
+function carCamera() {                                               // mata pengemudi di kabin, atau kamera belakang (V)
+  const C = CAR36, M = MOTO, TT = C.T, lv = PHOTO.on ? 0 : BOB.level;
+  const rough = (M.surf === 'hard' || M.surf === 'wood' ? 0.0004 : 0.0016) * Math.min(1, Math.abs(M.v) / 10) * lv, d = player.distance, sh = M.shake, st = clock.sim;
+  const bump = rough * (0.5 * Math.sin(d * 1.3) + 0.3 * Math.sin(d * 3.1 + 1.3) + 0.2 * Math.sin(d * 6.7 + 2.1));
+  const jr = sh * 0.04 * Math.sin(st * 37.0), jp = sh * 0.03 * Math.sin(st * 29.0 + 1.0);
+  motoMatrix(_mb, M.lean + jr, M.pitch + jp);
+  _mb.extractBasis(_mR, _mU, _mF); _mR.negate();                 // lokal +x = kiri mobil
+  const lk = M.look, cl = Math.cos(lk), sl = Math.sin(lk), p = C.chase ? player.pitch - 0.1 : player.pitch, cp = Math.cos(p), sp = Math.sin(p);
+  _flat.copy(_mF).multiplyScalar(cl).addScaledVector(_mR, -sl);
+  _fwd.copy(_flat).multiplyScalar(cp).addScaledVector(_mU, sp);
+  _camUp.copy(_flat).multiplyScalar(-sp).addScaledVector(_mU, cp);
+  _right.crossVectors(_fwd, _camUp);
+  motoMatrix(_mb, M.lean, M.pitch);
+  if (C.chase) { _eye.set(0, TT.chaseY, 0).applyMatrix4(_mb).addScaledVector(_fwd, -TT.chaseD); return; }
+  const E = TT.eye;
+  _eye.set(E.x, E.y + 0.5 * lv * M.sy + bump, E.z).applyMatrix4(_mb);
+}
+const _carHD = new THREE.Vector3(0, -0.06, 1).normalize();
+function carVisual() {                                               // tiap frame: bodi + kabin ikut mobil, setir, dasbor, lampu depan
+  const C = CAR36, M = MOTO, TT = C.T, U = LIGHT.uniforms, night = BUILD_U.uNight.value, G = C.group;
+  G.visible = !ext.active;
+  motoMatrix(G.matrix, M.lean, M.pitch);
+  G.matrix.multiply(_mq.makeTranslation(0, 0.5 * (PHOTO.on ? 0 : BOB.level) * M.sy, 0));
+  G.matrixWorldNeedsUpdate = true;
+  const W = TT.wheel;
+  C.wheel.matrix.makeTranslation(W.x, W.y, W.z).multiply(_mq.makeRotationX(0.35)).multiply(_mq2.makeRotationZ(M.steer * 2.4));   // kanan = searah jarum jam
+  C.wheel.matrixWorldNeedsUpdate = true; C.dial.matrixWorldNeedsUpdate = true;
+  MOTO_V.dash.color.setScalar(0.45 + 0.55 * (1 - night));
+  if (clock.sim - MOTO_V.dashT > 0.1) { MOTO_V.dashT = clock.sim; drawDash(); }
+  U.uL_Head.value.w = night;
+  if (night > 0) {
+    _mv.copy(TT.lamp).applyMatrix4(G.matrix); U.uL_Head.value.set(_mv.x, _mv.y, _mv.z, night);
+    U.uL_HeadDir.value.copy(_carHD).transformDirection(G.matrix);
+    const h2 = M.hd - M.steer * 0.2;
+    U.uL_HeadG.value.set(M.s, M.za, Math.cos(h2), Math.sin(h2));
+  }
+}
 
 // 20b: grup kecil (lapangan baseball 173 mesh, kabin lift, hub, lobi menara lift) digabung per material, lalu semua grup kecil
 // (juga rumah Cooper dan trem) memakai frustum culling. Terukur sebelumnya: 784 dari 1.114 draw call per frame di spawn.
@@ -21660,8 +21874,10 @@ if (BAKED.on) {
 }
 await bootStep(0.96, 'Menyiapkan shader...');
 exteriorGroup.visible = true;                      // X1: program lambung dan utilitas luar ikut dikompilasi (tombol V tanpa tersendat)
+if (CAR36.group) CAR36.group.visible = true;       // 36m: kabin, setir, dasbor dan bodi mobil pemain ikut dikompilasi
 try { await warmShaders(0.96, 0.985, 'Menyiapkan shader...'); } catch (e) { /* lanjut tanpa pra-kompilasi */ }
 exteriorGroup.visible = ext.active;
+if (CAR36.group) CAR36.group.visible = CAR36.active;
 await bootStep(0.985, 'Pemanasan GPU...');
 warmFrame();
 // P4 -> A3-Q: dulu varian kanvas (mode Mati) dikompilasi di latar belakang 1,5 s setelah preset / P berganti (warmNext). Di GTX 1060
@@ -21715,7 +21931,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { T36, ORN36, KOTA36, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
