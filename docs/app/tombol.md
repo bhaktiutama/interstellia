@@ -108,6 +108,31 @@ Keyboard tetap berlaku di VR: W A S D jalan ke arah kepala, Shift lari, tombol l
 
 Di VR mati: gerak kepala (B), guncangan kamera, FOV lari, mode foto dan kamera rangefinder F, tur Y Copper, sinematik kedatangan Millar (dilewati), visor layar Millar, butiran / vinyet / noda lensa. Millar tersapu = layar gelap.
 
+## Gamepad (tahap 35g, `shared/gamepad.js`, `window.PADKIT`)
+
+Pemetaan standar W3C (Xbox / PlayStation) di Chrome dan Edge. Tombol dikirim sebagai tombol papan ketik (pola sama dengan kontroler VR), jadi tidak ada fungsi baru yang memakai huruf. Mati selama sesi VR. Saklar `?gamepad=0`. Baru dipasang di Copper Corn Station; Millar dan Gargantua menyusul. Pemetaan ini usulan awal dan bisa diubah Bhakti.
+
+| Kontrol | Jalan kaki | Motor | Shuttle | Mode foto / kamera |
+| --- | --- | --- | --- | --- |
+| Stik kiri | Jalan analog (dorong penuh = lari) | Setir | Guling (A / D) | - |
+| Stik kanan | Melihat | Menoleh | Hidung (seperti mouse) | Melihat |
+| A | Space lompat | Space klakson | Space | Enter rana |
+| B | E aksi; tutup peta / bantuan (Esc) | E | E | Esc keluar |
+| X | B lempar bola | B | X rem | - |
+| Y | M peta | M | M | - |
+| RT / LT | - | Gas / rem dan mundur | W / S gas | - |
+| LB / RB | - | - | F turun / R naik | Lensa sebelumnya / berikutnya (1-6) |
+| Tekan stik kiri (L3) | Lari | Sport (Shift) | Shift boost | - |
+| Tekan stik kanan (R3) | C naik motor | C turun motor | - | - |
+| Start | ` panel | ` panel | ` panel | ` panel |
+| Back / View | V kamera luar | V | V tampilan | - |
+| D-pad atas / bawah | F foto / H sembunyikan UI | sama | sama | - |
+| D-pad kiri / kanan | [ ] jam -1 / +1 | sama | sama | - |
+
+Kamera luar (V): stik kanan memutar, stik kiri atas / bawah jarak. Layar mulai: A atau Start = Mulai.
+
+Getar (bila perangkat mendukung): mendarat dari lompatan, motor menyala, motor di jalan tanah / rumput, shuttle sandar.
+
 ## Aturan untuk experience baru
 
 - Pakai tabel tombol umum di atas. Fungsi baru yang khusus experience: pilih tombol yang tidak ada di kedua tabel, atau letakkan di panel kontrol.

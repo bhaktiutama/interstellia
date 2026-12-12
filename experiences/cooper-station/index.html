@@ -289,6 +289,7 @@
         <tr class="desk-only"><td>B · G</td><td>Lempar bola · jatuhkan bola dari ketinggian</td></tr>
         <tr class="desk-only"><td>E · M</td><td>Aksi (naik trem dan duduk di kursi jendela, turun di halte, baca plakat, lift) · peta</td></tr>
         <tr class="desk-only"><td>O</td><td>Jalan otomatis ke depan</td></tr>
+        <tr class="desk-only"><td>Gamepad</td><td>Stik kiri jalan, stik kanan melihat, A lompat, B aksi, X lempar, Y peta, RT / LT gas dan rem, LB / RB lensa atau naik-turun shuttle, Start panel, Back tampilan luar</td></tr>
         <tr class="desk-only"><td>C</td><td>Naik / turun motor (motor datang ke sebelah Anda, atau E di dekat motor yang diparkir)</td></tr>
         <tr class="desk-only"><td>X</td><td>Turbo 50 m/s (debug): jalan cepat untuk menjelajah, tekan lagi untuk mati</td></tr>
         <tr class="desk-only"><td>R · H · Esc</td><td>Kembali ke titik awal · sembunyikan HUD · lepas kursor</td></tr>
@@ -353,6 +354,7 @@
 <script src="../../shared/post.js"></script>
 <script src="../../shared/camera.js"></script>
 <script src="../../shared/vr.js"></script>
+<script src="../../shared/gamepad.js"></script>
 <script src="../../shared/music.js"></script>
 <script src="../../shared/orang_data.js"></script>
 <script>
@@ -470,6 +472,9 @@ const I18N = { en: {} };
 Object.assign(I18N.en, {                                            // tahap 35
   'Lanjutkan dari tempat terakhir': 'Continue where you left off', 'Disimpan {d} · jam {h} · {z}': 'Saved {d} · time {h} · {z}',
   'Melanjutkan dari tempat terakhir.': 'Continuing where you left off.',
+  'Stik kiri jalan, stik kanan melihat, A lompat, B aksi, X lempar, Y peta, RT / LT gas dan rem, LB / RB lensa atau naik-turun shuttle, Start panel, Back tampilan luar':
+    'Left stick walk, right stick look, A jump, B action, X throw, Y map, RT / LT throttle and brake, LB / RB lens or shuttle up / down, Start panel, Back outside view',
+  'Gamepad tersambung. Stik kiri jalan, stik kanan melihat, A lompat, B aksi, Y peta, Start panel.': 'Gamepad connected. Left stick walk, right stick look, A jump, B action, Y map, Start panel.',
   '{g} g (melayang)': '{g} g (floating)', '{g} g terasa ({d})': '{g} g felt ({d})',
   'lebih berat: searah putaran': 'heavier: moving with the spin', 'lebih ringan: melawan putaran': 'lighter: moving against the spin',
 });
@@ -20700,6 +20705,73 @@ on('tourStop', () => stopTour());
 on('labTour', () => startTour());
 on('btnTour', () => startTour());
 
+// 35g: gamepad (shared/gamepad.js, window.PADKIT). Stik kiri mengisi input.joyF / joyS seperti joystick sentuh, stik kanan
+// memanggil look() / portMouse(), tombol dikirim sebagai KeyboardEvent tiruan (pola sama dengan kontroler VR, vrKeys), jadi
+// semua aturan tombol tetap di satu tempat. Mati selama sesi VR (kontroler VR lewat shared/vr.js). Saklar ?gamepad=0.
+const PAD = { on: T35.on('gamepad') && !!window.PADKIT, held: new Set(), ownJoy: false, hello: false, wasAir: false, moto: false, port: '', roughT: 0 };
+function padKeys(want) {
+  for (const c of want) if (!PAD.held.has(c)) document.body.dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true }));
+  for (const c of PAD.held) if (!want.has(c)) document.body.dispatchEvent(new KeyboardEvent('keyup', { code: c, bubbles: true }));
+  PAD.held = want;
+}
+function padTap(code) { document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); document.body.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })); }
+const padCurve = (x) => x * Math.abs(x);                              // respons kuadrat: halus di tengah, cepat di tepi
+function padInput(dt, now) {
+  if (!PAD.on || XRC.on) return;
+  const K = PADKIT, B = K.B;
+  if (!K.poll(now)) {
+    if (PAD.held.size) padKeys(new Set());
+    if (PAD.ownJoy) { input.joyF = input.joyS = 0; input.run = false; PAD.ownJoy = false; }
+    return;
+  }
+  const [lx, ly, rx, ry] = K.axes, lt = K.btn[B.LT], rt = K.btn[B.RT], want = new Set();
+  if (!startEl.hidden) { if (window.__stationReady && (K.pressed[B.A] || K.pressed[B.START])) document.getElementById('go').click(); return; }
+  if (!PAD.hello && now - K.lastUse < 500) { PAD.hello = true; setLabText(t('Gamepad tersambung. Stik kiri jalan, stik kanan melihat, A lompat, B aksi, Y peta, Start panel.')); }
+  const fly = ext.flight, cam = CAMKIT.on || PHOTO.on, menu = !mapEl.hidden || !helpEl.hidden;
+  let jf = 0, js = 0;
+  if (fly) {                                                          // shuttle: stik kiri guling, pemicu gas, LB / RB turun / naik
+    if (lx < -0.5) want.add('KeyA'); if (lx > 0.5) want.add('KeyD');
+    if (rt > 0.3) want.add('KeyW'); if (lt > 0.3) want.add('KeyS');
+    if (K.down[B.RB]) want.add('KeyR'); if (K.down[B.LB]) want.add('KeyF');
+    if (K.down[B.LS]) want.add('ShiftLeft');
+    if (rx || ry) portMouse(padCurve(rx) * 700 * dt, padCurve(ry) * 700 * dt);
+  } else if (ext.active) {                                            // kamera luar: stik kanan memutar, stik kiri jarak
+    if (rx || ry) { ext.auto = false; ext.yaw -= padCurve(rx) * 1.8 * dt; ext.pitch = Math.max(-1.45, Math.min(1.45, ext.pitch + padCurve(ry) * 1.8 * dt)); }
+    if (ly) ext.distT = Math.max(1500, Math.min(60000, ext.distT * Math.exp(ly * 1.5 * dt)));
+  } else if (MOTO.on) {                                               // motor: stik kiri setir, RT gas, LT rem / mundur, L3 sport
+    js = lx; jf = rt - lt; input.run = !!K.down[B.LS];
+    if (rx || ry) look(padCurve(rx) * 500 * dt, padCurve(ry) * 500 * dt, CONFIG.lookSens);
+  } else if (!menu) {                                                 // jalan: dorong penuh = lari, sedikit = jalan
+    jf = -ly; js = lx; input.run = Math.hypot(lx, ly) > 0.85 || !!K.down[B.LS];
+    if (rx || ry) look(padCurve(rx) * 600 * dt, padCurve(ry) * 600 * dt, CONFIG.lookSens);
+  }
+  if (jf || js) { input.joyF = jf; input.joyS = js; PAD.ownJoy = true; }
+  else if (PAD.ownJoy) { input.joyF = input.joyS = 0; input.run = false; PAD.ownJoy = false; }
+  if (K.down[B.A]) want.add(cam ? 'Enter' : 'Space');                // A: lompat (motor: klakson; foto: rana)
+  if (K.down[B.B]) want.add(menu || cam ? 'Escape' : 'KeyE');        // B: aksi; tutup peta / bantuan / foto
+  if (K.down[B.X]) want.add(fly ? 'KeyX' : 'KeyB');                  // X: lempar bola (shuttle: rem)
+  if (K.down[B.Y]) want.add('KeyM');
+  if (K.down[B.START]) want.add('Backquote');
+  if (K.down[B.BACK]) want.add('KeyV');
+  if (K.down[B.RS] && !fly) want.add('KeyC');                         // R3: naik / turun motor
+  if (K.down[B.UP]) want.add('KeyF');                                 // D-pad: atas foto, kiri / kanan jam -1 / +1, bawah sembunyikan UI
+  if (K.down[B.LEFT]) want.add('BracketLeft');
+  if (K.down[B.RIGHT]) want.add('BracketRight');
+  if (K.down[B.DOWN]) want.add('KeyH');
+  if (cam && CAMKIT.on && (K.pressed[B.LB] || K.pressed[B.RB])) {     // foto kamera: LB / RB ganti lensa (tombol 1-6)
+    const L = Math.max(0, Math.min(5, (CAMKIT.st.lens | 0) + (K.pressed[B.RB] ? 1 : -1))); padTap('Digit' + (L + 1));
+  }
+  padKeys(want);
+  // getar: mendarat, motor menyala, motor di jalan kasar, shuttle sandar
+  const air = player.state === 'air';
+  if (PAD.wasAir && player.state === 'ground') K.rumble(0.45, 0.25, 120);
+  PAD.wasAir = air;
+  if (MOTO.on && !PAD.moto) K.rumble(0.25, 0.6, 380);
+  PAD.moto = MOTO.on;
+  if (MOTO.on && MOTO.surf !== 'hard' && Math.abs(MOTO.v) > 2 && (PAD.roughT -= dt) <= 0) { PAD.roughT = 0.25; K.rumble(0.05, 0.12 + 0.2 * Math.min(1, Math.abs(MOTO.v) / 15), 260); }
+  if (PORT.mode === 'docked' && PAD.port && PAD.port !== 'docked' && PAD.port !== 'idle') K.rumble(0.8, 0.4, 450);
+  PAD.port = PORT.mode;
+}
 function worldStep(dt) {                         // K: bagian simulasi frame (juga dipakai subframe foto kamera)
   acc += dt;
   let n = 0;
@@ -20756,6 +20828,7 @@ function frameRaw(now) {
   last = now;
   if (CAMKIT.cap) { camCapture(dt); requestAnimationFrame(frame); return; }   // K: subframe foto (layar dibekukan)
   lfBegin(now);
+  padInput(dt, now);                               // 35g: gamepad
   worldStep(dt);
   camFrame();                                      // K: kamera rangefinder (bidang, lensa, uniform)
   renderer.info.reset();
@@ -20881,7 +20954,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { T35, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { T35, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
