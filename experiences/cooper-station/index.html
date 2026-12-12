@@ -222,6 +222,7 @@
         <button id="labAdapt" type="button">Adaptasi mata: nyala</button>
         <button id="labGrade" type="button">Warna: otomatis</button>
         <button id="labTm" type="button">Kurva warna: ACES</button>
+        <button id="labTaaH" type="button">TAA di Tinggi: mati</button>
         <button id="labSsr" type="button">Pantulan air: nyala</button>
         <button id="labLeaf" type="button">Suasana daun: Campur</button>
         <button id="labFall" type="button">Daun jatuh: nyala</button>
@@ -857,6 +858,9 @@ Object.assign(I18N.en, {
   "Kurva warna: ACES": "Tone curve: ACES",
   "Warna: {s}": "Color: {s}",
   "Kurva warna: {s}": "Tone curve: {s}",
+  "TAA di Tinggi: mati": "TAA on High: off",
+  "TAA di Tinggi: {s}": "TAA on High: {s}",
+  " (hanya Tinggi)": " (High only)",
   " (mati: ?grade=0)": " (off: ?grade=0)",
   "otomatis": "auto",
   "netral": "neutral",
@@ -9092,6 +9096,7 @@ on('labPost', () => cyclePost());
 on('labAdapt', () => toggleAdapt());                                // 17c
 on('labGrade', () => cycleGrade());                                 // 36b
 on('labTm', () => toggleTm());                                      // 36c
+on('labTaaH', () => toggleTaaH());                                  // 36h
 on('labSsr', () => toggleSsr());                                    // 22a
 on('labPreset', () => cyclePreset());
 on('labSound', () => toggleSound());
@@ -14818,6 +14823,15 @@ const V5 = { off: new URLSearchParams(location.search).get('v5') === '0' };
 const TAA = { off: V5.off || new URLSearchParams(location.search).get('taa') === '0', act: false, valid: false, i: 0, jx: 0, jy: 0,
   hist: [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false })),
   cur: 0, prevVP: new THREE.Matrix4(), P: new THREE.Matrix4(), PI: new THREE.Matrix4(), ek: 0, prevRot: 0, rotM: new THREE.Matrix4() };
+// 36h: TAA juga di preset Tinggi (pilihan, mati bawaan; panel atau ?taa=1, disimpan). Riwayat 2 target HalfFloat seukuran layar
+// (sekitar 16 MB pada 1440p x dpr 1,5) dan satu pass resolve; program sudah dikompilasi saat muat, jadi menyalakan tidak tersendat.
+const TAAH = { on: (() => { const q = new URLSearchParams(location.search).get('taa'); if (q === '1') return true; try { return localStorage.getItem('cooperStation.taaTinggi') === '1'; } catch (e) { return false; } })() };
+function toggleTaaH() {
+  TAAH.on = !TAAH.on;
+  try { localStorage.setItem('cooperStation.taaTinggi', TAAH.on ? '1' : '0'); } catch (e) { /* abaikan */ }
+  taaHLabel();
+}
+function taaHLabel() { uiLabel('labTaaH', () => t('TAA di Tinggi: {s}', { s: t(TAAH.on ? 'nyala' : 'mati') }) + (PRESET.idx === 1 ? '' : t(' (hanya Tinggi)'))); }
 const LENS = { off: V5.off || new URLSearchParams(location.search).get('dirt') === '0', k: 0.08 };   // k relatif terhadap bloom (uBloom 0,083)
 const halton = POSTKIT.halton;
 LENS.tex = POSTKIT.lensDirt(THREE);
@@ -14837,7 +14851,7 @@ const taaOutMat = fsMat(/* glsl */`                                   // pass ak
 function taaBegin() {                                                // sebelum render scene: geser proyeksi bila TAA aktif
   // Kamera luar ikut TAA (garis miring jendela Skyway, jari-jari end cap, dan seam lambung tidak merayap); di pesawat (ext.flight) tetap FXAA
   // karena bagian pesawat dan dermaga bergerak di kerangka lain. Stasiun berputar di kamera luar: lihat uPrevVP di postEnd().
-  const act = !TAA.off && PRESET.idx === 0 && POST.mode === 0 && !ext.flight;
+  const act = !TAA.off && (PRESET.idx === 0 || (PRESET.idx === 1 && TAAH.on)) && POST.mode === 0 && !ext.flight;   // 36h
   const ek = ext.active ? 1 : 0;
   if (act !== TAA.act || ek !== TAA.ek) { TAA.act = act; TAA.ek = ek; TAA.valid = false; }
   TAA.P.copy(camera.projectionMatrix); TAA.PI.copy(camera.projectionMatrixInverse);
@@ -15430,6 +15444,7 @@ function applyPreset(i) {
   for (const f of PRESET_HOOKS) f(i);                                            // 12b-3: fitur yang didefinisikan belakangan (pejalan kaki)
   RAYS.n = [16, 10, 0, 0, 0][i]; toggleRays(); toggleRays();
   uiLabel('labPreset', () => t('Preset: {p}', { p: t(P.name) }) + (PRESET.auto ? t(' (otomatis)') : '') + ' (Q)');
+  taaHLabel();                                                                    // 36h
   try { localStorage.setItem('cooperStation.preset', JSON.stringify({ idx: i, auto: PRESET.auto })); } catch (e) { /* penyimpanan tidak tersedia */ }
 }
 function cyclePreset() { PRESET.auto = false; applyPreset((PRESET.idx + 1) % PRESETS.length); }
@@ -21454,7 +21469,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { T36, TINT36, TAAM, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { T36, TINT36, TAAM, TAAH, toggleTaaH, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
