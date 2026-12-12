@@ -3,6 +3,7 @@
    - POSTKIT.wb(kelvin, tint): pengali RGB linear untuk white balance, relatif 6.500 K, luminans tetap.
      6.500 K dan tint 0 = tepat [1, 1, 1] (gambar identik dengan sebelum V0).
    - POSTKIT.dynRes(opt): pengendali resolusi dinamis (skala render naik-turun per langkah mengikuti FPS).
+   - 36b / 36c: POSTKIT.gradeLut / gradeMix / gradeDiff / GRADE_NEUTRAL (LUT 3D dari parameter grading), GRADE_GLSL (AgX, lutApply).
    - V5: POSTKIT.halton, POSTKIT.lensDirt(THREE) tekstur noda lensa, POSTKIT.TAA_FS shader resolve TAA (Copper dan Millar).
    Tiap experience tetap memakai kurva ACES dan pipeline post miliknya sendiri (beda kurva = beda tampilan,
    jadi tidak disamakan tanpa diminta). */
@@ -120,5 +121,70 @@
     gl_FragColor = vec4(o, dot(o, vec3(0.299, 0.587, 0.114)));
   }`;
 
-  window.POSTKIT = { kelvinRGB, wb, dynRes, halton, lensDirt, TAA_FS };
+
+  /* 36b / 36c (Copper tahap 36): grading warna dengan LUT 3D dan kurva AgX.
+     gradeLut(P, N, out, z0, z1): isi irisan z0..z1-1 dari LUT RGBA8 N^3 (indeks (z N + y) N + x, masukan sRGB 0..1).
+       P = { lift, gamma, gain (rgb), sat, con, sh, hi (rgb, warna bayangan / sorot terang) }; P netral = identitas.
+     gradeMix(a, b, k, out): campur dua set parameter. gradeDiff(a, b): selisih terbesar (untuk menunda bangun ulang).
+     GRADE_GLSL: uniform tLutA / tLutB (sampler3D), uLutMix, uLutOn, uLutN, uTm (0 ACES, 1 AgX); fungsi agx(), lutApply(). */
+  const GRADE_NEUTRAL = { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, con: 1, sh: [0, 0, 0], hi: [0, 0, 0] };
+  const GKEYS3 = ['lift', 'gamma', 'gain', 'sh', 'hi'], GKEYS1 = ['sat', 'con'];
+  function gradeMix(a, b, k, out) {
+    out = out || { lift: [0, 0, 0], gamma: [0, 0, 0], gain: [0, 0, 0], sat: 0, con: 0, sh: [0, 0, 0], hi: [0, 0, 0] };
+    for (const q of GKEYS3) for (let i = 0; i < 3; i++) out[q][i] = a[q][i] + (b[q][i] - a[q][i]) * k;
+    for (const q of GKEYS1) out[q] = a[q] + (b[q] - a[q]) * k;
+    return out;
+  }
+  function gradeDiff(a, b) {
+    let d = 0;
+    for (const q of GKEYS3) for (let i = 0; i < 3; i++) d = Math.max(d, Math.abs(a[q][i] - b[q][i]));
+    for (const q of GKEYS1) d = Math.max(d, Math.abs(a[q] - b[q]));
+    return d;
+  }
+  function gradeLut(P, N, out, z0, z1) {
+    const ig = P.gamma.map((g) => 1 / Math.max(g, 0.05)), c = [0, 0, 0];
+    for (let z = z0; z < z1; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      c[0] = x / (N - 1); c[1] = y / (N - 1); c[2] = z / (N - 1);
+      for (let i = 0; i < 3; i++) {
+        const v = c[i] * P.gain[i] + P.lift[i] * (1 - c[i]);
+        c[i] = Math.pow(Math.max(v, 0), ig[i]);
+      }
+      const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], ls = (1 - l) * (1 - l), lh = l * l;
+      for (let i = 0; i < 3; i++) {
+        let v = l + (c[i] - l) * P.sat;
+        v = (v - 0.45) * P.con + 0.45;
+        v += P.sh[i] * ls + P.hi[i] * lh;
+        c[i] = v;
+      }
+      const o = ((z * N + y) * N + x) * 4;
+      out[o] = Math.round(255 * Math.min(1, Math.max(0, c[0])));
+      out[o + 1] = Math.round(255 * Math.min(1, Math.max(0, c[1])));
+      out[o + 2] = Math.round(255 * Math.min(1, Math.max(0, c[2])));
+      out[o + 3] = 255;
+    }
+  }
+  const GRADE_GLSL = `
+  uniform sampler3D tLutA, tLutB; uniform float uLutMix, uLutOn, uLutN, uTm;
+  vec3 agxContrast(vec3 x) { vec3 x2 = x * x, x4 = x2 * x2;
+    return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232; }
+  vec3 agx(vec3 v) {                                               // AgX (pendekatan polinom B. Wrensch); keluaran linear 0..1
+    const mat3 mi = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336,
+      0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+    const mat3 mo = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+      -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
+    const float lo = -12.47393, hi = 4.026069;
+    v = mi * max(v * 1.1, vec3(0.0));
+    v = clamp(log2(max(v, vec3(1e-10))), lo, hi);                    // log2 hanya bilangan positif (aman di M1)
+    v = pow(max(agxContrast((v - lo) / (hi - lo)), vec3(0.0)), vec3(1.35));   // look "punchy": abu-abu tengah setara ACES
+    v = mo * v;
+    return clamp(pow(max(v, vec3(0.0)), vec3(2.2)), 0.0, 1.0);       // pow dari bilangan >= 0
+  }
+  vec3 lutApply(vec3 c) {                                          // c = sRGB 0..1
+    if (uLutOn < 0.5) return c;
+    vec3 u = clamp(c, 0.0, 1.0) * ((uLutN - 1.0) / uLutN) + 0.5 / uLutN;
+    vec3 a = texture(tLutA, u).rgb;
+    return uLutMix > 0.001 ? mix(a, texture(tLutB, u).rgb, uLutMix) : a;
+  }`;
+
+  window.POSTKIT = { kelvinRGB, wb, dynRes, halton, lensDirt, TAA_FS, GRADE_NEUTRAL, gradeMix, gradeDiff, gradeLut, GRADE_GLSL };
 })();
