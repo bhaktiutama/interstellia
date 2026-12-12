@@ -5885,6 +5885,45 @@ const BUILD_FS = /* glsl */`
         winM *= 1.0 - rail * 0.6 * detail; frameM *= 1.0 - rail;
         wall = mix(wall, vec3(0.25, 0.27, 0.29), rail * 0.7 * detail);
       }
+      // 34b: kedalaman jendela (paralaks ceruk). Kaca mundur dR m dari muka dinding. Sinar pandang dari titik di bukaan jendela
+      // diteruskan ke bidang kaca: bila keluar dari persegi bukaan sebelum mencapai kaca, yang terlihat adalah sisi ceruk (kusen
+      // samping, ambang atas yang menghadap bawah, ambang bawah yang menghadap atas); bila tidak, isi kaca (ruangan 14c) dibaca di
+      // titik yang bergeser. AO ceruk di kaca menurut jarak ke tepi dibanding dR. Pembagi dijaga (sudut menyinggung dijepit),
+      // pudar ke kaca rata di 60-120 m. Hanya GEDUNG34 dan uL_Detail (Ultra, Tinggi); di luar itu semua nilai bawaan = tanpa efek.
+      float shU = 0.0, shY = 0.0, fxP = fx, fyP = fy, rvM = 0.0, rvOn = 0.0, gAO = 1.0;
+      vec3 rvC = vec3(0.0);
+      #ifdef GEDUNG34
+      if (uL_Detail > 0.5 && hasWin && detail > 0.05 && winM > 0.001) {
+        float dP = length(vW - cameraPosition) / max(uLodK, 1.0), pk = (1.0 - smoothstep(60.0, 120.0, dP)) * detail;
+        bool rib = wx0 < 0.01 && wx1 > 0.99;                     // pita: bukaan menyambung antar bay, tanpa kusen samping
+        float dR0 = code == 1.0 ? 0.05 : code == 12.0 ? 0.24 : code == 13.0 ? 0.28 : code == 7.0 ? 0.3 : code == 3.0 ? 0.1 : code == 8.0 ? 0.2 : (code == 4.0 || code == 10.0) ? 0.12 : rib ? 0.1 : 0.15;
+        float dR = dR0 * (0.8 + 0.5 * hash1(vec2(vSeed * 13.0, 8.1))) * pk;
+        float snP = fz ? sign(n.z) : sign(n.x);
+        float daP = fz ? vDirO.x : vDirO.z, dvP = vDirO.y, ddP = -(fz ? vDirO.z : vDirO.x) * snP;
+        float Lr = length(vDirO) + 1e-4;
+        if (dR > 0.002 && ddP > 1e-4 * Lr) {
+          float ddc = max(ddP, 0.3 * Lr);                         // sudut lebih miring dari sekitar 72 derajat dijepit: ceruk tidak "berenang"
+          float fhR = (code == 4.0 || code == 10.0) ? 1.6 : fh, bwM = W / nB;
+          shU = daP / ddc * dR; shY = dvP / ddc * dR;            // geser (m) dari muka dinding ke bidang kaca
+          float dfx = rib ? 0.0 : shU / bwM, dfy = shY / fhR;
+          fxP = fx + dfx; fyP = fy + dfy;
+          float inO = (rib ? 1.0 : band(fx, wx0, wx1, fwx)) * band(fy, wy0, wy1, fwy);
+          float gV = (rib ? 1.0 : band(fxP, wx0, wx1, fwx)) * band(fyP, wy0, wy1, fwy);
+          inO *= step(0.001, winM);                               // pintu rumah dan pagar balkon sudah memotong winM
+          rvM = inO * (1.0 - gV);
+          float tX = abs(dfx) > 1e-6 ? max(0.0, (dfx > 0.0 ? wx1 - fx : wx0 - fx) / dfx) : 1e9;
+          float tY = abs(dfy) > 1e-6 ? max(0.0, (dfy > 0.0 ? wy1 - fy : wy0 - fy) / dfy) : 1e9;
+          float sideK = tX < tY ? 0.74 + 0.08 * sign(daP) * snP : (dfy > 0.0 ? 0.42 : 1.02);   // kusen samping / ambang atas (bawahnya gelap) / ambang bawah
+          vec3 rvW = code == 12.0 ? vec3(0.55, 0.5, 0.42) : (code == 3.0 || code == 7.0) ? vec3(0.86, 0.85, 0.82) : code == 1.0 ? frameCol : wall;
+          rvC = rvW * light * sideK;
+          float bwP = rib ? 1e3 : bwM;
+          float dT = (wy1 - fyP) * fhR, dB = (fyP - wy0) * fhR, dS = min(fxP - wx0, wx1 - fxP) * bwP;
+          gAO = (1.0 - 0.5 * (1.0 - smoothstep(0.0, 1.6 * dR, dT))) * (1.0 - 0.15 * (1.0 - smoothstep(0.0, 0.8 * dR, dB))) * (1.0 - 0.22 * (1.0 - smoothstep(0.0, dR, dS)));
+          gAO = mix(1.0, gAO, inO);
+          rvOn = step(0.01, pk);
+        }
+      }
+      #endif
       // kaca: interior gelap + pantulan langit (Fresnel); malam: sebagian menyala
       float wid = hash1(vec2(rb + vSeed * 97.0, fi + (fz ? 13.0 : 71.0)));
       if (max(winM, shopM) > 0.0) {   // 20b: yang terpantul = daratan seberang, end cap, sunline; dinding tanpa kaca tidak memakainya. 21d: kaca bertint per gedung
@@ -5947,7 +5986,7 @@ const BUILD_FS = /* glsl */`
         float sn = fz ? sign(n.z) : sign(n.x);
         float da = fz ? vDirO.x : vDirO.z, dv = vDirO.y, dd = -(fz ? vDirO.z : vDirO.x) * sn;   // sepanjang muka, tegak, masuk gedung
         if (dd > 1e-4) {
-          float bw = min(rm, nB - rb * rm) * bayE, lu = u - (rb * rm / nB - 0.5) * W, ly = yy - fi * fh;   // 21d: lebar dan awal modul ruangan (rm = 1: satu bay seperti 14c)
+          float bw = min(rm, nB - rb * rm) * bayE, lu = clamp(u + shU - (rb * rm / nB - 0.5) * W, 0.0, bw), ly = clamp(yy + shY - fi * fh, 0.0, fh);   // 34b: titik di bidang kaca yang mundur (shU / shY = 0 tanpa GEDUNG34)   // 21d: lebar dan awal modul ruangan (rm = 1: satu bay seperti 14c)
           float D = offI ? clamp(0.45 * (fz ? vScale.z : vScale.x), 5.0, 12.0) : varW ? clamp(0.45 * (fz ? vScale.z : vScale.x), 3.5, 8.0) : clamp(0.45 * (fz ? vScale.z : vScale.x), 2.5, 5.5);   // 21d: lantai kantor lebih dalam
           float tx = da > 1e-5 ? (bw - lu) / da : (da < -1e-5 ? -lu / da : 1e9);
           float ty = dv > 1e-5 ? (fh - ly) / dv : (dv < -1e-5 ? -ly / dv : 1e9);
@@ -5984,7 +6023,7 @@ const BUILD_FS = /* glsl */`
             room += warm * onR * 2.2 * step(length(lp), 0.28);
           }
           // tirai (sisi) atau kerai (atas) di sebagian jendela, di bidang kaca
-          float ch = hash1(vec2(wid * 7.3, 2.0)), wf = (fx - wx0) / max(wx1 - wx0, 1e-3), wv = (fy - wy0) / max(wy1 - wy0, 1e-3);
+          float ch = hash1(vec2(wid * 7.3, 2.0)), wf = (fxP - wx0) / max(wx1 - wx0, 1e-3), wv = (fyP - wy0) / max(wy1 - wy0, 1e-3);   // 34b: tirai di bidang kaca (fxP = fx tanpa GEDUNG34)
           float pw = 0.18 + 0.2 * hash1(vec2(wid, 11.0));
           float curtain = offI ? (ch < 0.4 ? step(0.62, wv) : 0.0)                 // 21d: kantor hanya kerai, per ruangan
             : (ch < 0.3 ? max(step(wf, pw), step(1.0 - pw, wf)) : (ch < 0.42 ? step(0.62, wv) : 0.0));
@@ -6001,7 +6040,8 @@ const BUILD_FS = /* glsl */`
         }
       }
       #ifndef TEKS_LAMA
-      if (wk > 0.0 && winM > 0.01 && code != 1.0) {              // 32g: kaca masuk ke dalam dinding: bayangan ambang atas dan kusen kiri
+      glass *= gAO;                                               // 34b: AO ceruk (1 tanpa GEDUNG34)
+      if (wk > 0.0 && winM > 0.01 && code != 1.0 && rvOn < 0.5) {   // 32g: kaca masuk ke dalam dinding: bayangan ambang atas dan kusen kiri (34b: digantikan ceruk paralaks)
         float dT = (wy1 - fy) * fh, dL = (fx - wx0) * W / nB;
         glass *= mix(1.0, (1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.14, dT))) * (1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.07, dL))), detail);
       }
@@ -6050,7 +6090,8 @@ const BUILD_FS = /* glsl */`
       vec3 frameC = code == 3.0 || code == 7.0 ? vec3(0.88, 0.87, 0.84) : (varW || code == 12.0 || code == 13.0) ? frameCol : vec3(0.55, 0.55, 0.53);   // 21d: warna rangka per gedung
       vec3 wallLit = wall * light;
       col = mix(mix(wallLit, frameC * light, frameM), glass, max(winM, shopM));
-      emit = (warm * on * max(winM * (1.0 - kI), shopE * 0.8) * 1.6 +   // 14c: jendela dekat menyala lewat ruangannya; 32j: etalase per toko
+      col = mix(col, rvC + warm * on * 0.12, rvM);                // 34b: sisi ceruk jendela (rvM 0 tanpa GEDUNG34); malam disinari lampu ruangan sedikit
+      emit = (warm * on * max(winM * (1.0 - kI) * (1.0 - rvM), shopE * 0.8) * 1.6 +   // 14c: jendela dekat menyala lewat ruangannya; 32j: etalase per toko
          vec3(1.0, 0.8, 0.55) * shopE * uNight * 0.5) * mix(1.0, 0.55, ax * ay);
       if (code == 1.0 && H > 120.0 && hash1(vec2(vSeed, 11.0)) < 0.3 && y > H - 12.0 && y < H) {   // 21c: lampu mahkota 30% menara > 120 m
         float hc = hash1(vec2(vSeed, 12.0)), kc = (y - (H - 12.0)) / 12.0;                           // disorot dari lis bawah, pudar ke atas
