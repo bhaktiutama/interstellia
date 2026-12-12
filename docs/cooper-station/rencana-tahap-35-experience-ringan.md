@@ -164,3 +164,22 @@ Uji: Bhakti mendengar dengan headphone di simpang trem, gang sempit, ladang, kap
 - Biaya tahap 34 belum diukur di GTX 1060 dan M1, jadi ruang untuk 35j mungkin lebih sempit dari perkiraan.
 - Data tersendat diambil 15 November 2026, sebelum tahap 33 dan 34.
 - Daftar tempat paspor (35h) dan pemetaan tombol gamepad (35g) adalah usulan dan perlu disetujui Bhakti.
+
+## Catatan pengerjaan (12 Desember 2026)
+
+Semua langkah dikerjakan di cabang `claude/project-thread-0i6c84`, satu commit per langkah. Tiap langkah diuji muat di sandbox (155 program shader, 0 program baru saat tombol P, P, Q, tanpa error) dan diuji fungsinya lewat `window.__station`. Saklar umum `?t35=0` mematikan semua langkah 35.
+
+| Langkah | Commit | Saklar | Hasil uji sandbox | Beda dari rencana |
+| --- | --- | --- | --- | --- |
+| 35a | 4f0d094 | `?lancar=0`; log `?tersendat=1` atau `?prof=1` | Himpunan instance perabot sama persis (72 jenis x 7 titik x 4 radius, 0 beda); kandidat 2,68% dari semua; loop pilih 4,2 ms jadi 0,11 ms per kejadian (CPU sandbox) | Resolusi dinamis: naik kembali butuh 8 s FPS tinggi dan minimal 12 s sejak turun terakhir |
+| 35b | 64be32d | `?lanjut=0` | Posisi, arah, jam, kecepatan waktu, orbit, cuaca kembali sama | Hanya disimpan dari `ground` (bukan dek, motor, perjalanan B1, kamera luar, tur); `float` tidak disimpan |
+| 35c | 587ffbc | `?gterasa=0` | 1,000 / 1,104 / 0,902 g untuk vT 0 / +5 / -5 m/s | HUD sudah punya g lokal dan motor sudah menampilkan g terasa; yang baru: g terasa saat jalan / lari, 0 g saat melayang, warna kuning bila beda > 5%. Tanpa tombol panel |
+| 35d | 0aa7709 | `?lalin=lama` | Jam 15: kepadatan 0,75 (2.618 dari 3.479 mobil); jam 02: 0,3 (1.061 mobil) | Mobil hanya berganti di luar 350 m dari mata; bus selalu jalan |
+| 35e | e18d5a1 | `?minggir=0` | Pejalan kaki bergeser ke samping dan berhenti 1,2 s bila tepat di depan | Pakai `colAt()` (bukan PATHSDF); coba sisi lain bila satu sisi terhalang |
+| 35f | f8d1bd7 | `?suara3d=0` | Panner HRTF dibuat dan dilepas (maks 8); gema 0,23 + pantulan 0,3 di kota rapat, 0,10 / 0,05 di pinggir | Tidak ada suara trem berjalan yang bisa diberi Doppler, jadi Doppler dipasang di desis ban mobil terdekat dan bel trem. Keterbukaan ruang dari kepadatan kota (bukan tinggi gedung satu per satu), hutan, dan ruang tertutup |
+| 35g | a04fc2e | `?gamepad=0` | Gamepad tiruan: stik kiri jalan, A lompat, Y buka peta, B tutup peta | LB / RB = lensa hanya di mode kamera; jalan kaki tidak memakai LB / RB |
+| 35h | 7f44dfc | `?paspor=0` | Cap Rumah Cooper didapat, kartu tampil, tab Paspor "1 dari 30 cap" | Daftar 30 tempat di `PASPOR_LIST` (usulan, menunggu persetujuan) |
+| 35i | a30e860 | `?prediksi=0`; tombol di panel Fisika | Garis 72 titik dari tangan sampai lantai (r 998,5 ke 1.000,0 m); 0 program baru | Garis pembanding bukan "stasiun tidak berputar" (tanpa putaran tidak ada gravitasi, jadi bola lurus) tetapi parabola gravitasi lurus 1 g tanpa Coriolis, seperti di Bumi; berhenti saat menembus lantai lengkung |
+| 35j | e27daa7 | `?jendela=lama` | `uWinOn` 1 di Ultra / Tinggi, 0 di Sedang; 155 program | Peluang balik seimbang sehingga rata-rata nyala per jam sama dengan 21c |
+
+Belum diuji: FPS dan tersendat di GTX 1060 dan M1, telinga (35f), gamepad sungguhan (35g), dan tampilan jendela malam di M1 (35j).
