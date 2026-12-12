@@ -14668,7 +14668,7 @@ function startAudio() {
     const f = ctx.createBiquadFilter(); f.type = filterType; f.frequency.value = freq; f.Q.value = q;
     const g = ctx.createGain(); g.gain.value = gain;
     src.connect(f).connect(g).connect(dest); src.start();
-    return { f, g };
+    return { f, g, src };
   };
   AUDIO.air = loop(mkNoise('pink'), 'bandpass', 500, 0.4, 0.0);
   AUDIO.city = loop(mkNoise('brown'), 'lowpass', 260, 0.7, 0.0);
@@ -14677,6 +14677,13 @@ function startAudio() {
   for (const [f, a] of [[50, 0.6], [100, 0.3], [150, 0.12]]) { const o = ctx.createOscillator(); o.frequency.value = f; const g = ctx.createGain(); g.gain.value = a; o.connect(g).connect(humG); o.start(); }
   // bus efek (langkah, burung, jangkrik) dan musik
   AUDIO.sfx = ctx.createGain(); AUDIO.sfx.gain.value = 1; AUDIO.sfx.connect(master);
+  // 35f: kirim gema dari bus efek (besar mengikuti ruang) + pantulan pendek 60-120 ms di ngarai gedung; nol bila ?suara3d=0
+  AUDIO.sfxVerb = ctx.createGain(); AUDIO.sfxVerb.gain.value = 0; AUDIO.sfx.connect(AUDIO.sfxVerb).connect(verb);
+  AUDIO.slapD = ctx.createDelay(0.5); AUDIO.slapD.delayTime.value = 0.09;
+  const slapLp = ctx.createBiquadFilter(); slapLp.type = 'lowpass'; slapLp.frequency.value = 2400;
+  const slapFb = ctx.createGain(); slapFb.gain.value = 0.22;
+  AUDIO.slap = ctx.createGain(); AUDIO.slap.gain.value = 0;
+  AUDIO.sfx.connect(AUDIO.slap).connect(AUDIO.slapD); AUDIO.slapD.connect(slapLp).connect(master); slapLp.connect(slapFb).connect(AUDIO.slapD);
   // 12a: suara shuttle di bus sendiri (tetap terdengar di pesawat saat suara lingkungan stasiun dimatikan)
   // mesin utama: gemuruh noise cokelat + dengung rendah; RCS: desis noise putih; kokpit: dengung avionik + kipas
   const ship = ctx.createGain(); ship.gain.value = 0; ship.connect(master); AUDIO.shipBus = ship;
@@ -14728,9 +14735,32 @@ function playStep(kind, loud = 1) {
   }
 }
 // --- burung dan jangkrik (disintesis, pola acak) ------------------------------
-function chirp(t, pan) {
+// 35f: tujuan suara sekali bunyi: PannerNode HRTF (posisi lokal pendengar: x kanan, y atas, -z depan), paling banyak 8 sekaligus;
+// sisanya (atau ?suara3d=0) memakai StereoPanner lama. rolloffFactor 0: keras pelan tetap seperti rancangan lama, hanya arah yang baru.
+const SUARA3D = { on: T35.on('suara3d'), n: 0, max: 8, room: 0, slap: 0, carRef: null, carD: 0, dop: 1, tz: null };
+function locOf(ds, dza, up) {                                         // offset dunia (busur s, za, tinggi) ke koordinat pendengar
+  const c = Math.cos(player.heading), sn = Math.sin(player.heading);
+  return [dza * sn - ds * c, up, -(dza * c + ds * sn)];
+}
+function locRand(pan, d, up) {                                        // arah acak dari pan lama (kiri-kanan), 40% di belakang
+  let az = pan * Math.PI / 2; if (Math.random() < 0.4) az = Math.PI - az;
+  return [Math.sin(az) * d, up, -Math.cos(az) * d];
+}
+function sfxDest(ctx, pan, loc, dur) {
+  if (SUARA3D.on && loc && ctx.createPanner && SUARA3D.n < SUARA3D.max) {
+    const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'linear'; p.rolloffFactor = 0;
+    let [x, y, z] = loc; if (x * x + y * y + z * z < 0.25) z = -0.5;   // jangan tepat di kepala pendengar
+    if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z);
+    p.connect(AUDIO.sfx); SUARA3D.n++;
+    setTimeout(() => { SUARA3D.n--; try { p.disconnect(); } catch (e) {} }, (dur + 0.4) * 1000);
+    return p;
+  }
+  if (pan != null && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(AUDIO.sfx); return p; }
+  return AUDIO.sfx;
+}
+function chirp(t, pan, loc) {
   const ctx = AUDIO.ctx, n = 2 + Math.floor(Math.random() * 4), base = 2600 + Math.random() * 2200;
-  const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; if (p) { p.pan.value = pan; p.connect(AUDIO.sfx); }
+  const p = sfxDest(ctx, pan, loc, n * 0.15 + 0.15);
   for (let k = 0; k < n; k++) {
     const t0 = t + k * (0.09 + Math.random() * 0.06), o = ctx.createOscillator(), g = ctx.createGain();
     o.frequency.setValueAtTime(base * (0.9 + Math.random() * 0.2), t0); o.frequency.exponentialRampToValueAtTime(base * (1.2 + Math.random() * 0.4), t0 + 0.06);
@@ -14738,9 +14768,9 @@ function chirp(t, pan) {
     o.connect(g).connect(p || AUDIO.sfx); o.start(t0); o.stop(t0 + 0.1);
   }
 }
-function cricket(t, pan, amt) {
+function cricket(t, pan, amt, loc) {
   const ctx = AUDIO.ctx, o = ctx.createOscillator(), g = ctx.createGain(), f = 4300 + Math.random() * 500;
-  const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; if (p) { p.pan.value = pan; p.connect(AUDIO.sfx); }
+  const p = sfxDest(ctx, pan, loc, 0.25);
   o.frequency.value = f; g.gain.value = 0;
   for (let k = 0; k < 4; k++) { const t0 = t + k * 0.045; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.008 * amt, t0 + 0.01); g.gain.linearRampToValueAtTime(0, t0 + 0.03); }
   o.connect(g).connect(p || AUDIO.sfx); o.start(t); o.stop(t + 0.22);
@@ -14828,12 +14858,12 @@ function portClank(release) {
     n.connect(nf).connect(ng).connect(out); n.start(t0 + 0.1, 0, 1.3);
   } else { hit(t0, 1); hit(t0 + 0.22, 0.8); }
 }
-function ding(t, f, amp, dur) {                                    // bel logam: nada dasar + parsial tak harmonis
-  const ctx = AUDIO.ctx;
+function ding(t, f, amp, dur, loc, dop = 1) {                       // bel logam: nada dasar + parsial tak harmonis (35f: posisi 3D, faktor Doppler)
+  const ctx = AUDIO.ctx, dest = loc ? sfxDest(ctx, null, loc, dur) : AUDIO.sfx;
   for (const [h, a] of [[1, 1], [2.76, 0.45], [5.4, 0.2]]) {
-    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * h;
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * h * dop;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp * a, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0003, t + dur / h ** 0.3);
-    o.connect(g).connect(AUDIO.sfx); o.start(t); o.stop(t + dur + 0.05);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + dur + 0.05);
   }
 }
 function soundLabel() { uiLabel('labSound', () => t('Suara: {s} (U)', { s: t(AUDIO.on ? 'nyala' : 'mati') })); }
@@ -14858,9 +14888,17 @@ function updateAudio(dt) {
   AUDIO.city.g.gain.setTargetAtTime(k * city * city * (0.02 + 0.05 * day), t, tc);
   AUDIO.hum.gain.setTargetAtTime(k * ((player.state === 'float' ? 0.02 : 0) + (za < 150 || za > 7850 || (za > UTIL.za0 && za < UTIL.za1) ? 0.012 : 0)), t, tc);
   AUDIO.sfx.gain.setTargetAtTime(k, t, 0.2);
+  if (SUARA3D.on && AUDIO.sfxVerb) {                                   // 35f: gema mengikuti ruang
+    const encl = za < 150 || za > 7850 || (za > UTIL.za0 && za < UTIL.za1) || player.state === 'lift' || player.state === 'tram';
+    const room = encl ? 0.32 : Math.max(0.03 + 0.2 * city, 0.12 * (FOREST.k || 0));
+    const slap = !encl && city > 0.25 ? 0.3 * Math.min(1, (city - 0.25) / 0.5) : 0;
+    SUARA3D.room = room; SUARA3D.slap = slap;
+    AUDIO.sfxVerb.gain.setTargetAtTime(room, t, 0.8); AUDIO.slap.gain.setTargetAtTime(slap, t, 0.8);
+    AUDIO.slapD.delayTime.setTargetAtTime(0.12 - 0.06 * city, t, 1);   // jalan sempit dan gedung rapat: pantulan lebih cepat
+  }
   if (inside && nature > 0.5) {
-    if (day > 0.3 && t > AUDIO.nextChirp) { chirp(t + 0.05, Math.random() * 1.6 - 0.8); AUDIO.nextChirp = t + (1.5 + Math.random() * 5 / day) / (1 + 1.5 * FOREST.k); }   // 14a: di hutan lebih sering
-    if (day < 0.4 && t > AUDIO.nextCricket) { cricket(t + 0.02, Math.random() * 1.6 - 0.8, 1 - day); AUDIO.nextCricket = t + 0.25 + Math.random() * 0.6; }
+    if (day > 0.3 && t > AUDIO.nextChirp) { { const pn = Math.random() * 1.6 - 0.8; chirp(t + 0.05, pn, SUARA3D.on ? locRand(pn, 6 + Math.random() * 20, 3 + Math.random() * 8) : null); } AUDIO.nextChirp = t + (1.5 + Math.random() * 5 / day) / (1 + 1.5 * FOREST.k); }   // 14a: di hutan lebih sering
+    if (day < 0.4 && t > AUDIO.nextCricket) { { const pn = Math.random() * 1.6 - 0.8; cricket(t + 0.02, pn, 1 - day, SUARA3D.on ? locRand(pn, 2 + Math.random() * 10, 0.15) : null); } AUDIO.nextCricket = t + 0.25 + Math.random() * 0.6; }
   }
   // langkah kaki
   if (player.state === 'ground' && inside && !input.turbo && !MOTO.on) {
@@ -14878,15 +14916,21 @@ function updateAudio(dt) {
   // 12b-5: keramaian, mobil lewat, bunyi penyeberangan (dihitung tiap 0,25 s)
   if (AUDIO.crowd && t > (AUDIO.nextCity || 0)) {
     AUDIO.nextCity = t + 0.25;
-    let crowd = 0, dCar = 1e9, vCar = 0;
+    let crowd = 0, dCar = 1e9, vCar = 0, cCar = null;
     if (inside && player.state === 'ground') {
       const act = pedAct(h, 0) * PEDS.user * PEDS.dens;
       for (const p of PEDS.near) if (p.thr < act && Math.abs(wrapS(p.s - s)) < 25 && Math.abs(p.za - za) < 25) crowd++;
       if (za < CITY.za1 + 700 || Math.abs(wrapS(s - TRAM.s)) < 80) for (const c of TRAFFIC.carList) {
         if (!c.on) continue; const ln = c.ln, al = ln.seg0 + (ln.dir > 0 ? c.u : ln.L - c.u);
         const cs = ln.type === 0 ? ln.line : al, cz = ln.type === 0 ? al : ln.line, d = Math.hypot(wrapS(cs - s), cz - za);
-        if (d < dCar) { dCar = d; vCar = c.v; }
+        if (d < dCar) { dCar = d; vCar = c.v; cCar = c; }
       }
+    }
+    if (SUARA3D.on) {                                                   // 35f: Doppler desis ban mobil terdekat (laju jarak tiap 0,25 s)
+      let f = 1;
+      if (cCar && cCar === SUARA3D.carRef && dCar < 80) { const vr = (dCar - SUARA3D.carD) / 0.25; f = Math.min(1.15, Math.max(0.87, 343 / (343 + vr))); }
+      SUARA3D.carRef = cCar; SUARA3D.carD = dCar; SUARA3D.dop = f;
+      AUDIO.car.src.playbackRate.setTargetAtTime(f, t, 0.12); AUDIO.carHum.src.playbackRate.setTargetAtTime(f, t, 0.12);
     }
     AUDIO.crowd.g.gain.setTargetAtTime(0.02 * Math.min(1, crowd / 12), t, 0.6);
     const kc = Math.max(0, 1 - dCar / 70) ** 2 * Math.min(1, vCar / 12);
@@ -14901,10 +14945,16 @@ function updateAudio(dt) {
   }
   // 12b-1: bel perlintasan (bila ada perlintasan tertutup dalam 150 m) dan bel trem saat berangkat dari halte
   if (inside) {
-    let dMin = 1e9; XING.ms.forEach((m, j) => { if (XING.closed[j]) dMin = Math.min(dMin, Math.hypot(wrapS(s - TRAM.s), za - m * ART_Z)); });
-    if (dMin < 150 && t > XING.bell) { ding(t + 0.02, 1850, 0.05 * (1 - dMin / 150), 0.35); XING.bell = t + 0.55; }
+    let dMin = 1e9, zMin = 0; XING.ms.forEach((m, j) => { if (XING.closed[j]) { const d = Math.hypot(wrapS(s - TRAM.s), za - m * ART_Z); if (d < dMin) { dMin = d; zMin = m * ART_Z; } } });
+    const l3 = SUARA3D.on && player.state === 'ground';               // 35f: bel dari arah perlintasan / trem
+    if (dMin < 150 && t > XING.bell) { ding(t + 0.02, 1850, 0.05 * (1 - dMin / 150), 0.35, l3 ? locOf(wrapS(TRAM.s - s), zMin - za, 3) : null); XING.bell = t + 0.55; }
     const dTram = player.state === 'tram' ? 0 : Math.hypot(wrapS(s - TRAM.s), za - tram.za);
-    if (AUDIO.tramDwell > 0 && tram.dwell <= 0 && dTram < 250) { const a = 0.08 * (1 - dTram / 250); ding(t + 0.02, 1320, a, 0.9); ding(t + 0.3, 1320, a, 0.9); }
+    const vTz = SUARA3D.tz == null ? 0 : (tram.za - SUARA3D.tz) / Math.max(dt, 1e-3); SUARA3D.tz = tram.za;
+    if (AUDIO.tramDwell > 0 && tram.dwell <= 0 && dTram < 250) {
+      const a = 0.08 * (1 - dTram / 250), ds = wrapS(TRAM.s - s), dz = tram.za - za, dd = Math.max(1, Math.hypot(ds, dz));
+      const dop = l3 ? Math.min(1.2, Math.max(0.85, (343 + (player.vA * dz + player.vT * ds) / dd) / (343 + vTz * dz / dd))) : 1;
+      const lc = l3 ? locOf(ds, dz, 2.5) : null; ding(t + 0.02, 1320, a, 0.9, lc, dop); ding(t + 0.3, 1320, a, 0.9, lc, dop);
+    }
     AUDIO.tramDwell = tram.dwell;
   }
   // 12a: shuttle
@@ -20831,7 +20881,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { T35, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { T35, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
