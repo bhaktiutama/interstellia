@@ -1073,6 +1073,7 @@ const T36 = (() => { const q = new URLSearchParams(location.search), all = q.get
 // jeda di luar frame (GC, sinkron GPU, tab lain). Ringkasan: window.__station.tersendat() dan console tiap 10 s.
 const LANCAR = { on: T35.on('lancar'), dynT: -1e9 };
 const TINT36 = { on: T36.on('rona') };
+const ORN36 = { on: T36.on('ornamen'), count: {} };                // 36k: ornamen rumah (?ornamen=0 = mati)
 const TAAM = { on: T36.on('taamask'), px: 0, fwd: new THREE.Vector3(0, 0, -1), sharp: 0.22 };   // 36g: topeng objek bergerak untuk TAA; ?taamask=0 = TAA V5 apa adanya                               // 36e: ?rona=0 = ambient satu warna (cara lama)
 const LF = { on: T35.q.has('tersendat') || T35.q.get('prof') === '1', last: 0, t0: 0, end: 0, seg: {}, log: [], ev: [], n: 0, nLong: 0, rep: 0 };
 function lfMark(name) { if (!LF.on) return; const n = performance.now(); LF.seg[name] = (LF.seg[name] || 0) + n - LF.last; LF.last = n; }
@@ -4990,7 +4991,7 @@ function fillHomes(s0, z0, s1, z1, d, sparse) {
       const front = axis === 'z' ? (dir === 1 ? 1 : 2) : (dir === 1 ? 3 : 4);
       if (!clearOf(cs, cz, ws, wz)) return false;
       building(t, cs, cz, ws, wz, h, col, 0, true, style, style === 3 || style === 9 ? front : 0);
-      (style === 3 ? TERAS_H : TERAS_G).push({ axis, e, dir, u, set: v - dd / 2, w, dd, D, kind });   // 32k
+      (style === 3 ? TERAS_H : TERAS_G).push({ axis, e, dir, u, set: v - dd / 2, w, dd, D, kind, h, tp: type });   // 32k; 36k: tinggi dan atap (tanpa angka acak)
       return true;
     };
     const yard = (u, v) => { if (u > a + 2 && u < b - 2) { YARD_TREES.push(axis === 'z' ? [u, e + dir * v] : [e + dir * v, u]); TERAS_T.push({ axis, e, dir, u, v }); } };   // 16a: tetap di dalam baris; 32k: dicatat
@@ -16222,6 +16223,115 @@ if (!TEKS.lama) {
     FURN.kinds['t32' + kind] = { mesh, mats, ps, pz, n, range: RANGE[kind], idx: tinted ? new Int32Array(n) : null, cols };
   }
 }
+// 36k: ornamen rumah dekat pemain: daun jendela berkisi, kotak bunga, talang dan pipa turun, pintu garasi berpanel, kotak surat.
+// Posisi jendela mengikuti rumus BUILD_FS gaya 3 (bay 3,4 m, jendela 0,3-0,7 bay, lantai 2,9 m, ambang 0,32, atas 0,8; pintu di bay
+// tengah lantai dasar). Pilihan per rumah dari hash posisi rumah (bukan rnd(), urutan acak kota tidak bergeser). Tidak masuk pass
+// bayangan; dikirim dalam radius lewat FURN.kinds. Dormer, jendela bay, pagar, dan palet cat baru tidak dibuat: warna atap rumah
+// dipilih dari hash GPU (dormer tidak bisa disamakan), pagar sudah dihapus atas revisi foto (32k), palet baru mengubah rumah yang ada.
+if (ORN36.on && !TEKS.lama) {
+  const hh = (a, b, c) => { let x = Math.imul(a | 0, 0x27d4eb2d) ^ Math.imul(b | 0, 0x165667b1) ^ Math.imul(c | 0, 0x9e3779b1);
+    x = Math.imul(x ^ (x >>> 15), 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
+  const g = (sx, sy, sz, x, y, z) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z);
+  const cyl = (r0, h, n = 8) => new THREE.CylinderGeometry(r0, r0, h, n);
+  const WH = [1, 1, 1], LT = [0.86, 0.86, 0.86];
+  // semua menghadap +z (ke jalan); daun jendela dan kotak bunga untuk jendela nominal 1,36 m (diregang sx = lebar jendela / 1,36)
+  const shutter = (() => { const P = [];
+    for (const sx of [-1, 1]) { const x = sx * 1.0;
+      P.push({ geo: g(0.6, 1.5, 0.03, x, 0, 0.015), color: LT });
+      for (const y of [-0.72, 0, 0.72]) P.push({ geo: g(0.6, 0.06, 0.045, x, y, 0.025), color: WH });
+      for (const xx of [-0.27, 0.27]) P.push({ geo: g(0.06, 1.5, 0.045, x + xx, 0, 0.025), color: WH });
+      for (let k = 0; k < 10; k++) { const y = -0.66 + k * 0.135 + (k > 4 ? 0.06 : 0); P.push({ geo: new THREE.BoxGeometry(0.48, 0.012, 0.06).rotateX(0.6).translate(x, y, 0.03), color: WH }); }
+    }
+    return mergeSimple(P); })();
+  const fbox = (FC) => { const P = [{ geo: g(1.44, 0.2, 0.22, 0, 0.1, 0.11), color: [0.5, 0.36, 0.24] }, { geo: g(1.48, 0.03, 0.25, 0, 0.2, 0.115), color: [0.42, 0.3, 0.2] },
+    ...[-0.5, 0.5].map((x) => ({ geo: g(0.04, 0.1, 0.18, x, -0.04, 0.08), color: [0.12, 0.12, 0.13] }))];
+    for (let k = 0; k < 6; k++) P.push({ geo: new THREE.IcosahedronGeometry(0.15, 0).scale(1, 0.75, 0.85).translate(-0.6 + k * 0.24, 0.27 + 0.03 * (k % 2), 0.12), color: k % 2 ? [0.15, 0.3, 0.11] : [0.2, 0.37, 0.13] });
+    for (let k = 0; k < 9; k++) P.push({ geo: new THREE.OctahedronGeometry(0.045, 0).translate(-0.62 + k * 0.155, 0.36 + 0.04 * (k % 2), 0.13 + 0.06 * ((k % 3) - 1)), color: FC[k % FC.length] });
+    return mergeSimple(P); };
+  const gutter = mergeSimple([{ geo: g(1, 0.025, 0.13, 0, -0.11, 0), color: WH }, { geo: g(1, 0.12, 0.02, 0, -0.06, 0.065), color: WH }, { geo: g(1, 0.05, 0.02, 0, -0.085, -0.065), color: WH }]);
+  const pipe = mergeSimple([{ geo: cyl(0.04, 1).translate(0, 0.5, 0), color: WH }]);
+  const elbow = mergeSimple([{ geo: cyl(0.04, 1).rotateX(Math.PI / 2).translate(0, 0, 0.5), color: WH }]);
+  const garage = mergeSimple([{ geo: g(1, 1, 0.04, 0, 0.5, 0.02), color: WH }, ...[0.25, 0.5, 0.75].map((y) => ({ geo: g(0.97, 0.012, 0.01, 0, y, 0.043), color: [0.62, 0.62, 0.62] })),
+    { geo: g(0.12, 0.02, 0.03, 0, 0.06, 0.05), color: [0.15, 0.15, 0.15] }, { geo: g(1.02, 0.02, 0.05, 0, 1.0, 0.025), color: LT }]);
+  const mailbox = mergeSimple([{ geo: g(0.08, 1.05, 0.08, 0, 0.525, 0), color: [0.18, 0.15, 0.12] }, { geo: g(0.22, 0.2, 0.42, 0, 1.15, 0), color: WH },
+    { geo: cyl(0.11, 0.42, 10).rotateX(Math.PI / 2).translate(0, 1.25, 0), color: WH }, { geo: g(0.16, 0.12, 0.01, 0, 1.18, 0.215), color: [0.25, 0.25, 0.25] }]);
+  const GEO = { shutter, fboxA: fbox([[0.75, 0.08, 0.08], [0.9, 0.3, 0.45], [0.95, 0.92, 0.9]]), fboxB: fbox([[0.95, 0.78, 0.15], [0.55, 0.35, 0.75], [0.95, 0.95, 0.95]]),
+    gutter, pipe, elbow, garage, mailbox };
+  const RANGE = { shutter: 130, fboxA: 110, fboxB: 110, gutter: 160, pipe: 120, elbow: 100, garage: 150, mailbox: 90 };
+  const TINT = { shutter: 1, gutter: 1, pipe: 1, elbow: 1, garage: 1, mailbox: 1 };
+  const SH = ['#2e4a38', '#1f3047', '#5c2a22', '#2a2a2b', '#e6e2d6', '#4f6c7c', '#6d5b3c', '#7a8f6a'];
+  const GU = ['#e8e6e0', '#e8e6e0', '#7b7e81', '#5b4737', '#2c2d2f', '#a8683a'];
+  const GA = ['#ece9e2', '#ddd6c6', '#6b4a33', '#7d8287', '#2f3b33', '#9a7b55'];
+  const MB = ['#1d1d1f', '#2c4a6e', '#6e2420', '#e8e6df', '#3f5c3a'];
+  const list = {}; for (const k of Object.keys(GEO)) list[k] = [];
+  const near = new Map(), key = (o) => o.axis + '|' + o.e.toFixed(2) + '|' + o.dir;   // pohon halaman dan garasi per baris (kotak surat tidak menimpa)
+  const bag = (o) => { const k = key(o); let L = near.get(k); if (!L) near.set(k, L = []); return L; };
+  for (const T of TERAS_T) bag(T).push([T.u - 1.4, T.u + 1.4, T.v - 1.4, T.v + 1.4]);
+  for (const G of TERAS_G) bag(G).push([G.u - G.w / 2 - 0.3, G.u + G.w / 2 + 0.3, -1, G.set + G.dd]);
+  const pick = (A, x) => A[Math.min(A.length - 1, Math.floor(x * A.length))];
+  for (const H of TERAS_H) {
+    const W = (u, v) => H.axis === 'z' ? [u, H.e + H.dir * v] : [H.e + H.dir * v, u];
+    const ang = Math.atan2(H.axis === 'z' ? 0 : -H.dir, H.axis === 'z' ? -H.dir : 0);
+    const a0 = Math.round(H.u * 8), b0 = Math.round(H.e * 8) * 3 + H.dir, k = (n) => hh(a0, b0, n);
+    const add = (kind, u, v, y, a, sx, sy, sz, col) => { const [cs, cz] = W(u, v); list[kind].push([cs, cz, y, a, sx, sy, sz, col]); };
+    const row = H.kind === 'row', h = H.h || 6, nB = Math.max(1, Math.floor(H.w / 3.4 + 0.5)), bay = H.w / nB, ww = 0.4 * bay, db = Math.floor(nB / 2);
+    const nF = h >= 2.82 ? Math.floor((h - 2.82) / 2.9) + 1 : 0, vw = H.set - 0.004;
+    // daun jendela dan kotak bunga di muka depan
+    const shut = k(1) < (row ? 0.25 : 0.45), shC = pick(SH, k(2));
+    const fb = k(3) < (row ? 0.3 : 0.4), fbUp = k(4) < 0.5, fbK = k(5) < 0.5 ? 'fboxA' : 'fboxB';
+    for (let fi = 0; fi < nF; fi++) for (let i = 0; i < nB; i++) {
+      if (fi === 0 && i === db) continue;                               // pintu
+      const u = H.u + (i + 0.5) * bay - H.w / 2;
+      if (shut) add('shutter', u, vw, fi * 2.9 + 1.624, ang, ww / 1.36, 1, 1, shC);
+      if (fb && (fi === 0 || fbUp)) add(fbK, u, vw, fi * 2.9 + 0.62, ang, ww / 1.36, 1, 1, null);
+    }
+    // talang di tepi atap (rumus partsGeo: pelana o 0,06 / ye 0,959; pelana-z o 0,05 / ye 0,97; perisai o 0,03 / ye 0,985) dan pipa turun depan
+    if (k(6) < 0.9) {
+      const hip = H.tp === 'hip', gz = !hip && H.axis === 's';
+      const ov = (hip ? 0.03 : gz ? 0.05 : 0.06) * H.dd, yg = h * (hip ? 0.985 : gz ? 0.97 : 0.9592) - 0.01, L = (hip ? 1.06 : gz ? 1.04 : 1.06) * H.w, gc = pick(GU, k(7));
+      add('gutter', H.u, H.set - ov - 0.04, yg, ang, L, 1, 1, gc);
+      add('gutter', H.u, H.set + H.dd + ov + 0.04, yg, ang + Math.PI, L, 1, 1, gc);
+      if (hip && !row) for (const sd of [-1, 1]) { const [p0, q0] = W(0, 0), [p1, q1] = W(sd, 0);   // +z lokal keluar dari rumah
+        add('gutter', H.u + sd * (0.53 * H.w + 0.04), H.set + H.dd / 2, yg, Math.atan2(p1 - p0, q1 - q0), 1.06 * H.dd, 1, 1, gc); }
+      const sides = row ? [-1] : H.w > 10 ? [-1, 1] : [k(8) < 0.5 ? -1 : 1];
+      for (const sd of sides) {
+        const u = H.u + sd * (H.w / 2 - (row ? 0.12 : 0.22)), yt = yg - 0.14;
+        add('pipe', u, H.set - 0.06, 0, ang, 1, yt + 0.04, 1, gc);
+        add('elbow', u, H.set - 0.06, yt, ang, 1, 1, Math.max(0.05, ov - 0.02), gc);
+      }
+    }
+    // kotak surat di tepi jalan (rumah tunggal dan besar), tidak di pohon halaman atau jalur garasi
+    if (!row && k(9) < 0.6) {
+      const du = H.u + (db + 0.5) * bay - H.w / 2, u = du + (k(10) < 0.5 ? -1.1 : 1.1), v = 0.55;
+      const [cs, cz] = W(u, v), Lb = near.get(key(H)) || [];
+      if (!Lb.some(([u0, u1, v0, v1]) => u > u0 && u < u1 && v > v0 && v < v1) && !inWater(cs, cz, 1) && !inRiver(cs, cz, 1))
+        add('mailbox', u, v, groundH(cs, cz), ang + (k(11) - 0.5) * 0.2, 1, 1, 1, pick(MB, k(12)));
+    }
+  }
+  for (const G of TERAS_G) {                                          // pintu garasi berpanel (BUILD_FS gaya 9: lebar min(W - 1, 3), tinggi 2,3)
+    if (G.w < 5 || (G.h || 0) < 2.8) continue;
+    const W = (u, v) => G.axis === 'z' ? [u, G.e + G.dir * v] : [G.e + G.dir * v, u];
+    const ang = Math.atan2(G.axis === 'z' ? 0 : -G.dir, G.axis === 'z' ? -G.dir : 0);
+    const [cs, cz] = W(G.u, G.set - 0.004);
+    list.garage.push([cs, cz, 0, ang, Math.min(G.w - 1, 3) + 0.06, 2.32, 1, pick(GA, hh(Math.round(G.u * 8), Math.round(G.e * 8) * 3 + G.dir, 21))]);
+  }
+  const m4 = new THREE.Matrix4(), rot = new THREE.Matrix4(), _cc = new THREE.Color();
+  for (const [kind, geo] of Object.entries(GEO)) {
+    const items = list[kind], n = items.length; ORN36.count[kind] = n; if (!n) continue;
+    const tinted = !!TINT[kind];
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }), n);
+    const mats = new Float32Array(n * 16), ps = new Float32Array(n), pz = new Float32Array(n), cols = tinted ? new Float32Array(n * 3) : null;
+    items.forEach(([cs, cz, y, a, sx, sy, sz, col], i) => {
+      surfaceMatrix(m4, cs / R, cz, y); m4.multiply(rot.makeRotationY(a)).scale(_v1.set(sx, sy, sz));
+      m4.toArray(mats, i * 16); ps[i] = modS(cs); pz[i] = cz;
+      if (tinted) { _cc.set(col); cols[i * 3] = _cc.r; cols[i * 3 + 1] = _cc.g; cols[i * 3 + 2] = _cc.b; }
+    });
+    mesh.count = 0; mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.userData.noShadow = true;
+    if (tinted) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    scene.add(mesh);
+    FURN.kinds['o36' + kind] = { mesh, mats, ps, pz, n, range: RANGE[kind], idx: tinted ? new Int32Array(n) : null, cols };
+  }
+}
 // 22d: mobil parkir di kedua tepi jalan lokal sel pusat dan menengah (jalan lokal tanpa lalu lintas). Statis, berkolider, generator
 // acak sendiri. Tidak di simpang (9 m dari as jalan silang, 12 m dari tepi arteri), air, Skyway, boulevard, cincin, lapangan baseball. Dua mesh (cat dengan
 // warna per mobil, kaca/roda/lampu tanpa bayangan) berbagi matriks, dikirim dalam radius lewat FURN.kinds.
@@ -21542,7 +21652,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { T36, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { T36, ORN36, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
