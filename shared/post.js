@@ -89,10 +89,16 @@
   varying vec2 vUv;
   vec3 yc(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); }
   vec3 rgb(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
+  #ifdef TAA_UP
+  uniform vec2 uTexelH;                                              // 36i (Copper): riwayat seukuran layar, frame kini lebih kecil
+  #define HTX uTexelH
+  #else
+  #define HTX uTexel
+  #endif
   vec3 hist(vec2 uv) {                                               // Catmull-Rom 5 sampel bilinear (riwayat tidak kabur)
-    vec2 sz = 1.0 / uTexel, p = uv * sz, tc = floor(p - 0.5) + 0.5, f = p - tc;
+    vec2 sz = 1.0 / HTX, p = uv * sz, tc = floor(p - 0.5) + 0.5, f = p - tc;
     vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
-    vec2 w12 = w1 + w2, t0 = (tc - 1.0) * uTexel, t3 = (tc + 2.0) * uTexel, t12 = (tc + w2 / w12) * uTexel;
+    vec2 w12 = w1 + w2, t0 = (tc - 1.0) * HTX, t3 = (tc + 2.0) * HTX, t12 = (tc + w2 / w12) * HTX;
     vec3 s = textureLod(tHist, vec2(t12.x, t0.y), 0.0).rgb * (w12.x * w0.y) + textureLod(tHist, vec2(t0.x, t12.y), 0.0).rgb * (w0.x * w12.y)
            + textureLod(tHist, t12, 0.0).rgb * (w12.x * w12.y) + textureLod(tHist, vec2(t3.x, t12.y), 0.0).rgb * (w3.x * w12.y)
            + textureLod(tHist, vec2(t12.x, t3.y), 0.0).rgb * (w12.x * w3.y);
