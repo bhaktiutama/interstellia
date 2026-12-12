@@ -18007,9 +18007,43 @@ function stepPeds(dt, t = clock.sim) {
       const [s, za, ds, dz] = rectPoint(p.rect, p.u);
       p.s = s; p.za = za; p.hd = Math.atan2(ds * p.dir, dz * p.dir);
     }
+    if (MINGGIR.on && p.isNear) v = pedYield(p, v, dt);              // 35e: menyingkir dari pemain
     p.pose = v > 0 ? 0 : 1;
     if (v > 0) p.ph += v / 1.45 * TAU * dt;
   }
+}
+// 35e: pejalan kaki memberi jalan (?minggir=0 = menembus pemain seperti dulu). Orang dekat (dalam 4 m) bergeser ke samping
+// menjauhi pemain paling jauh 0,8 m tegak lurus arah jalannya (tidak bila tempat baru kena collider gedung / perabot), berhenti
+// sebentar bila pemain tepat di depannya (< 1,3 m). Pemain tertahan oleh orang (pedPushPlayer). Mati saat tur, motor, dek, kamera luar.
+const MINGGIR = { on: T35.on('minggir') };
+function minggirAktif() { return MINGGIR.on && !TOUR.on && !ext.active && !MOTO.on && !player.deck && (player.state === 'ground' || player.state === 'air'); }
+function pedYield(p, v, dt) {
+  let tgt = 0;
+  const fs = Math.sin(p.hd), fz = Math.cos(p.hd), rs = fz, rz = -fs;   // maju (s, za) dan kanan
+  if (minggirAktif()) {
+    const ds = wrapS(p.s - player.theta * R), dz = p.za - player.za, d = Math.hypot(ds, dz);
+    if (d < 4) {
+      const side = ds * rs + dz * rz >= 0 ? 1 : -1, ahead = -(ds * fs + dz * fz);   // ahead > 0: pemain di depan orang
+      tgt = side * Math.min(0.8, Math.max(0, (4 - d) * 0.45)) * (ahead > -1 ? 1 : 0.4);
+      if (ahead > 0 && ahead < 1.3 && Math.abs(ds * rs + dz * rz) < 0.7 && p.stT !== undefined) { p.stT = Math.max(p.stT || 0, 1.2); v = 0; }
+    }
+  }
+  const yo0 = p.yo || 0;
+  if (tgt && colAt(p.s + rs * tgt, p.za + rz * tgt, 0.25)) tgt = colAt(p.s - rs * tgt, p.za - rz * tgt, 0.25) ? 0 : -tgt;   // sisi itu terhalang: sisi lain
+  const yo = yo0 + Math.max(-1.2 * dt, Math.min(1.2 * dt, tgt - yo0));
+  p.yo = Math.abs(yo) < 1e-3 ? 0 : yo;
+  if (p.yo) { p.s += rs * p.yo; p.za += rz * p.yo; if (p.mate) { p.mate.s += rs * p.yo; p.mate.za += rz * p.yo; } }
+  return v;
+}
+function pedPushPlayer() {
+  if (!minggirAktif() || !PEDS.near) return;
+  let s = player.theta * R, za = player.za, hit = false;
+  for (const p of PEDS.near) {
+    const ds = wrapS(s - p.s), dz = za - p.za, d2 = ds * ds + dz * dz, m = 0.62;   // pemain 0,35 + orang 0,27
+    if (d2 >= m * m || d2 < 1e-8) continue;
+    const d = Math.sqrt(d2), k = (m - d) / d; s += ds * k; za += dz * k; hit = true;
+  }
+  if (hit) { player.theta = ((s / R) % TAU + TAU) % TAU; player.za = za; }
 }
 // 28G2: versi model GLB: orang dipilah ke ember (karakter, tingkat detail) menurut p.model dan jarak ke mata (histeresis 4 m); atribut instance sama dengan model lama
 function updatePedsNew() {
@@ -20623,6 +20657,7 @@ function worldStep(dt) {                         // K: bagian simulasi frame (ju
   if (n === CONFIG.maxSubSteps) acc = 0;           // cegah spiral lambat
   lfMark('fisika');                                // 35a: pencatat frame panjang (mati kecuali ?tersendat=1 / ?prof=1)
   stepPeds(Math.min(0.25, clock.sim - TRAFFIC.lastT));                                    // 12b-3
+  pedPushPlayer();                                 // 35e
   lfMark('orang');
   stepTraffic(Math.min(0.25, clock.sim - TRAFFIC.lastT)); TRAFFIC.lastT = clock.sim;   // 12b-1
   lfMark('lalin');
@@ -20796,7 +20831,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { T35, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { T35, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
