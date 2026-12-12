@@ -1,6 +1,6 @@
 # Rencana tahap 36: cahaya, warna, dan detail Copper Corn Station
 
-Per 12 Desember 2026 · Status: rencana, belum ada kode · Cabang: `claude/project-thread-0i6c84` (main sudah berisi tahap 34 dan 35, PR #2)
+Per 12 Desember 2026 · Status: **36a-36m dikerjakan**, menunggu uji visual dan FPS Bhakti (GTX 1060, M1) · Cabang: `claude/project-thread-0i6c84` (main sudah berisi tahap 34 dan 35, PR #2)
 
 ## Ringkasan
 
@@ -50,6 +50,47 @@ Per 12 Desember 2026 · Status: rencana, belum ada kode · Cabang: `claude/proje
 | 36k | Rumah | Ornamen rumah beragam: dormer, jendela bay, daun jendela, kotak bunga, talang dan pipa turun, pintu garasi, pagar 4 gaya, palet cat lebih luas; dipilih dari seed rumah, hanya dalam radius LOD dekat | Semua (radius per preset) | Perkiraan +4-8 draw call instanced, +30-60 ribu segitiga di dekat pemain; tidak masuk pass bayangan | Rendah | Medium | Sonnet 5.5 | medium | `BUILD`, `partsGeo()` rumah, blok rumah 4850-4880, halaman 32 |
 | 36l | Kota | Ornamen kota beragam: rak sepeda, bollard, papan arah, spanduk tiang lampu, payung kafe, kios koran, mural di dinding buta; variasi bentuk per instance (bukan hanya warna) | Semua (radius per preset) | +4-6 draw call instanced dekat, segitiga kecil | Rendah | Medium | Sonnet 5.5 | medium | perabot `FURN` / `FURN_CAND` (35a), `SPEC33`, `TINT33`, dinding gedung |
 | 36m | Mobil dari dalam | Naik mobil parkir dengan C (seperti motor), kamera dari kursi pengemudi, kabin (dasbor kanvas, setir berputar, jok, pilar), mouse menoleh, V = kamera belakang mobil, suara mesin dari synth motor, lalu lintas berhenti di belakang pemain | Semua | Saat mengemudi: kabin 1-3 draw call, 5-10 ribu segitiga; spion dirender sungguhan **hanya Ultra, mati bawaan** (perkiraan 1-2 ms) | Spion: **terasa**; tanpa spion: rendah | High | Opus 5.5 | high | `MOTO`, `motoMount()`, `stepMoto`, `MOTO_V`, `CAR_SHAPE`, `LALIN`, suara motor |
+
+## Catatan pengerjaan (12 Desember 2026)
+
+Ringkasan: semua langkah 36a-36m ada di cabang, satu commit per langkah (36a-36c satu commit). Uji sandbox (SwiftShader) sesudah tiap langkah: halaman termuat tanpa error, 0 shader rusak, 0 program baru saat tombol P dan Q (36m juga V dan selama mengemudi). Program saat muat 158 (155 sebelum tahap 36). Waktu GPU tidak bisa diukur di sandbox; FPS menunggu Bhakti.
+
+| Langkah | Hasil | Saklar | Bawaan |
+| --- | --- | --- | --- |
+| 36a | `SALIN`: pass salin efek layar Mati (Rendah, Hemat) kini memakai eksposur, `ADAPT`, kurva, white balance, dan grading yang sama dengan `compMat` | `?salin=lama` | Nyala |
+| 36b | `GRADE`: LUT 3D 32x32x32 (`Data3DTexture`) dari parameter grading, dua LUT dicampur; nuansa otomatis per jam, cuaca, gerhana; pilihan otomatis, netral, hangat, film, hitam putih, mati (tombol Warna di panel, disimpan di localStorage) | `?grade=0` | Otomatis |
+| 36c | AgX sebagai pilihan kurva di `GRADE_GLSL` (`shared/post.js`); tombol Kurva warna di panel | `?tm=agx` atau `?tm=aces` | ACES |
+| 36d | `BAKED`: peta cahaya sekitar dalam koordinat (s, za), grid 1024 x 1280, dibakar saat muat ke render target (uniform `uL_AmbMap`, `uL_AmbK`) | `?baked=0` | Nyala |
+| 36e | `TINT36`: rona warna ambient per wilayah | `?rona=0` | Nyala |
+| 36f | `AO36`: AO per verteks (`aoBake`, `aoColor`) untuk template mobil (atribut `aAO`) dan perabot kota | `?ao=0` | Nyala |
+| 36g | `TAAM`: topeng objek bergerak (material `userData.taaMove` menulis alfa 0,5; `TAA_MASK` di `shared/post.js`; `compMat` `uMaskOut`) | `?taamask=0` | Nyala (Ultra) |
+| 36h | `TAAH`: TAA juga di preset Tinggi, tombol TAA di Tinggi di panel | `?taa=1` atau tombol (localStorage `cooperStation.taaTinggi`) | **Mati** |
+| 36i | `TAAU`: TAA sebagai pembesar saat resolusi dinamis turun (`TAA_UP`) | `?taau=1` | **Mati, eksperimen** |
+| 36j | `BEND36`: batang dan cabang ikut lengkung angin yang sama dengan daun (`TREE_BEND_GLSL`, juga di pass bayangan); kisi besi pohon jalan (3.925) dan penyangga pohon muda (1.059) | `?lentur=0` | Nyala |
+| 36k | `ORN36`: daun jendela (20.162), kotak bunga (7.054 + 7.501), talang (26.370), pipa turun dan siku (14.667 masing-masing), pintu garasi (160), kotak surat (3.508). Instanced, radius dekat 90-160 m, tanpa bayangan, dipilih dari hash posisi rumah (urutan acak dunia tidak bergeser) | `?ornamen=0` | Nyala |
+| 36l | `KOTA36`: tonggak beton (48) dan besi (173) di ujung zebra persimpangan arteri, papan arah jari tiga dan dua lengan (17), kios koran (7) dan gerobak kopi (9) di trotoar arteri pusat | `?kota=0` | Nyala |
+| 36m | `CAR36`: E di dekat mobil parkir (dalam 2,8 m, menghadap mobil) = kemudikan; C atau E = keluar di bawah 10 km/h; V = kamera belakang. Fisika `stepMoto` dengan `MOTO.car` (percepatan 2,7 / 4,0 m/s2, 60 / 120 km/h, mundur 15 km/h, guling bodi kecil, tabrakan tiga titik). Kabin: dasbor, tudung instrumen, layar tengah, konsol, panel pintu, jok, pilar A / B / C, plafon, pelindung matahari, spion kotak gelap; setir berputar; instrumen memakai kanvas dasbor motor. Pengemudi di kanan. Mobil ditinggal di tempat keluar dan bisa dikemudikan lagi | `?mobil=0` | Nyala |
+
+Koreksi terhadap rencana di atas:
+
+- TAA (V5) ternyata sudah memakai penjepit di ruang YCoCg; 36g hanya menambah topeng objek bergerak.
+- Peta cahaya 36d berukuran sekitar 5,2 MB (bukan 1-4 MB).
+- Rumah tidak mendapat AO per verteks di 36f (hanya mobil dan perabot).
+- 36m memakai E untuk naik mobil, bukan C, karena C tetap memanggil motor seperti sebelumnya.
+
+Yang dilewati dan alasannya:
+
+| Butir | Langkah | Alasan |
+| --- | --- | --- |
+| Dormer | 36k | Warna genteng dihitung di GPU dari hash posisi instance, jadi atap dormer tidak bisa disamakan warnanya dari JS |
+| Jendela bay | 36k | Kotak menonjol tanpa lampu interior tampak mati di malam hari |
+| Pagar 4 gaya | 36k | Pagar dihapus atas permintaan Bhakti di revisi foto 32k |
+| Palet cat lebih luas | 36k | Akan mengubah warna rumah yang sudah ada |
+| Mural di dinding buta | 36l | Mendeteksi dinding buta gedung secara prosedural terlalu rumit untuk tahap ini |
+| Spanduk tiang lampu, variasi payung kafe | 36l | Belum dikerjakan; rak sepeda sudah ada sejak 33 |
+| Spion dirender sungguhan | 36m | Mahal (satu render scene tambahan); diganti kotak gelap |
+| Lalu lintas antre di belakang mobil pemain | 36m | Simulasi mobil AI tidak membaca posisi pemain; mobil AI bisa menembus mobil pemain |
+| Hujan di kaca depan | 36m | Belum dikerjakan |
 
 ## Rincian per langkah
 
