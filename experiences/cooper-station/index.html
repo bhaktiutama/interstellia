@@ -1207,6 +1207,8 @@ const LIGHT = { uniforms: {
   uL_Detail: { value: 0 },
   // 23a: pantulan ruang layar (salinan frame sebelumnya: rgb HDR, a = kedalaman pandang; VP frame itu; K.x aktif)
   uL_Ssr: { value: null }, uL_SsrVP: { value: new THREE.Matrix4() }, uL_SsrK: { value: new THREE.Vector4(0, 0, 0, 0) },
+  // 36d: peta cahaya sekitar (dibakar saat muat, lihat BAKED). K = (kekuatan 0 = mati, 1 / keliling, 1 / panjang, pantulan lampu malam)
+  uL_AmbMap: { value: null }, uL_AmbK: { value: new THREE.Vector4(0, 1, 1, 0) },
 } };
 // 18b-3: peta bayangan dirender dalam koordinat silinder terbuka: tiap titik dipindah ke bidang singgung di sudut th0 dengan
 // busur (di jari-jari R) dan jarak dari sumbu tetap. Kolom peta = arah atas lokal di mana pun, arah cahaya cincin cap sama
@@ -1236,6 +1238,7 @@ const LIGHT_GLSL = /* glsl */`
   uniform vec2 uL_Rot;
   vec3 stF(vec3 v) { return vec3(uL_Rot.x * v.x - uL_Rot.y * v.y, uL_Rot.y * v.x + uL_Rot.x * v.y, v.z); }
   uniform sampler2D uL_ShadowMap, uL_Land, uL_Cloud, uL_SunSh, uL_SunShN;
+  uniform sampler2D uL_AmbMap; uniform vec4 uL_AmbK;                 // 36d
   uniform mat4 uL_SunShNMat; uniform vec3 uL_SunShNK; uniform float uL_SunShNOn, uL_SunShNTh;   // revisi V1: peta bayangan sunline dekat
   uniform mat4 uL_ShadowMat, uL_SunShMat;
   uniform vec3 uL_FarLight, uL_FarAvg, uL_FogCol, uL_CloudCol, uL_SunShK;
@@ -1413,7 +1416,12 @@ const LIGHT_GLSL = /* glsl */`
     float h = uL_R - r, s = atan(p.y, p.x) * uL_R, za = p.z + uL_HalfL;
     float face = 0.45 + 0.55 * max(dot(n, up), 0.0);
     vec3 c = vec3(0.0);
-    if (uL_Night > 0.01) c += vec3(1.0, 0.72, 0.42) * 1.5 * uL_Night * lampPoolL(s, za) * face * (1.0 - smoothstep(6.0, 18.0, h));
+    if (uL_Night > 0.01) {
+      float pool = lampPoolL(s, za);
+      c += vec3(1.0, 0.72, 0.42) * 1.5 * uL_Night * pool * face * (1.0 - smoothstep(6.0, 18.0, h));
+      // 36d: pantulan kolam lampu dari aspal ke dinding di atasnya (hangat, lemah, sampai sekitar 40 m)
+      c += vec3(0.9, 0.66, 0.42) * 0.22 * uL_AmbK.w * uL_Night * pool * smoothstep(3.0, 10.0, h) * (1.0 - smoothstep(16.0, 40.0, h));
+    }
     #ifndef NO_TRAM_LIGHT
     if (uL_Tram.w > 0.01) c += vec3(1.0, 0.9, 0.75) * uL_Tram.w * tramPoolL(s, za) * face * (1.0 - smoothstep(2.0, 6.0, h));
     #endif
@@ -1531,6 +1539,21 @@ const LIGHT_GLSL = /* glsl */`
     float edge = smoothstep(0.0, 0.08, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y)));
     return mix(1.0, s, edge);
   }
+  // 36d: keterlihatan langit (cahaya sekitar) dari peta yang dibakar saat muat. Peta: r = di 1 m, g = di 20 m di atas dasar sel,
+  // b = tinggi penghalang terbesar sekitar (/255 m), a = tinggi dasar sel (atap gedung /255 m; jalan 0). Dinding mengambil sel di
+  // depannya (digeser searah normal). Di atas 20 m naik ke 1 sampai setinggi penghalang sekitar. Batas bawah 0,2.
+  float ambVis(vec3 p, vec3 n) {
+    if (uL_AmbK.x < 0.001) return 1.0;
+    float r = length(p.xy);
+    if (r < uL_R - 400.0 || r > uL_R + 2.0 || abs(p.z) > uL_HalfL) return 1.0;   // jauh di atas gedung (dan dekat sumbu: atan aman)
+    vec3 up = vec3(-p.xy / r, 0.0);
+    vec3 q = p + (n - up * dot(n, up)) * 3.5;                           // komponen mendatar normal: dinding melihat ke jalan
+    float rq = max(length(q.xy), 1.0);
+    vec4 m = texture2D(uL_AmbMap, vec2(atan(q.y, q.x) * uL_R * uL_AmbK.y, (q.z + uL_HalfL) * uL_AmbK.z));
+    float h = max(uL_R - rq - m.a * 255.0, 0.0), hs = m.b * 255.0;
+    float v = h < 20.0 ? mix(m.r, m.g, clamp((h - 1.0) / 19.0, 0.0, 1.0)) : mix(m.g, 1.0, clamp((h - 20.0) / max(hs - 20.0, 1.0), 0.0, 1.0));
+    return mix(1.0, max(v, 0.2), uL_AmbK.x);
+  }
   vec3 stationLight(vec3 p, vec3 n) {
     p = stF(p); n = stF(n);                                            // X2
     float r = length(p.xy);
@@ -1538,7 +1561,8 @@ const LIGHT_GLSL = /* glsl */`
     float d = dot(n, up);
     float roof, vis = sunlineShadow(p, n, roof);
     vec3 col = uL_SunlineCol * uL_Sunline * max(0.55 + 0.45 * d, 0.1) * vis;   // sunline (cahaya garis di sumbu), 17f: bayangan
-    col += uL_AmbCol * (0.7 + 0.3 * d) * (1.0 - 0.75 * roof);                  // pantulan dari sisi seberang (17d: warna daratan); atap menghalangi
+    float av = ambVis(p, n);                                                    // 36d: gang, halaman dalam, bawah tajuk lebih teduh
+    col += uL_AmbCol * (0.7 + 0.3 * d) * (1.0 - 0.75 * roof) * av;             // pantulan dari sisi seberang (17d: warna daratan); atap menghalangi
     vec2 rim = r > 1.0 ? p.xy / r : vec2(1.0, 0.0);
     for (int k = 0; k < 2; k++) {                                           // cincin lampu end cap A dan B
       float sz = k == 0 ? -uL_HalfL : uL_HalfL;
@@ -1547,7 +1571,7 @@ const LIGHT_GLSL = /* glsl */`
       vec3 L = dv / dist;
       float fall = 1.0 / (1.0 + (dist / 2200.0) * (dist / 2200.0));
       float sh = (uL_ShadowOn > 0.5 && abs(float(k) - uL_ShadowCap) < 0.5) ? stationShadow(p) : 1.0;
-      col += uL_CapCol * uL_CapI * fall * max(dot(n, L), 0.0) * sh * (1.0 - 0.6 * roof);
+      col += uL_CapCol * uL_CapI * fall * max(dot(n, L), 0.0) * sh * (1.0 - 0.6 * roof) * (0.5 + 0.5 * av);
     }
     if (abs(uL_SunDir.z) > 1e-3) {                                          // sinar Matahari lewat kaca end cap
       float capZ = uL_SunDir.z > 0.0 ? uL_HalfL : -uL_HalfL;
@@ -21229,6 +21253,60 @@ function warmFrame() {
   Object.assign(ADAPT, A); SSR.ready = ssr;
   TAA.act = T.act; TAA.valid = T.valid; TAA.cur = T.cur; TAA.i = T.i; TAA.jx = T.jx; TAA.jy = T.jy; TAA.prevVP.copy(T.prev);
 }
+// 36d: peta cahaya sekitar (?baked=0 = mati). Peta tinggi penghalang (gedung tanah dari houseList, tajuk dari TREES.list) di
+// grid silinder terbuka, lalu satu pass GPU: tiap sel melihat 12 arah x 12 jarak (4-166 m), keterlihatan langit berbobot kosinus
+// per irisan = 1 / (1 + tan^2) dari sudut penghalang tertinggi; tajuk pohon tembus 50%, di bawah tajuk x 0,6.
+// Resolusi: 1024 x 1280 sel (6,1 x 6,25 m, RGBA8 5,2 MB); Rendah / Hemat / ponsel 512 x 640 (1,3 MB). Hasil identik tiap muat.
+const BAKED = { on: T36.on('baked'), k: 0.85, bounce: 1, tex: null, ms: 0, n: [0, 0] };
+if (BAKED.on) {
+  try {
+    const t0 = performance.now(), low = MOBILE || PRESET.idx >= 3;
+    const NS = low ? 512 : 1024, NZ = low ? 640 : 1280, cs = CIRC / NS, cz = CONFIG.L / NZ, H = new Float32Array(NS * NZ * 4);
+    const fill = (s, za, hs, hz, h, ch) => {
+      const z0 = Math.max(0, Math.floor((za - hz) / cz)), z1 = Math.min(NZ - 1, Math.floor((za + hz) / cz));
+      const s0 = Math.floor((s - hs) / cs), s1 = Math.floor((s + hs) / cs);
+      for (let j = z0; j <= z1; j++) for (let i = s0; i <= s1; i++) { const k = ((j * NS + ((i % NS) + NS) % NS) * 4) + ch; if (h > H[k]) H[k] = h; }
+    };
+    for (const [s, za, w, d, h] of houseList) if (h > 0.5) fill(modS(s), za, w / 2, d / 2, h, 0);
+    for (const t of TREES.list) { const T = TREES.templates[t.tpl]; if (!T) continue; const r = T.crownR * t.sc * 0.8; fill(t.s, t.za, r, r, T.height * t.sc, 1); }
+    const hT = new THREE.DataTexture(H, NS, NZ, THREE.RGBAFormat, THREE.FloatType);
+    hT.minFilter = hT.magFilter = THREE.NearestFilter; hT.wrapS = THREE.RepeatWrapping; hT.wrapT = THREE.ClampToEdgeWrapping; hT.generateMipmaps = false; hT.needsUpdate = true;
+    const rt = new THREE.WebGLRenderTarget(NS, NZ, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping });
+    rt.texture.wrapS = THREE.RepeatWrapping;
+    const bm = new THREE.ShaderMaterial({ vertexShader: FS_VS, depthTest: false, depthWrite: false,
+      uniforms: { tH: { value: hT }, uM: { value: new THREE.Vector2(NS * cs, NZ * cz) } },
+      fragmentShader: /* glsl */`
+      uniform sampler2D tH; uniform vec2 uM; varying vec2 vUv;
+      float slice(float tb, float tt) { float cb = 1.0 / (1.0 + tb * tb), m = max(tb, tt), ct = 1.0 / (1.0 + m * m); return cb - 0.5 * max(cb - ct, 0.0); }
+      void main() {
+        vec2 own = textureLod(tH, vUv, 0.0).rg;
+        float base = own.r, h0 = base + 1.0, h1 = base + 20.0, v0 = 0.0, v1 = 0.0, hs = 0.0;
+        for (int k = 0; k < 12; k++) {
+          float a = 6.2831853 * (float(k) + 0.5) / 12.0;
+          vec2 dir = vec2(cos(a), sin(a)) / uM;
+          float b0 = 0.0, t0 = 0.0, b1 = 0.0, t1 = 0.0;
+          for (int j = 0; j < 12; j++) {
+            float d = 4.0 * pow(float(j) + 1.0, 1.5);
+            vec2 uv = vUv + dir * d;
+            if (uv.y < 0.0 || uv.y > 1.0) continue;
+            vec2 o = textureLod(tH, uv, 0.0).rg;
+            b0 = max(b0, (o.r - h0) / d); t0 = max(t0, (o.g - h0) / d);
+            b1 = max(b1, (o.r - h1) / d); t1 = max(t1, (o.g - h1) / d);
+            if (d < 90.0) hs = max(hs, o.r);
+          }
+          v0 += slice(b0, t0); v1 += slice(b1, t1);
+        }
+        v0 /= 12.0; v1 /= 12.0;
+        if (own.g > h0 + 1.0) v0 *= 0.6;                               // di bawah tajuk
+        gl_FragColor = vec4(v0, v1, min(max(hs, base), 255.0) / 255.0, min(base, 255.0) / 255.0);
+      }` });
+    fsQuad.material = bm; renderer.setRenderTarget(rt); renderer.render(fsScene, fsCam); renderer.setRenderTarget(null);
+    bm.dispose(); hT.dispose();
+    BAKED.tex = rt.texture; BAKED.rt = rt; BAKED.n = [NS, NZ];
+    const U = LIGHT.uniforms; U.uL_AmbMap.value = rt.texture; U.uL_AmbK.value.set(BAKED.k, 1 / (NS * cs), 1 / (NZ * cz), BAKED.bounce);
+    BAKED.ms = Math.round(performance.now() - t0);
+  } catch (e) { console.warn('36d: peta cahaya sekitar gagal', e); LIGHT.uniforms.uL_AmbK.value.x = 0; }
+}
 await bootStep(0.96, 'Menyiapkan shader...');
 exteriorGroup.visible = true;                      // X1: program lambung dan utilitas luar ikut dikompilasi (tombol V tanpa tersendat)
 try { await warmShaders(0.96, 0.985, 'Menyiapkan shader...'); } catch (e) { /* lanjut tanpa pra-kompilasi */ }
@@ -21286,7 +21364,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { T36, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { T36, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
