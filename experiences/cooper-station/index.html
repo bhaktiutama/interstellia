@@ -6149,6 +6149,40 @@ if (KACA.on) {
     KACA.n++; if (top2 > 45) KACA.n45++; KACA.list.push([+ts.toFixed(1), +tz.toFixed(1), +top.toFixed(1), +top2.toFixed(1)]);
   }
 }
+// 34d: mahkota menara (hanya GEDUNG.on). Menara kaca / kantor dengan puncak > 90 m (termasuk menara 22f) diberi satu dari tiga mahkota:
+// tingkat mundur berjendela (1-2 kotak 78% / 50%), dinding penyekat mesin (lis 14 setinggi 5-7 m, mundur 1 m dari tepi), atau rangka
+// mahkota terbuka (4 tiang sudut + balok cincin). Ditambahkan di akhir BUILD.flat dengan penanda e[11] = 2: tanpa collider, tidak masuk
+// peta, tidak memberi peralatan atap (urutan acak peralatan dan cerobong tetap). Angka acak sendiri (34044). Bentuk tapak gedung
+// (podium, bentuk L, sudut terpancung) sengaja tidak diubah: itu menggeser tapak, collider, trotoar, dan jalur pejalan kaki.
+const MAHKOTA = { n: 0, list: [] };
+if (GEDUNG.on) {
+  let sd = 34044; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), RU = (a, b) => a + (b - a) * r();
+  const all = BUILD.flat, n0 = all.length;
+  const onTop = (e, top) => all.some((o) => o !== e && o[7] !== 14 && Math.abs(o[5] - top) < 1.5 && Math.abs(wrapS(o[0] - e[0])) < (e[2] + o[2]) / 2 && Math.abs(o[1] - e[1]) < (e[3] + o[3]) / 2);
+  const add = (s, za, w, d, h, col, el, st) => { building('flat', s, za, w, d, h, col, el, false, st); all[all.length - 1][11] = 2; };
+  for (let i = 0; i < n0; i++) {
+    const e = all[i], [s, za, w, d, h, el, col, st, , , , kaca] = e, top = el + h;
+    if (top < 90 || !(st === 1 || st === 0) || Math.min(w, d) < 14 || kaca === 2 || onTop(e, top)) continue;
+    const v = r(), MT = '#8d949b';
+    if (v < 0.45) {                                                   // tingkat mundur berjendela
+      const h1 = RU(6.5, 10.5); add(s, za, w * 0.78, d * 0.78, h1, col, top, st);
+      if (r() < 0.5) add(s, za, w * 0.5, d * 0.5, RU(5, 8.5), col, top + h1, st);
+      MAHKOTA.list.push(['mundur', +s.toFixed(1), +za.toFixed(1), +top.toFixed(1)]);
+    } else if (v < 0.75) {                                            // penyekat mesin: 4 dinding tipis
+      const hs = RU(5, 7), t = 0.4, iw = w - 2, id = d - 2;
+      add(s, za - id / 2 + t / 2, iw, t, hs, MT, top, 14); add(s, za + id / 2 - t / 2, iw, t, hs, MT, top, 14);
+      add(s - iw / 2 + t / 2, za, t, id - 2 * t, hs, MT, top, 14); add(s + iw / 2 - t / 2, za, t, id - 2 * t, hs, MT, top, 14);
+      MAHKOTA.list.push(['penyekat', +s.toFixed(1), +za.toFixed(1), +top.toFixed(1)]);
+    } else {                                                          // rangka mahkota terbuka
+      const hc = RU(8, 14), p = 0.7, bw = w - 1.2, bd = d - 1.2;
+      for (const [ks, kz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(s + ks * (bw / 2 - p / 2), za + kz * (bd / 2 - p / 2), p, p, hc, MT, top, 14);
+      add(s, za - bd / 2 + p / 2, bw, p, 0.9, MT, top + hc - 0.9, 14); add(s, za + bd / 2 - p / 2, bw, p, 0.9, MT, top + hc - 0.9, 14);
+      add(s - bw / 2 + p / 2, za, p, bd - 2 * p, 0.9, MT, top + hc - 0.9, 14); add(s + bw / 2 - p / 2, za, p, bd - 2 * p, 0.9, MT, top + hc - 0.9, 14);
+      MAHKOTA.list.push(['rangka', +s.toFixed(1), +za.toFixed(1), +top.toFixed(1)]);
+    }
+    MAHKOTA.n++;
+  }
+}
 const buildMat = new THREE.ShaderMaterial({ fog: true, side: THREE.DoubleSide,
   uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), LIGHT.uniforms, BUILD_U),
   vertexShader: BUILD_VS, fragmentShader: BUILD_FS });
@@ -6189,7 +6223,7 @@ for (const type of Object.keys(BUILD)) {
   }
   { let sd2 = 22062; const r2 = () => ((sd2 = (sd2 * 16807) % 2147483647) / 2147483647);   // 22f: ruang mesin + unit atap menara kaca baru (di akhir daftar)
     for (const [s, za, w, d, h, elev, , , , , , kaca] of BUILD.flat) {
-      if (!kaca) continue;
+      if (kaca !== 1) continue;                                        // 34d: penanda 2 = mahkota, tanpa peralatan
       const top = elev + h; eq.push([s, za, w * 0.35, 3.5, d * 0.35, top, '#8d949b']);
       for (let q = 0, k = 1 + Math.floor(r2() * 2); q < k; q++) { const sx = 1.5 + 2.5 * r2(), sz = 1.5 + 2.5 * r2();
         eq.push([s + (r2() - 0.5) * Math.max(0, w - sx - 3), za + (r2() - 0.5) * Math.max(0, d - sz - 3), sx, 1 + 1.2 * r2(), sz, top, r2() < 0.5 ? '#b9bdc0' : '#9da3a8']); }
@@ -15646,7 +15680,8 @@ if (GEDUNG.on) {
   for (const [s, za, w, d, h, elev, col, style, , , , kaca] of BUILD.flat) {
     if (style === 6 || style === 9 || style === 11 || style === 14 || w * d < 60 || h < 4) continue;
     if (DECK.h && Math.abs(wrapS(s - DECK.s)) < w / 2 + 2 && Math.abs(za - DECK.za) < d / 2 + 2) continue;   // menara ikon: teras dek pandang punya pagar sendiri
-    const top = elev + h, hp = (style === 1 || kaca ? 1.15 : 0.9 + 0.3 * r()), hex = (style === 1 || kaca) ? '#7f868c' : col;
+    if (kaca === 2 && (style === 14 || h < 3)) continue;                // 34d: penyekat / rangka mahkota tanpa dinding pembatas
+    const top = elev + h, hp = (style === 1 || kaca === 1 ? 1.15 : 0.9 + 0.3 * r()), hex = (style === 1 || kaca === 1) ? '#7f868c' : col;
     add('g34para', s, za - d / 2 + T / 2, top, 0, w, hp, T, hex); add('g34para', s, za + d / 2 - T / 2, top, 0, w, hp, T, hex);
     add('g34para', s - w / 2 + T / 2, za, top, 0, T, hp, d - 2 * T, hex); add('g34para', s + w / 2 - T / 2, za, top, 0, T, hp, d - 2 * T, hex);
     if (top > 28) for (const [ks, kz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add('g34rod', s + ks * (w / 2 - 0.35), za + kz * (d / 2 - 0.35), top + hp, 0, 0.035, 1.6, 0.035);
@@ -20505,7 +20540,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { GEDUNG, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
