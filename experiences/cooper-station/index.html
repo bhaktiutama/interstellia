@@ -120,6 +120,13 @@
   #tourOffer div { display: flex; gap: 8px; margin-top: 8px; }
   #tourOffer button { padding: 4px 10px; }
   #tourOffer button.go { border-color: var(--accent); color: #fff; }
+#pasporCard { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%) scale(0.96); max-width: min(420px, 88vw); padding: 10px 14px 10px 54px; border-radius: var(--ui-r); border: 1px solid var(--ui-accent); background: rgba(14, 16, 22, 0.86); color: #e8e6e3; font-size: 13px; line-height: 1.35; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; z-index: 30; }
+#pasporCard.on { opacity: 1; transform: translateX(-50%) scale(1); }
+#pasporCard::before { content: '✓'; position: absolute; left: 12px; top: 50%; transform: translateY(-50%) rotate(-12deg); width: 30px; height: 30px; border: 2px solid var(--ui-accent); border-radius: 50%; color: var(--ui-accent); font: bold 17px/30px ui-monospace, monospace; text-align: center; }
+#pasporCard b { display: block; font-size: 14px; } #pasporCard small { display: block; opacity: .7; margin-top: 3px; }
+#mapLegend .pp { opacity: .55; } #mapLegend .pp.got { opacity: 1; }
+#goOn { width: 100%; margin-top: 8px; font: inherit; font-size: 13px; padding: 9px; border-radius: var(--ui-r); border: 1px solid var(--ui-accent); background: transparent; color: #e8e6e3; cursor: pointer; }
+#goOn small { display: block; color: var(--ui-muted); font-size: 11px; margin-top: 2px; }
 </style>
 </head>
 <body>
@@ -200,6 +207,7 @@
       <div class="btns">
         <button id="labThrow" type="button"><kbd>B</kbd>Lempar</button>
         <button id="labDrop" type="button"><kbd>G</kbd>Jatuhkan</button>
+        <button id="labPred" type="button">Garis prediksi lemparan: nyala (tahan B)</button>
       </div>
       <div id="labResult">Lempar ke arah hadap, dengan sudut elevasi dari slider. Tiang biru = titik lepas, tiang merah = titik mendarat.</div>
       <table id="labTable"></table>
@@ -270,6 +278,7 @@
         <li>Semua tombol: ? (bantuan).</li>
       </ul>
       <button id="go" type="button">Mulai</button>
+      <button id="goOn" type="button" hidden><span>Lanjutkan dari tempat terakhir</span><small id="goOnInfo" data-notr></small></button>
       <div class="links"><a href="#" id="helpLink">Kontrol dan bantuan (?)</a><a id="menuLink" class="menuHref" href="../../index.html">Kembali ke menu utama</a></div>
     </div>
   </div>
@@ -286,6 +295,7 @@
         <tr class="desk-only"><td>B · G</td><td>Lempar bola · jatuhkan bola dari ketinggian</td></tr>
         <tr class="desk-only"><td>E · M</td><td>Aksi (naik trem dan duduk di kursi jendela, turun di halte, baca plakat, lift) · peta</td></tr>
         <tr class="desk-only"><td>O</td><td>Jalan otomatis ke depan</td></tr>
+        <tr class="desk-only"><td>Gamepad</td><td>Stik kiri jalan, stik kanan melihat, A lompat, B aksi, X lempar, Y peta, RT / LT gas dan rem, LB / RB lensa atau naik-turun shuttle, Start panel, Back tampilan luar</td></tr>
         <tr class="desk-only"><td>C</td><td>Naik / turun motor (motor datang ke sebelah Anda, atau E di dekat motor yang diparkir)</td></tr>
         <tr class="desk-only"><td>X</td><td>Turbo 50 m/s (debug): jalan cepat untuk menjelajah, tekan lagi untuk mati</td></tr>
         <tr class="desk-only"><td>R · H · Esc</td><td>Kembali ke titik awal · sembunyikan HUD · lepas kursor</td></tr>
@@ -350,6 +360,7 @@
 <script src="../../shared/post.js"></script>
 <script src="../../shared/camera.js"></script>
 <script src="../../shared/vr.js"></script>
+<script src="../../shared/gamepad.js"></script>
 <script src="../../shared/music.js"></script>
 <script src="../../shared/orang_data.js"></script>
 <script>
@@ -464,6 +475,47 @@ function setLang(c) {
 }
 
 const I18N = { en: {} };
+Object.assign(I18N.en, {                                            // tahap 35
+  'Lanjutkan dari tempat terakhir': 'Continue where you left off', 'Disimpan {d} · jam {h} · {z}': 'Saved {d} · time {h} · {z}',
+  'Melanjutkan dari tempat terakhir.': 'Continuing where you left off.',
+  'Garis prediksi lemparan: {s} (tahan B)': 'Throw prediction line: {s} (hold B)', 'Garis prediksi lemparan: nyala (tahan B)': 'Throw prediction line: on (hold B)',
+  'Air yang naik ke arah sumbu bergeser searah putaran karena Coriolis, jadi pancuran tampak miring.': 'Water rising toward the axis drifts with the spin because of Coriolis, so the jet looks tilted.',
+  'Barang yang jatuh dari meja tidak jatuh tepat lurus: meleset sedikit melawan putaran.': 'Something dropped from a table does not fall straight down: it lands slightly against the spin.',
+  'Berat turun perlahan dari 1 g di lantai ke 0 g di sumbu, 1 km di atas.': 'Your weight drops gradually from 1 g on the floor to 0 g at the axis, 1 km up.',
+  'Berenang': 'Swimming',
+  'Coriolis membelokkan bola lambung, jadi lemparan searah dan melawan putaran jatuh di tempat berbeda.': 'Coriolis bends a fly ball, so throws with and against the spin land in different places.',
+  'Di dalam silinder, arah atas selalu menunjuk ke sumbu stasiun, 1 km di atas kepala.': 'Inside the cylinder, up always points to the station axis, 1 km overhead.',
+  'Di dermaga despun kamu sudah keluar dari kerangka berputar.': 'At the despun dock you have left the rotating frame.',
+  'Di puncak pohon setinggi 30 m, g sekitar 3% lebih kecil daripada di tanah.': 'At the top of a 30 m tree, g is about 3% lower than on the ground.',
+  'Dilihat dari luar, stasiun berputar satu kali tiap 63,4 s.': 'Seen from outside, the station turns once every 63.4 s.',
+  'Hasil ladang di dalam stasiun dijual di sini.': 'Produce from the station fields is sold here.',
+  'Jalan ini mengelilingi silinder: searah putaran terasa lebih berat, melawan putaran lebih ringan.': 'This road circles the cylinder: moving with the spin feels heavier, against it lighter.',
+  'Ke arah keliling, tanah di kejauhan naik seperti dinding mangkuk dan bertemu lagi di atas kepala.': 'Around the circumference, the distant ground rises like a bowl wall and meets again overhead.',
+  'Keliling stasiun dari udara.': 'A tour of the station from the air.',
+  'Lantai di bawah ladang bergerak 99 m/s mengelilingi sumbu, tapi kamu tidak merasakannya.': 'The floor under the field moves at 99 m/s around the axis, yet you cannot feel it.',
+  'Lantai kaca: di bawah kaki adalah angkasa, dan bintang berputar satu kali tiap 63,4 s.': 'Glass floor: space is under your feet, and the stars turn once every 63.4 s.',
+  'Melihat stasiun dari luar': 'Viewing the station from outside',
+  'Motor 150 km/h': 'Motorbike at 150 km/h',
+  'Naik trem': 'Riding the tram',
+  'Permukaan air ikut melengkung mengikuti silinder.': 'The water surface curves with the cylinder.',
+  'Pusat kota terbesar stasiun. Di atap gedung tinggi, g sedikit lebih kecil daripada di jalan.': 'The largest city centre on the station. On a tall roof, g is slightly lower than on the street.',
+  'Shuttle sandar di dermaga sumbu yang tidak berputar, bukan di dinding yang bergerak 99 m/s.': 'Shuttles dock at the non-rotating axis dock, not on a wall moving at 99 m/s.',
+  'Silinder 8 km x 2 km yang mengorbit Saturnus.': 'An 8 km by 2 km cylinder orbiting Saturn.',
+  'Stasiun masuk bayangan Saturnus sekitar 2,78 jam tiap orbit 37,57 jam.': 'The station enters the shadow of Saturn for about 2.78 hours every 37.57-hour orbit.',
+  'Terbang bebas': 'Free flight',
+  'Tiap 10 m lebih tinggi, g turun 1%, karena gaya sentrifugal sebanding dengan jarak ke sumbu.': 'Every 10 m higher, g drops 1%, because centrifugal force is proportional to the distance from the axis.',
+  'Tiap 100 m lebih tinggi, g turun 10%.': 'Every 100 m higher, g drops 10%.',
+  'Trem melaju sejajar sumbu, jadi beratmu tidak berubah selama perjalanan.': 'The tram runs parallel to the axis, so your weight does not change during the ride.',
+  'Paspor': 'Passport',
+  'Paspor: {n} dari {m} cap': 'Passport: {n} of {m} stamps',
+  'Cap paspor: {p}': 'Passport stamp: {p}',
+  '{n} dari {m} cap (peta M, tab Paspor)': '{n} of {m} stamps (map M, Passport tab)',
+  'Stik kiri jalan, stik kanan melihat, A lompat, B aksi, X lempar, Y peta, RT / LT gas dan rem, LB / RB lensa atau naik-turun shuttle, Start panel, Back tampilan luar':
+    'Left stick walk, right stick look, A jump, B action, X throw, Y map, RT / LT throttle and brake, LB / RB lens or shuttle up / down, Start panel, Back outside view',
+  'Gamepad tersambung. Stik kiri jalan, stik kanan melihat, A lompat, B aksi, Y peta, Start panel.': 'Gamepad connected. Left stick walk, right stick look, A jump, B action, Y map, Start panel.',
+  '{g} g (melayang)': '{g} g (floating)', '{g} g terasa ({d})': '{g} g felt ({d})',
+  'lebih berat: searah putaran': 'heavier: moving with the spin', 'lebih ringan: melawan putaran': 'lighter: moving against the spin',
+});
 Object.assign(I18N.en, {
   // VR4: menu dan notifikasi headset
   'VR: stik kiri jalan, stik kanan belok, genggam kanan lari, picu kanan E (aksi), A lompat, B kamera luar, picu kiri motor':
@@ -992,6 +1044,30 @@ async function bootStep(frac, label, sub) {
 /* =====================================================================
    CONFIG: semua parameter di satu tempat
    ===================================================================== */
+// Tahap 35 (docs/cooper-station/rencana-tahap-35-experience-ringan.md): ?t35=0 = semua fitur 35 mati (sama dengan sebelum 35);
+// tiap langkah juga punya saklar sendiri, mis. ?lancar=0 (35a). T35.on(nama) = fitur boleh aktif.
+const T35 = (() => { const q = new URLSearchParams(location.search), all = q.get('t35') !== '0';
+  return { all, q, on: (k) => all && q.get(k) !== '0' }; })();
+// 35a: kurangi tersendat. LANCAR.on (?lancar=0 = cara lama): grid sel untuk perabot dekat (updateFurniture), histeresis resolusi dinamis.
+// Pencatat frame panjang (?prof=1 atau ?tersendat=1): tiap frame > 33 ms dicatat dengan waktu tiap blok pembaruan (lfMark) dan
+// jeda di luar frame (GC, sinkron GPU, tab lain). Ringkasan: window.__station.tersendat() dan console tiap 10 s.
+const LANCAR = { on: T35.on('lancar'), dynT: -1e9 };
+const LF = { on: T35.q.has('tersendat') || T35.q.get('prof') === '1', last: 0, t0: 0, end: 0, seg: {}, log: [], ev: [], n: 0, nLong: 0, rep: 0 };
+function lfMark(name) { if (!LF.on) return; const n = performance.now(); LF.seg[name] = (LF.seg[name] || 0) + n - LF.last; LF.last = n; }
+function lfEvent(e) { if (LF.on) LF.ev.push(e); }
+function lfBegin(now) { if (!LF.on) return; const p = performance.now(); LF.gap = LF.end ? p - LF.end : 0; LF.t0 = LF.last = p; LF.seg = {}; LF.ev = []; }
+function lfEnd() {
+  if (!LF.on) return;
+  const p = performance.now(), tot = p - LF.t0 + LF.gap; LF.end = p; LF.n++;
+  if (tot > 33) {
+    LF.nLong++;
+    const top = Object.entries(LF.seg).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, v]) => k + ' ' + v.toFixed(1));
+    LF.log.push({ t: +(p / 1000).toFixed(1), ms: +tot.toFixed(1), luar: +LF.gap.toFixed(1), blok: top.join(', '), ev: LF.ev.join(', ') });
+    if (LF.log.length > 80) LF.log.shift();
+  }
+  if (p - LF.rep > 10000) { LF.rep = p; if (LF.nLong) console.info('[35a tersendat] ' + LF.nLong + ' frame > 33 ms dari ' + LF.n + '; terakhir:', LF.log.slice(-5)); LF.n = LF.nLong = 0; }
+}
+function lfSummary() { return LF.log.slice(); }
 const CONFIG = {
   R: 1000,               // radius permukaan tanah (m)
   L: 8000,               // panjang silinder (m)
@@ -2338,6 +2414,11 @@ const TEKS_DEF = TEKS.lama ? '#define TEKS_LAMA' : '';
 // lapangan baseball, air, dan medan seperti sebelum tahap 33 (geometri dan shader lama); bagian shader ikut uL_Detail (Ultra dan Tinggi).
 const REALISME = { on: new URLSearchParams(location.search).get('realisme') !== '0' };
 const REAL_DEF = REALISME.on ? '#define REAL33' : '';              // 33h / 33i: bagian shader tanah baru (hanya dengan uL_Detail, Ultra dan Tinggi)
+// 34: realisme gedung (rencana docs/cooper-station/rencana-tahap-34-realisme-gedung.md). Saklar banding ?gedung=0 = gedung persis sebelum
+// tahap 34 (juga mati bila ?realisme=0). Bagian shader baru ada di bawah define GEDUNG34 dan hanya bekerja dengan uL_Detail (Ultra dan
+// Tinggi); geometri baru hanya dibuat bila GEDUNG.on. Urutan instance, angka acak kota, collider, dan houseList tidak berubah.
+const GEDUNG = { on: REALISME.on && new URLSearchParams(location.search).get('gedung') !== '0' };
+const GEDUNG_DEF = GEDUNG.on ? '#define GEDUNG34' : '';
 const SIDEWALK = { in: 12, w: 5, blvdIn: 20,                        // 15c: sama dengan SIDEWALK_GLSL
   d(s, za) {                                                        // jarak dari kerb (0-5 m) bila di trotoar, -1 bila bukan
     if (za < 225 || za > 2517) return -1;
@@ -5357,8 +5438,12 @@ if (!TEKS.lama) {
   SIGN.tex = new THREE.CanvasTexture(c); SIGN.tex.anisotropy = 8;
 }
 const BUILD_U = { uNight: { value: 0 }, uInterior: { value: 1 }, uLodK: { value: 1 }, uSignTex: { value: SIGN.tex },   // 14c: 1 = ruangan maya di balik jendela; K10: faktor zoom lensa; 32b: atlas papan nama
-  uLitT: { value: new THREE.Vector2(1, 1) }, uTime: groundMat.uniforms.uTime };   // 21c: faktor nyala jendela per jam (x kantor, y hunian), kedip lampu atap
+  uLitT: { value: new THREE.Vector2(1, 1) }, uTime: groundMat.uniforms.uTime,
+  uWinT: { value: 0 }, uWinOn: { value: 0 } };   // 35j: menit simulasi untuk jendela bergantian, 1 = aktif (Ultra / Tinggi); 21c: faktor nyala jendela per jam (x kantor, y hunian), kedip lampu atap
+// 35j: jendela menyala / padam bergantian dalam 300 m (Ultra dan Tinggi). Saklar ?jendela=lama (atau ?t35=0).
+const JENDELA = { on: T35.on('jendela') && T35.q.get('jendela') !== 'lama', h: 0, m: 0 };
 const BUILD_VS = /* glsl */`
+  ${GEDUNG_DEF}
   #include <fog_pars_vertex>
   attribute float aPart;
   attribute vec2 aStyle;
@@ -5388,10 +5473,12 @@ const BUILD_VS = /* glsl */`
   }`;
 const BUILD_FS = /* glsl */`
   ${TEKS_DEF}
+  ${GEDUNG_DEF}
   #include <fog_pars_fragment>
   uniform float uNight, uInterior, uTime, uLodK;
   uniform sampler2D uSignTex;
   uniform vec2 uLitT;
+  uniform float uWinT, uWinOn;
   varying vec3 vO, vNo, vW, vNw;
   varying vec3 vDirO;
   flat varying vec3 vCol, vScale;
@@ -5776,6 +5863,19 @@ const BUILD_FS = /* glsl */`
           wall = mix(wall, wall * mix(vec3(0.72, 0.66, 0.56), vec3(0.6, 0.68, 0.5), moss), (1.0 - smoothstep(0.1, dh, y)) * min(wk, 1.0) * 0.8);
         }
         wall *= 1.0 + 0.09 * wk * (vn(vec2(u, y) * 0.25 + vSeed * 7.0) - 0.5);
+        #ifdef GEDUNG34
+        // 34i: noda karat / air panjang di bawah sebagian jendela (bekas unit AC, talang bocor; 3-6 m, 8% jendela) dan lantai
+        // yang dicat ulang berbeda (gedung plester / apartemen / sekolah, sangat halus)
+        if (hasWin && code != 1.0 && code != 4.0 && code != 10.0) {
+          float hS = hash1(vec2(bi + vSeed * 53.0, fi + 7.7)), dyS = (wy0 - fy) * fh;
+          if (hS < 0.08 && dyS > 0.0) {
+            float LS = 3.0 + 3.0 * hash1(vec2(hS, 1.9)), xS = 0.3 + 0.4 * hash1(vec2(hS, 4.1)), wS = 0.08 + 0.1 * hash1(vec2(hS, 6.3));
+            float k1 = band(fx, xS - wS, xS + wS, fwx) * (1.0 - smoothstep(0.2, LS, dyS)) * (0.6 + 0.4 * vn(vec2(u * 6.0, y * 0.7)));
+            wall *= 1.0 - 0.28 * wk * k1 * (1.0 - smoothstep(0.02, 0.06, fwU));
+          }
+          if (code == 0.0 || code == 2.0 || code == 8.0) wall *= 1.0 + 0.05 * wk * (hash1(vec2(fi + vSeed * 3.0, 8.8)) - 0.5) * (1.0 - smoothstep(0.3, 0.8, fwy));
+        }
+        #endif
         if (code == 12.0 || code == 13.0) {                       // 32g: bayangan di bawah pita batu / lis
           wall *= 1.0 - 0.3 * band(y, H - 1.34, H - 1.2, fwY);
           if (groundH > 0.0) wall *= 1.0 - 0.3 * band(y, groundH - 0.36, groundH - 0.22, fwY);
@@ -5878,6 +5978,49 @@ const BUILD_FS = /* glsl */`
         winM *= 1.0 - rail * 0.6 * detail; frameM *= 1.0 - rail;
         wall = mix(wall, vec3(0.25, 0.27, 0.29), rail * 0.7 * detail);
       }
+      // 34b: kedalaman jendela (paralaks ceruk). Kaca mundur dR m dari muka dinding. Sinar pandang dari titik di bukaan jendela
+      // diteruskan ke bidang kaca: bila keluar dari persegi bukaan sebelum mencapai kaca, yang terlihat adalah sisi ceruk (kusen
+      // samping, ambang atas yang menghadap bawah, ambang bawah yang menghadap atas); bila tidak, isi kaca (ruangan 14c) dibaca di
+      // titik yang bergeser. AO ceruk di kaca menurut jarak ke tepi dibanding dR. Pembagi dijaga (sudut menyinggung dijepit),
+      // pudar ke kaca rata di 60-120 m. Hanya GEDUNG34 dan uL_Detail (Ultra, Tinggi); di luar itu semua nilai bawaan = tanpa efek.
+      float shU = 0.0, shY = 0.0, fxP = fx, fyP = fy, rvM = 0.0, rvOn = 0.0, gAO = 1.0;
+      vec3 rvC = vec3(0.0);
+      #ifdef GEDUNG34
+      if (uL_Detail > 0.5 && hasWin && detail > 0.05 && winM > 0.001) {
+        float dP = length(vW - cameraPosition) / max(uLodK, 1.0), pk = (1.0 - smoothstep(60.0, 120.0, dP)) * detail;
+        bool rib = wx0 < 0.01 && wx1 > 0.99;                     // pita: bukaan menyambung antar bay, tanpa kusen samping
+        float dR0 = code == 1.0 ? 0.05 : code == 12.0 ? 0.24 : code == 13.0 ? 0.28 : code == 7.0 ? 0.3 : code == 3.0 ? 0.1 : code == 8.0 ? 0.2 : (code == 4.0 || code == 10.0) ? 0.12 : rib ? 0.1 : 0.15;
+        float dR = dR0 * (0.8 + 0.5 * hash1(vec2(vSeed * 13.0, 8.1))) * pk;
+        float snP = fz ? sign(n.z) : sign(n.x);
+        float daP = fz ? vDirO.x : vDirO.z, dvP = vDirO.y, ddP = -(fz ? vDirO.z : vDirO.x) * snP;
+        float Lr = length(vDirO) + 1e-4;
+        if (dR > 0.002 && ddP > 1e-4 * Lr) {
+          float ddc = max(ddP, 0.3 * Lr);                         // sudut lebih miring dari sekitar 72 derajat dijepit: ceruk tidak "berenang"
+          float fhR = (code == 4.0 || code == 10.0) ? 1.6 : fh, bwM = W / nB;
+          shU = daP / ddc * dR; shY = dvP / ddc * dR;            // geser (m) dari muka dinding ke bidang kaca
+          float dfx = rib ? 0.0 : shU / bwM, dfy = shY / fhR;
+          fxP = fx + dfx; fyP = fy + dfy;
+          float inO = (rib ? 1.0 : band(fx, wx0, wx1, fwx)) * band(fy, wy0, wy1, fwy);
+          float gV = (rib ? 1.0 : band(fxP, wx0, wx1, fwx)) * band(fyP, wy0, wy1, fwy);
+          inO *= step(0.001, winM);                               // pintu rumah dan pagar balkon sudah memotong winM
+          rvM = inO * (1.0 - gV);
+          float tX = abs(dfx) > 1e-6 ? max(0.0, (dfx > 0.0 ? wx1 - fx : wx0 - fx) / dfx) : 1e9;
+          float tY = abs(dfy) > 1e-6 ? max(0.0, (dfy > 0.0 ? wy1 - fy : wy0 - fy) / dfy) : 1e9;
+          float sideK = tX < tY ? 0.74 + 0.08 * sign(daP) * snP : (dfy > 0.0 ? 0.42 : 1.02);   // kusen samping / ambang atas (bawahnya gelap) / ambang bawah
+          vec3 rvW = code == 12.0 ? vec3(0.55, 0.5, 0.42) : (code == 3.0 || code == 7.0) ? vec3(0.86, 0.85, 0.82) : code == 1.0 ? frameCol : wall;
+          rvC = rvW * light * sideK;
+          float bwP = rib ? 1e3 : bwM;
+          float dT = (wy1 - fyP) * fhR, dB = (fyP - wy0) * fhR, dS = min(fxP - wx0, wx1 - fxP) * bwP;
+          gAO = (1.0 - 0.5 * (1.0 - smoothstep(0.0, 1.6 * dR, dT))) * (1.0 - 0.15 * (1.0 - smoothstep(0.0, 0.8 * dR, dB))) * (1.0 - 0.22 * (1.0 - smoothstep(0.0, dR, dS)));
+          gAO = mix(1.0, gAO, inO);
+          rvOn = step(0.01, pk);
+        }
+      }
+      #endif
+      #ifdef GEDUNG34
+      if (uL_Detail > 0.5 && hasWin) tintH *= 1.0 + 0.06 * (hash1(vec2(fi + vSeed * 31.0, 4.2)) - 0.5) * (1.0 - smoothstep(0.3, 0.8, fwy));   // 34j: pudar saat lantai < 1 piksel; 34f: kaca beda angkatan per lantai (sangat halus)
+      if (uL_Detail > 0.5 && hasWin && code != 1.0) tintH *= mix(vec3(1.0), vec3(0.94, 1.0, 0.97), step(hash1(vec2(bi + vSeed * 11.0, fi + 2.4)), 0.15) * detail * (1.0 - smoothstep(0.3, 0.8, max(fwx, fwy))));   // 34i: kaca pengganti sedikit kehijauan
+      #endif
       // kaca: interior gelap + pantulan langit (Fresnel); malam: sebagian menyala
       float wid = hash1(vec2(rb + vSeed * 97.0, fi + (fz ? 13.0 : 71.0)));
       if (max(winM, shopM) > 0.0) {   // 20b: yang terpantul = daratan seberang, end cap, sunline; dinding tanpa kaca tidak memakainya. 21d: kaca bertint per gedung
@@ -5885,6 +6028,9 @@ const BUILD_FS = /* glsl */`
         // itu, bukan seluruh silinder. Tinggi dan celah gedung seberang per segmen 28 m (pendekatan: shader tidak tahu tetangga)
         vec3 upR = vec3(-vW.x, -vW.y, 0.0) / max(length(vW.xy), 1.0);   // naik = menuju sumbu (pembagi dijaga)
         float tilt = (hash1(vec2(wid, 17.0)) - 0.5) * 0.03 * step(0.01, winM);   // panel tidak sebidang sempurna
+        #ifdef GEDUNG34
+        if (uL_Detail > 0.5) tilt += 0.006 * sin(yy * 4.7 + wid * 37.0) * step(0.01, winM) * detail;   // 34f: gelombang rol kaca float (pantulan sedikit bergelombang per tinggi)
+        #endif
         vec3 Rd = reflect(-V, N) + upR * tilt;
         vec3 envF = farEnv(vW, Rd, 0.08, 0.9);
         float rn = dot(Rd, N);
@@ -5920,7 +6066,18 @@ const BUILD_FS = /* glsl */`
       float zr = varW ? min(rm, max(1.0, floor(4.5 / bayE + 0.5))) : 1.0, zb = floor(bi / zr);
       float widL = varW ? hash1(vec2(zb + vSeed * 97.0, fi + (fz ? 13.0 : 71.0))) : wid;
       float sdF = vSeed * 97.0 + (fz ? 13.0 : 71.0), blk = varW ? zb : floor(bi / 4.0);   // 21e: blok = zona (sekitar 4,5 m, dekat blok 4 bay 21c)
-      float onF = step(hash1(vec2(fi + 0.37, sdF + 5.1)), qF), onBk = step(hash1(vec2(blk + sdF, fi + 17.3)), qB), on0 = onF * onBk * step(widL, qW);
+      float onF = step(hash1(vec2(fi + 0.37, sdF + 5.1)), qF), onBk = step(hash1(vec2(blk + sdF, fi + 17.3)), qB), wW = step(widL, qW);
+      if (uWinOn > 0.5) {                                             // 35j: dalam 300 m tiap jendela kadang menyala / padam (periode acak 3-12 menit simulasi)
+        float dCam = length(vW - cameraPosition);
+        if (dCam < 300.0) {
+          float wId = (varW ? zb : bi) + fract(sdF * 0.137) * 251.0, hP = hash1(vec2(wId, fi + 3.3));
+          float ep = floor(uWinT / (3.0 + 9.0 * hP) + 7.0 * hP);        // periode >= 3: pembagi aman
+          float r = hash1(vec2(wId + 0.618 * mod(ep, 997.0), fi + 1.31 * mod(ep, 991.0)));
+          float fl = wW > 0.5 ? step(r, 0.35 * (1.0 - qW)) : step(r, 0.35 * qW);   // seimbang: rata-rata nyala tetap qW
+          wW = mix(wW, 1.0 - wW, fl * (1.0 - smoothstep(240.0, 300.0, dCam)));
+        }
+      }
+      float on0 = onF * onBk * wW;
       float axR = varW ? smoothstep(0.12, 0.35, fwx / zr) : ax;      // satu zona lebih kecil dari sekitar 2 piksel: rata-rata
       float ax4 = smoothstep(0.5, 0.9, fwx / (varW ? zr : 4.0)), ayF = smoothstep(0.5, 0.9, fwy);   // blok / lantai lebih kecil dari sekitar 2 piksel: rata-rata
       float onL = mix(mix(mix(on0, onF * onBk * qW, axR), onF * qB * qW, ax4), litB, ayF);
@@ -5940,10 +6097,17 @@ const BUILD_FS = /* glsl */`
         float sn = fz ? sign(n.z) : sign(n.x);
         float da = fz ? vDirO.x : vDirO.z, dv = vDirO.y, dd = -(fz ? vDirO.z : vDirO.x) * sn;   // sepanjang muka, tegak, masuk gedung
         if (dd > 1e-4) {
-          float bw = min(rm, nB - rb * rm) * bayE, lu = u - (rb * rm / nB - 0.5) * W, ly = yy - fi * fh;   // 21d: lebar dan awal modul ruangan (rm = 1: satu bay seperti 14c)
+          float bw = min(rm, nB - rb * rm) * bayE, lu = clamp(u + shU - (rb * rm / nB - 0.5) * W, 0.0, bw), ly = clamp(yy + shY - fi * fh, 0.0, fh);   // 34b: titik di bidang kaca yang mundur (shU / shY = 0 tanpa GEDUNG34)   // 21d: lebar dan awal modul ruangan (rm = 1: satu bay seperti 14c)
           float D = offI ? clamp(0.45 * (fz ? vScale.z : vScale.x), 5.0, 12.0) : varW ? clamp(0.45 * (fz ? vScale.z : vScale.x), 3.5, 8.0) : clamp(0.45 * (fz ? vScale.z : vScale.x), 2.5, 5.5);   // 21d: lantai kantor lebih dalam
+          float fhI = fh;
+          #ifdef GEDUNG34
+          if (uL_Detail > 0.5) {
+            D *= offI ? 0.85 + 0.3 * hash1(vec2(wid * 3.1, 5.5)) : 0.75 + 0.5 * hash1(vec2(wid * 3.1, 5.5));   // 34g: kedalaman ruangan bervariasi
+            if (code == 1.0 && fi < 1.5 && hg - vO.y < 12.0 && H > 40.0) { fhI = 2.0 * fh; ly = clamp(yy + shY, 0.0, fhI); }   // 34g: lobi menara tinggi ganda
+          }
+          #endif
           float tx = da > 1e-5 ? (bw - lu) / da : (da < -1e-5 ? -lu / da : 1e9);
-          float ty = dv > 1e-5 ? (fh - ly) / dv : (dv < -1e-5 ? -ly / dv : 1e9);
+          float ty = dv > 1e-5 ? (fhI - ly) / dv : (dv < -1e-5 ? -ly / dv : 1e9);
           float tz = D / dd, tt = min(tx, min(ty, tz));
           vec3 h = vec3(lu + da * tt, ly + dv * tt, dd * tt);            // titik kena di ruangan (x sepanjang, y tegak, z dalam)
           float rh = hash1(vec2(wid * 13.1, fi + 3.0)), office = offI ? 1.0 : 0.0, wideR = bw > 5.5 ? 1.0 : 0.0;   // 21e: modul lebar = perabot dan lampu berulang
@@ -5952,7 +6116,7 @@ const BUILD_FS = /* glsl */`
             : pi6 < 4.0 ? vec3(0.86, 0.7, 0.6) : pi6 < 5.0 ? vec3(0.72, 0.72, 0.72) : vec3(0.85, 0.78, 0.55);
           wallC = mix(wallC, vec3(0.76, 0.77, 0.79), office);
           vec3 c;
-          float fx2 = h.x / max(bw, 1e-3), fy2 = h.y / max(fh, 1e-3), fz2 = h.z / D;
+          float fx2 = h.x / max(bw, 1e-3), fy2 = h.y / max(fhI, 1e-3), fz2 = h.z / D;
           if (tt == tz) {                                                // dinding belakang: perabot dan bingkai gambar
             c = wallC;
             float fxd = office > 0.5 ? fract(h.x / 2.6) : wideR > 0.5 ? fract(h.x / 3.2) : fx2;   // 21e: hunian lebar = perabot tiap 3,2 m           // 21d: kantor = deretan meja tiap 2,6 m sepanjang modul, bukan satu set per ruangan
@@ -5962,22 +6126,49 @@ const BUILD_FS = /* glsl */`
             float pic = step(abs(fx2 - 0.5), 0.14) * step(abs(fy2 - 0.62), 0.1) * (1.0 - office);
             c = mix(c, mix(vec3(0.2, 0.18, 0.15), vec3(0.4, 0.55, 0.65) * (0.7 + 0.5 * hash1(vec2(wid, 4.0))), step(abs(fx2 - 0.5), 0.12) * step(abs(fy2 - 0.62), 0.08)), pic);
             if (office > 0.5) c = mix(c, vec3(0.08, 0.1, 0.12), step(abs(fxd - 0.5), 0.1) * step(abs(fy2 - 0.36), 0.06));   // layar
+            #ifdef GEDUNG34
+            if (uL_Detail > 0.5 && hash1(vec2(wid, 23.0)) < (office > 0.5 ? 0.3 : 0.25)) {   // 34g: tanaman pot di salah satu sudut
+              float px = step(0.5, hash1(vec2(wid, 24.0))) > 0.5 ? 0.12 : 0.88, hy = h.y, dx = (fx2 - px) * bw;
+              float pot = step(abs(dx), 0.17) * step(hy, 0.42);
+              float lf = length(vec2(dx * 1.1, (hy - 0.95) * 0.85)) + 0.06 * sin(atan(hy - 0.95, dx) * 7.0 + wid * 9.0);
+              c = mix(c, vec3(0.32, 0.22, 0.16), pot);
+              c = mix(c, vec3(0.1, 0.2, 0.08) * (0.8 + 0.4 * hash1(vec2(floor(dx * 9.0), floor(hy * 9.0)))), step(lf, 0.42) * (1.0 - pot));
+            }
+            #endif
           } else if (tt == ty) {
             if (dv < 0.0) {                                              // lantai kayu berbilah atau karpet
               float wood = step(0.4, hash1(vec2(wid, 7.0))) * (1.0 - office);
               c = mix(vec3(0.36, 0.36, 0.4), vec3(0.46, 0.31, 0.19) * (0.85 + 0.15 * step(0.5, fract(h.x * 5.0))), wood);
             } else c = vec3(0.86, 0.86, 0.84);                           // plafon
-          } else c = wallC * 0.82;                                       // dinding samping
+          } else {
+            c = wallC * 0.82;                                            // dinding samping
+            #ifdef GEDUNG34
+            if (uL_Detail > 0.5 && hash1(vec2(wid, 25.0)) < 0.3 && h.y < 2.1 && fz2 > 0.35 && fz2 < 0.85) {   // 34g: rak buku / lemari
+              float row = floor(h.y / 0.38), sh = step(fract(h.y / 0.38), 0.08);
+              vec3 bk = mix(vec3(0.5, 0.18, 0.12), vec3(0.18, 0.28, 0.42), step(0.5, hash1(vec2(floor(h.z / 0.07), row + wid))));
+              bk = mix(bk, vec3(0.75, 0.7, 0.55), step(0.75, hash1(vec2(floor(h.z / 0.07) + 3.0, row))));
+              c = mix(bk * 0.8, vec3(0.38, 0.27, 0.18), sh);
+            }
+            #endif
+          }
           float onR = mix(on0 * (1.0 - mech), 1.0, lobby) * uNight;   // 21c: sama dengan pola nyala bertingkat
           float amb = dot(light, vec3(0.333)) * 0.45 * mix(1.0, 0.45, fz2);   // siang: terang dekat jendela, redup ke belakang
-          vec3 lamp = warm * onR * (office > 0.5 ? 0.7 + 0.4 * (1.0 - fz2) : 0.55 + 0.6 * max(0.0, 1.0 - length(vec2(fx2 - 0.5, fz2 - 0.5)) * 1.4));   // 21d: lantai kantor disinari merata
+          vec3 lampC = warm; float ceilK = 1.0;
+          #ifdef GEDUNG34
+          if (uL_Detail > 0.5 && office < 0.5) {                         // 34g: lampu hunian bervariasi: LED putih, TV biru berkedip
+            float hl = hash1(vec2(wid, 21.0));
+            lampC = hl < 0.2 ? vec3(0.92, 0.94, 1.0) * length(warm) * 0.6 : hl < 0.27 ? vec3(0.45, 0.6, 1.0) * (0.55 + 0.25 * sin(uTime * 6.3 + wid * 40.0) + 0.2 * sin(uTime * 17.0 + wid * 9.0)) : warm;
+            ceilK = hl >= 0.2 && hl < 0.27 ? 0.0 : 1.0;                 // TV: lampu plafon mati
+          }
+          #endif
+          vec3 lamp = lampC * onR * (office > 0.5 ? 0.7 + 0.4 * (1.0 - fz2) : 0.55 + 0.6 * max(0.0, 1.0 - length(vec2(fx2 - 0.5, fz2 - 0.5)) * 1.4));   // 21d: lantai kantor disinari merata
           vec3 room = c * (amb + lamp);
           if (tt == ty && dv > 0.0) {                                                                       // lampu plafon
             vec2 lp = max(office, wideR) > 0.5 ? (vec2(fract(h.x / 3.0), fract(h.z / 3.0)) - 0.5) * 3.0 : vec2((fx2 - 0.5) * bw, (fz2 - 0.5) * D);   // 21d: kantor = kisi lampu tiap 3 m
-            room += warm * onR * 2.2 * step(length(lp), 0.28);
+            room += lampC * ceilK * onR * 2.2 * step(length(lp), 0.28);
           }
           // tirai (sisi) atau kerai (atas) di sebagian jendela, di bidang kaca
-          float ch = hash1(vec2(wid * 7.3, 2.0)), wf = (fx - wx0) / max(wx1 - wx0, 1e-3), wv = (fy - wy0) / max(wy1 - wy0, 1e-3);
+          float ch = hash1(vec2(wid * 7.3, 2.0)), wf = (fxP - wx0) / max(wx1 - wx0, 1e-3), wv = (fyP - wy0) / max(wy1 - wy0, 1e-3);   // 34b: tirai di bidang kaca (fxP = fx tanpa GEDUNG34)
           float pw = 0.18 + 0.2 * hash1(vec2(wid, 11.0));
           float curtain = offI ? (ch < 0.4 ? step(0.62, wv) : 0.0)                 // 21d: kantor hanya kerai, per ruangan
             : (ch < 0.3 ? max(step(wf, pw), step(1.0 - pw, wf)) : (ch < 0.42 ? step(0.62, wv) : 0.0));
@@ -5994,7 +6185,8 @@ const BUILD_FS = /* glsl */`
         }
       }
       #ifndef TEKS_LAMA
-      if (wk > 0.0 && winM > 0.01 && code != 1.0) {              // 32g: kaca masuk ke dalam dinding: bayangan ambang atas dan kusen kiri
+      glass *= gAO;                                               // 34b: AO ceruk (1 tanpa GEDUNG34)
+      if (wk > 0.0 && winM > 0.01 && code != 1.0 && rvOn < 0.5) {   // 32g: kaca masuk ke dalam dinding: bayangan ambang atas dan kusen kiri (34b: digantikan ceruk paralaks)
         float dT = (wy1 - fy) * fh, dL = (fx - wx0) * W / nB;
         glass *= mix(1.0, (1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.14, dT))) * (1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.07, dL))), detail);
       }
@@ -6041,9 +6233,33 @@ const BUILD_FS = /* glsl */`
       }
       #endif
       vec3 frameC = code == 3.0 || code == 7.0 ? vec3(0.88, 0.87, 0.84) : (varW || code == 12.0 || code == 13.0) ? frameCol : vec3(0.55, 0.55, 0.53);   // 21d: warna rangka per gedung
-      vec3 wallLit = wall * light;
-      col = mix(mix(wallLit, frameC * light, frameM), glass, max(winM, shopM));
-      emit = (warm * on * max(winM * (1.0 - kI), shopE * 0.8) * 1.6 +   // 14c: jendela dekat menyala lewat ruangannya; 32j: etalase per toko
+      #ifdef GEDUNG34
+      if (uL_Detail > 0.5 && hasWin && (code == 0.0 || code == 2.0 || code == 12.0 || code == 13.0) && detail > 0.3) {   // 34i: sebagian jendela sudah diganti (PVC putih / kayu tua)
+        float hw = hash1(vec2(wid * 7.3 + vSeed, 2.9));
+        frameC = mix(frameC, hw < 0.12 ? vec3(0.88, 0.88, 0.86) : vec3(0.28, 0.21, 0.15), step(hw, 0.19) * smoothstep(0.3, 0.6, detail));
+      }
+      #endif
+      vec3 wallLit = wall * light, frameLit = frameC * light;
+      #ifdef GEDUNG34
+      // 34f: kilap per bahan (Ultra, Tinggi): pantulan lingkungan jauh (farEnv: daratan seberang, end cap, sunline) dengan kekasaran
+      // per bahan. Logam (seng gudang / hanggar, panel dan rangka menara kaca) memantul berwarna bahan; batu poles di lantai dasar
+      // gaya 13 dan cat apartemen hanya Fresnel lemah. Bata, plester, kayu tetap matte. Pudar 200-400 m.
+      if (uL_Detail > 0.5 && max(winM, shopM) < 0.999) {
+        float dS = length(vW - cameraPosition) / max(uLodK, 1.0), kS = 1.0 - smoothstep(200.0, 400.0, dS);
+        float kM = (code == 4.0 || code == 10.0) ? 0.15 : code == 1.0 ? 0.45 : (code == 13.0 && y < max(groundH, 4.5) && !upper) ? 0.25 : code == 2.0 ? 0.05 : 0.0;
+        float metal = (code == 4.0 || code == 10.0 || code == 1.0) ? 1.0 : 0.0;
+        float rgh = code == 1.0 ? 0.12 : (code == 4.0 || code == 10.0) ? 0.5 : code == 13.0 ? 0.25 : 0.6;
+        if (kM * kS > 0.01) {
+          vec3 envS = farEnv(vW, reflect(-V, N), rgh, 0.7);
+          vec3 tintS = mix(vec3(1.0), wall / max(max(wall.r, max(wall.g, wall.b)), 0.05), 0.5 * metal);
+          wallLit = mix(wallLit, wallLit * (1.0 - 0.5 * kM) + envS * tintS * (0.3 + 0.7 * F), kM * kS * mix(F, 1.0, metal));
+          if (code == 1.0) frameLit += envS * 0.25 * (0.3 + 0.7 * F) * kS;   // rangka aluminium
+        }
+      }
+      #endif
+      col = mix(mix(wallLit, frameLit, frameM), glass, max(winM, shopM));
+      col = mix(col, rvC + warm * on * 0.12, rvM);                // 34b: sisi ceruk jendela (rvM 0 tanpa GEDUNG34); malam disinari lampu ruangan sedikit
+      emit = (warm * on * max(winM * (1.0 - kI) * (1.0 - rvM), shopE * 0.8) * 1.6 +   // 14c: jendela dekat menyala lewat ruangannya; 32j: etalase per toko
          vec3(1.0, 0.8, 0.55) * shopE * uNight * 0.5) * mix(1.0, 0.55, ax * ay);
       if (code == 1.0 && H > 120.0 && hash1(vec2(vSeed, 11.0)) < 0.3 && y > H - 12.0 && y < H) {   // 21c: lampu mahkota 30% menara > 120 m
         float hc = hash1(vec2(vSeed, 12.0)), kc = (y - (H - 12.0)) / 12.0;                           // disorot dari lis bawah, pudar ke atas
@@ -6051,6 +6267,25 @@ const BUILD_FS = /* glsl */`
         emit += cc * 1.1 * uNight * (1.0 - kc) * (1.0 - kc);
       }
       emit += neonC * neon * uNight * 2.0;                       // 22a: huruf papan toko menyala
+      #ifdef GEDUNG34
+      // 34h (Ultra, Tinggi): AO fasad dibakar dengan rumus: kaki dinding sampai 3 m (pelengkap AO 1,2 m lama), pertemuan dinding dengan
+      // atap di bawahnya (tingkat atas), bayangan lis atap 0,8 m di bawah puncak gaya bata / batu. Malam: lampu sorot dari tanah
+      // (uplight) di sebagian gedung batu, bata, gereja, dan kantor: kolam cahaya tiap 5-7 m sepanjang muka, melebar dan pudar ke atas.
+      if (uL_Detail > 0.5 && code != 14.0) {
+        col *= mix(0.84, 1.0, smoothstep(0.0, 3.0, y));
+        if (code == 12.0 || code == 13.0) col *= mix(0.8, 1.0, smoothstep(0.0, 0.8, H - y));
+        float hu = hash1(vec2(vSeed * 23.0, 9.4));
+        bool upl = !upper && H > 9.0 && uNight > 0.01 && ((code == 13.0 && hu < 0.45) || (code == 12.0 && hu < 0.2) || (code == 7.0 && hu < 0.7) || (code == 0.0 && hu < 0.12));
+        if (upl) {
+          float sp = 5.0 + 2.0 * hash1(vec2(vSeed, 2.2)), cu = (fract(u / sp + 0.5) - 0.5) * sp;   // jarak ke lampu terdekat (m)
+          float yU = max(y, 0.0), wU = 0.35 + 0.28 * yU;                                      // kerucut melebar ke atas
+          float pool = exp(-cu * cu / (wU * wU)) * exp(-yU / (0.35 * H + 4.0)) * smoothstep(0.0, 0.4, yU);
+          pool = mix(pool, min(1.0, 1.77 * wU / sp) * exp(-yU / (0.35 * H + 4.0)) * smoothstep(0.0, 0.4, yU), smoothstep(0.12, 0.45, fwU / sp));   // 34j: jauh = rata-rata kolam (tanpa moire)
+          vec3 uc = hash1(vec2(vSeed, 5.7)) < 0.75 ? vec3(1.0, 0.82, 0.6) : vec3(0.85, 0.9, 1.0);
+          emit += wall * uc * pool * uNight * 1.4 * (1.0 - max(winM, shopM) * 0.7);
+        }
+      }
+      #endif
       if (code != 14.0) col *= mix(0.65, 1.0, smoothstep(0.0, 1.2, y));   // AO dekat tanah (bukan lis atap)
       col += emit;
     }
@@ -6101,6 +6336,40 @@ if (KACA.on) {
     KACA.n++; if (top2 > 45) KACA.n45++; KACA.list.push([+ts.toFixed(1), +tz.toFixed(1), +top.toFixed(1), +top2.toFixed(1)]);
   }
 }
+// 34d: mahkota menara (hanya GEDUNG.on). Menara kaca / kantor dengan puncak > 90 m (termasuk menara 22f) diberi satu dari tiga mahkota:
+// tingkat mundur berjendela (1-2 kotak 78% / 50%), dinding penyekat mesin (lis 14 setinggi 5-7 m, mundur 1 m dari tepi), atau rangka
+// mahkota terbuka (4 tiang sudut + balok cincin). Ditambahkan di akhir BUILD.flat dengan penanda e[11] = 2: tanpa collider, tidak masuk
+// peta, tidak memberi peralatan atap (urutan acak peralatan dan cerobong tetap). Angka acak sendiri (34044). Bentuk tapak gedung
+// (podium, bentuk L, sudut terpancung) sengaja tidak diubah: itu menggeser tapak, collider, trotoar, dan jalur pejalan kaki.
+const MAHKOTA = { n: 0, list: [] };
+if (GEDUNG.on) {
+  let sd = 34044; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), RU = (a, b) => a + (b - a) * r();
+  const all = BUILD.flat, n0 = all.length;
+  const onTop = (e, top) => all.some((o) => o !== e && o[7] !== 14 && Math.abs(o[5] - top) < 1.5 && Math.abs(wrapS(o[0] - e[0])) < (e[2] + o[2]) / 2 && Math.abs(o[1] - e[1]) < (e[3] + o[3]) / 2);
+  const add = (s, za, w, d, h, col, el, st) => { building('flat', s, za, w, d, h, col, el, false, st); all[all.length - 1][11] = 2; };
+  for (let i = 0; i < n0; i++) {
+    const e = all[i], [s, za, w, d, h, el, col, st, , , , kaca] = e, top = el + h;
+    if (top < 90 || !(st === 1 || st === 0) || Math.min(w, d) < 14 || kaca === 2 || onTop(e, top)) continue;
+    const v = r(), MT = '#8d949b';
+    if (v < 0.45) {                                                   // tingkat mundur berjendela
+      const h1 = RU(6.5, 10.5); add(s, za, w * 0.78, d * 0.78, h1, col, top, st);
+      if (r() < 0.5) add(s, za, w * 0.5, d * 0.5, RU(5, 8.5), col, top + h1, st);
+      MAHKOTA.list.push(['mundur', +s.toFixed(1), +za.toFixed(1), +top.toFixed(1)]);
+    } else if (v < 0.75) {                                            // penyekat mesin: 4 dinding tipis
+      const hs = RU(5, 7), t = 0.4, iw = w - 2, id = d - 2;
+      add(s, za - id / 2 + t / 2, iw, t, hs, MT, top, 14); add(s, za + id / 2 - t / 2, iw, t, hs, MT, top, 14);
+      add(s - iw / 2 + t / 2, za, t, id - 2 * t, hs, MT, top, 14); add(s + iw / 2 - t / 2, za, t, id - 2 * t, hs, MT, top, 14);
+      MAHKOTA.list.push(['penyekat', +s.toFixed(1), +za.toFixed(1), +top.toFixed(1)]);
+    } else {                                                          // rangka mahkota terbuka
+      const hc = RU(8, 14), p = 0.7, bw = w - 1.2, bd = d - 1.2;
+      for (const [ks, kz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(s + ks * (bw / 2 - p / 2), za + kz * (bd / 2 - p / 2), p, p, hc, MT, top, 14);
+      add(s, za - bd / 2 + p / 2, bw, p, 0.9, MT, top + hc - 0.9, 14); add(s, za + bd / 2 - p / 2, bw, p, 0.9, MT, top + hc - 0.9, 14);
+      add(s - bw / 2 + p / 2, za, p, bd - 2 * p, 0.9, MT, top + hc - 0.9, 14); add(s + bw / 2 - p / 2, za, p, bd - 2 * p, 0.9, MT, top + hc - 0.9, 14);
+      MAHKOTA.list.push(['rangka', +s.toFixed(1), +za.toFixed(1), +top.toFixed(1)]);
+    }
+    MAHKOTA.n++;
+  }
+}
 const buildMat = new THREE.ShaderMaterial({ fog: true, side: THREE.DoubleSide,
   uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), LIGHT.uniforms, BUILD_U),
   vertexShader: BUILD_VS, fragmentShader: BUILD_FS });
@@ -6141,7 +6410,7 @@ for (const type of Object.keys(BUILD)) {
   }
   { let sd2 = 22062; const r2 = () => ((sd2 = (sd2 * 16807) % 2147483647) / 2147483647);   // 22f: ruang mesin + unit atap menara kaca baru (di akhir daftar)
     for (const [s, za, w, d, h, elev, , , , , , kaca] of BUILD.flat) {
-      if (!kaca) continue;
+      if (kaca !== 1) continue;                                        // 34d: penanda 2 = mahkota, tanpa peralatan
       const top = elev + h; eq.push([s, za, w * 0.35, 3.5, d * 0.35, top, '#8d949b']);
       for (let q = 0, k = 1 + Math.floor(r2() * 2); q < k; q++) { const sx = 1.5 + 2.5 * r2(), sz = 1.5 + 2.5 * r2();
         eq.push([s + (r2() - 0.5) * Math.max(0, w - sx - 3), za + (r2() - 0.5) * Math.max(0, d - sz - 3), sx, 1 + 1.2 * r2(), sz, top, r2() < 0.5 ? '#b9bdc0' : '#9da3a8']); }
@@ -6151,6 +6420,7 @@ for (const type of Object.keys(BUILD)) {
   eqMesh.instanceMatrix.needsUpdate = true; eqMesh.instanceColor.needsUpdate = true; eqMesh.frustumCulled = false;
   scene.add(eqMesh);
   cityMeshes.equipment = eqMesh;
+  if (GEDUNG.on) eqMesh.userData.eq = eq;                          // 34c: daftar dibaca lagi untuk detail peralatan (urutan acak tidak berubah)
 }
 
 // --- pohon ---------------------------------------------------------------
@@ -7659,21 +7929,69 @@ function ballFromAxis(kind) {                                       // bola dari
   lab.last = describe(t('{what} dari {where} (r {r} m, {g} g)', { what: kind === 'throw' ? t('Lempar {v} m/s', { v: lab.speed }) : t('Lepas bola'), where, r: fmtN(r0, 1), g: fmtN(g0, 4) }), landingOf(b));
   setLabText(lab.last);
 }
+function throwLaunch(pOut, vOut) {                                 // titik lepas dan kecepatan lempar (kerangka berputar); dipakai juga 35i
+  const el = lab.elev * DEG;
+  groundPoint(player.theta, player.za, player.h + PHYS.handH, pOut);
+  upAt(player.theta, _up); tanAt(player.theta, _t);
+  vOut.copy(_a).multiplyScalar(Math.cos(player.heading)).addScaledVector(_t, Math.sin(player.heading)).multiplyScalar(Math.cos(el) * lab.speed);
+  vOut.addScaledVector(_up, Math.sin(el) * lab.speed);
+  if (player.state === 'ground') { vOut.addScaledVector(_t, player.vT); vOut.z += player.vA; }
+}
 function throwBall() {
   if (player.state === 'float' || player.state === 'lift') { ballFromAxis('throw'); return; }
   const b = newBall();
-  const el = lab.elev * DEG;
-  groundPoint(player.theta, player.za, player.h + PHYS.handH, _v1);
-  upAt(player.theta, _up); tanAt(player.theta, _t);
-  _v2.copy(_a).multiplyScalar(Math.cos(player.heading)).addScaledVector(_t, Math.sin(player.heading)).multiplyScalar(Math.cos(el) * lab.speed);
-  _v2.addScaledVector(_up, Math.sin(el) * lab.speed);
-  if (player.state === 'ground') { _v2.addScaledVector(_t, player.vT); _v2.z += player.vA; }
+  throwLaunch(_v1, _v2);
   launchBody(b, _v1, _v2);
   lastBall = b; trailReset(); trailPush(_v1);
   addMark(player.theta, player.za, COL_LAUNCH);
   lab.last = describe(t('Lempar {v} m/s, {e}°', { v: lab.speed, e: lab.elev }), landingOf(b));
   setLabText(lab.last);
 }
+// 35i: garis prediksi lemparan. Tahan B = bidik (garis diperbarui 10 kali per detik), lepas B = lempar seperti biasa.
+// Garis kuning = lintasan sebenarnya (fisika yang sama dengan bola: launchBody + bodyPosAt, garis lurus di kerangka inersia),
+// tanda silang = titik mendarat. Garis abu-abu putus-putus = pembanding tanpa Coriolis: parabola gravitasi lurus seragam
+// (g = omega^2 r di titik lepas, arah ke lantai), seperti di Bumi; berhenti saat menembus lantai lengkung.
+// Material LineBasic sama dengan jejak bola (tanpa program shader baru). Saklar ?prediksi=0; tombol di panel Fisika.
+const PRED = { on: T35.on('prediksi'), show: true, aim: false, t: 0, N: 72, b: makeBody(), p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Vector3() };
+try { PRED.show = localStorage.getItem('cooperStation.prediksi') !== '0'; } catch (e) { /* tidak wajib */ }
+const predObj = (n, segs, color) => {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setDrawRange(0, 0);
+  const o = new (segs ? THREE.LineSegments : THREE.Line)(g, new THREE.LineBasicMaterial({ color, fog: false, transparent: true, opacity: segs ? 0.75 : 0.95 }));
+  o.frustumCulled = false; o.renderOrder = 3; scene.add(o); return o;
+};
+PRED.real = predObj(PRED.N, false, 0xffd24a); PRED.flat = predObj(PRED.N * 2, true, 0xb8bcc4); PRED.mark = predObj(8, true, 0xffd24a);
+const predActive = () => PRED.on && PRED.show && player.state === 'ground' && !MOTO.on && !ext.active && !TOUR.on;
+function predHide() { for (const o of [PRED.real, PRED.flat, PRED.mark]) o.geometry.setDrawRange(0, 0); }
+function predCompute() {
+  const { b, p, v, q, N } = PRED;
+  throwLaunch(p, v); launchBody(b, p, v);
+  const tE = Math.min(b.tEnd, 60), A = PRED.real.geometry.attributes.position, a = A.array;
+  for (let i = 0; i < N; i++) { bodyPosAt(b, tE * i / (N - 1), q); a[i * 3] = q.x; a[i * 3 + 1] = q.y; a[i * 3 + 2] = q.z; }
+  A.needsUpdate = true; PRED.real.geometry.setDrawRange(0, N);
+  // tanda silang di titik mendarat (2 garis 3 m di bidang lantai)
+  bodyPosAt(b, tE, q); const th = Math.atan2(q.y, q.x), M = PRED.mark.geometry.attributes.position, m = M.array;
+  upAt(th, _up); tanAt(th, _t); let k = 0;
+  for (const [ds, dz] of [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) { m[k++] = q.x + _t.x * ds + _up.x * 0.15; m[k++] = q.y + _t.y * ds + _up.y * 0.15; m[k++] = q.z + dz; }
+  M.needsUpdate = true; PRED.mark.geometry.setDrawRange(0, 4);
+  // pembanding tanpa Coriolis
+  upAt(player.theta, _up); const r0 = Math.hypot(p.x, p.y), g = OMEGA * OMEGA * r0, h0 = R - r0, vu = v.dot(_up);
+  const tF = Math.min(60, (vu + Math.sqrt(Math.max(0, vu * vu + 2 * g * h0))) / Math.max(g, 1e-6)), F = PRED.flat.geometry.attributes.position, f = F.array;
+  let n = 0;
+  for (let i = 0; i < N; i++) {                                    // putus-putus: tiap ruas genap saja
+    const t0 = tF * i / N, t1 = tF * (i + 0.5) / N;
+    let ok = true;
+    for (const tt of [t0, t1]) { q.copy(p).addScaledVector(v, tt).addScaledVector(_up, -0.5 * g * tt * tt); if (Math.hypot(q.x, q.y) > R + 0.05) ok = false; }
+    if (!ok) break;
+    for (const tt of [t0, t1]) { q.copy(p).addScaledVector(v, tt).addScaledVector(_up, -0.5 * g * tt * tt); f[n * 3] = q.x; f[n * 3 + 1] = q.y; f[n * 3 + 2] = q.z; n++; }
+  }
+  F.needsUpdate = true; PRED.flat.geometry.setDrawRange(0, n);
+}
+function predStep(dt) {
+  if (!PRED.aim) return;
+  if (!keys.has('KeyB') || !predActive()) { PRED.aim = false; predHide(); return; }   // jendela kehilangan fokus / keadaan berubah: batal tanpa lempar
+  if ((PRED.t -= dt) <= 0) { PRED.t = 0.1; predCompute(); }
+}
+function predLabel() { uiLabel('labPred', () => t('Garis prediksi lemparan: {s} (tahan B)', { s: t(PRED.show ? 'nyala' : 'mati') })); }
 function dropBall() {
   if (player.state === 'float' || player.state === 'lift') { ballFromAxis('drop'); return; }
   const b = newBall();
@@ -7949,6 +8267,47 @@ function drawMap() {
 }
 // Kolom samping peta: tab Tempat / Fisika / Distrik / Legenda (tab diingat). Sorot satu baris = penanda berkedip di hologram dan peta.
 const MAP_TABS = [['tempat', 'Tempat'], ['fisika', 'Fisika'], ['distrik', 'Distrik'], ['legenda', 'Legenda']];
+// 35h: paspor stasiun. Cap didapat saat masuk radius tempat / keadaan tertentu (cek tiap 0,5 s, pasporStep()), kartu kecil dengan
+// satu fakta, tab Paspor di peta M. Disimpan di localStorage cooperStation.passport ({ id: waktu }). Saklar ?paspor=0.
+// Daftar ini usulan awal (Bhakti bisa mengubah): tes dievaluasi saat dicek, jadi boleh memakai objek yang dibuat lebih bawah.
+const PASPOR = { on: T35.on('paspor'), key: 'cooperStation.passport', got: {}, t: 0, card: null, hideT: 0, pane: null };
+try { PASPOR.got = JSON.parse(localStorage.getItem(PASPOR.key) || '{}') || {}; } catch (e) { PASPOR.got = {}; }
+const ppNear = (sp, r) => { if (!sp) return false; const d = Math.hypot(wrapS(player.theta * R - sp.s), player.za - sp.za); return d < r && player.state === 'ground' && !player.deck; };
+const PASPOR_LIST = [
+  // pintasan fisika Peta A
+  { id: 'dek', name: 'Dek pandang menara 175 m', fact: 'g 0,825; bola jatuh melenceng 85,7 m melawan putaran', ok: () => player.deck },
+  { id: 'hub', name: 'Hub nol-g di sumbu', fact: 'g 0 di sumbu: tanpa berat, benda melayang', ok: () => player.state === 'float' },
+  { id: 'akuaduk', name: 'Akuaduk Skyway dan pipa pompa', fact: 'Sungai melingkar tidak menurun, jadi airnya dipompa (sekitar 15,7 MW)', ok: () => ppNear(SPOTS.aqueduct, 60), spot: 'aqueduct' },
+  { id: 'pompa', name: 'Rumah pompa utilitas', fact: '2 pipa 3,6 m, panjang 4,2 dan 4,3 km', ok: () => ppNear(SPOTS.pump, 40), spot: 'pump' },
+  { id: 'danau', name: 'Danau terbesar', fact: 'Muka air mengikuti lengkung silinder: lebar 440 m, melengkung 24 m', ok: () => ppNear(SPOTS.lake, 80), spot: 'lake' },
+  { id: 'cincin', name: 'Jalan cincin struktur', fact: 'Jalan ini mengelilingi silinder: searah putaran terasa lebih berat, melawan putaran lebih ringan.', ok: () => ppNear(SPOTS.ring, 60), spot: 'ring' },
+  { id: 'kapsul', name: 'Kapsul ke dermaga despun', fact: 'Dermaga tidak ikut berputar (stasiun 63,4 s per putaran)', ok: () => player.state === 'pod' },
+  { id: 'capB', name: 'Tepi end cap B (sinar Matahari)', fact: 'Sinar masuk 25 derajat dari sumbu, jangkauan 4,3 km', ok: () => player.state === 'ground' && player.za > 7700 },
+  // tempat
+  { id: 'cooper', name: 'Rumah Cooper', fact: 'Di dalam silinder, arah atas selalu menunjuk ke sumbu stasiun, 1 km di atas kepala.', ok: () => ppNear(SPOTS.cooper, 35), spot: 'cooper' },
+  { id: 'bukit', name: 'Puncak bukit', fact: 'Tiap 10 m lebih tinggi, g turun 1%, karena gaya sentrifugal sebanding dengan jarak ke sumbu.', ok: () => ppNear(SPOTS.hill, 40), spot: 'hill' },
+  { id: 'jagung', name: 'Ladang jagung', fact: 'Lantai di bawah ladang bergerak 99 m/s mengelilingi sumbu, tapi kamu tidak merasakannya.', ok: () => ppNear(SPOTS.corn, 60), spot: 'corn' },
+  { id: 'gandum', name: 'Ladang gandum', fact: 'Ke arah keliling, tanah di kejauhan naik seperti dinding mangkuk dan bertemu lagi di atas kepala.', ok: () => ppNear(SPOTS.wheat, 60), spot: 'wheat' },
+  { id: 'skyway', name: 'Skyway', fact: 'Lantai kaca: di bawah kaki adalah angkasa, dan bintang berputar satu kali tiap 63,4 s.', ok: () => ppNear(SPOTS.skyway, 40), spot: 'skyway' },
+  { id: 'baseball', name: 'Lapangan baseball', fact: 'Coriolis membelokkan bola lambung, jadi lemparan searah dan melawan putaran jatuh di tempat berbeda.', ok: () => ppNear(SPOTS.baseball, 60), spot: 'baseball' },
+  { id: 'terminal', name: 'Terminal spaceport', fact: 'Shuttle sandar di dermaga sumbu yang tidak berputar, bukan di dinding yang bergerak 99 m/s.', ok: () => ppNear(SPOTS.spaceport, 60), spot: 'spaceport' },
+  { id: 'airmancur', name: 'Air mancur Coriolis', fact: 'Air yang naik ke arah sumbu bergeser searah putaran karena Coriolis, jadi pancuran tampak miring.', ok: () => ppNear(SPOTS.fountain, 25), spot: 'fountain' },
+  { id: 'hutan', name: 'Hutan lebat', fact: 'Di puncak pohon setinggi 30 m, g sekitar 3% lebih kecil daripada di tanah.', ok: () => player.state === 'ground' && inForest(player.theta * R, player.za), spot: 'forest' },
+  { id: 'nyc', name: 'Pusat New York', fact: 'Pusat kota terbesar stasiun. Di atap gedung tinggi, g sedikit lebih kecil daripada di jalan.', ok: () => ppNear(SPOTS.nyc, 50), spot: 'nyc' },
+  { id: 'pasar', name: 'Pasar New York', fact: 'Barang yang jatuh dari meja tidak jatuh tepat lurus: meleset sedikit melawan putaran.', ok: () => ppNear(SPOTS.market, 40), spot: 'market' },
+  { id: 'pasartani', name: 'Pasar tani Taman Nil', fact: 'Hasil ladang di dalam stasiun dijual di sini.', ok: () => ppNear(SPOTS.farmmarket, 40), spot: 'farmmarket' },
+  { id: 'menara', name: 'Menara ikon', fact: 'Tiap 100 m lebih tinggi, g turun 10%.', ok: () => ppNear(LANDMARK.h ? { s: LANDMARK.s, za: LANDMARK.za } : null, 70) },
+  // perjalanan dan peristiwa
+  { id: 'lift', name: 'Naik lift ke sumbu', fact: 'Berat turun perlahan dari 1 g di lantai ke 0 g di sumbu, 1 km di atas.', ok: () => player.state === 'lift' },
+  { id: 'trem', name: 'Naik trem', fact: 'Trem melaju sejajar sumbu, jadi beratmu tidak berubah selama perjalanan.', ok: () => player.state === 'tram' },
+  { id: 'kokpit', name: 'Kokpit shuttle', fact: 'Di dermaga despun kamu sudah keluar dari kerangka berputar.', ok: () => player.state === 'ship' },
+  { id: 'terbang', name: 'Terbang bebas', fact: 'Dilihat dari luar, stasiun berputar satu kali tiap 63,4 s.', ok: () => player.state === 'ship' && PORT.mode === 'fly' },
+  { id: 'gerhana', name: 'Gerhana Saturnus', fact: 'Stasiun masuk bayangan Saturnus sekitar 2,78 jam tiap orbit 37,57 jam.', ok: () => ECL.k < 0.5 },
+  { id: 'motor150', name: 'Motor 150 km/h', fact: 'Motor 150 km/h: 2,02 g searah putaran, 0,34 g melawan', ok: () => MOTO.on && Math.abs(MOTO.v) * 3.6 >= 149.5 },
+  { id: 'renang', name: 'Berenang', fact: 'Permukaan air ikut melengkung mengikuti silinder.', ok: () => player.mode === 'berenang' },
+  { id: 'luar', name: 'Melihat stasiun dari luar', fact: 'Silinder 8 km x 2 km yang mengorbit Saturnus.', ok: () => ext.active && !ext.flight },
+  { id: 'tur', name: 'Tur sinematik', fact: 'Keliling stasiun dari udara.', ok: () => TOUR.on },
+];
 const mapTabsEl = document.getElementById('mapTabs');
 try { MAPV.tab = localStorage.getItem('cooperStation.mapTab') || 'tempat'; } catch (e) { MAPV.tab = 'tempat'; }
 if (!MAP_TABS.some((x) => x[0] === MAPV.tab)) MAPV.tab = 'tempat';
@@ -7959,6 +8318,19 @@ function mapHover(el, fn) {
   el.addEventListener('pointerenter', on); el.addEventListener('focus', on);
   el.addEventListener('pointerleave', off); el.addEventListener('blur', off);
 }
+function fillPaspor() {
+  const P = PASPOR.pane; if (!P) return; P.textContent = '';
+  const n = PASPOR_LIST.filter((x) => PASPOR.got[x.id]).length;
+  const d = document.createElement('div'); d.className = 'lh'; d.textContent = t('Paspor: {n} dari {m} cap', { n, m: PASPOR_LIST.length }); P.appendChild(d);
+  for (const x of PASPOR_LIST) {
+    const got = !!PASPOR.got[x.id], b = document.createElement('button'); b.type = 'button'; b.className = 'pp' + (got ? ' got' : '');
+    b.innerHTML = `<b>${got ? '✓' : '·'}</b>`; const sp = document.createElement('span'); sp.textContent = t(x.name);
+    if (got) { const sm = document.createElement('small'); sm.textContent = t(x.fact); sp.appendChild(sm); }
+    b.appendChild(sp);
+    if (x.spot) b.addEventListener('click', () => { if (SPOTS[x.spot]) { toggleMap(); teleport(x.spot); } });
+    P.appendChild(b);
+  }
+}
 function mapTab(id) {
   MAPV.tab = id; try { localStorage.setItem('cooperStation.mapTab', id); } catch (e) { /* tidak wajib */ }
   for (const b of mapTabsEl.children) b.classList.toggle('on', b.dataset.mtab === id);
@@ -7967,7 +8339,7 @@ function mapTab(id) {
 }
 function buildMapLegend() {
   mapLegend.textContent = ''; mapTabsEl.textContent = '';
-  for (const [id, tx] of MAP_TABS) {
+  for (const [id, tx] of PASPOR.on ? [...MAP_TABS, ['paspor', 'Paspor']] : MAP_TABS) {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.mtab = id; b.textContent = t(tx);
     b.addEventListener('click', (e) => { mapTab(id); e.currentTarget.blur(); }); mapTabsEl.appendChild(b);
   }
@@ -7990,6 +8362,7 @@ function buildMapLegend() {
     b.appendChild(document.createTextNode(t(D.name))); b.addEventListener('click', () => { toggleMap(); goDistrict(D); });
     mapHover(b, () => ({ s: D.c.s, za: D.c.za, h: 0, name: D.name, i: -1 })); P3.appendChild(b);
   }
+  if (PASPOR.on) { const P5 = pane('paspor'); PASPOR.pane = P5; fillPaspor(); }   // 35h
   const P4 = pane('legenda');
   h(P4, t('Lapisan'));
   for (const [key, tx] of [['dist', 'Distrik'], ['fac', 'Fasilitas']]) {
@@ -8321,6 +8694,37 @@ document.getElementById('go').addEventListener('click', () => {
   if (!tourSeen()) tourOfferEl.hidden = false;                       // kursor tidak dikunci agar tombol tawaran bisa diklik
   else { lockPointer(); showHint(); }
 });
+// 35b: lanjutkan dari tempat terakhir (?lanjut=0 = mati). Disimpan tiap 10 s dan saat halaman ditutup, hanya saat pemain berdiri
+// di tanah (bukan dek, motor, trem, kapsul, lift, hub, shuttle, tur); keadaan lain menyimpan titik tanah terakhir. Per planet.
+const SAVE = { on: T35.on('lanjut'), key: 'cooperStation.save', data: null };
+try { const d = JSON.parse(localStorage.getItem(SAVE.key) || 'null'); if (d && d.v === 1 && d.planet === PLANET.key && isFinite(d.theta) && isFinite(d.za)) SAVE.data = d; } catch (e) { /* abaikan */ }
+function saveGame() {
+  if (!SAVE.on || !startEl.hidden || TOUR.on || player.state !== 'ground' || player.deck || MOTO.on || PORT.trip || ext.active) return;
+  const d = { v: 1, planet: PLANET.key, theta: +player.theta.toFixed(6), za: +player.za.toFixed(2), heading: +player.heading.toFixed(4), pitch: +player.pitch.toFixed(4),
+    hour: +clock.hour.toFixed(3), rate: clock.hourRate, orbit: +clock.orbit.toFixed(1), wmode: WEATHER.mode, wstate: WEATHER.state, cover: +WEATHER.cover.toFixed(3), at: Date.now() };
+  try { localStorage.setItem(SAVE.key, JSON.stringify(d)); } catch (e) { /* abaikan */ }
+}
+function loadGame(d) {                                               // dipanggil sebelum Mulai; posisi di dalam gedung didorong keluar, di air = titik awal
+  Object.assign(player, { theta: d.theta, za: Math.max(5, Math.min(CONFIG.L - 5, d.za)), h: 0, state: 'ground', heading: d.heading || 0, pitch: d.pitch || 0, vA: 0, vT: 0, deck: false });
+  for (let k = 0; k < 4; k++) collide(0.35);
+  if (waterAt(player.theta * R, player.za)) respawn();
+  clock.hour = ((d.hour % 24) + 24) % 24; if (TIME_RATES.some((r) => r[0] === d.rate)) clock.hourRate = d.rate;
+  if (isFinite(d.orbit)) clock.orbit = d.orbit;
+  if (WEATHER.modes.some((m) => m[0] === d.wmode)) { WEATHER.mode = d.wmode; if (d.wstate) WEATHER.state = d.wstate; if (isFinite(d.cover)) WEATHER.cover = d.cover; }
+  updateTimeLabels(); updateWeatherLabel();
+}
+if (SAVE.on) {
+  setInterval(saveGame, 10000); addEventListener('pagehide', saveGame);
+  addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
+  const b = document.getElementById('goOn');
+  if (SAVE.data) {
+    const d = SAVE.data, z = CONFIG.zones.find((q) => d.za < q.to) || CONFIG.zones[CONFIG.zones.length - 1];
+    b.hidden = false;
+    uiLabel('goOnInfo', () => t('Disimpan {d} · jam {h} · {z}', { d: new Date(d.at).toLocaleString(LANG.cur === 'id' ? 'id-ID' : 'en-US', { dateStyle: 'short', timeStyle: 'short' }),
+      h: `${String(Math.floor(d.hour)).padStart(2, '0')}:${String(Math.floor((d.hour % 1) * 60)).padStart(2, '0')}`, z: t(z.name) }));
+    b.addEventListener('click', () => { loadGame(SAVE.data); document.getElementById('go').click(); setLabText(t('Melanjutkan dari tempat terakhir.')); });
+  }
+}
 function helpTab(id) {
   try { localStorage.setItem('cooperStation.helpTab', id); } catch (e) { /* abaikan */ }
   helpEl.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === id));
@@ -8413,7 +8817,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyH') document.body.classList.toggle('ui-hide');
   if (e.code === 'Backquote') toggleLab();                          // M2: buka/tutup panel
   if (e.code === 'Space' && player.state === 'ground') { if (MOTO.on) motoHorn(); else jump(); }   // 19b: di motor Space = klakson
-  if (e.code === 'KeyB') throwBall();
+  if (e.code === 'KeyB') { if (predActive()) { PRED.aim = true; PRED.t = 0; } else throwBall(); }   // 35i: tahan = bidik, lepas = lempar
   if (e.code === 'KeyG') dropBall();
   if (e.code === 'KeyL') enterLift();
   if (e.code === 'KeyT') cycleOrbitSpeed();
@@ -8445,7 +8849,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'BracketRight') shiftHour(1);
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
-window.addEventListener('keyup', (e) => keys.delete(e.code));
+window.addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+  if (e.code === 'KeyB' && PRED.aim) { PRED.aim = false; predHide(); if (predActive()) throwBall(); }   // 35i
+});
 window.addEventListener('blur', () => keys.clear());
 
 // Sentuh: separuh kiri = joystick, separuh kanan = melihat
@@ -8541,6 +8948,8 @@ function setLabText(msg) {
 }
 on('labThrow', () => throwBall());
 on('labDrop', () => dropBall());
+on('labPred', () => { PRED.show = !PRED.show; try { localStorage.setItem('cooperStation.prediksi', PRED.show ? '1' : '0'); } catch (e) { /* tidak wajib */ } if (!PRED.show) { PRED.aim = false; predHide(); } predLabel(); });
+predLabel(); document.getElementById('labPred').hidden = !PRED.on;
 on('labLift', () => enterLift());
 on('labOrbit', () => cycleOrbitSpeed());
 on('labEclipse', () => jumpToEclipse());                            // 17a
@@ -8641,6 +9050,26 @@ const ORBIT_SPEEDS = PLANET.key === 'jupiter' ? [30, 100, 1000, 10000, 1] : [1, 
 function cycleOrbitSpeed() { clock.orbitScale = ORBIT_SPEEDS[(ORBIT_SPEEDS.indexOf(clock.orbitScale) + 1) % ORBIT_SPEEDS.length]; updateTimeLabels(); }
 
 // g lokal = omega^2 * r / g, r = jarak kaki ke sumbu. Di udara pemain jatuh bebas (tidak merasakan berat).
+// 35c: berat terasa saat berjalan / berlari (?gterasa=0 = tampilan lama). Di kerangka berputar gerak keliling vT (m/s, + = searah
+// putaran) mengubah laju keliling sebenarnya menjadi omega r + vT, jadi g' = (omega r + vT)^2 / r (rumus yang sama dengan motor 19b).
+// Contoh: lari 5 m/s searah 1,10 g, melawan 0,90 g; motor 150 km/h melawan 0,34 g. Melayang di hub = 0 g (tidak ada yang menahan).
+const GTERASA = { on: T35.on('gterasa') };
+function gFeltNow() {
+  if (player.state === 'float' || player.state === 'air') return 0;
+  if (MOTO.on && player.state === 'ground') return MOTO.gFelt;
+  const r = Math.max(1, R - player.h), vT = player.state === 'ground' ? player.vT : 0;
+  return (OMEGA * r + vT) ** 2 / r / CONFIG.g;
+}
+function gFeltHud() {
+  const st = player.state, g0 = localG(), gf = gFeltNow(), d = gf - g0;
+  let txt;
+  if (st === 'air') txt = t('{g} g (jatuh bebas)', { g: fmtN(0, 2) });
+  else if (st === 'float') txt = t('{g} g (melayang)', { g: fmtN(0, 2) });
+  else if (Math.abs(d) < 0.005 || Math.abs(MOTO.on ? MOTO.v : Math.hypot(player.vA, player.vT)) < 0.3) txt = fmtN(gf, 2) + ' g';
+  else txt = t('{g} g terasa ({d})', { g: fmtN(gf, 2), d: t(d > 0 ? 'lebih berat: searah putaran' : 'lebih ringan: melawan putaran') });
+  hEl.g.textContent = txt;
+  hEl.g.style.color = Math.abs(gf - 1) > 0.05 && st !== 'float' && st !== 'air' ? '#f2c14e' : '';
+}
 function localG() {
   if (player.state === 'float') return OMEGA * OMEGA * Math.hypot(player.float.pos.x, player.float.pos.y) / CONFIG.g;
   return OMEGA * OMEGA * (R - player.h) / CONFIG.g;
@@ -8678,9 +9107,13 @@ function updateStats(dt) {
   stats.fps = stats.frames / stats.time; stats.ms = 1000 * stats.time / stats.frames;
   if (stats.fps < CONFIG.dynRes.lowFps) { stats.low += stats.time; stats.high = 0; } else stats.low = 0;
   if (stats.fps > CONFIG.dynRes.highFps) { stats.high += stats.time; } else stats.high = 0;
+  // 35a: tiap perubahan dynScale membuat ulang semua target render layar penuh (satu frame tersendat). Agar tidak bolak-balik
+  // turun-naik tiap beberapa detik, naik butuh FPS tinggi 8 s (bukan 2 s) dan baru boleh 12 s setelah turun terakhir.
+  const LZ = LANCAR.on, upWin = LZ ? 8 : CONFIG.dynRes.window, upOk = !LZ || (stats.sim - LANCAR.dynT) > 12;
+  stats.sim = (stats.sim || 0) + stats.time;
   if (CAMKIT.on) { stats.low = stats.high = 0; }                 // K: resolusi dinamis dibekukan selama mode kamera
-  else if (stats.low >= CONFIG.dynRes.window && dynScale > CONFIG.dynRes.min) { dynScale = Math.max(CONFIG.dynRes.min, +(dynScale - 0.1).toFixed(2)); applyPixelRatio(); stats.low = 0; }
-  else if (stats.high >= CONFIG.dynRes.window && dynScale < 1) { dynScale = Math.min(1, +(dynScale + 0.1).toFixed(2)); applyPixelRatio(); stats.high = 0; }
+  else if (stats.low >= CONFIG.dynRes.window && dynScale > CONFIG.dynRes.min) { dynScale = Math.max(CONFIG.dynRes.min, +(dynScale - 0.1).toFixed(2)); applyPixelRatio(); stats.low = 0; LANCAR.dynT = stats.sim; lfEvent('resolusi ' + dynScale); }
+  else if (stats.high >= upWin && upOk && dynScale < 1) { dynScale = Math.min(1, +(dynScale + 0.1).toFixed(2)); applyPixelRatio(); stats.high = 0; lfEvent('resolusi ' + dynScale); }
 
   const info = renderer.info.render;
   const size = renderer.getDrawingBufferSize(_tmpV2);
@@ -8720,7 +9153,8 @@ function updateStats(dt) {
   hEl.orbX.textContent = clock.orbitScale + 'x';
   hEl.hour.textContent = `${fmtHour(clock.hour)} · ${t(TIME_RATES.find((x) => x[0] === clock.hourRate)[1])}`;
   if (document.activeElement !== inHour) { inHour.value = clock.hour.toFixed(1); inHourV.textContent = fmtHour(clock.hour); }
-  hEl.g.textContent = player.state === 'air' ? t('{g} g (jatuh bebas)', { g: localG().toFixed(3) })
+  if (GTERASA.on) gFeltHud();                                         // 35c
+  else hEl.g.textContent = player.state === 'air' ? t('{g} g (jatuh bebas)', { g: localG().toFixed(3) })
     : MOTO.on && player.state === 'ground' ? t('{g} g (terasa di motor)', { g: MOTO.gFelt.toFixed(3) }) : localG().toFixed(3) + ' g';   // 19b
   stats.frames = 0; stats.time = 0;
 }
@@ -9217,6 +9651,10 @@ function updateLighting() {
   capRingMat.color.setRGB(0.3 + 1.6 * U.uL_CapI.value, 0.2 + 1.0 * U.uL_CapI.value, 0.08 + 0.45 * U.uL_CapI.value);
   capGlowMat.uniforms.uI.value = 0.15 + 0.85 * U.uL_CapI.value;
   BUILD_U.uNight.value = 1 - sstep(5.8, 7.2, h) * (1 - sstep(17.8, 19.4, h));   // lampu jendela menyala saat senja sampai subuh
+  if (JENDELA.on) {                                                    // 35j: menit simulasi kontinu (mod 10 hari) untuk jendela bergantian
+    let d = h - JENDELA.h; if (d < -12) d += 24; else if (d > 12) d -= 24;
+    JENDELA.h = h; JENDELA.m = (JENDELA.m + d * 60 + 14400) % 14400; BUILD_U.uWinT.value = JENDELA.m;
+  }
   { const hl = h < 12 ? h + 24 : h;                                    // 21c: kantor ramai sampai 21, sepi setelah 23.30; hunian puncak 19-23, sepi setelah 01.30
     BUILD_U.uLitT.value.set(0.25 + 0.75 * sstep(5, 7.5, h) * (1 - sstep(21, 23.5, h)),
       0.25 + 0.75 * sstep(16, 19, hl) * (1 - sstep(23, 25.5, hl)) + 0.3 * sstep(5, 6.5, h) * (1 - sstep(7.5, 9, h))); }
@@ -13556,11 +13994,34 @@ function updateTrafficNear() {
 // 12b-1: langkah simulasi mobil (IDM). Penghalang: mobil di depan pada lajur yang sama, dan garis henti bila lampu
 // merah/kuning (kuning: tetap jalan bila tidak bisa berhenti nyaman) atau perlintasan trem tertutup.
 const IDM = { a: 1.4, b: 2.2, s0: 2.0, T: 1.3, len: 5.0, look: 160 };   // 24d: len = bawaan; jarak pakai c.len mobil depan dan mobil sendiri (dari pusat ke pusat)
+// 35d: lalu lintas ikut jam (?lalin=lama = jumlah tetap). Kurva seperti pejalan kaki: malam 23.30-05 30%, puncak pagi 07-09 dan
+// sore 16-19 100%, siang 75%. Mobil yang harus berhenti beroperasi (atau mulai) hanya berganti saat jauh dari mata (> 350 m), jadi
+// tidak hilang di depan pemain; saat jam melompat (tombol jam, tur, Lanjutkan) atau saat muat, semua langsung disesuaikan. Bus selalu jalan.
+const LALIN = { on: T35.on('lalin') && new URLSearchParams(location.search).get('lalin') !== 'lama', lastH: null, dens: 1 };
+function lalinDens(h) { return 0.3 + 0.7 * sstep(5, 7, h) * (1 - sstep(21, 23.5, h)) - 0.25 * sstep(9, 10, h) * (1 - sstep(15, 16, h)); }
+function lalinSwitch(frac, t) {
+  const h = clock.hour, dh = LALIN.lastH === null ? 99 : Math.abs(((h - LALIN.lastH + 36) % 24) - 12);
+  const force = t < 0 || dh > 0.5; LALIN.lastH = h;
+  const target = frac * (LALIN.dens = lalinDens(h)), e = VU.uEyeSZ.value, cs = e.x, cz = e.y;
+  for (const ln of TRAFFIC.lanes) {
+    const lat = ln.lat * ln.dir, z0 = ln.type === 0;
+    for (const c of ln.cars) {
+      const want = c.bus ? true : (c.i * 0.6180339) % 1 <= target;
+      if (want === c.on) continue;
+      if (!force) {
+        const along = ln.seg0 + (ln.dir > 0 ? c.u : ln.L - c.u), ds = wrapS((z0 ? ln.line + lat : along) - cs), dz = (z0 ? along : ln.line - lat) - cz;
+        if (ds * ds + dz * dz < 350 * 350) continue;
+      }
+      c.on = want; if (want) c.v = 0;
+    }
+  }
+}
 function stepTraffic(dt, t = clock.sim) {
   if (dt <= 0) return;
   const frac = TRAFFIC.U.uTraffic.value, A = IDM, sq = 2 * Math.sqrt(A.a * A.b);
   updateCrossings();
-  for (const c of TRAFFIC.carList) c.on = c.bus ? true : (c.i * 0.6180339) % 1 <= frac;   // 24d: bus selalu jalan
+  if (!LALIN.on) for (const c of TRAFFIC.carList) c.on = c.bus ? true : (c.i * 0.6180339) % 1 <= frac;   // 24d: bus selalu jalan
+  else lalinSwitch(frac, t);                                         // 35d: jumlah mobil ikut jam, ganti hanya di luar pandangan
   const nSub = Math.ceil(dt / 0.05), h = dt / nSub;
   for (let sub = 0; sub < nSub; sub++) for (const ln of TRAFFIC.lanes) {
     const C = ln.cars, N = C.length, L = ln.L;
@@ -14377,7 +14838,7 @@ function startAudio() {
     const f = ctx.createBiquadFilter(); f.type = filterType; f.frequency.value = freq; f.Q.value = q;
     const g = ctx.createGain(); g.gain.value = gain;
     src.connect(f).connect(g).connect(dest); src.start();
-    return { f, g };
+    return { f, g, src };
   };
   AUDIO.air = loop(mkNoise('pink'), 'bandpass', 500, 0.4, 0.0);
   AUDIO.city = loop(mkNoise('brown'), 'lowpass', 260, 0.7, 0.0);
@@ -14386,6 +14847,13 @@ function startAudio() {
   for (const [f, a] of [[50, 0.6], [100, 0.3], [150, 0.12]]) { const o = ctx.createOscillator(); o.frequency.value = f; const g = ctx.createGain(); g.gain.value = a; o.connect(g).connect(humG); o.start(); }
   // bus efek (langkah, burung, jangkrik) dan musik
   AUDIO.sfx = ctx.createGain(); AUDIO.sfx.gain.value = 1; AUDIO.sfx.connect(master);
+  // 35f: kirim gema dari bus efek (besar mengikuti ruang) + pantulan pendek 60-120 ms di ngarai gedung; nol bila ?suara3d=0
+  AUDIO.sfxVerb = ctx.createGain(); AUDIO.sfxVerb.gain.value = 0; AUDIO.sfx.connect(AUDIO.sfxVerb).connect(verb);
+  AUDIO.slapD = ctx.createDelay(0.5); AUDIO.slapD.delayTime.value = 0.09;
+  const slapLp = ctx.createBiquadFilter(); slapLp.type = 'lowpass'; slapLp.frequency.value = 2400;
+  const slapFb = ctx.createGain(); slapFb.gain.value = 0.22;
+  AUDIO.slap = ctx.createGain(); AUDIO.slap.gain.value = 0;
+  AUDIO.sfx.connect(AUDIO.slap).connect(AUDIO.slapD); AUDIO.slapD.connect(slapLp).connect(master); slapLp.connect(slapFb).connect(AUDIO.slapD);
   // 12a: suara shuttle di bus sendiri (tetap terdengar di pesawat saat suara lingkungan stasiun dimatikan)
   // mesin utama: gemuruh noise cokelat + dengung rendah; RCS: desis noise putih; kokpit: dengung avionik + kipas
   const ship = ctx.createGain(); ship.gain.value = 0; ship.connect(master); AUDIO.shipBus = ship;
@@ -14437,9 +14905,32 @@ function playStep(kind, loud = 1) {
   }
 }
 // --- burung dan jangkrik (disintesis, pola acak) ------------------------------
-function chirp(t, pan) {
+// 35f: tujuan suara sekali bunyi: PannerNode HRTF (posisi lokal pendengar: x kanan, y atas, -z depan), paling banyak 8 sekaligus;
+// sisanya (atau ?suara3d=0) memakai StereoPanner lama. rolloffFactor 0: keras pelan tetap seperti rancangan lama, hanya arah yang baru.
+const SUARA3D = { on: T35.on('suara3d'), n: 0, max: 8, room: 0, slap: 0, carRef: null, carD: 0, dop: 1, tz: null };
+function locOf(ds, dza, up) {                                         // offset dunia (busur s, za, tinggi) ke koordinat pendengar
+  const c = Math.cos(player.heading), sn = Math.sin(player.heading);
+  return [dza * sn - ds * c, up, -(dza * c + ds * sn)];
+}
+function locRand(pan, d, up) {                                        // arah acak dari pan lama (kiri-kanan), 40% di belakang
+  let az = pan * Math.PI / 2; if (Math.random() < 0.4) az = Math.PI - az;
+  return [Math.sin(az) * d, up, -Math.cos(az) * d];
+}
+function sfxDest(ctx, pan, loc, dur) {
+  if (SUARA3D.on && loc && ctx.createPanner && SUARA3D.n < SUARA3D.max) {
+    const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'linear'; p.rolloffFactor = 0;
+    let [x, y, z] = loc; if (x * x + y * y + z * z < 0.25) z = -0.5;   // jangan tepat di kepala pendengar
+    if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z);
+    p.connect(AUDIO.sfx); SUARA3D.n++;
+    setTimeout(() => { SUARA3D.n--; try { p.disconnect(); } catch (e) {} }, (dur + 0.4) * 1000);
+    return p;
+  }
+  if (pan != null && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(AUDIO.sfx); return p; }
+  return AUDIO.sfx;
+}
+function chirp(t, pan, loc) {
   const ctx = AUDIO.ctx, n = 2 + Math.floor(Math.random() * 4), base = 2600 + Math.random() * 2200;
-  const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; if (p) { p.pan.value = pan; p.connect(AUDIO.sfx); }
+  const p = sfxDest(ctx, pan, loc, n * 0.15 + 0.15);
   for (let k = 0; k < n; k++) {
     const t0 = t + k * (0.09 + Math.random() * 0.06), o = ctx.createOscillator(), g = ctx.createGain();
     o.frequency.setValueAtTime(base * (0.9 + Math.random() * 0.2), t0); o.frequency.exponentialRampToValueAtTime(base * (1.2 + Math.random() * 0.4), t0 + 0.06);
@@ -14447,9 +14938,9 @@ function chirp(t, pan) {
     o.connect(g).connect(p || AUDIO.sfx); o.start(t0); o.stop(t0 + 0.1);
   }
 }
-function cricket(t, pan, amt) {
+function cricket(t, pan, amt, loc) {
   const ctx = AUDIO.ctx, o = ctx.createOscillator(), g = ctx.createGain(), f = 4300 + Math.random() * 500;
-  const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; if (p) { p.pan.value = pan; p.connect(AUDIO.sfx); }
+  const p = sfxDest(ctx, pan, loc, 0.25);
   o.frequency.value = f; g.gain.value = 0;
   for (let k = 0; k < 4; k++) { const t0 = t + k * 0.045; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.008 * amt, t0 + 0.01); g.gain.linearRampToValueAtTime(0, t0 + 0.03); }
   o.connect(g).connect(p || AUDIO.sfx); o.start(t); o.stop(t + 0.22);
@@ -14537,12 +15028,12 @@ function portClank(release) {
     n.connect(nf).connect(ng).connect(out); n.start(t0 + 0.1, 0, 1.3);
   } else { hit(t0, 1); hit(t0 + 0.22, 0.8); }
 }
-function ding(t, f, amp, dur) {                                    // bel logam: nada dasar + parsial tak harmonis
-  const ctx = AUDIO.ctx;
+function ding(t, f, amp, dur, loc, dop = 1) {                       // bel logam: nada dasar + parsial tak harmonis (35f: posisi 3D, faktor Doppler)
+  const ctx = AUDIO.ctx, dest = loc ? sfxDest(ctx, null, loc, dur) : AUDIO.sfx;
   for (const [h, a] of [[1, 1], [2.76, 0.45], [5.4, 0.2]]) {
-    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * h;
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * h * dop;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp * a, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0003, t + dur / h ** 0.3);
-    o.connect(g).connect(AUDIO.sfx); o.start(t); o.stop(t + dur + 0.05);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + dur + 0.05);
   }
 }
 function soundLabel() { uiLabel('labSound', () => t('Suara: {s} (U)', { s: t(AUDIO.on ? 'nyala' : 'mati') })); }
@@ -14567,9 +15058,17 @@ function updateAudio(dt) {
   AUDIO.city.g.gain.setTargetAtTime(k * city * city * (0.02 + 0.05 * day), t, tc);
   AUDIO.hum.gain.setTargetAtTime(k * ((player.state === 'float' ? 0.02 : 0) + (za < 150 || za > 7850 || (za > UTIL.za0 && za < UTIL.za1) ? 0.012 : 0)), t, tc);
   AUDIO.sfx.gain.setTargetAtTime(k, t, 0.2);
+  if (SUARA3D.on && AUDIO.sfxVerb) {                                   // 35f: gema mengikuti ruang
+    const encl = za < 150 || za > 7850 || (za > UTIL.za0 && za < UTIL.za1) || player.state === 'lift' || player.state === 'tram';
+    const room = encl ? 0.32 : Math.max(0.03 + 0.2 * city, 0.12 * (FOREST.k || 0));
+    const slap = !encl && city > 0.25 ? 0.3 * Math.min(1, (city - 0.25) / 0.5) : 0;
+    SUARA3D.room = room; SUARA3D.slap = slap;
+    AUDIO.sfxVerb.gain.setTargetAtTime(room, t, 0.8); AUDIO.slap.gain.setTargetAtTime(slap, t, 0.8);
+    AUDIO.slapD.delayTime.setTargetAtTime(0.12 - 0.06 * city, t, 1);   // jalan sempit dan gedung rapat: pantulan lebih cepat
+  }
   if (inside && nature > 0.5) {
-    if (day > 0.3 && t > AUDIO.nextChirp) { chirp(t + 0.05, Math.random() * 1.6 - 0.8); AUDIO.nextChirp = t + (1.5 + Math.random() * 5 / day) / (1 + 1.5 * FOREST.k); }   // 14a: di hutan lebih sering
-    if (day < 0.4 && t > AUDIO.nextCricket) { cricket(t + 0.02, Math.random() * 1.6 - 0.8, 1 - day); AUDIO.nextCricket = t + 0.25 + Math.random() * 0.6; }
+    if (day > 0.3 && t > AUDIO.nextChirp) { { const pn = Math.random() * 1.6 - 0.8; chirp(t + 0.05, pn, SUARA3D.on ? locRand(pn, 6 + Math.random() * 20, 3 + Math.random() * 8) : null); } AUDIO.nextChirp = t + (1.5 + Math.random() * 5 / day) / (1 + 1.5 * FOREST.k); }   // 14a: di hutan lebih sering
+    if (day < 0.4 && t > AUDIO.nextCricket) { { const pn = Math.random() * 1.6 - 0.8; cricket(t + 0.02, pn, 1 - day, SUARA3D.on ? locRand(pn, 2 + Math.random() * 10, 0.15) : null); } AUDIO.nextCricket = t + 0.25 + Math.random() * 0.6; }
   }
   // langkah kaki
   if (player.state === 'ground' && inside && !input.turbo && !MOTO.on) {
@@ -14587,15 +15086,21 @@ function updateAudio(dt) {
   // 12b-5: keramaian, mobil lewat, bunyi penyeberangan (dihitung tiap 0,25 s)
   if (AUDIO.crowd && t > (AUDIO.nextCity || 0)) {
     AUDIO.nextCity = t + 0.25;
-    let crowd = 0, dCar = 1e9, vCar = 0;
+    let crowd = 0, dCar = 1e9, vCar = 0, cCar = null;
     if (inside && player.state === 'ground') {
       const act = pedAct(h, 0) * PEDS.user * PEDS.dens;
       for (const p of PEDS.near) if (p.thr < act && Math.abs(wrapS(p.s - s)) < 25 && Math.abs(p.za - za) < 25) crowd++;
       if (za < CITY.za1 + 700 || Math.abs(wrapS(s - TRAM.s)) < 80) for (const c of TRAFFIC.carList) {
         if (!c.on) continue; const ln = c.ln, al = ln.seg0 + (ln.dir > 0 ? c.u : ln.L - c.u);
         const cs = ln.type === 0 ? ln.line : al, cz = ln.type === 0 ? al : ln.line, d = Math.hypot(wrapS(cs - s), cz - za);
-        if (d < dCar) { dCar = d; vCar = c.v; }
+        if (d < dCar) { dCar = d; vCar = c.v; cCar = c; }
       }
+    }
+    if (SUARA3D.on) {                                                   // 35f: Doppler desis ban mobil terdekat (laju jarak tiap 0,25 s)
+      let f = 1;
+      if (cCar && cCar === SUARA3D.carRef && dCar < 80) { const vr = (dCar - SUARA3D.carD) / 0.25; f = Math.min(1.15, Math.max(0.87, 343 / (343 + vr))); }
+      SUARA3D.carRef = cCar; SUARA3D.carD = dCar; SUARA3D.dop = f;
+      AUDIO.car.src.playbackRate.setTargetAtTime(f, t, 0.12); AUDIO.carHum.src.playbackRate.setTargetAtTime(f, t, 0.12);
     }
     AUDIO.crowd.g.gain.setTargetAtTime(0.02 * Math.min(1, crowd / 12), t, 0.6);
     const kc = Math.max(0, 1 - dCar / 70) ** 2 * Math.min(1, vCar / 12);
@@ -14610,10 +15115,16 @@ function updateAudio(dt) {
   }
   // 12b-1: bel perlintasan (bila ada perlintasan tertutup dalam 150 m) dan bel trem saat berangkat dari halte
   if (inside) {
-    let dMin = 1e9; XING.ms.forEach((m, j) => { if (XING.closed[j]) dMin = Math.min(dMin, Math.hypot(wrapS(s - TRAM.s), za - m * ART_Z)); });
-    if (dMin < 150 && t > XING.bell) { ding(t + 0.02, 1850, 0.05 * (1 - dMin / 150), 0.35); XING.bell = t + 0.55; }
+    let dMin = 1e9, zMin = 0; XING.ms.forEach((m, j) => { if (XING.closed[j]) { const d = Math.hypot(wrapS(s - TRAM.s), za - m * ART_Z); if (d < dMin) { dMin = d; zMin = m * ART_Z; } } });
+    const l3 = SUARA3D.on && player.state === 'ground';               // 35f: bel dari arah perlintasan / trem
+    if (dMin < 150 && t > XING.bell) { ding(t + 0.02, 1850, 0.05 * (1 - dMin / 150), 0.35, l3 ? locOf(wrapS(TRAM.s - s), zMin - za, 3) : null); XING.bell = t + 0.55; }
     const dTram = player.state === 'tram' ? 0 : Math.hypot(wrapS(s - TRAM.s), za - tram.za);
-    if (AUDIO.tramDwell > 0 && tram.dwell <= 0 && dTram < 250) { const a = 0.08 * (1 - dTram / 250); ding(t + 0.02, 1320, a, 0.9); ding(t + 0.3, 1320, a, 0.9); }
+    const vTz = SUARA3D.tz == null ? 0 : (tram.za - SUARA3D.tz) / Math.max(dt, 1e-3); SUARA3D.tz = tram.za;
+    if (AUDIO.tramDwell > 0 && tram.dwell <= 0 && dTram < 250) {
+      const a = 0.08 * (1 - dTram / 250), ds = wrapS(TRAM.s - s), dz = tram.za - za, dd = Math.max(1, Math.hypot(ds, dz));
+      const dop = l3 ? Math.min(1.2, Math.max(0.85, (343 + (player.vA * dz + player.vT * ds) / dd) / (343 + vTz * dz / dd))) : 1;
+      const lc = l3 ? locOf(ds, dz, 2.5) : null; ding(t + 0.02, 1320, a, 0.9, lc, dop); ding(t + 0.3, 1320, a, 0.9, lc, dop);
+    }
     AUDIO.tramDwell = tram.dwell;
   }
   // 12a: shuttle
@@ -14656,6 +15167,7 @@ const PRESET_HOOKS = [];
 // V1: detail material dekat hanya di Ultra dan Tinggi (Hemat / M1 tidak berubah); ?detail=0 mematikan untuk banding
 const MATDET = { off: new URLSearchParams(location.search).get('detail') === '0' };
 PRESET_HOOKS.push((i) => { LIGHT.uniforms.uL_Detail.value = !MATDET.off && i <= 1 ? 1 : 0; });
+PRESET_HOOKS.push((i) => { BUILD_U.uWinOn.value = JENDELA.on && i <= 1 ? 1 : 0; });   // 35j: jendela bergantian hanya Ultra / Tinggi
 function applyPreset(i) {
   PRESET.idx = i; const P = PRESETS[i];
   UIKIT.lite(P.name === 'Hemat');                                   // UI seragam D1: Hemat tanpa blur kaca
@@ -15567,6 +16079,104 @@ PRESET_HOOKS.push(applyCarNearPreset); applyCarNearPreset(PRESET.idx);
     FURN.kinds[kind] = { mesh, mats, ps, pz, n, range: 300, idx: null, cols: tinted ? cols : null };
   }
 }
+// 34c: atap gedung (hanya GEDUNG.on, Ultra sampai Hemat sama: geometri murah). Bagian dekat lewat FURN.kinds (radius LOD, diperbarui
+// tiap 20 m berjalan): dinding pembatas sungguhan (tinggi tetap 0,9-1,2 m, tebal 0,25 m; dulu hanya digambar di shader), kipas dan
+// kisi unit AC, pintu / kisi ventilasi / atap kecil ruang mesin lift, tiang penangkal petir di sudut gedung tinggi. Bagian global
+// (terlihat dari jauh, jumlah kecil): tangki air kayu berkaki dan bersabuk (mengganti kotak tangki lama), antena / tiang di atap
+// gedung tinggi, atap hijau di sebagian gedung rendah. Angka acak sendiri (34034), urutan acak kota tidak berubah. Tanpa bayangan.
+if (GEDUNG.on) {
+  let sd = 34034; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  const g = (sx, sy, sz, x, y, z) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z);
+  const m4 = new THREE.Matrix4(), rot = new THREE.Matrix4(), sc = new THREE.Vector3(), cc = new THREE.Color();
+  const near = {};                                                // kind -> { geo, list: [s, za, h, rotY, sx, sy, sz, hex|null] }
+  const add = (kind, s, za, h, a, sx, sy, sz, hex = null) => near[kind].list.push([s, za, h, a, sx, sy, sz, hex]);
+  const slats = mergeSimple([{ geo: g(1, 1, 0.02, 0, 0.5, -0.02), color: [0.16, 0.17, 0.18] },
+    ...[0.12, 0.36, 0.6, 0.84].map((y) => ({ geo: g(1, 0.13, 0.05, 0, y, 0.01), color: [0.62, 0.64, 0.65] }))]);
+  near.g34para = { geo: bakeShade(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)), list: [], range: 400, tinted: true };
+  near.g34fan = { geo: mergeSimple([
+    { geo: new THREE.CylinderGeometry(0.5, 0.5, 0.14, 10, 1, true).translate(0, 0.07, 0), color: [0.5, 0.52, 0.54] },
+    { geo: new THREE.CircleGeometry(0.47, 10).rotateX(-Math.PI / 2).translate(0, 0.1, 0), color: [0.09, 0.1, 0.11] },
+    { geo: g(0.9, 0.02, 0.05, 0, 0.12, 0), color: [0.42, 0.44, 0.46] }, { geo: g(0.05, 0.02, 0.9, 0, 0.12, 0), color: [0.42, 0.44, 0.46] },
+    { geo: g(0.16, 0.05, 0.16, 0, 0.13, 0), color: [0.55, 0.56, 0.57] }]), list: [], range: 220 };
+  near.g34slat = { geo: slats, list: [], range: 200 };
+  near.g34door = { geo: mergeSimple([{ geo: g(1.04, 2.16, 0.06, 0, 1.08, 0), color: [0.5, 0.52, 0.53] }, { geo: g(0.9, 2.05, 0.1, 0, 1.03, 0.01), color: [0.28, 0.3, 0.32] },
+    { geo: g(0.06, 0.04, 0.08, 0.33, 1.0, 0.07), color: [0.7, 0.7, 0.68] }]), list: [], range: 220 };
+  near.g34slab = { geo: bakeShade(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)), list: [], range: 260 };
+  near.g34rod = { geo: mergeSimple([{ geo: new THREE.CylinderGeometry(0.5, 0.5, 1, 4, 1, true).translate(0, 0.5, 0), color: [0.6, 0.6, 0.58] },
+    { geo: new THREE.BoxGeometry(1.6, 0.06, 1.6).translate(0, 0.03, 0), color: [0.45, 0.45, 0.44] }]), list: [], range: 90 };   // 34j: tiang 3,5 cm berkedip lebih jauh dari 90 m
+  const glob = { tank: [], mast: [], green: [] };
+  const T = 0.25;
+  for (const [s, za, w, d, h, elev, col, style, , , , kaca] of BUILD.flat) {
+    if (style === 6 || style === 9 || style === 11 || style === 14 || w * d < 60 || h < 4) continue;
+    if (DECK.h && Math.abs(wrapS(s - DECK.s)) < w / 2 + 2 && Math.abs(za - DECK.za) < d / 2 + 2) continue;   // menara ikon: teras dek pandang punya pagar sendiri
+    if (kaca === 2 && (style === 14 || h < 3)) continue;                // 34d: penyekat / rangka mahkota tanpa dinding pembatas
+    const top = elev + h, hp = (style === 1 || kaca === 1 ? 1.15 : 0.9 + 0.3 * r()), hex = (style === 1 || kaca === 1) ? '#7f868c' : col;
+    add('g34para', s, za - d / 2 + T / 2, top, 0, w, hp, T, hex); add('g34para', s, za + d / 2 - T / 2, top, 0, w, hp, T, hex);
+    add('g34para', s - w / 2 + T / 2, za, top, 0, T, hp, d - 2 * T, hex); add('g34para', s + w / 2 - T / 2, za, top, 0, T, hp, d - 2 * T, hex);
+    if (top > 28) for (const [ks, kz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add('g34rod', s + ks * (w / 2 - 0.35), za + kz * (d / 2 - 0.35), top + hp, 0, 0.035, 1.6, 0.035);
+    if (top > 55 && r() < 0.7) for (let q = 0, k = 1 + (r() < 0.4 ? 1 : 0); q < k; q++)
+      glob.mast.push([s + (r() - 0.5) * w * 0.4, za + (r() - 0.5) * d * 0.4, top, 4 + 10 * r(), 0.15 + 0.12 * r()]);   // 34j: diameter 0,3-0,54 m (lebih tipis berkedip dari jauh)
+    if (!kaca && top < 22 && (style === 0 || style === 2 || style === 12 || style === 4) && w * d > 150 && r() < 0.14)
+      glob.green.push([s, za, w - 2.4, d - 2.4, top, r()]);
+  }
+  const eq = cityMeshes.equipment.userData.eq || [], zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  eq.forEach(([s, za, sx, sy, sz, h, hex], i) => {
+    if (hex === '#6d5a47') { glob.tank.push([s, za, h]); cityMeshes.equipment.setMatrixAt(i, zero); return; }   // tangki kayu: kotak lama disembunyikan
+    if (hex === '#8d949b') {                                              // ruang mesin lift: atap kecil menjorok, pintu, kisi ventilasi
+      add('g34slab', s, za, h + sy, 0, sx + 0.4, 0.18, sz + 0.4, '#a5a8aa');
+      add('g34door', s + (r() - 0.5) * Math.max(0, sx - 1.6), za - sz / 2, h, Math.PI, 1, 1, 1);
+      add('g34slat', s + sx / 2 + 0.01, za + (r() - 0.5) * Math.max(0, sz - 1.8), h + 1.4, Math.PI / 2, 1.3, 0.9, 1);
+      return;
+    }
+    if (hex === '#b9bdc0' || hex === '#9da3a8') {                         // unit AC atap: kipas di atas, kisi di satu sisi
+      const f = Math.min(sx, sz) * 0.62, nf = Math.max(sx, sz) > 1.8 * Math.min(sx, sz) ? 2 : 1, along = sx >= sz;
+      for (let q = 0; q < nf; q++) { const o = nf === 1 ? 0 : (q - 0.5) * (along ? sx : sz) * 0.5;
+        add('g34fan', s + (along ? o : 0), za + (along ? 0 : o), h + sy, 0, nf === 1 ? f : Math.min(f, (along ? sx : sz) * 0.45), 1, nf === 1 ? f : Math.min(f, (along ? sx : sz) * 0.45)); }
+      const side = r() < 0.5 ? 1 : -1;
+      add('g34slat', s, za + side * (sz / 2 + 0.01), h + sy * 0.2, side > 0 ? 0 : Math.PI, sx * 0.8, sy * 0.55, 1);
+    }
+  });
+  cityMeshes.equipment.instanceMatrix.needsUpdate = true;
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  for (const [kind, K] of Object.entries(near)) {
+    const n = K.list.length; if (!n) continue;
+    const mats = new Float32Array(n * 16), ps = new Float32Array(n), pz = new Float32Array(n), tinted = K.list.some((e) => e[7]), cols = tinted ? new Float32Array(n * 3) : null;
+    K.list.forEach(([s, za, h, a, sx, sy, sz, hex], i) => {
+      surfaceMatrix(m4, modS(s) / R, za, h); if (a) m4.multiply(rot.makeRotationY(a)); m4.scale(sc.set(sx, sy, sz));
+      m4.toArray(mats, i * 16); ps[i] = modS(s); pz[i] = za;
+      if (cols) { cc.set(hex || '#ffffff'); cols[i * 3] = cc.r; cols[i * 3 + 1] = cc.g; cols[i * 3 + 2] = cc.b; }
+    });
+    const mesh = new THREE.InstancedMesh(K.geo, mat, n);
+    mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if (cols) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    scene.add(mesh);
+    FURN.kinds[kind] = { mesh, mats, ps, pz, n, range: K.range, idx: null, cols };
+  }
+  // global: tangki air (kaki, lantai, tong bersabuk, atap kerucut), tiang antena, atap hijau
+  const WD = [0.42, 0.3, 0.2], BD = [0.2, 0.19, 0.18], ST = [0.33, 0.33, 0.34];
+  const tankGeo = mergeSimple([
+    ...[[-0.33, -0.33], [0.33, -0.33], [-0.33, 0.33], [0.33, 0.33]].map(([x, z]) => ({ geo: g(0.09, 1.1, 0.09, x, 0.55, z), color: ST })),
+    { geo: g(0.92, 0.08, 0.92, 0, 1.14, 0), color: ST },
+    { geo: new THREE.CylinderGeometry(0.46, 0.48, 1.55, 10, 1, true).translate(0, 1.18 + 0.775, 0), color: WD },
+    ...[1.35, 1.85, 2.4].map((y) => ({ geo: new THREE.CylinderGeometry(0.49, 0.49, 0.05, 10, 1, true).translate(0, y, 0), color: BD })),
+    { geo: new THREE.ConeGeometry(0.5, 0.45, 10, 1, true).translate(0, 2.73 + 0.225, 0), color: [0.3, 0.26, 0.22] }]);
+  const glob1 = (geo, list, put) => {
+    if (!list.length) return null;
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((e, i) => put(e, i, mesh));
+    mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.frustumCulled = false; scene.add(mesh); return mesh;
+  };
+  GEDUNG.roof = {
+    tank: glob1(tankGeo, glob.tank, ([s, za, h], i, m) => placeAt(m, i, s, za, 2.6, 1.15, 2.6, h)),
+    mast: glob1(mergeSimple([{ geo: new THREE.CylinderGeometry(0.5, 0.5, 1, 5, 1, true).translate(0, 0.5, 0), color: [0.62, 0.62, 0.6] }]), glob.mast,
+      ([s, za, top, hh, rr], i, m) => placeAt(m, i, s, za, rr * 2, hh, rr * 2, top)),
+    green: glob1(bakeShade(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)), glob.green,
+      ([s, za, w, d, top, k], i, m) => placeAt(m, i, s, za, w, 0.28, d, top, cc.setRGB(0.2 + 0.07 * k, 0.32 + 0.08 * k, 0.15 + 0.03 * k))),
+    n: Object.fromEntries(Object.entries(near).map(([k, K]) => [k, K.list.length])),
+  };
+  GEDUNG.roof.n.tank = glob.tank.length; GEDUNG.roof.n.mast = glob.mast.length; GEDUNG.roof.n.green = glob.green.length;
+}
 // 12b-1: perlintasan trem. Tiap perlintasan: 4 tiang (tanda silang + lampu merah kedip ganda menghadap jalan),
 // palang merah-putih di 2 tiang sisi masuk (menutup lajur yang menuju rel), garis henti putih di depan palang.
 const XVIS = { lastT: 0 };
@@ -15630,6 +16240,37 @@ function updateCrossingVisual() {
     XVIS.arms.instanceMatrix.needsUpdate = true;
   }
 }
+// 35a: grid sel per jenis perabot (64 m x 64 m, keliling dibagi rata, sumbu 0-8.000 m dijepit). Dibangun sekali saat pertama
+// dipakai; instance tidak pernah berpindah setelah dibangun. furnCand() mengisi FURN_CAND.a dengan calon dalam kotak radius;
+// syarat jarak tetap diperiksa di loop, jadi himpunan instance yang dikirim sama persis dengan cara lama (urutan bisa beda).
+const FURN_CAND = { a: new Int32Array(1024), NS: Math.round(2 * Math.PI * R / 64), NZ: Math.ceil((CONFIG.L + 200) / 64) };
+FURN_CAND.CS = 2 * Math.PI * R / FURN_CAND.NS;
+function furnGrid(K) {
+  const { NS, NZ, CS } = FURN_CAND, cnt = new Int32Array(NS * NZ + 1), cell = new Int32Array(K.n);
+  for (let i = 0; i < K.n; i++) {
+    const a = Math.min(NS - 1, Math.max(0, Math.floor(modS(K.ps[i]) / CS))), b = Math.min(NZ - 1, Math.max(0, Math.floor((K.pz[i] + 100) / 64)));
+    cell[i] = a * NZ + b; cnt[cell[i] + 1]++;
+  }
+  for (let c = 0; c < NS * NZ; c++) cnt[c + 1] += cnt[c];
+  const items = new Int32Array(K.n), fill = cnt.slice(0, NS * NZ);
+  for (let i = 0; i < K.n; i++) items[fill[cell[i]]++] = i;
+  K.grid = { start: cnt, items, n: K.n };
+}
+function furnCand(K, cs, cz, r) {
+  if (!K.grid || K.grid.n !== K.n) furnGrid(K);
+  const { NS, NZ, CS } = FURN_CAND, G = K.grid;
+  const a0 = Math.floor((cs - r) / CS), a1 = Math.floor((cs + r) / CS);
+  const b0 = Math.max(0, Math.floor((cz - r + 100) / 64)), b1 = Math.min(NZ - 1, Math.floor((cz + r + 100) / 64));
+  const span = Math.min(NS, a1 - a0 + 1);
+  let c = 0;
+  if (FURN_CAND.a.length < K.n) FURN_CAND.a = new Int32Array(K.n);
+  const A = FURN_CAND.a;
+  for (let k = 0; k < span; k++) {
+    const a = ((a0 + k) % NS + NS) % NS;
+    for (let b = b0; b <= b1; b++) { const q = a * NZ + b; for (let m = G.start[q]; m < G.start[q + 1]; m++) A[c++] = G.items[m]; }
+  }
+  return c;
+}
 function updateFurniture() {
   const s = player.theta * R, za = player.za, T = clock.sim;
   if (LODK.ver !== FURN.lodVer || Math.abs(wrapS(s - FURN.lastS)) >= 20 || Math.abs(za - FURN.lastZ) >= 20) {       // LOD: kirim instance dalam radius tiap 20 m berpindah (K10: atau lensa berubah)
@@ -15639,7 +16280,9 @@ function updateFurniture() {
       const L0 = lodShift(K.range), cs = s + L0.ds, cz = za + L0.dz;   // K10
       const arr = K.mesh.instanceMatrix.array, r2 = L0.r * L0.r; let c = 0;
       const cn = CN && (K.carNear || K.carSkip);                        // 26c
-      for (let i = 0; i < K.n; i++) {
+      const nc = LANCAR.on ? furnCand(K, cs, cz, L0.r) : K.n, CI = FURN_CAND.a;   // 35a: hanya sel grid dalam radius (dulu semua instance)
+      for (let j = 0; j < nc; j++) {
+        const i = LANCAR.on ? CI[j] : j;
         const ds = wrapS(K.ps[i] - cs), dz = K.pz[i] - cz;
         if (ds * ds + dz * dz > r2) continue;
         if (cn && CAR_NEAR.isNear(K.ps[i], K.pz[i])) { if (K.carNear) CAR_NEAR.add(K, i); continue; }   // 26c: dekat = bentuk detail, kotak lama dilewati
@@ -17585,9 +18228,43 @@ function stepPeds(dt, t = clock.sim) {
       const [s, za, ds, dz] = rectPoint(p.rect, p.u);
       p.s = s; p.za = za; p.hd = Math.atan2(ds * p.dir, dz * p.dir);
     }
+    if (MINGGIR.on && p.isNear) v = pedYield(p, v, dt);              // 35e: menyingkir dari pemain
     p.pose = v > 0 ? 0 : 1;
     if (v > 0) p.ph += v / 1.45 * TAU * dt;
   }
+}
+// 35e: pejalan kaki memberi jalan (?minggir=0 = menembus pemain seperti dulu). Orang dekat (dalam 4 m) bergeser ke samping
+// menjauhi pemain paling jauh 0,8 m tegak lurus arah jalannya (tidak bila tempat baru kena collider gedung / perabot), berhenti
+// sebentar bila pemain tepat di depannya (< 1,3 m). Pemain tertahan oleh orang (pedPushPlayer). Mati saat tur, motor, dek, kamera luar.
+const MINGGIR = { on: T35.on('minggir') };
+function minggirAktif() { return MINGGIR.on && !TOUR.on && !ext.active && !MOTO.on && !player.deck && (player.state === 'ground' || player.state === 'air'); }
+function pedYield(p, v, dt) {
+  let tgt = 0;
+  const fs = Math.sin(p.hd), fz = Math.cos(p.hd), rs = fz, rz = -fs;   // maju (s, za) dan kanan
+  if (minggirAktif()) {
+    const ds = wrapS(p.s - player.theta * R), dz = p.za - player.za, d = Math.hypot(ds, dz);
+    if (d < 4) {
+      const side = ds * rs + dz * rz >= 0 ? 1 : -1, ahead = -(ds * fs + dz * fz);   // ahead > 0: pemain di depan orang
+      tgt = side * Math.min(0.8, Math.max(0, (4 - d) * 0.45)) * (ahead > -1 ? 1 : 0.4);
+      if (ahead > 0 && ahead < 1.3 && Math.abs(ds * rs + dz * rz) < 0.7 && p.stT !== undefined) { p.stT = Math.max(p.stT || 0, 1.2); v = 0; }
+    }
+  }
+  const yo0 = p.yo || 0;
+  if (tgt && colAt(p.s + rs * tgt, p.za + rz * tgt, 0.25)) tgt = colAt(p.s - rs * tgt, p.za - rz * tgt, 0.25) ? 0 : -tgt;   // sisi itu terhalang: sisi lain
+  const yo = yo0 + Math.max(-1.2 * dt, Math.min(1.2 * dt, tgt - yo0));
+  p.yo = Math.abs(yo) < 1e-3 ? 0 : yo;
+  if (p.yo) { p.s += rs * p.yo; p.za += rz * p.yo; if (p.mate) { p.mate.s += rs * p.yo; p.mate.za += rz * p.yo; } }
+  return v;
+}
+function pedPushPlayer() {
+  if (!minggirAktif() || !PEDS.near) return;
+  let s = player.theta * R, za = player.za, hit = false;
+  for (const p of PEDS.near) {
+    const ds = wrapS(s - p.s), dz = za - p.za, d2 = ds * ds + dz * dz, m = 0.62;   // pemain 0,35 + orang 0,27
+    if (d2 >= m * m || d2 < 1e-8) continue;
+    const d = Math.sqrt(d2), k = (m - d) / d; s += ds * k; za += dz * k; hit = true;
+  }
+  if (hit) { player.theta = ((s / R) % TAU + TAU) % TAU; player.za = za; }
 }
 // 28G2: versi model GLB: orang dipilah ke ember (karakter, tingkat detail) menurut p.model dan jarak ke mata (histeresis 4 m); atribut instance sama dengan model lama
 function updatePedsNew() {
@@ -20194,26 +20871,126 @@ on('tourStop', () => stopTour());
 on('labTour', () => startTour());
 on('btnTour', () => startTour());
 
+// 35g: gamepad (shared/gamepad.js, window.PADKIT). Stik kiri mengisi input.joyF / joyS seperti joystick sentuh, stik kanan
+// memanggil look() / portMouse(), tombol dikirim sebagai KeyboardEvent tiruan (pola sama dengan kontroler VR, vrKeys), jadi
+// semua aturan tombol tetap di satu tempat. Mati selama sesi VR (kontroler VR lewat shared/vr.js). Saklar ?gamepad=0.
+const PAD = { on: T35.on('gamepad') && !!window.PADKIT, held: new Set(), ownJoy: false, hello: false, wasAir: false, moto: false, port: '', roughT: 0 };
+function padKeys(want) {
+  for (const c of want) if (!PAD.held.has(c)) document.body.dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true }));
+  for (const c of PAD.held) if (!want.has(c)) document.body.dispatchEvent(new KeyboardEvent('keyup', { code: c, bubbles: true }));
+  PAD.held = want;
+}
+function padTap(code) { document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); document.body.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })); }
+const padCurve = (x) => x * Math.abs(x);                              // respons kuadrat: halus di tengah, cepat di tepi
+function padInput(dt, now) {
+  if (!PAD.on || XRC.on) return;
+  const K = PADKIT, B = K.B;
+  if (!K.poll(now)) {
+    if (PAD.held.size) padKeys(new Set());
+    if (PAD.ownJoy) { input.joyF = input.joyS = 0; input.run = false; PAD.ownJoy = false; }
+    return;
+  }
+  const [lx, ly, rx, ry] = K.axes, lt = K.btn[B.LT], rt = K.btn[B.RT], want = new Set();
+  if (!startEl.hidden) { if (window.__stationReady && (K.pressed[B.A] || K.pressed[B.START])) document.getElementById('go').click(); return; }
+  if (!PAD.hello && now - K.lastUse < 500) { PAD.hello = true; setLabText(t('Gamepad tersambung. Stik kiri jalan, stik kanan melihat, A lompat, B aksi, Y peta, Start panel.')); }
+  const fly = ext.flight, cam = CAMKIT.on || PHOTO.on, menu = !mapEl.hidden || !helpEl.hidden;
+  let jf = 0, js = 0;
+  if (fly) {                                                          // shuttle: stik kiri guling, pemicu gas, LB / RB turun / naik
+    if (lx < -0.5) want.add('KeyA'); if (lx > 0.5) want.add('KeyD');
+    if (rt > 0.3) want.add('KeyW'); if (lt > 0.3) want.add('KeyS');
+    if (K.down[B.RB]) want.add('KeyR'); if (K.down[B.LB]) want.add('KeyF');
+    if (K.down[B.LS]) want.add('ShiftLeft');
+    if (rx || ry) portMouse(padCurve(rx) * 700 * dt, padCurve(ry) * 700 * dt);
+  } else if (ext.active) {                                            // kamera luar: stik kanan memutar, stik kiri jarak
+    if (rx || ry) { ext.auto = false; ext.yaw -= padCurve(rx) * 1.8 * dt; ext.pitch = Math.max(-1.45, Math.min(1.45, ext.pitch + padCurve(ry) * 1.8 * dt)); }
+    if (ly) ext.distT = Math.max(1500, Math.min(60000, ext.distT * Math.exp(ly * 1.5 * dt)));
+  } else if (MOTO.on) {                                               // motor: stik kiri setir, RT gas, LT rem / mundur, L3 sport
+    js = lx; jf = rt - lt; input.run = !!K.down[B.LS];
+    if (rx || ry) look(padCurve(rx) * 500 * dt, padCurve(ry) * 500 * dt, CONFIG.lookSens);
+  } else if (!menu) {                                                 // jalan: dorong penuh = lari, sedikit = jalan
+    jf = -ly; js = lx; input.run = Math.hypot(lx, ly) > 0.85 || !!K.down[B.LS];
+    if (rx || ry) look(padCurve(rx) * 600 * dt, padCurve(ry) * 600 * dt, CONFIG.lookSens);
+  }
+  if (jf || js) { input.joyF = jf; input.joyS = js; PAD.ownJoy = true; }
+  else if (PAD.ownJoy) { input.joyF = input.joyS = 0; input.run = false; PAD.ownJoy = false; }
+  if (K.down[B.A]) want.add(cam ? 'Enter' : 'Space');                // A: lompat (motor: klakson; foto: rana)
+  if (K.down[B.B]) want.add(menu || cam ? 'Escape' : 'KeyE');        // B: aksi; tutup peta / bantuan / foto
+  if (K.down[B.X]) want.add(fly ? 'KeyX' : 'KeyB');                  // X: lempar bola (shuttle: rem)
+  if (K.down[B.Y]) want.add('KeyM');
+  if (K.down[B.START]) want.add('Backquote');
+  if (K.down[B.BACK]) want.add('KeyV');
+  if (K.down[B.RS] && !fly) want.add('KeyC');                         // R3: naik / turun motor
+  if (K.down[B.UP]) want.add('KeyF');                                 // D-pad: atas foto, kiri / kanan jam -1 / +1, bawah sembunyikan UI
+  if (K.down[B.LEFT]) want.add('BracketLeft');
+  if (K.down[B.RIGHT]) want.add('BracketRight');
+  if (K.down[B.DOWN]) want.add('KeyH');
+  if (cam && CAMKIT.on && (K.pressed[B.LB] || K.pressed[B.RB])) {     // foto kamera: LB / RB ganti lensa (tombol 1-6)
+    const L = Math.max(0, Math.min(5, (CAMKIT.st.lens | 0) + (K.pressed[B.RB] ? 1 : -1))); padTap('Digit' + (L + 1));
+  }
+  padKeys(want);
+  // getar: mendarat, motor menyala, motor di jalan kasar, shuttle sandar
+  const air = player.state === 'air';
+  if (PAD.wasAir && player.state === 'ground') K.rumble(0.45, 0.25, 120);
+  PAD.wasAir = air;
+  if (MOTO.on && !PAD.moto) K.rumble(0.25, 0.6, 380);
+  PAD.moto = MOTO.on;
+  if (MOTO.on && MOTO.surf !== 'hard' && Math.abs(MOTO.v) > 2 && (PAD.roughT -= dt) <= 0) { PAD.roughT = 0.25; K.rumble(0.05, 0.12 + 0.2 * Math.min(1, Math.abs(MOTO.v) / 15), 260); }
+  if (PORT.mode === 'docked' && PAD.port && PAD.port !== 'docked' && PAD.port !== 'idle') K.rumble(0.8, 0.4, 450);
+  PAD.port = PORT.mode;
+}
+function pasporStep(dt) {                                             // 35h: cek cap tiap 0,5 s
+  if (!PASPOR.on || !window.__stationReady || !startEl.hidden) return;
+  if (PASPOR.hideT > 0 && (PASPOR.hideT -= dt) <= 0 && PASPOR.card) PASPOR.card.classList.remove('on');
+  if ((PASPOR.t -= dt) > 0) return; PASPOR.t = 0.5;
+  for (const x of PASPOR_LIST) {
+    if (PASPOR.got[x.id]) continue;
+    let ok = false; try { ok = x.ok(); } catch (e) { ok = false; }
+    if (!ok) continue;
+    PASPOR.got[x.id] = Date.now();
+    try { localStorage.setItem(PASPOR.key, JSON.stringify(PASPOR.got)); } catch (e) { /* tidak wajib */ }
+    if (!PASPOR.card) { PASPOR.card = document.createElement('div'); PASPOR.card.id = 'pasporCard'; document.body.appendChild(PASPOR.card); }
+    const n = PASPOR_LIST.filter((y) => PASPOR.got[y.id]).length;
+    PASPOR.card.textContent = '';
+    const b = document.createElement('b'); b.textContent = t('Cap paspor: {p}', { p: t(x.name) }); PASPOR.card.appendChild(b);
+    PASPOR.card.appendChild(document.createTextNode(t(x.fact)));
+    const sm = document.createElement('small'); sm.textContent = t('{n} dari {m} cap (peta M, tab Paspor)', { n, m: PASPOR_LIST.length }); PASPOR.card.appendChild(sm);
+    PASPOR.card.classList.add('on'); PASPOR.hideT = 7;
+    if (XRC.on) VRKIT.toast(t('Cap paspor: {p}', { p: t(x.name) }), 3);
+    if (window.PADKIT && PAD.on) PADKIT.rumble(0.2, 0.35, 140);
+    fillPaspor();
+    break;                                                            // satu cap per cek, kartu tidak saling menimpa
+  }
+}
 function worldStep(dt) {                         // K: bagian simulasi frame (juga dipakai subframe foto kamera)
   acc += dt;
   let n = 0;
   while (acc >= STEP && n < CONFIG.maxSubSteps) { physicsStep(STEP); acc -= STEP; n++; }
   if (n === CONFIG.maxSubSteps) acc = 0;           // cegah spiral lambat
+  lfMark('fisika');                                // 35a: pencatat frame panjang (mati kecuali ?tersendat=1 / ?prof=1)
   stepPeds(Math.min(0.25, clock.sim - TRAFFIC.lastT));                                    // 12b-3
+  pedPushPlayer();                                 // 35e
+  lfMark('orang');
   stepTraffic(Math.min(0.25, clock.sim - TRAFFIC.lastT)); TRAFFIC.lastT = clock.sim;   // 12b-1
+  lfMark('lalin');
   stepTour(dt);                                    // 12d
+  pasporStep(dt);                                  // 35h
+  predStep(dt);                                    // 35i
   updateCamera();
   tourCamPost();                                   // v2.15: pose penutup tur (roll kamera luar)
   updatePhoto();                                   // 12d
   updatePortVisual();
   updateReal();
   stepBaseball(Math.min(0.1, dt));                 // pertandingan baseball siang
+  lfMark('kamera');
   updatePeds();                                    // 12b-3
+  lfMark('orang');
   updateTrafficNear();                             // 26e: mobil lalu lintas detail dekat (setelah simulasi dan kamera)
+  lfMark('lalin');
   stepBirds(Math.min(0.1, dt)); updateBirds();     // 12b-4
   updateVibe();                                    // 12b-5
   updateRain(Math.min(0.1, dt));                   // 12c
   updateFarm(Math.min(0.1, dt));                   // 12d
+  lfMark('burung-hujan-ladang');
   SKYX.flow.offset.y -= Math.min(0.1, dt) * 0.12;   // 13c: air akuaduk Skyway mengalir
   updateFar();
   updateClouds(dt);
@@ -20221,6 +20998,7 @@ function worldStep(dt) {                         // K: bagian simulasi frame (ju
   updateLighting();
   updateForest(Math.min(0.1, dt));                 // 14a: kabut hutan, semak dan pakis
   groundMat.uniforms.uTime.value = clock.sim % 3600;
+  lfMark('langit-cahaya-hutan');
 }
 // Bungkus frame: galat di dalam three.js (CDN) di Safari hanya terbaca "Script error.", jadi tangkap di sini dengan tumpukan lengkap
 // Diagnosa perangkat (mis. iPhone): ?off=tanah,shader,std,far,scene menyembunyikan kelompok gambar untuk mencari yang membuat GPU berhenti
@@ -20240,14 +21018,18 @@ function frameRaw(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (CAMKIT.cap) { camCapture(dt); requestAnimationFrame(frame); return; }   // K: subframe foto (layar dibekukan)
+  lfBegin(now);
+  padInput(dt, now);                               // 35g: gamepad
   worldStep(dt);
   camFrame();                                      // K: kamera rangefinder (bidang, lensa, uniform)
   renderer.info.reset();
   GPUT.on = !!GPUT.ext && !hud.classList.contains('compact');       // 20a: ukur GPU hanya saat HUD lengkap
   octStep();                                       // V5: impostor pohon oktahedral (Ultra)
   gpuBegin('sh');
+  lfMark('kamera-foto');
   shadowPass();
   sunShadowPass();                                 // 17f
+  lfMark('bayangan');
   gpuEnd(); gpuBegin('sc');
   const post = postBegin();                        // tahap 9: render ke target HDR bila efek layar aktif
   if (post) taaBegin(); else TAA.act = false;     // V5: geser sub-piksel
@@ -20258,15 +21040,19 @@ function frameRaw(now) {
   gpuEnd(); gpuBegin('po');
   if (post) { postEnd(); taaEnd(); } else postCopy();               // A3-Q: mode Mati = salin target HDR ke kanvas
   gpuEnd(); gpuFrameEnd();
+  lfMark('render');
   updateAudio(dt);
   updateTraffic();
+  lfMark('suara-lalin');
   updateFurniture();
+  lfMark('perabot');
   autoPreset(dt);
   if (window.__captureCb) { const cb = window.__captureCb; window.__captureCb = null; cb(canvas.toDataURL('image/png')); }   // hook uji
   camAfterFrame();                                 // K: rana ditekan = bekukan layar lalu mulai subframe
   updateStats(dt);
   updatePrompt();
   drawMap();
+  lfMark('hud-peta'); lfEnd();
   requestAnimationFrame(frame);
 }
 respawn();
@@ -20359,7 +21145,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { T35, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
