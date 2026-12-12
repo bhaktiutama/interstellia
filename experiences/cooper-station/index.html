@@ -5938,8 +5938,8 @@ const BUILD_FS = /* glsl */`
       }
       #endif
       #ifdef GEDUNG34
-      if (uL_Detail > 0.5 && hasWin) tintH *= 1.0 + 0.06 * (hash1(vec2(fi + vSeed * 31.0, 4.2)) - 0.5);   // 34f: kaca beda angkatan per lantai (sangat halus)
-      if (uL_Detail > 0.5 && hasWin && code != 1.0) tintH *= mix(vec3(1.0), vec3(0.94, 1.0, 0.97), step(hash1(vec2(bi + vSeed * 11.0, fi + 2.4)), 0.15) * detail);   // 34i: kaca pengganti sedikit kehijauan
+      if (uL_Detail > 0.5 && hasWin) tintH *= 1.0 + 0.06 * (hash1(vec2(fi + vSeed * 31.0, 4.2)) - 0.5) * (1.0 - smoothstep(0.3, 0.8, fwy));   // 34j: pudar saat lantai < 1 piksel; 34f: kaca beda angkatan per lantai (sangat halus)
+      if (uL_Detail > 0.5 && hasWin && code != 1.0) tintH *= mix(vec3(1.0), vec3(0.94, 1.0, 0.97), step(hash1(vec2(bi + vSeed * 11.0, fi + 2.4)), 0.15) * detail * (1.0 - smoothstep(0.3, 0.8, max(fwx, fwy))));   // 34i: kaca pengganti sedikit kehijauan
       #endif
       // kaca: interior gelap + pantulan langit (Fresnel); malam: sebagian menyala
       float wid = hash1(vec2(rb + vSeed * 97.0, fi + (fz ? 13.0 : 71.0)));
@@ -6189,6 +6189,7 @@ const BUILD_FS = /* glsl */`
           float sp = 5.0 + 2.0 * hash1(vec2(vSeed, 2.2)), cu = (fract(u / sp + 0.5) - 0.5) * sp;   // jarak ke lampu terdekat (m)
           float yU = max(y, 0.0), wU = 0.35 + 0.28 * yU;                                      // kerucut melebar ke atas
           float pool = exp(-cu * cu / (wU * wU)) * exp(-yU / (0.35 * H + 4.0)) * smoothstep(0.0, 0.4, yU);
+          pool = mix(pool, min(1.0, 1.77 * wU / sp) * exp(-yU / (0.35 * H + 4.0)) * smoothstep(0.0, 0.4, yU), smoothstep(0.12, 0.45, fwU / sp));   // 34j: jauh = rata-rata kolam (tanpa moire)
           vec3 uc = hash1(vec2(vSeed, 5.7)) < 0.75 ? vec3(1.0, 0.82, 0.6) : vec3(0.85, 0.9, 1.0);
           emit += wall * uc * pool * uNight * 1.4 * (1.0 - max(winM, shopM) * 0.7);
         }
@@ -15769,7 +15770,7 @@ if (GEDUNG.on) {
     { geo: g(0.06, 0.04, 0.08, 0.33, 1.0, 0.07), color: [0.7, 0.7, 0.68] }]), list: [], range: 220 };
   near.g34slab = { geo: bakeShade(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)), list: [], range: 260 };
   near.g34rod = { geo: mergeSimple([{ geo: new THREE.CylinderGeometry(0.5, 0.5, 1, 4, 1, true).translate(0, 0.5, 0), color: [0.6, 0.6, 0.58] },
-    { geo: new THREE.BoxGeometry(1.6, 0.06, 1.6).translate(0, 0.03, 0), color: [0.45, 0.45, 0.44] }]), list: [], range: 220 };
+    { geo: new THREE.BoxGeometry(1.6, 0.06, 1.6).translate(0, 0.03, 0), color: [0.45, 0.45, 0.44] }]), list: [], range: 90 };   // 34j: tiang 3,5 cm berkedip lebih jauh dari 90 m
   const glob = { tank: [], mast: [], green: [] };
   const T = 0.25;
   for (const [s, za, w, d, h, elev, col, style, , , , kaca] of BUILD.flat) {
@@ -15781,7 +15782,7 @@ if (GEDUNG.on) {
     add('g34para', s - w / 2 + T / 2, za, top, 0, T, hp, d - 2 * T, hex); add('g34para', s + w / 2 - T / 2, za, top, 0, T, hp, d - 2 * T, hex);
     if (top > 28) for (const [ks, kz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add('g34rod', s + ks * (w / 2 - 0.35), za + kz * (d / 2 - 0.35), top + hp, 0, 0.035, 1.6, 0.035);
     if (top > 55 && r() < 0.7) for (let q = 0, k = 1 + (r() < 0.4 ? 1 : 0); q < k; q++)
-      glob.mast.push([s + (r() - 0.5) * w * 0.4, za + (r() - 0.5) * d * 0.4, top, 4 + 10 * r(), 0.09 + 0.08 * r()]);
+      glob.mast.push([s + (r() - 0.5) * w * 0.4, za + (r() - 0.5) * d * 0.4, top, 4 + 10 * r(), 0.15 + 0.12 * r()]);   // 34j: diameter 0,3-0,54 m (lebih tipis berkedip dari jauh)
     if (!kaca && top < 22 && (style === 0 || style === 2 || style === 12 || style === 4) && w * d > 150 && r() < 0.14)
       glob.green.push([s, za, w - 2.4, d - 2.4, top, r()]);
   }
