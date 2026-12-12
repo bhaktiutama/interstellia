@@ -1068,7 +1068,8 @@ const T36 = (() => { const q = new URLSearchParams(location.search), all = q.get
 // Pencatat frame panjang (?prof=1 atau ?tersendat=1): tiap frame > 33 ms dicatat dengan waktu tiap blok pembaruan (lfMark) dan
 // jeda di luar frame (GC, sinkron GPU, tab lain). Ringkasan: window.__station.tersendat() dan console tiap 10 s.
 const LANCAR = { on: T35.on('lancar'), dynT: -1e9 };
-const TINT36 = { on: T36.on('rona') };                               // 36e: ?rona=0 = ambient satu warna (cara lama)
+const TINT36 = { on: T36.on('rona') };
+const TAAM = { on: T36.on('taamask'), px: 0, fwd: new THREE.Vector3(0, 0, -1), sharp: 0.22 };   // 36g: topeng objek bergerak untuk TAA; ?taamask=0 = TAA V5 apa adanya                               // 36e: ?rona=0 = ambient satu warna (cara lama)
 const LF = { on: T35.q.has('tersendat') || T35.q.get('prof') === '1', last: 0, t0: 0, end: 0, seg: {}, log: [], ev: [], n: 0, nLong: 0, rep: 0 };
 function lfMark(name) { if (!LF.on) return; const n = performance.now(); LF.seg[name] = (LF.seg[name] || 0) + n - LF.last; LF.last = n; }
 function lfEvent(e) { if (LF.on) LF.ev.push(e); }
@@ -1726,8 +1727,10 @@ function patchLit(mat) {
   if (mat.userData.lit) return;
   mat.userData.lit = true;
   const cabin = !!mat.userData.cabin, sp = mat.userData.spec, glass = sp && sp.glass ? (sp.glass === 3 ? 3 : sp.glass === 2 ? 2 : 1) : 0, noTram = !!mat.userData.noTramLight, ssr = !!(sp && sp.ssr), noDet = !!(sp && sp.noDetail), klas = REALISME.on && sp && !glass && !noDet && sp.klas > 0 ? (sp.klas | 0) : 0;   // 33g: klas material (0 = tanpa; kunci cache ikut membedakan); 26a: noDet = tanpa matDetail (kunci cache program ikut membedakan); 20a: trem tidak disinari cahayanya sendiri
+  const mvA = !!mat.userData.taaMove && !mat.transparent;            // 36g: objek bergerak menulis a = 0,5 (topeng TAA)
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LIGHT.uniforms);
+    if (mvA) sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a = 0.5;');
     if (cabin) Object.assign(sh.uniforms, CABIN_LIGHT);
     if (sp) { sh.uniforms.uSpec = { value: new THREE.Vector3(sp.r, sp.f0, sp.metal) }; mat.userData.specU = sh.uniforms.uSpec; }
     if (klas) sh.uniforms.uMatK = { value: klas };
@@ -1747,7 +1750,7 @@ function patchLit(mat) {
     if (cabin) sh.fragmentShader = 'uniform vec3 uCabin;\n' + sh.fragmentShader;
     if (sp) sh.fragmentShader = 'uniform vec3 uSpec;\n' + sh.fragmentShader;
   };
-  mat.customProgramCacheKey = () => 'stationLit' + (cabin ? 'Cabin' : '') + (sp ? (glass === 3 ? 'WinT' : glass === 2 ? 'Win' : glass ? 'Glass' : 'Spec') : '') + (ssr ? 'Ssr' : '') + (noDet ? 'NoDet' : '') + (klas ? 'K' : '') + (noTram ? 'NoTram' : '');
+  mat.customProgramCacheKey = () => (mvA ? 'Mv' : '') + 'stationLit' + (cabin ? 'Cabin' : '') + (sp ? (glass === 3 ? 'WinT' : glass === 2 ? 'Win' : glass ? 'Glass' : 'Spec') : '') + (ssr ? 'Ssr' : '') + (noDet ? 'NoDet' : '') + (klas ? 'K' : '') + (noTram ? 'NoTram' : '');
   mat.needsUpdate = true;
 }
 
@@ -7362,7 +7365,7 @@ const TRAM_PARTS = {};
     const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); mg.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); mg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     tramMesh.add(new THREE.Mesh(mg, mat));
   }
-  tramMesh.traverse((o) => { o.frustumCulled = false; });
+  tramMesh.traverse((o) => { o.frustumCulled = false; if (TAAM.on && o.isMesh && o.material && !o.material.transparent) o.material.userData.taaMove = true; });   // 36g
 }
 scene.add(tramMesh);
 const tram = { za: TRAM.stops[1].za, v: 0, target: 2, dir: 1, dwell: TRAM.dwell, from: TRAM.stops[1].za, shownTarget: -1 };
@@ -13675,7 +13678,11 @@ const CN_FS = /* glsl */`
       col = col * (1.0 - Fc) + farEnv(vWP, R, cR, 1.0 - cR) * ao * Fc;
     }
     col += s.emis;
+    #ifdef CAR_TRAFFIC
+    gl_FragColor = vec4(clamp(col, 0.0, 64.0), 0.5);                  // 36g: topeng TAA (mobil lalu lintas bergerak)
+    #else
     gl_FragColor = vec4(clamp(col, 0.0, 64.0), 1.0);
+    #endif
     #include <colorspace_fragment>
     #include <fog_fragment>
   }`;
@@ -14639,7 +14646,7 @@ const TONE_GLSL = /* glsl */`
 // --- komposit: AO, bloom, exposure, ACES, sRGB, vignette, grain ---
 const compMat = fsMat(/* glsl */`
   uniform sampler2D tHdr, tBloom, tAO, tRay, tDepth; uniform float uExp, uBloom, uAO, uUseAO, uGtao, uAoView, uGrain, uVig, uTime, uUseRay; uniform vec2 uRayTexel; uniform mat4 uProjInv; varying vec2 vUv;
-  uniform float uDof, uFocus; uniform vec2 uTexelF;                // 12d: kedalaman bidang untuk mode foto
+  uniform float uDof, uFocus, uMaskOut; uniform vec2 uTexelF;               // 12d: kedalaman bidang untuk mode foto
   uniform sampler2D tAdapt; uniform float uAdOn, uAdKey, uAdPow, uAdMin, uAdMax;   // 17c: adaptasi mata
   uniform vec3 uWhite;                                             // V0: white balance
   uniform float uMist, uMistH, uR, uHalfL; uniform vec3 uMistCol; uniform mat4 uCamWorld;   // V4 C1: kabut pagi menempel tanah
@@ -14757,8 +14764,9 @@ const compMat = fsMat(/* glsl */`
     vec2 q = vUv - 0.5; c *= 1.0 - uVig * dot(q, q) * 2.2;
     c = lutApply(toSRGB(c));                                         // 36b: grading LUT (mati = tidak berubah)
     c += (h(vUv * 1000.0 + uTime) - 0.5) * uGrain;
-    gl_FragColor = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
-  }`, { tHdr: { value: null }, tBloom: { value: null }, tAO: { value: null }, uExp: { value: 1 }, uBloom: { value: 0.5 }, uAO: { value: 0.5 }, uUseAO: { value: 1 }, uGtao: { value: 1 }, uAoView: { value: 0 },
+    float ha = texture2D(tHdr, vUv).a;                                // 36g: a HDR 0,5 = objek bergerak (mobil, trem); 1 = diam
+    gl_FragColor = vec4(c, uMaskOut > 0.5 ? (ha > 0.05 && ha < 0.9 ? 0.0 : 1.0) : dot(c, vec3(0.299, 0.587, 0.114)));
+  }`, { uMaskOut: { value: 0 }, tHdr: { value: null }, tBloom: { value: null }, tAO: { value: null }, uExp: { value: 1 }, uBloom: { value: 0.5 }, uAO: { value: 0.5 }, uUseAO: { value: 1 }, uGtao: { value: 1 }, uAoView: { value: 0 },
   uGrain: { value: 0.01 }, uVig: { value: 0.2 }, uTime: { value: 0 },
   tRay: { value: null }, tDepth: { value: null }, uUseRay: { value: 0 }, uRayTexel: { value: new THREE.Vector2() }, uProjInv: { value: new THREE.Matrix4() },
   uDof: { value: 0 }, uFocus: { value: 20 }, uTexelF: { value: new THREE.Vector2() },
@@ -14813,7 +14821,7 @@ const TAA = { off: V5.off || new URLSearchParams(location.search).get('taa') ===
 const LENS = { off: V5.off || new URLSearchParams(location.search).get('dirt') === '0', k: 0.08 };   // k relatif terhadap bloom (uBloom 0,083)
 const halton = POSTKIT.halton;
 LENS.tex = POSTKIT.lensDirt(THREE);
-const taaMat = fsMat(POSTKIT.TAA_FS, { tCur: { value: null }, tHist: { value: null }, tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
+const taaMat = fsMat((TAAM.on ? '#define TAA_MASK\n' : '') + POSTKIT.TAA_FS, { tCur: { value: null }, tHist: { value: null }, tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
   uPrevVP: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() }, uValid: { value: 0 } });
 const taaOutMat = fsMat(/* glsl */`                                   // pass akhir: pertajam ringan (TAA sedikit melembutkan) + butiran
   uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uGrain, uTime, uSharp; varying vec2 vUv;
@@ -14846,7 +14854,7 @@ function taaEnd() {                                                  // sesudah 
   TAA.prevVP.multiplyMatrices(TAA.P, camera.matrixWorldInverse);
   TAA.prevRot = scene.rotation.z;
 }
-const _dbs = new THREE.Vector2();
+const _dbs = new THREE.Vector2(), _taaF = new THREE.Vector3();
 function postBegin() {                                            // dipanggil sebelum render scene
   gradeStep();                                                      // 36b
   LIGHT.uniforms.uL_SsrK.value.x = SSR.on && SSR.ready && POST.mode !== 2 && !ext.active ? 1 : 0;   // 23a: pakai salinan frame lalu
@@ -14995,7 +15003,9 @@ function postEnd() {
   }
   if (TAA.act) {                                                     // V5: TAA menggantikan FXAA, butiran di pass akhir
     C.uGrain.value = 0;
+    C.uMaskOut.value = TAAM.on ? 1 : 0;                              // 36g: a LDR = topeng gerak, bukan luma
     fsPass(compMat, R0.ldr);
+    C.uMaskOut.value = 0;
     const U = taaMat.uniforms, hw = TAA.hist[TAA.cur], hr = TAA.hist[1 - TAA.cur];
     U.tCur.value = R0.ldr.texture; U.tHist.value = hr.texture; U.tDepth.value = R0.hdr.depthTexture;
     U.uProjInv.value.copy(camera.projectionMatrixInverse); U.uCamWorld.value.copy(camera.matrixWorld);
@@ -15005,7 +15015,12 @@ function postEnd() {
     U.uTexel.value.set(1 / R0.w, 1 / R0.h); U.uValid.value = TAA.valid ? 1 : 0;
     fsPass(taaMat, hw); TAA.valid = true; TAA.cur = 1 - TAA.cur;
     const O = taaOutMat.uniforms; O.tSrc.value = hw.texture; O.uTexel.value.set(1 / R0.w, 1 / R0.h); O.uGrain.value = CAMKIT.U.E[0] > 0.5 ? 0 : POST.grain; O.uTime.value = clock.sim % 100;
-    fsPass(taaOutMat, null);
+    // 36g: pertajam mengikuti gerak kamera (riwayat yang diproyeksi ulang lebih lembut saat menoleh): 0,22 diam, sampai 0,4 saat
+    // pandangan bergeser 12 piksel atau lebih per frame
+    const f = _taaF.set(0, 0, -1).applyQuaternion(camera.quaternion), ang = Math.acos(Math.min(1, Math.max(-1, f.dot(TAAM.fwd))));
+    TAAM.fwd.copy(f); TAAM.px = ang * R0.h / (2 * Math.tan(camera.fov * Math.PI / 360));
+    const shOld = O.uSharp.value; O.uSharp.value = TAAM.on ? TAAM.sharp + 0.18 * Math.min(1, TAAM.px / 12) : shOld;
+    fsPass(taaOutMat, null); O.uSharp.value = shOld;
     return;
   }
   fsPass(compMat, R0.ldr);
@@ -19898,7 +19913,7 @@ function motoBuildGLB(b64) {
   MOTO.body = swap(MOTO.body, groups.body, extra.body); MOTO.front = swap(MOTO.front, groups.front, extra.front); MOTO.stand = swap(MOTO.stand, groups.stand);
   MOTO.riderF = swap(MOTO.riderF, [], R_.riderF); MOTO.rider = swap(MOTO.rider, [], R_.rider); MOTO.shadow = swap(MOTO.shadow, [], R_.shadow);
   MOTO.shadow.traverse((o) => { if (o.isMesh) o.layers.set(1); });
-  for (const g of [MOTO.riderF, MOTO.rider, MOTO.body, MOTO.front]) g.traverse((o) => { if (o.isMesh && !o.userData.noLight) { patchLit(o.material); if (!o.material.transparent) o.layers.enable(1); } });
+  for (const g of [MOTO.riderF, MOTO.rider, MOTO.body, MOTO.front]) g.traverse((o) => { if (o.isMesh && !o.userData.noLight) { if (TAAM.on) o.material.userData.taaMove = true; patchLit(o.material); if (!o.material.transparent) o.layers.enable(1); } });
   MOTO_V.axle.fromArray(M.axle); MOTO_V.axis.fromArray(M.axis).normalize();
   MOTO_V.lamp.fromArray(M.lamp).z += 0.04; MOTO_V.lampDir.set(0, -0.05, 1).normalize(); MOTO_V.eye.fromArray(M.eye);
   MOTO.WB = M.wheelFront[2] - M.wheelRear[2]; MOTO_V.parkLean = -0.1;
@@ -21439,7 +21454,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { T36, TINT36, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { T36, TINT36, TAAM, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).

@@ -82,6 +82,8 @@
   // tHist (riwayat), tDepth (kedalaman frame ini), uProjInv (invers proyeksi bergeser), uCamWorld, uPrevVP (proyeksi x view
   // frame lalu tanpa geser), uTexel, uValid. Proyeksi ulang dari kedalaman terdekat 3x3, riwayat Catmull-Rom, dijepit ke
   // sebaran tetangga di YCoCg, bobot frame baru 0,09-0,3 (naik saat gerak cepat). Keluaran a = luma.
+  // 36g (Copper): dengan #define TAA_MASK, tCur.a = 0 untuk objek bergerak (1 diam); topeng dilebarkan 3x3, dibawa di a riwayat,
+  // dan membuat jepit lebih ketat (0,75 sigma) serta bobot frame baru 0,5. Tanpa define perilaku sama persis dengan V5.
   const TAA_FS = `
   uniform sampler2D tCur, tHist, tDepth; uniform mat4 uProjInv, uCamWorld, uPrevVP; uniform vec2 uTexel; uniform float uValid;
   varying vec2 vUv;
@@ -99,10 +101,13 @@
   }
   void main() {
     vec3 c = textureLod(tCur, vUv, 0.0).rgb, m1 = vec3(0.0), m2 = vec3(0.0);
-    float dmin = 2.0; vec2 duv = vUv;
+    float dmin = 2.0, mv = 0.0; vec2 duv = vUv;
     for (int k = 0; k < 9; k++) {
       vec2 o = vec2(float(k - (k / 3) * 3) - 1.0, float(k / 3) - 1.0), uv = vUv + o * uTexel;
-      vec3 s = yc(textureLod(tCur, uv, 0.0).rgb); m1 += s; m2 += s * s;
+      vec4 s4 = textureLod(tCur, uv, 0.0); vec3 s = yc(s4.rgb); m1 += s; m2 += s * s;
+      #ifdef TAA_MASK
+      mv = max(mv, 1.0 - s4.a);                                      // 36g: a = 0 objek bergerak (mobil, trem), dilebarkan 3x3
+      #endif
       float d = textureLod(tDepth, uv, 0.0).r; if (d < dmin) { dmin = d; duv = uv; }   // kedalaman terdekat: tepi objek ikut gerak objek
     }
     vec3 mu = m1 / 9.0, sg = sqrt(max(m2 / 9.0 - mu * mu, vec3(0.0)));
@@ -110,15 +115,25 @@
     vec4 wp = dmin >= 0.99999 ? vec4(mat3(uCamWorld) * vp, 0.0) : uCamWorld * vec4(vp, 1.0);   // langit: arah saja
     vec4 pc = uPrevVP * wp;
     vec2 pv = vUv + (pc.xy / max(pc.w, 1e-6) * 0.5 + 0.5 - duv);
-    if (uValid < 0.5 || pc.w <= 0.0 || any(lessThan(pv, vec2(0.0))) || any(greaterThan(pv, vec2(1.0)))) { gl_FragColor = vec4(c, dot(c, vec3(0.299, 0.587, 0.114))); return; }
+    #ifdef TAA_MASK
+    float oa = mv;                                                   // keluaran a = topeng gerak (riwayat ikut membawa)
+    #else
+    float oa = -1.0;
+    #endif
+    if (uValid < 0.5 || pc.w <= 0.0 || any(lessThan(pv, vec2(0.0))) || any(greaterThan(pv, vec2(1.0)))) { gl_FragColor = vec4(c, oa >= 0.0 ? oa : dot(c, vec3(0.299, 0.587, 0.114))); return; }
     vec3 h = yc(hist(pv)), cy = yc(c);
-    vec3 lo = mu - 1.25 * sg, hi = mu + 1.25 * sg;                    // jepit riwayat ke kotak sebaran (clip ke arah pusat)
+    #ifdef TAA_MASK
+    mv = max(mv, 0.7 * textureLod(tHist, pv, 0.0).a);                // piksel yang baru ditinggal objek bergerak: jejaknya cepat hilang
+    #endif
+    float kc = mix(1.25, 0.75, mv);
+    vec3 lo = mu - kc * sg, hi = mu + kc * sg;                        // jepit riwayat ke kotak sebaran (clip ke arah pusat)
     vec3 e = 0.5 * (hi - lo) + 1e-4, dd = h - 0.5 * (hi + lo), a3 = abs(dd / e);
     float ma = max(a3.x, max(a3.y, a3.z));
     if (ma > 1.0) h = 0.5 * (hi + lo) + dd / ma;
     float sp = length((pv - vUv) / uTexel), al = mix(0.09, 0.3, clamp(sp / 30.0, 0.0, 1.0));   // gerak cepat = riwayat lebih pendek
+    al = mix(al, 0.5, mv);                                           // 36g: objek bergerak lebih banyak frame kini
     vec3 o = rgb(mix(h, cy, al));
-    gl_FragColor = vec4(o, dot(o, vec3(0.299, 0.587, 0.114)));
+    gl_FragColor = vec4(o, oa >= 0.0 ? oa : dot(o, vec3(0.299, 0.587, 0.114)));
   }`;
 
 
