@@ -5783,6 +5783,19 @@ const BUILD_FS = /* glsl */`
           wall = mix(wall, wall * mix(vec3(0.72, 0.66, 0.56), vec3(0.6, 0.68, 0.5), moss), (1.0 - smoothstep(0.1, dh, y)) * min(wk, 1.0) * 0.8);
         }
         wall *= 1.0 + 0.09 * wk * (vn(vec2(u, y) * 0.25 + vSeed * 7.0) - 0.5);
+        #ifdef GEDUNG34
+        // 34i: noda karat / air panjang di bawah sebagian jendela (bekas unit AC, talang bocor; 3-6 m, 8% jendela) dan lantai
+        // yang dicat ulang berbeda (gedung plester / apartemen / sekolah, sangat halus)
+        if (hasWin && code != 1.0 && code != 4.0 && code != 10.0) {
+          float hS = hash1(vec2(bi + vSeed * 53.0, fi + 7.7)), dyS = (wy0 - fy) * fh;
+          if (hS < 0.08 && dyS > 0.0) {
+            float LS = 3.0 + 3.0 * hash1(vec2(hS, 1.9)), xS = 0.3 + 0.4 * hash1(vec2(hS, 4.1)), wS = 0.08 + 0.1 * hash1(vec2(hS, 6.3));
+            float k1 = band(fx, xS - wS, xS + wS, fwx) * (1.0 - smoothstep(0.2, LS, dyS)) * (0.6 + 0.4 * vn(vec2(u * 6.0, y * 0.7)));
+            wall *= 1.0 - 0.28 * wk * k1 * (1.0 - smoothstep(0.02, 0.06, fwU));
+          }
+          if (code == 0.0 || code == 2.0 || code == 8.0) wall *= 1.0 + 0.05 * wk * (hash1(vec2(fi + vSeed * 3.0, 8.8)) - 0.5) * (1.0 - smoothstep(0.3, 0.8, fwy));
+        }
+        #endif
         if (code == 12.0 || code == 13.0) {                       // 32g: bayangan di bawah pita batu / lis
           wall *= 1.0 - 0.3 * band(y, H - 1.34, H - 1.2, fwY);
           if (groundH > 0.0) wall *= 1.0 - 0.3 * band(y, groundH - 0.36, groundH - 0.22, fwY);
@@ -5926,6 +5939,7 @@ const BUILD_FS = /* glsl */`
       #endif
       #ifdef GEDUNG34
       if (uL_Detail > 0.5 && hasWin) tintH *= 1.0 + 0.06 * (hash1(vec2(fi + vSeed * 31.0, 4.2)) - 0.5);   // 34f: kaca beda angkatan per lantai (sangat halus)
+      if (uL_Detail > 0.5 && hasWin && code != 1.0) tintH *= mix(vec3(1.0), vec3(0.94, 1.0, 0.97), step(hash1(vec2(bi + vSeed * 11.0, fi + 2.4)), 0.15) * detail);   // 34i: kaca pengganti sedikit kehijauan
       #endif
       // kaca: interior gelap + pantulan langit (Fresnel); malam: sebagian menyala
       float wid = hash1(vec2(rb + vSeed * 97.0, fi + (fz ? 13.0 : 71.0)));
@@ -6094,6 +6108,12 @@ const BUILD_FS = /* glsl */`
       }
       #endif
       vec3 frameC = code == 3.0 || code == 7.0 ? vec3(0.88, 0.87, 0.84) : (varW || code == 12.0 || code == 13.0) ? frameCol : vec3(0.55, 0.55, 0.53);   // 21d: warna rangka per gedung
+      #ifdef GEDUNG34
+      if (uL_Detail > 0.5 && hasWin && (code == 0.0 || code == 2.0 || code == 12.0 || code == 13.0) && detail > 0.3) {   // 34i: sebagian jendela sudah diganti (PVC putih / kayu tua)
+        float hw = hash1(vec2(wid * 7.3 + vSeed, 2.9));
+        frameC = mix(frameC, hw < 0.12 ? vec3(0.88, 0.88, 0.86) : vec3(0.28, 0.21, 0.15), step(hw, 0.19) * smoothstep(0.3, 0.6, detail));
+      }
+      #endif
       vec3 wallLit = wall * light, frameLit = frameC * light;
       #ifdef GEDUNG34
       // 34f: kilap per bahan (Ultra, Tinggi): pantulan lingkungan jauh (farEnv: daratan seberang, end cap, sunline) dengan kekasaran
