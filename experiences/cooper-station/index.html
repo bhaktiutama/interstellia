@@ -5438,7 +5438,10 @@ if (!TEKS.lama) {
   SIGN.tex = new THREE.CanvasTexture(c); SIGN.tex.anisotropy = 8;
 }
 const BUILD_U = { uNight: { value: 0 }, uInterior: { value: 1 }, uLodK: { value: 1 }, uSignTex: { value: SIGN.tex },   // 14c: 1 = ruangan maya di balik jendela; K10: faktor zoom lensa; 32b: atlas papan nama
-  uLitT: { value: new THREE.Vector2(1, 1) }, uTime: groundMat.uniforms.uTime };   // 21c: faktor nyala jendela per jam (x kantor, y hunian), kedip lampu atap
+  uLitT: { value: new THREE.Vector2(1, 1) }, uTime: groundMat.uniforms.uTime,
+  uWinT: { value: 0 }, uWinOn: { value: 0 } };   // 35j: menit simulasi untuk jendela bergantian, 1 = aktif (Ultra / Tinggi); 21c: faktor nyala jendela per jam (x kantor, y hunian), kedip lampu atap
+// 35j: jendela menyala / padam bergantian dalam 300 m (Ultra dan Tinggi). Saklar ?jendela=lama (atau ?t35=0).
+const JENDELA = { on: T35.on('jendela') && T35.q.get('jendela') !== 'lama', h: 0, m: 0 };
 const BUILD_VS = /* glsl */`
   ${GEDUNG_DEF}
   #include <fog_pars_vertex>
@@ -5475,6 +5478,7 @@ const BUILD_FS = /* glsl */`
   uniform float uNight, uInterior, uTime, uLodK;
   uniform sampler2D uSignTex;
   uniform vec2 uLitT;
+  uniform float uWinT, uWinOn;
   varying vec3 vO, vNo, vW, vNw;
   varying vec3 vDirO;
   flat varying vec3 vCol, vScale;
@@ -6062,7 +6066,18 @@ const BUILD_FS = /* glsl */`
       float zr = varW ? min(rm, max(1.0, floor(4.5 / bayE + 0.5))) : 1.0, zb = floor(bi / zr);
       float widL = varW ? hash1(vec2(zb + vSeed * 97.0, fi + (fz ? 13.0 : 71.0))) : wid;
       float sdF = vSeed * 97.0 + (fz ? 13.0 : 71.0), blk = varW ? zb : floor(bi / 4.0);   // 21e: blok = zona (sekitar 4,5 m, dekat blok 4 bay 21c)
-      float onF = step(hash1(vec2(fi + 0.37, sdF + 5.1)), qF), onBk = step(hash1(vec2(blk + sdF, fi + 17.3)), qB), on0 = onF * onBk * step(widL, qW);
+      float onF = step(hash1(vec2(fi + 0.37, sdF + 5.1)), qF), onBk = step(hash1(vec2(blk + sdF, fi + 17.3)), qB), wW = step(widL, qW);
+      if (uWinOn > 0.5) {                                             // 35j: dalam 300 m tiap jendela kadang menyala / padam (periode acak 3-12 menit simulasi)
+        float dCam = length(vW - cameraPosition);
+        if (dCam < 300.0) {
+          float wId = (varW ? zb : bi) + fract(sdF * 0.137) * 251.0, hP = hash1(vec2(wId, fi + 3.3));
+          float ep = floor(uWinT / (3.0 + 9.0 * hP) + 7.0 * hP);        // periode >= 3: pembagi aman
+          float r = hash1(vec2(wId + 0.618 * mod(ep, 997.0), fi + 1.31 * mod(ep, 991.0)));
+          float fl = wW > 0.5 ? step(r, 0.35 * (1.0 - qW)) : step(r, 0.35 * qW);   // seimbang: rata-rata nyala tetap qW
+          wW = mix(wW, 1.0 - wW, fl * (1.0 - smoothstep(240.0, 300.0, dCam)));
+        }
+      }
+      float on0 = onF * onBk * wW;
       float axR = varW ? smoothstep(0.12, 0.35, fwx / zr) : ax;      // satu zona lebih kecil dari sekitar 2 piksel: rata-rata
       float ax4 = smoothstep(0.5, 0.9, fwx / (varW ? zr : 4.0)), ayF = smoothstep(0.5, 0.9, fwy);   // blok / lantai lebih kecil dari sekitar 2 piksel: rata-rata
       float onL = mix(mix(mix(on0, onF * onBk * qW, axR), onF * qB * qW, ax4), litB, ayF);
@@ -9636,6 +9651,10 @@ function updateLighting() {
   capRingMat.color.setRGB(0.3 + 1.6 * U.uL_CapI.value, 0.2 + 1.0 * U.uL_CapI.value, 0.08 + 0.45 * U.uL_CapI.value);
   capGlowMat.uniforms.uI.value = 0.15 + 0.85 * U.uL_CapI.value;
   BUILD_U.uNight.value = 1 - sstep(5.8, 7.2, h) * (1 - sstep(17.8, 19.4, h));   // lampu jendela menyala saat senja sampai subuh
+  if (JENDELA.on) {                                                    // 35j: menit simulasi kontinu (mod 10 hari) untuk jendela bergantian
+    let d = h - JENDELA.h; if (d < -12) d += 24; else if (d > 12) d -= 24;
+    JENDELA.h = h; JENDELA.m = (JENDELA.m + d * 60 + 14400) % 14400; BUILD_U.uWinT.value = JENDELA.m;
+  }
   { const hl = h < 12 ? h + 24 : h;                                    // 21c: kantor ramai sampai 21, sepi setelah 23.30; hunian puncak 19-23, sepi setelah 01.30
     BUILD_U.uLitT.value.set(0.25 + 0.75 * sstep(5, 7.5, h) * (1 - sstep(21, 23.5, h)),
       0.25 + 0.75 * sstep(16, 19, hl) * (1 - sstep(23, 25.5, hl)) + 0.3 * sstep(5, 6.5, h) * (1 - sstep(7.5, 9, h))); }
@@ -15148,6 +15167,7 @@ const PRESET_HOOKS = [];
 // V1: detail material dekat hanya di Ultra dan Tinggi (Hemat / M1 tidak berubah); ?detail=0 mematikan untuk banding
 const MATDET = { off: new URLSearchParams(location.search).get('detail') === '0' };
 PRESET_HOOKS.push((i) => { LIGHT.uniforms.uL_Detail.value = !MATDET.off && i <= 1 ? 1 : 0; });
+PRESET_HOOKS.push((i) => { BUILD_U.uWinOn.value = JENDELA.on && i <= 1 ? 1 : 0; });   // 35j: jendela bergantian hanya Ultra / Tinggi
 function applyPreset(i) {
   PRESET.idx = i; const P = PRESETS[i];
   UIKIT.lite(P.name === 'Hemat');                                   // UI seragam D1: Hemat tanpa blur kaca
@@ -21125,7 +21145,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { T35, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { T35, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
