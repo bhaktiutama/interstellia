@@ -207,6 +207,7 @@
       <div class="btns">
         <button id="labThrow" type="button"><kbd>B</kbd>Lempar</button>
         <button id="labDrop" type="button"><kbd>G</kbd>Jatuhkan</button>
+        <button id="labPred" type="button">Garis prediksi lemparan: nyala (tahan B)</button>
       </div>
       <div id="labResult">Lempar ke arah hadap, dengan sudut elevasi dari slider. Tiang biru = titik lepas, tiang merah = titik mendarat.</div>
       <table id="labTable"></table>
@@ -477,6 +478,7 @@ const I18N = { en: {} };
 Object.assign(I18N.en, {                                            // tahap 35
   'Lanjutkan dari tempat terakhir': 'Continue where you left off', 'Disimpan {d} · jam {h} · {z}': 'Saved {d} · time {h} · {z}',
   'Melanjutkan dari tempat terakhir.': 'Continuing where you left off.',
+  'Garis prediksi lemparan: {s} (tahan B)': 'Throw prediction line: {s} (hold B)', 'Garis prediksi lemparan: nyala (tahan B)': 'Throw prediction line: on (hold B)',
   'Air yang naik ke arah sumbu bergeser searah putaran karena Coriolis, jadi pancuran tampak miring.': 'Water rising toward the axis drifts with the spin because of Coriolis, so the jet looks tilted.',
   'Barang yang jatuh dari meja tidak jatuh tepat lurus: meleset sedikit melawan putaran.': 'Something dropped from a table does not fall straight down: it lands slightly against the spin.',
   'Berat turun perlahan dari 1 g di lantai ke 0 g di sumbu, 1 km di atas.': 'Your weight drops gradually from 1 g on the floor to 0 g at the axis, 1 km up.',
@@ -7912,21 +7914,69 @@ function ballFromAxis(kind) {                                       // bola dari
   lab.last = describe(t('{what} dari {where} (r {r} m, {g} g)', { what: kind === 'throw' ? t('Lempar {v} m/s', { v: lab.speed }) : t('Lepas bola'), where, r: fmtN(r0, 1), g: fmtN(g0, 4) }), landingOf(b));
   setLabText(lab.last);
 }
+function throwLaunch(pOut, vOut) {                                 // titik lepas dan kecepatan lempar (kerangka berputar); dipakai juga 35i
+  const el = lab.elev * DEG;
+  groundPoint(player.theta, player.za, player.h + PHYS.handH, pOut);
+  upAt(player.theta, _up); tanAt(player.theta, _t);
+  vOut.copy(_a).multiplyScalar(Math.cos(player.heading)).addScaledVector(_t, Math.sin(player.heading)).multiplyScalar(Math.cos(el) * lab.speed);
+  vOut.addScaledVector(_up, Math.sin(el) * lab.speed);
+  if (player.state === 'ground') { vOut.addScaledVector(_t, player.vT); vOut.z += player.vA; }
+}
 function throwBall() {
   if (player.state === 'float' || player.state === 'lift') { ballFromAxis('throw'); return; }
   const b = newBall();
-  const el = lab.elev * DEG;
-  groundPoint(player.theta, player.za, player.h + PHYS.handH, _v1);
-  upAt(player.theta, _up); tanAt(player.theta, _t);
-  _v2.copy(_a).multiplyScalar(Math.cos(player.heading)).addScaledVector(_t, Math.sin(player.heading)).multiplyScalar(Math.cos(el) * lab.speed);
-  _v2.addScaledVector(_up, Math.sin(el) * lab.speed);
-  if (player.state === 'ground') { _v2.addScaledVector(_t, player.vT); _v2.z += player.vA; }
+  throwLaunch(_v1, _v2);
   launchBody(b, _v1, _v2);
   lastBall = b; trailReset(); trailPush(_v1);
   addMark(player.theta, player.za, COL_LAUNCH);
   lab.last = describe(t('Lempar {v} m/s, {e}°', { v: lab.speed, e: lab.elev }), landingOf(b));
   setLabText(lab.last);
 }
+// 35i: garis prediksi lemparan. Tahan B = bidik (garis diperbarui 10 kali per detik), lepas B = lempar seperti biasa.
+// Garis kuning = lintasan sebenarnya (fisika yang sama dengan bola: launchBody + bodyPosAt, garis lurus di kerangka inersia),
+// tanda silang = titik mendarat. Garis abu-abu putus-putus = pembanding tanpa Coriolis: parabola gravitasi lurus seragam
+// (g = omega^2 r di titik lepas, arah ke lantai), seperti di Bumi; berhenti saat menembus lantai lengkung.
+// Material LineBasic sama dengan jejak bola (tanpa program shader baru). Saklar ?prediksi=0; tombol di panel Fisika.
+const PRED = { on: T35.on('prediksi'), show: true, aim: false, t: 0, N: 72, b: makeBody(), p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Vector3() };
+try { PRED.show = localStorage.getItem('cooperStation.prediksi') !== '0'; } catch (e) { /* tidak wajib */ }
+const predObj = (n, segs, color) => {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setDrawRange(0, 0);
+  const o = new (segs ? THREE.LineSegments : THREE.Line)(g, new THREE.LineBasicMaterial({ color, fog: false, transparent: true, opacity: segs ? 0.75 : 0.95 }));
+  o.frustumCulled = false; o.renderOrder = 3; scene.add(o); return o;
+};
+PRED.real = predObj(PRED.N, false, 0xffd24a); PRED.flat = predObj(PRED.N * 2, true, 0xb8bcc4); PRED.mark = predObj(8, true, 0xffd24a);
+const predActive = () => PRED.on && PRED.show && player.state === 'ground' && !MOTO.on && !ext.active && !TOUR.on;
+function predHide() { for (const o of [PRED.real, PRED.flat, PRED.mark]) o.geometry.setDrawRange(0, 0); }
+function predCompute() {
+  const { b, p, v, q, N } = PRED;
+  throwLaunch(p, v); launchBody(b, p, v);
+  const tE = Math.min(b.tEnd, 60), A = PRED.real.geometry.attributes.position, a = A.array;
+  for (let i = 0; i < N; i++) { bodyPosAt(b, tE * i / (N - 1), q); a[i * 3] = q.x; a[i * 3 + 1] = q.y; a[i * 3 + 2] = q.z; }
+  A.needsUpdate = true; PRED.real.geometry.setDrawRange(0, N);
+  // tanda silang di titik mendarat (2 garis 3 m di bidang lantai)
+  bodyPosAt(b, tE, q); const th = Math.atan2(q.y, q.x), M = PRED.mark.geometry.attributes.position, m = M.array;
+  upAt(th, _up); tanAt(th, _t); let k = 0;
+  for (const [ds, dz] of [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) { m[k++] = q.x + _t.x * ds + _up.x * 0.15; m[k++] = q.y + _t.y * ds + _up.y * 0.15; m[k++] = q.z + dz; }
+  M.needsUpdate = true; PRED.mark.geometry.setDrawRange(0, 4);
+  // pembanding tanpa Coriolis
+  upAt(player.theta, _up); const r0 = Math.hypot(p.x, p.y), g = OMEGA * OMEGA * r0, h0 = R - r0, vu = v.dot(_up);
+  const tF = Math.min(60, (vu + Math.sqrt(Math.max(0, vu * vu + 2 * g * h0))) / Math.max(g, 1e-6)), F = PRED.flat.geometry.attributes.position, f = F.array;
+  let n = 0;
+  for (let i = 0; i < N; i++) {                                    // putus-putus: tiap ruas genap saja
+    const t0 = tF * i / N, t1 = tF * (i + 0.5) / N;
+    let ok = true;
+    for (const tt of [t0, t1]) { q.copy(p).addScaledVector(v, tt).addScaledVector(_up, -0.5 * g * tt * tt); if (Math.hypot(q.x, q.y) > R + 0.05) ok = false; }
+    if (!ok) break;
+    for (const tt of [t0, t1]) { q.copy(p).addScaledVector(v, tt).addScaledVector(_up, -0.5 * g * tt * tt); f[n * 3] = q.x; f[n * 3 + 1] = q.y; f[n * 3 + 2] = q.z; n++; }
+  }
+  F.needsUpdate = true; PRED.flat.geometry.setDrawRange(0, n);
+}
+function predStep(dt) {
+  if (!PRED.aim) return;
+  if (!keys.has('KeyB') || !predActive()) { PRED.aim = false; predHide(); return; }   // jendela kehilangan fokus / keadaan berubah: batal tanpa lempar
+  if ((PRED.t -= dt) <= 0) { PRED.t = 0.1; predCompute(); }
+}
+function predLabel() { uiLabel('labPred', () => t('Garis prediksi lemparan: {s} (tahan B)', { s: t(PRED.show ? 'nyala' : 'mati') })); }
 function dropBall() {
   if (player.state === 'float' || player.state === 'lift') { ballFromAxis('drop'); return; }
   const b = newBall();
@@ -8752,7 +8802,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyH') document.body.classList.toggle('ui-hide');
   if (e.code === 'Backquote') toggleLab();                          // M2: buka/tutup panel
   if (e.code === 'Space' && player.state === 'ground') { if (MOTO.on) motoHorn(); else jump(); }   // 19b: di motor Space = klakson
-  if (e.code === 'KeyB') throwBall();
+  if (e.code === 'KeyB') { if (predActive()) { PRED.aim = true; PRED.t = 0; } else throwBall(); }   // 35i: tahan = bidik, lepas = lempar
   if (e.code === 'KeyG') dropBall();
   if (e.code === 'KeyL') enterLift();
   if (e.code === 'KeyT') cycleOrbitSpeed();
@@ -8784,7 +8834,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'BracketRight') shiftHour(1);
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
-window.addEventListener('keyup', (e) => keys.delete(e.code));
+window.addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+  if (e.code === 'KeyB' && PRED.aim) { PRED.aim = false; predHide(); if (predActive()) throwBall(); }   // 35i
+});
 window.addEventListener('blur', () => keys.clear());
 
 // Sentuh: separuh kiri = joystick, separuh kanan = melihat
@@ -8880,6 +8933,8 @@ function setLabText(msg) {
 }
 on('labThrow', () => throwBall());
 on('labDrop', () => dropBall());
+on('labPred', () => { PRED.show = !PRED.show; try { localStorage.setItem('cooperStation.prediksi', PRED.show ? '1' : '0'); } catch (e) { /* tidak wajib */ } if (!PRED.show) { PRED.aim = false; predHide(); } predLabel(); });
+predLabel(); document.getElementById('labPred').hidden = !PRED.on;
 on('labLift', () => enterLift());
 on('labOrbit', () => cycleOrbitSpeed());
 on('labEclipse', () => jumpToEclipse());                            // 17a
@@ -20899,6 +20954,7 @@ function worldStep(dt) {                         // K: bagian simulasi frame (ju
   lfMark('lalin');
   stepTour(dt);                                    // 12d
   pasporStep(dt);                                  // 35h
+  predStep(dt);                                    // 35i
   updateCamera();
   tourCamPost();                                   // v2.15: pose penutup tur (roll kamera luar)
   updatePhoto();                                   // 12d
@@ -21069,7 +21125,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { T35, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { T35, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
