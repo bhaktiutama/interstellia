@@ -5924,6 +5924,9 @@ const BUILD_FS = /* glsl */`
         }
       }
       #endif
+      #ifdef GEDUNG34
+      if (uL_Detail > 0.5 && hasWin) tintH *= 1.0 + 0.06 * (hash1(vec2(fi + vSeed * 31.0, 4.2)) - 0.5);   // 34f: kaca beda angkatan per lantai (sangat halus)
+      #endif
       // kaca: interior gelap + pantulan langit (Fresnel); malam: sebagian menyala
       float wid = hash1(vec2(rb + vSeed * 97.0, fi + (fz ? 13.0 : 71.0)));
       if (max(winM, shopM) > 0.0) {   // 20b: yang terpantul = daratan seberang, end cap, sunline; dinding tanpa kaca tidak memakainya. 21d: kaca bertint per gedung
@@ -5931,6 +5934,9 @@ const BUILD_FS = /* glsl */`
         // itu, bukan seluruh silinder. Tinggi dan celah gedung seberang per segmen 28 m (pendekatan: shader tidak tahu tetangga)
         vec3 upR = vec3(-vW.x, -vW.y, 0.0) / max(length(vW.xy), 1.0);   // naik = menuju sumbu (pembagi dijaga)
         float tilt = (hash1(vec2(wid, 17.0)) - 0.5) * 0.03 * step(0.01, winM);   // panel tidak sebidang sempurna
+        #ifdef GEDUNG34
+        if (uL_Detail > 0.5) tilt += 0.006 * sin(yy * 4.7 + wid * 37.0) * step(0.01, winM) * detail;   // 34f: gelombang rol kaca float (pantulan sedikit bergelombang per tinggi)
+        #endif
         vec3 Rd = reflect(-V, N) + upR * tilt;
         vec3 envF = farEnv(vW, Rd, 0.08, 0.9);
         float rn = dot(Rd, N);
@@ -6088,8 +6094,25 @@ const BUILD_FS = /* glsl */`
       }
       #endif
       vec3 frameC = code == 3.0 || code == 7.0 ? vec3(0.88, 0.87, 0.84) : (varW || code == 12.0 || code == 13.0) ? frameCol : vec3(0.55, 0.55, 0.53);   // 21d: warna rangka per gedung
-      vec3 wallLit = wall * light;
-      col = mix(mix(wallLit, frameC * light, frameM), glass, max(winM, shopM));
+      vec3 wallLit = wall * light, frameLit = frameC * light;
+      #ifdef GEDUNG34
+      // 34f: kilap per bahan (Ultra, Tinggi): pantulan lingkungan jauh (farEnv: daratan seberang, end cap, sunline) dengan kekasaran
+      // per bahan. Logam (seng gudang / hanggar, panel dan rangka menara kaca) memantul berwarna bahan; batu poles di lantai dasar
+      // gaya 13 dan cat apartemen hanya Fresnel lemah. Bata, plester, kayu tetap matte. Pudar 200-400 m.
+      if (uL_Detail > 0.5 && max(winM, shopM) < 0.999) {
+        float dS = length(vW - cameraPosition) / max(uLodK, 1.0), kS = 1.0 - smoothstep(200.0, 400.0, dS);
+        float kM = (code == 4.0 || code == 10.0) ? 0.15 : code == 1.0 ? 0.45 : (code == 13.0 && y < max(groundH, 4.5) && !upper) ? 0.25 : code == 2.0 ? 0.05 : 0.0;
+        float metal = (code == 4.0 || code == 10.0 || code == 1.0) ? 1.0 : 0.0;
+        float rgh = code == 1.0 ? 0.12 : (code == 4.0 || code == 10.0) ? 0.5 : code == 13.0 ? 0.25 : 0.6;
+        if (kM * kS > 0.01) {
+          vec3 envS = farEnv(vW, reflect(-V, N), rgh, 0.7);
+          vec3 tintS = mix(vec3(1.0), wall / max(max(wall.r, max(wall.g, wall.b)), 0.05), 0.5 * metal);
+          wallLit = mix(wallLit, wallLit * (1.0 - 0.5 * kM) + envS * tintS * (0.3 + 0.7 * F), kM * kS * mix(F, 1.0, metal));
+          if (code == 1.0) frameLit += envS * 0.25 * (0.3 + 0.7 * F) * kS;   // rangka aluminium
+        }
+      }
+      #endif
+      col = mix(mix(wallLit, frameLit, frameM), glass, max(winM, shopM));
       col = mix(col, rvC + warm * on * 0.12, rvM);                // 34b: sisi ceruk jendela (rvM 0 tanpa GEDUNG34); malam disinari lampu ruangan sedikit
       emit = (warm * on * max(winM * (1.0 - kI) * (1.0 - rvM), shopE * 0.8) * 1.6 +   // 14c: jendela dekat menyala lewat ruangannya; 32j: etalase per toko
          vec3(1.0, 0.8, 0.55) * shopE * uNight * 0.5) * mix(1.0, 0.55, ax * ay);
