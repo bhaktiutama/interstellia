@@ -6199,6 +6199,7 @@ for (const type of Object.keys(BUILD)) {
   eqMesh.instanceMatrix.needsUpdate = true; eqMesh.instanceColor.needsUpdate = true; eqMesh.frustumCulled = false;
   scene.add(eqMesh);
   cityMeshes.equipment = eqMesh;
+  if (GEDUNG.on) eqMesh.userData.eq = eq;                          // 34c: daftar dibaca lagi untuk detail peralatan (urutan acak tidak berubah)
 }
 
 // --- pohon ---------------------------------------------------------------
@@ -15614,6 +15615,103 @@ PRESET_HOOKS.push(applyCarNearPreset); applyCarNearPreset(PRESET.idx);
     scene.add(mesh);
     FURN.kinds[kind] = { mesh, mats, ps, pz, n, range: 300, idx: null, cols: tinted ? cols : null };
   }
+}
+// 34c: atap gedung (hanya GEDUNG.on, Ultra sampai Hemat sama: geometri murah). Bagian dekat lewat FURN.kinds (radius LOD, diperbarui
+// tiap 20 m berjalan): dinding pembatas sungguhan (tinggi tetap 0,9-1,2 m, tebal 0,25 m; dulu hanya digambar di shader), kipas dan
+// kisi unit AC, pintu / kisi ventilasi / atap kecil ruang mesin lift, tiang penangkal petir di sudut gedung tinggi. Bagian global
+// (terlihat dari jauh, jumlah kecil): tangki air kayu berkaki dan bersabuk (mengganti kotak tangki lama), antena / tiang di atap
+// gedung tinggi, atap hijau di sebagian gedung rendah. Angka acak sendiri (34034), urutan acak kota tidak berubah. Tanpa bayangan.
+if (GEDUNG.on) {
+  let sd = 34034; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  const g = (sx, sy, sz, x, y, z) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z);
+  const m4 = new THREE.Matrix4(), rot = new THREE.Matrix4(), sc = new THREE.Vector3(), cc = new THREE.Color();
+  const near = {};                                                // kind -> { geo, list: [s, za, h, rotY, sx, sy, sz, hex|null] }
+  const add = (kind, s, za, h, a, sx, sy, sz, hex = null) => near[kind].list.push([s, za, h, a, sx, sy, sz, hex]);
+  const slats = mergeSimple([{ geo: g(1, 1, 0.02, 0, 0.5, -0.02), color: [0.16, 0.17, 0.18] },
+    ...[0.12, 0.36, 0.6, 0.84].map((y) => ({ geo: g(1, 0.13, 0.05, 0, y, 0.01), color: [0.62, 0.64, 0.65] }))]);
+  near.g34para = { geo: bakeShade(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)), list: [], range: 400, tinted: true };
+  near.g34fan = { geo: mergeSimple([
+    { geo: new THREE.CylinderGeometry(0.5, 0.5, 0.14, 10, 1, true).translate(0, 0.07, 0), color: [0.5, 0.52, 0.54] },
+    { geo: new THREE.CircleGeometry(0.47, 10).rotateX(-Math.PI / 2).translate(0, 0.1, 0), color: [0.09, 0.1, 0.11] },
+    { geo: g(0.9, 0.02, 0.05, 0, 0.12, 0), color: [0.42, 0.44, 0.46] }, { geo: g(0.05, 0.02, 0.9, 0, 0.12, 0), color: [0.42, 0.44, 0.46] },
+    { geo: g(0.16, 0.05, 0.16, 0, 0.13, 0), color: [0.55, 0.56, 0.57] }]), list: [], range: 220 };
+  near.g34slat = { geo: slats, list: [], range: 200 };
+  near.g34door = { geo: mergeSimple([{ geo: g(1.04, 2.16, 0.06, 0, 1.08, 0), color: [0.5, 0.52, 0.53] }, { geo: g(0.9, 2.05, 0.1, 0, 1.03, 0.01), color: [0.28, 0.3, 0.32] },
+    { geo: g(0.06, 0.04, 0.08, 0.33, 1.0, 0.07), color: [0.7, 0.7, 0.68] }]), list: [], range: 220 };
+  near.g34slab = { geo: bakeShade(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)), list: [], range: 260 };
+  near.g34rod = { geo: mergeSimple([{ geo: new THREE.CylinderGeometry(0.5, 0.5, 1, 4, 1, true).translate(0, 0.5, 0), color: [0.6, 0.6, 0.58] },
+    { geo: new THREE.BoxGeometry(1.6, 0.06, 1.6).translate(0, 0.03, 0), color: [0.45, 0.45, 0.44] }]), list: [], range: 220 };
+  const glob = { tank: [], mast: [], green: [] };
+  const T = 0.25;
+  for (const [s, za, w, d, h, elev, col, style, , , , kaca] of BUILD.flat) {
+    if (style === 6 || style === 9 || style === 11 || style === 14 || w * d < 60 || h < 4) continue;
+    if (DECK.h && Math.abs(wrapS(s - DECK.s)) < w / 2 + 2 && Math.abs(za - DECK.za) < d / 2 + 2) continue;   // menara ikon: teras dek pandang punya pagar sendiri
+    const top = elev + h, hp = (style === 1 || kaca ? 1.15 : 0.9 + 0.3 * r()), hex = (style === 1 || kaca) ? '#7f868c' : col;
+    add('g34para', s, za - d / 2 + T / 2, top, 0, w, hp, T, hex); add('g34para', s, za + d / 2 - T / 2, top, 0, w, hp, T, hex);
+    add('g34para', s - w / 2 + T / 2, za, top, 0, T, hp, d - 2 * T, hex); add('g34para', s + w / 2 - T / 2, za, top, 0, T, hp, d - 2 * T, hex);
+    if (top > 28) for (const [ks, kz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add('g34rod', s + ks * (w / 2 - 0.35), za + kz * (d / 2 - 0.35), top + hp, 0, 0.035, 1.6, 0.035);
+    if (top > 55 && r() < 0.7) for (let q = 0, k = 1 + (r() < 0.4 ? 1 : 0); q < k; q++)
+      glob.mast.push([s + (r() - 0.5) * w * 0.4, za + (r() - 0.5) * d * 0.4, top, 4 + 10 * r(), 0.09 + 0.08 * r()]);
+    if (!kaca && top < 22 && (style === 0 || style === 2 || style === 12 || style === 4) && w * d > 150 && r() < 0.14)
+      glob.green.push([s, za, w - 2.4, d - 2.4, top, r()]);
+  }
+  const eq = cityMeshes.equipment.userData.eq || [], zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  eq.forEach(([s, za, sx, sy, sz, h, hex], i) => {
+    if (hex === '#6d5a47') { glob.tank.push([s, za, h]); cityMeshes.equipment.setMatrixAt(i, zero); return; }   // tangki kayu: kotak lama disembunyikan
+    if (hex === '#8d949b') {                                              // ruang mesin lift: atap kecil menjorok, pintu, kisi ventilasi
+      add('g34slab', s, za, h + sy, 0, sx + 0.4, 0.18, sz + 0.4, '#a5a8aa');
+      add('g34door', s + (r() - 0.5) * Math.max(0, sx - 1.6), za - sz / 2, h, Math.PI, 1, 1, 1);
+      add('g34slat', s + sx / 2 + 0.01, za + (r() - 0.5) * Math.max(0, sz - 1.8), h + 1.4, Math.PI / 2, 1.3, 0.9, 1);
+      return;
+    }
+    if (hex === '#b9bdc0' || hex === '#9da3a8') {                         // unit AC atap: kipas di atas, kisi di satu sisi
+      const f = Math.min(sx, sz) * 0.62, nf = Math.max(sx, sz) > 1.8 * Math.min(sx, sz) ? 2 : 1, along = sx >= sz;
+      for (let q = 0; q < nf; q++) { const o = nf === 1 ? 0 : (q - 0.5) * (along ? sx : sz) * 0.5;
+        add('g34fan', s + (along ? o : 0), za + (along ? 0 : o), h + sy, 0, nf === 1 ? f : Math.min(f, (along ? sx : sz) * 0.45), 1, nf === 1 ? f : Math.min(f, (along ? sx : sz) * 0.45)); }
+      const side = r() < 0.5 ? 1 : -1;
+      add('g34slat', s, za + side * (sz / 2 + 0.01), h + sy * 0.2, side > 0 ? 0 : Math.PI, sx * 0.8, sy * 0.55, 1);
+    }
+  });
+  cityMeshes.equipment.instanceMatrix.needsUpdate = true;
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  for (const [kind, K] of Object.entries(near)) {
+    const n = K.list.length; if (!n) continue;
+    const mats = new Float32Array(n * 16), ps = new Float32Array(n), pz = new Float32Array(n), tinted = K.list.some((e) => e[7]), cols = tinted ? new Float32Array(n * 3) : null;
+    K.list.forEach(([s, za, h, a, sx, sy, sz, hex], i) => {
+      surfaceMatrix(m4, modS(s) / R, za, h); if (a) m4.multiply(rot.makeRotationY(a)); m4.scale(sc.set(sx, sy, sz));
+      m4.toArray(mats, i * 16); ps[i] = modS(s); pz[i] = za;
+      if (cols) { cc.set(hex || '#ffffff'); cols[i * 3] = cc.r; cols[i * 3 + 1] = cc.g; cols[i * 3 + 2] = cc.b; }
+    });
+    const mesh = new THREE.InstancedMesh(K.geo, mat, n);
+    mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if (cols) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    scene.add(mesh);
+    FURN.kinds[kind] = { mesh, mats, ps, pz, n, range: K.range, idx: null, cols };
+  }
+  // global: tangki air (kaki, lantai, tong bersabuk, atap kerucut), tiang antena, atap hijau
+  const WD = [0.42, 0.3, 0.2], BD = [0.2, 0.19, 0.18], ST = [0.33, 0.33, 0.34];
+  const tankGeo = mergeSimple([
+    ...[[-0.33, -0.33], [0.33, -0.33], [-0.33, 0.33], [0.33, 0.33]].map(([x, z]) => ({ geo: g(0.09, 1.1, 0.09, x, 0.55, z), color: ST })),
+    { geo: g(0.92, 0.08, 0.92, 0, 1.14, 0), color: ST },
+    { geo: new THREE.CylinderGeometry(0.46, 0.48, 1.55, 10, 1, true).translate(0, 1.18 + 0.775, 0), color: WD },
+    ...[1.35, 1.85, 2.4].map((y) => ({ geo: new THREE.CylinderGeometry(0.49, 0.49, 0.05, 10, 1, true).translate(0, y, 0), color: BD })),
+    { geo: new THREE.ConeGeometry(0.5, 0.45, 10, 1, true).translate(0, 2.73 + 0.225, 0), color: [0.3, 0.26, 0.22] }]);
+  const glob1 = (geo, list, put) => {
+    if (!list.length) return null;
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((e, i) => put(e, i, mesh));
+    mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.frustumCulled = false; scene.add(mesh); return mesh;
+  };
+  GEDUNG.roof = {
+    tank: glob1(tankGeo, glob.tank, ([s, za, h], i, m) => placeAt(m, i, s, za, 2.6, 1.15, 2.6, h)),
+    mast: glob1(mergeSimple([{ geo: new THREE.CylinderGeometry(0.5, 0.5, 1, 5, 1, true).translate(0, 0.5, 0), color: [0.62, 0.62, 0.6] }]), glob.mast,
+      ([s, za, top, hh, rr], i, m) => placeAt(m, i, s, za, rr * 2, hh, rr * 2, top)),
+    green: glob1(bakeShade(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)), glob.green,
+      ([s, za, w, d, top, k], i, m) => placeAt(m, i, s, za, w, 0.28, d, top, cc.setRGB(0.2 + 0.07 * k, 0.32 + 0.08 * k, 0.15 + 0.03 * k))),
+    n: Object.fromEntries(Object.entries(near).map(([k, K]) => [k, K.list.length])),
+  };
+  GEDUNG.roof.n.tank = glob.tank.length; GEDUNG.roof.n.mast = glob.mast.length; GEDUNG.roof.n.green = glob.green.length;
 }
 // 12b-1: perlintasan trem. Tiap perlintasan: 4 tiang (tanda silang + lampu merah kedip ganda menghadap jalan),
 // palang merah-putih di 2 tiang sisi masuk (menutup lajur yang menuju rel), garis henti putih di depan palang.
