@@ -120,6 +120,11 @@
   #tourOffer div { display: flex; gap: 8px; margin-top: 8px; }
   #tourOffer button { padding: 4px 10px; }
   #tourOffer button.go { border-color: var(--accent); color: #fff; }
+#pasporCard { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%) scale(0.96); max-width: min(420px, 88vw); padding: 10px 14px 10px 54px; border-radius: var(--ui-r); border: 1px solid var(--ui-accent); background: rgba(14, 16, 22, 0.86); color: #e8e6e3; font-size: 13px; line-height: 1.35; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; z-index: 30; }
+#pasporCard.on { opacity: 1; transform: translateX(-50%) scale(1); }
+#pasporCard::before { content: '✓'; position: absolute; left: 12px; top: 50%; transform: translateY(-50%) rotate(-12deg); width: 30px; height: 30px; border: 2px solid var(--ui-accent); border-radius: 50%; color: var(--ui-accent); font: bold 17px/30px ui-monospace, monospace; text-align: center; }
+#pasporCard b { display: block; font-size: 14px; } #pasporCard small { display: block; opacity: .7; margin-top: 3px; }
+#mapLegend .pp { opacity: .55; } #mapLegend .pp.got { opacity: 1; }
 #goOn { width: 100%; margin-top: 8px; font: inherit; font-size: 13px; padding: 9px; border-radius: var(--ui-r); border: 1px solid var(--ui-accent); background: transparent; color: #e8e6e3; cursor: pointer; }
 #goOn small { display: block; color: var(--ui-muted); font-size: 11px; margin-top: 2px; }
 </style>
@@ -472,6 +477,37 @@ const I18N = { en: {} };
 Object.assign(I18N.en, {                                            // tahap 35
   'Lanjutkan dari tempat terakhir': 'Continue where you left off', 'Disimpan {d} · jam {h} · {z}': 'Saved {d} · time {h} · {z}',
   'Melanjutkan dari tempat terakhir.': 'Continuing where you left off.',
+  'Air yang naik ke arah sumbu bergeser searah putaran karena Coriolis, jadi pancuran tampak miring.': 'Water rising toward the axis drifts with the spin because of Coriolis, so the jet looks tilted.',
+  'Barang yang jatuh dari meja tidak jatuh tepat lurus: meleset sedikit melawan putaran.': 'Something dropped from a table does not fall straight down: it lands slightly against the spin.',
+  'Berat turun perlahan dari 1 g di lantai ke 0 g di sumbu, 1 km di atas.': 'Your weight drops gradually from 1 g on the floor to 0 g at the axis, 1 km up.',
+  'Berenang': 'Swimming',
+  'Coriolis membelokkan bola lambung, jadi lemparan searah dan melawan putaran jatuh di tempat berbeda.': 'Coriolis bends a fly ball, so throws with and against the spin land in different places.',
+  'Di dalam silinder, arah atas selalu menunjuk ke sumbu stasiun, 1 km di atas kepala.': 'Inside the cylinder, up always points to the station axis, 1 km overhead.',
+  'Di dermaga despun kamu sudah keluar dari kerangka berputar.': 'At the despun dock you have left the rotating frame.',
+  'Di puncak pohon setinggi 30 m, g sekitar 3% lebih kecil daripada di tanah.': 'At the top of a 30 m tree, g is about 3% lower than on the ground.',
+  'Dilihat dari luar, stasiun berputar satu kali tiap 63,4 s.': 'Seen from outside, the station turns once every 63.4 s.',
+  'Hasil ladang di dalam stasiun dijual di sini.': 'Produce from the station fields is sold here.',
+  'Jalan ini mengelilingi silinder: searah putaran terasa lebih berat, melawan putaran lebih ringan.': 'This road circles the cylinder: moving with the spin feels heavier, against it lighter.',
+  'Ke arah keliling, tanah di kejauhan naik seperti dinding mangkuk dan bertemu lagi di atas kepala.': 'Around the circumference, the distant ground rises like a bowl wall and meets again overhead.',
+  'Keliling stasiun dari udara.': 'A tour of the station from the air.',
+  'Lantai di bawah ladang bergerak 99 m/s mengelilingi sumbu, tapi kamu tidak merasakannya.': 'The floor under the field moves at 99 m/s around the axis, yet you cannot feel it.',
+  'Lantai kaca: di bawah kaki adalah angkasa, dan bintang berputar satu kali tiap 63,4 s.': 'Glass floor: space is under your feet, and the stars turn once every 63.4 s.',
+  'Melihat stasiun dari luar': 'Viewing the station from outside',
+  'Motor 150 km/h': 'Motorbike at 150 km/h',
+  'Naik trem': 'Riding the tram',
+  'Permukaan air ikut melengkung mengikuti silinder.': 'The water surface curves with the cylinder.',
+  'Pusat kota terbesar stasiun. Di atap gedung tinggi, g sedikit lebih kecil daripada di jalan.': 'The largest city centre on the station. On a tall roof, g is slightly lower than on the street.',
+  'Shuttle sandar di dermaga sumbu yang tidak berputar, bukan di dinding yang bergerak 99 m/s.': 'Shuttles dock at the non-rotating axis dock, not on a wall moving at 99 m/s.',
+  'Silinder 8 km x 2 km yang mengorbit Saturnus.': 'An 8 km by 2 km cylinder orbiting Saturn.',
+  'Stasiun masuk bayangan Saturnus sekitar 2,78 jam tiap orbit 37,57 jam.': 'The station enters the shadow of Saturn for about 2.78 hours every 37.57-hour orbit.',
+  'Terbang bebas': 'Free flight',
+  'Tiap 10 m lebih tinggi, g turun 1%, karena gaya sentrifugal sebanding dengan jarak ke sumbu.': 'Every 10 m higher, g drops 1%, because centrifugal force is proportional to the distance from the axis.',
+  'Tiap 100 m lebih tinggi, g turun 10%.': 'Every 100 m higher, g drops 10%.',
+  'Trem melaju sejajar sumbu, jadi beratmu tidak berubah selama perjalanan.': 'The tram runs parallel to the axis, so your weight does not change during the ride.',
+  'Paspor': 'Passport',
+  'Paspor: {n} dari {m} cap': 'Passport: {n} of {m} stamps',
+  'Cap paspor: {p}': 'Passport stamp: {p}',
+  '{n} dari {m} cap (peta M, tab Paspor)': '{n} of {m} stamps (map M, Passport tab)',
   'Stik kiri jalan, stik kanan melihat, A lompat, B aksi, X lempar, Y peta, RT / LT gas dan rem, LB / RB lensa atau naik-turun shuttle, Start panel, Back tampilan luar':
     'Left stick walk, right stick look, A jump, B action, X throw, Y map, RT / LT throttle and brake, LB / RB lens or shuttle up / down, Start panel, Back outside view',
   'Gamepad tersambung. Stik kiri jalan, stik kanan melihat, A lompat, B aksi, Y peta, Start panel.': 'Gamepad connected. Left stick walk, right stick look, A jump, B action, Y map, Start panel.',
@@ -8166,6 +8202,47 @@ function drawMap() {
 }
 // Kolom samping peta: tab Tempat / Fisika / Distrik / Legenda (tab diingat). Sorot satu baris = penanda berkedip di hologram dan peta.
 const MAP_TABS = [['tempat', 'Tempat'], ['fisika', 'Fisika'], ['distrik', 'Distrik'], ['legenda', 'Legenda']];
+// 35h: paspor stasiun. Cap didapat saat masuk radius tempat / keadaan tertentu (cek tiap 0,5 s, pasporStep()), kartu kecil dengan
+// satu fakta, tab Paspor di peta M. Disimpan di localStorage cooperStation.passport ({ id: waktu }). Saklar ?paspor=0.
+// Daftar ini usulan awal (Bhakti bisa mengubah): tes dievaluasi saat dicek, jadi boleh memakai objek yang dibuat lebih bawah.
+const PASPOR = { on: T35.on('paspor'), key: 'cooperStation.passport', got: {}, t: 0, card: null, hideT: 0, pane: null };
+try { PASPOR.got = JSON.parse(localStorage.getItem(PASPOR.key) || '{}') || {}; } catch (e) { PASPOR.got = {}; }
+const ppNear = (sp, r) => { if (!sp) return false; const d = Math.hypot(wrapS(player.theta * R - sp.s), player.za - sp.za); return d < r && player.state === 'ground' && !player.deck; };
+const PASPOR_LIST = [
+  // pintasan fisika Peta A
+  { id: 'dek', name: 'Dek pandang menara 175 m', fact: 'g 0,825; bola jatuh melenceng 85,7 m melawan putaran', ok: () => player.deck },
+  { id: 'hub', name: 'Hub nol-g di sumbu', fact: 'g 0 di sumbu: tanpa berat, benda melayang', ok: () => player.state === 'float' },
+  { id: 'akuaduk', name: 'Akuaduk Skyway dan pipa pompa', fact: 'Sungai melingkar tidak menurun, jadi airnya dipompa (sekitar 15,7 MW)', ok: () => ppNear(SPOTS.aqueduct, 60), spot: 'aqueduct' },
+  { id: 'pompa', name: 'Rumah pompa utilitas', fact: '2 pipa 3,6 m, panjang 4,2 dan 4,3 km', ok: () => ppNear(SPOTS.pump, 40), spot: 'pump' },
+  { id: 'danau', name: 'Danau terbesar', fact: 'Muka air mengikuti lengkung silinder: lebar 440 m, melengkung 24 m', ok: () => ppNear(SPOTS.lake, 80), spot: 'lake' },
+  { id: 'cincin', name: 'Jalan cincin struktur', fact: 'Jalan ini mengelilingi silinder: searah putaran terasa lebih berat, melawan putaran lebih ringan.', ok: () => ppNear(SPOTS.ring, 60), spot: 'ring' },
+  { id: 'kapsul', name: 'Kapsul ke dermaga despun', fact: 'Dermaga tidak ikut berputar (stasiun 63,4 s per putaran)', ok: () => player.state === 'pod' },
+  { id: 'capB', name: 'Tepi end cap B (sinar Matahari)', fact: 'Sinar masuk 25 derajat dari sumbu, jangkauan 4,3 km', ok: () => player.state === 'ground' && player.za > 7700 },
+  // tempat
+  { id: 'cooper', name: 'Rumah Cooper', fact: 'Di dalam silinder, arah atas selalu menunjuk ke sumbu stasiun, 1 km di atas kepala.', ok: () => ppNear(SPOTS.cooper, 35), spot: 'cooper' },
+  { id: 'bukit', name: 'Puncak bukit', fact: 'Tiap 10 m lebih tinggi, g turun 1%, karena gaya sentrifugal sebanding dengan jarak ke sumbu.', ok: () => ppNear(SPOTS.hill, 40), spot: 'hill' },
+  { id: 'jagung', name: 'Ladang jagung', fact: 'Lantai di bawah ladang bergerak 99 m/s mengelilingi sumbu, tapi kamu tidak merasakannya.', ok: () => ppNear(SPOTS.corn, 60), spot: 'corn' },
+  { id: 'gandum', name: 'Ladang gandum', fact: 'Ke arah keliling, tanah di kejauhan naik seperti dinding mangkuk dan bertemu lagi di atas kepala.', ok: () => ppNear(SPOTS.wheat, 60), spot: 'wheat' },
+  { id: 'skyway', name: 'Skyway', fact: 'Lantai kaca: di bawah kaki adalah angkasa, dan bintang berputar satu kali tiap 63,4 s.', ok: () => ppNear(SPOTS.skyway, 40), spot: 'skyway' },
+  { id: 'baseball', name: 'Lapangan baseball', fact: 'Coriolis membelokkan bola lambung, jadi lemparan searah dan melawan putaran jatuh di tempat berbeda.', ok: () => ppNear(SPOTS.baseball, 60), spot: 'baseball' },
+  { id: 'terminal', name: 'Terminal spaceport', fact: 'Shuttle sandar di dermaga sumbu yang tidak berputar, bukan di dinding yang bergerak 99 m/s.', ok: () => ppNear(SPOTS.spaceport, 60), spot: 'spaceport' },
+  { id: 'airmancur', name: 'Air mancur Coriolis', fact: 'Air yang naik ke arah sumbu bergeser searah putaran karena Coriolis, jadi pancuran tampak miring.', ok: () => ppNear(SPOTS.fountain, 25), spot: 'fountain' },
+  { id: 'hutan', name: 'Hutan lebat', fact: 'Di puncak pohon setinggi 30 m, g sekitar 3% lebih kecil daripada di tanah.', ok: () => player.state === 'ground' && inForest(player.theta * R, player.za), spot: 'forest' },
+  { id: 'nyc', name: 'Pusat New York', fact: 'Pusat kota terbesar stasiun. Di atap gedung tinggi, g sedikit lebih kecil daripada di jalan.', ok: () => ppNear(SPOTS.nyc, 50), spot: 'nyc' },
+  { id: 'pasar', name: 'Pasar New York', fact: 'Barang yang jatuh dari meja tidak jatuh tepat lurus: meleset sedikit melawan putaran.', ok: () => ppNear(SPOTS.market, 40), spot: 'market' },
+  { id: 'pasartani', name: 'Pasar tani Taman Nil', fact: 'Hasil ladang di dalam stasiun dijual di sini.', ok: () => ppNear(SPOTS.farmmarket, 40), spot: 'farmmarket' },
+  { id: 'menara', name: 'Menara ikon', fact: 'Tiap 100 m lebih tinggi, g turun 10%.', ok: () => ppNear(LANDMARK.h ? { s: LANDMARK.s, za: LANDMARK.za } : null, 70) },
+  // perjalanan dan peristiwa
+  { id: 'lift', name: 'Naik lift ke sumbu', fact: 'Berat turun perlahan dari 1 g di lantai ke 0 g di sumbu, 1 km di atas.', ok: () => player.state === 'lift' },
+  { id: 'trem', name: 'Naik trem', fact: 'Trem melaju sejajar sumbu, jadi beratmu tidak berubah selama perjalanan.', ok: () => player.state === 'tram' },
+  { id: 'kokpit', name: 'Kokpit shuttle', fact: 'Di dermaga despun kamu sudah keluar dari kerangka berputar.', ok: () => player.state === 'ship' },
+  { id: 'terbang', name: 'Terbang bebas', fact: 'Dilihat dari luar, stasiun berputar satu kali tiap 63,4 s.', ok: () => player.state === 'ship' && PORT.mode === 'fly' },
+  { id: 'gerhana', name: 'Gerhana Saturnus', fact: 'Stasiun masuk bayangan Saturnus sekitar 2,78 jam tiap orbit 37,57 jam.', ok: () => ECL.k < 0.5 },
+  { id: 'motor150', name: 'Motor 150 km/h', fact: 'Motor 150 km/h: 2,02 g searah putaran, 0,34 g melawan', ok: () => MOTO.on && Math.abs(MOTO.v) * 3.6 >= 149.5 },
+  { id: 'renang', name: 'Berenang', fact: 'Permukaan air ikut melengkung mengikuti silinder.', ok: () => player.mode === 'berenang' },
+  { id: 'luar', name: 'Melihat stasiun dari luar', fact: 'Silinder 8 km x 2 km yang mengorbit Saturnus.', ok: () => ext.active && !ext.flight },
+  { id: 'tur', name: 'Tur sinematik', fact: 'Keliling stasiun dari udara.', ok: () => TOUR.on },
+];
 const mapTabsEl = document.getElementById('mapTabs');
 try { MAPV.tab = localStorage.getItem('cooperStation.mapTab') || 'tempat'; } catch (e) { MAPV.tab = 'tempat'; }
 if (!MAP_TABS.some((x) => x[0] === MAPV.tab)) MAPV.tab = 'tempat';
@@ -8176,6 +8253,19 @@ function mapHover(el, fn) {
   el.addEventListener('pointerenter', on); el.addEventListener('focus', on);
   el.addEventListener('pointerleave', off); el.addEventListener('blur', off);
 }
+function fillPaspor() {
+  const P = PASPOR.pane; if (!P) return; P.textContent = '';
+  const n = PASPOR_LIST.filter((x) => PASPOR.got[x.id]).length;
+  const d = document.createElement('div'); d.className = 'lh'; d.textContent = t('Paspor: {n} dari {m} cap', { n, m: PASPOR_LIST.length }); P.appendChild(d);
+  for (const x of PASPOR_LIST) {
+    const got = !!PASPOR.got[x.id], b = document.createElement('button'); b.type = 'button'; b.className = 'pp' + (got ? ' got' : '');
+    b.innerHTML = `<b>${got ? '✓' : '·'}</b>`; const sp = document.createElement('span'); sp.textContent = t(x.name);
+    if (got) { const sm = document.createElement('small'); sm.textContent = t(x.fact); sp.appendChild(sm); }
+    b.appendChild(sp);
+    if (x.spot) b.addEventListener('click', () => { if (SPOTS[x.spot]) { toggleMap(); teleport(x.spot); } });
+    P.appendChild(b);
+  }
+}
 function mapTab(id) {
   MAPV.tab = id; try { localStorage.setItem('cooperStation.mapTab', id); } catch (e) { /* tidak wajib */ }
   for (const b of mapTabsEl.children) b.classList.toggle('on', b.dataset.mtab === id);
@@ -8184,7 +8274,7 @@ function mapTab(id) {
 }
 function buildMapLegend() {
   mapLegend.textContent = ''; mapTabsEl.textContent = '';
-  for (const [id, tx] of MAP_TABS) {
+  for (const [id, tx] of PASPOR.on ? [...MAP_TABS, ['paspor', 'Paspor']] : MAP_TABS) {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.mtab = id; b.textContent = t(tx);
     b.addEventListener('click', (e) => { mapTab(id); e.currentTarget.blur(); }); mapTabsEl.appendChild(b);
   }
@@ -8207,6 +8297,7 @@ function buildMapLegend() {
     b.appendChild(document.createTextNode(t(D.name))); b.addEventListener('click', () => { toggleMap(); goDistrict(D); });
     mapHover(b, () => ({ s: D.c.s, za: D.c.za, h: 0, name: D.name, i: -1 })); P3.appendChild(b);
   }
+  if (PASPOR.on) { const P5 = pane('paspor'); PASPOR.pane = P5; fillPaspor(); }   // 35h
   const P4 = pane('legenda');
   h(P4, t('Lapisan'));
   for (const [key, tx] of [['dist', 'Distrik'], ['fac', 'Fasilitas']]) {
@@ -20772,6 +20863,29 @@ function padInput(dt, now) {
   if (PORT.mode === 'docked' && PAD.port && PAD.port !== 'docked' && PAD.port !== 'idle') K.rumble(0.8, 0.4, 450);
   PAD.port = PORT.mode;
 }
+function pasporStep(dt) {                                             // 35h: cek cap tiap 0,5 s
+  if (!PASPOR.on || !window.__stationReady || !startEl.hidden) return;
+  if (PASPOR.hideT > 0 && (PASPOR.hideT -= dt) <= 0 && PASPOR.card) PASPOR.card.classList.remove('on');
+  if ((PASPOR.t -= dt) > 0) return; PASPOR.t = 0.5;
+  for (const x of PASPOR_LIST) {
+    if (PASPOR.got[x.id]) continue;
+    let ok = false; try { ok = x.ok(); } catch (e) { ok = false; }
+    if (!ok) continue;
+    PASPOR.got[x.id] = Date.now();
+    try { localStorage.setItem(PASPOR.key, JSON.stringify(PASPOR.got)); } catch (e) { /* tidak wajib */ }
+    if (!PASPOR.card) { PASPOR.card = document.createElement('div'); PASPOR.card.id = 'pasporCard'; document.body.appendChild(PASPOR.card); }
+    const n = PASPOR_LIST.filter((y) => PASPOR.got[y.id]).length;
+    PASPOR.card.textContent = '';
+    const b = document.createElement('b'); b.textContent = t('Cap paspor: {p}', { p: t(x.name) }); PASPOR.card.appendChild(b);
+    PASPOR.card.appendChild(document.createTextNode(t(x.fact)));
+    const sm = document.createElement('small'); sm.textContent = t('{n} dari {m} cap (peta M, tab Paspor)', { n, m: PASPOR_LIST.length }); PASPOR.card.appendChild(sm);
+    PASPOR.card.classList.add('on'); PASPOR.hideT = 7;
+    if (XRC.on) VRKIT.toast(t('Cap paspor: {p}', { p: t(x.name) }), 3);
+    if (window.PADKIT && PAD.on) PADKIT.rumble(0.2, 0.35, 140);
+    fillPaspor();
+    break;                                                            // satu cap per cek, kartu tidak saling menimpa
+  }
+}
 function worldStep(dt) {                         // K: bagian simulasi frame (juga dipakai subframe foto kamera)
   acc += dt;
   let n = 0;
@@ -20784,6 +20898,7 @@ function worldStep(dt) {                         // K: bagian simulasi frame (ju
   stepTraffic(Math.min(0.25, clock.sim - TRAFFIC.lastT)); TRAFFIC.lastT = clock.sim;   // 12b-1
   lfMark('lalin');
   stepTour(dt);                                    // 12d
+  pasporStep(dt);                                  // 35h
   updateCamera();
   tourCamPost();                                   // v2.15: pose penutup tur (roll kamera luar)
   updatePhoto();                                   // 12d
@@ -20954,7 +21069,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { T35, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { T35, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
