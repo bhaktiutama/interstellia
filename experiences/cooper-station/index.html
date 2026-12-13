@@ -1139,6 +1139,26 @@ Object.assign(I18N.en, {                                            // tahap 38:
   "Kota": "City",
   "Kamera: mata penumpang": "Camera: passenger view",
   "Kamera: luar bus": "Camera: outside the bus",
+  "Lingkar {c}": "{c} Loop",
+  "Halte ini": "This stop",
+  "Halte berikutnya": "Next stop",
+  "segera": "now",
+  "searah putaran": "with the spin",
+  "melawan putaran": "against the spin",
+  "Berikutnya": "Next",
+  "Bus tiba": "Bus arrives",
+  "di halte, pintu terbuka": "at the stop, doors open",
+  "Naik {b} (halte berikutnya: {n})": "Board {b} (next stop: {n})",
+  "Turun di halte {n}": "Get off at {n}",
+  "Duduk": "Sit down",
+  "di bus": "on the bus",
+  "Di dalam bus. W A S D berjalan, E duduk di kursi kosong, V kamera luar. E saat bus berhenti di halte untuk turun.": "On the bus. W A S D to walk, E to take a free seat, V outside camera. Press E when the bus stops to get off.",
+  "Berdiri dari kursi. W A S D berjalan, E duduk lagi.": "Stood up from the seat. W A S D to walk, E to sit again.",
+  "Berhenti di halte {n}": "Stopped at {n}",
+  "Berikutnya: halte {n} · sekitar {s}": "Next: {n} · in about {s}",
+  "berat terasa {g} g": "felt weight {g} g",
+  "W A S D berdiri · V kamera · mouse menoleh": "W A S D to stand · V camera · mouse looks around",
+  "W A S D berjalan · V kamera · mouse menoleh": "W A S D to walk · V camera · mouse looks around",
 });
 translateDom(document.body);
 {                                                                  // tombol bahasa (layar mulai dan tab Lainnya)
@@ -16743,6 +16763,8 @@ PRESET_HOOKS.push(applyCarNearPreset); applyCarNearPreset(PRESET.idx);
     { geo: g(3.0, 0.05, 0.4, 0, 0.46, -0.45), color: WOOD },                              // bangku
     ...[-1.3, 1.3].map((x) => ({ geo: g(0.06, 0.44, 0.3, x, 0.22, -0.45), color: GR })),
     { geo: new THREE.CylinderGeometry(0.05, 0.06, 2.9, 8).translate(PX, 1.45, PZ), color: GR },   // tiang tanda halte
+    ...(BUS38.on ? [{ geo: g(0.07, 0.4, 1.0, -2.0, 2.18, 0.3), color: [0.08, 0.09, 0.1] },          // 38c: layar kedatangan (bingkai + dua batang gantung)
+      ...[-0.35, 0.35].map((z) => ({ geo: g(0.025, 0.14, 0.025, -2.0, 2.45, 0.3 + z), color: GR }))] : []),
   ]);
   const tint = mergeSimple([{ geo: g(0.05, 0.62, 0.62, PX, 2.55, PZ), color: W }, { geo: g(5.4, 0.2, 0.04, 0, 2.48, 0.86), color: W }]);
   const glass = mergeSimple([{ geo: g(4.9, 2.2, 0.02, 0, 1.3, -0.72), color: GL }, ...[-2.45, 2.45].map((x) => ({ geo: g(0.02, 2.2, 1.0, x, 1.3, -0.25), color: GL }))]);
@@ -16775,6 +16797,19 @@ PRESET_HOOKS.push(applyCarNearPreset); applyCarNearPreset(PRESET.idx);
     if (kind === 'busStopG') { mesh.userData.noShadow = true; mesh.renderOrder = 11; }
     scene.add(mesh);
     FURN.kinds[kind] = { mesh, mats, ps, pz, n, range: 300, idx: null, cols: tinted ? cols : null };
+  }
+  if (BUS38.on && n) {                                                  // 38c: muka layar (menyala, dua sisi menghadap sepanjang trotoar)
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const c2 = cv.getContext('2d');
+    c2.fillStyle = '#06141d'; c2.fillRect(0, 0, 256, 96); c2.fillStyle = '#1d6f8c'; c2.fillRect(0, 0, 256, 20);
+    c2.fillStyle = '#e8f6fa'; c2.fillRect(8, 6, 70, 8); c2.fillRect(200, 6, 48, 8);
+    for (let r = 0; r < 3; r++) { const y = 30 + r * 22; c2.fillStyle = ['#d23a32', '#ffb12a', '#ffb12a'][r]; c2.fillRect(8, y, 16, 14); c2.fillStyle = '#ffb12a'; c2.fillRect(32, y + 3, 120 - r * 18, 8); c2.fillRect(206, y + 3, 40, 8); }
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+    const face = new THREE.BufferGeometry(), fp = [], fu = [];
+    for (const e of [-1, 1]) { const q = new THREE.PlaneGeometry(0.9, 0.32).rotateY(e * Math.PI / 2).translate(-2.0 + e * 0.037, 2.18, 0.3).toNonIndexed(); fp.push(...q.attributes.position.array); fu.push(...q.attributes.uv.array); }
+    face.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); face.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2));
+    const mesh = new THREE.InstancedMesh(face, new THREE.MeshBasicMaterial({ map: tx, color: 0xd8e8ee }), n);
+    mesh.count = 0; mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.userData.noLight = mesh.userData.noShadow = true;
+    scene.add(mesh); FURN.kinds.busStopS = { mesh, mats, ps, pz, n, range: 160, idx: null, cols: null };
   }
 }
 // 34c: atap gedung (hanya GEDUNG.on, Ultra sampai Hemat sama: geometri murah). Bagian dekat lewat FURN.kinds (radius LOD, diperbarui
@@ -19007,6 +19042,13 @@ function updatePedsNew() {
     if (ds * ds + dz * dz > R2) continue;
     q.lod = put(q.model, ds * ds + dz * dz, q.lod ?? 2, eS + ds, q.za, q.hd, q.ph, q.shirt, q.pants, q.skin, q.pose, q.scale, q.elev, 0, 0);
   }
+  if (BUS38.people) for (const q of BUS38.people) {                   // 38b / 38e: sopir dan penumpang bus aktif (zona kota)
+    if (n >= PEDS.max) break;
+    if (q.m === 'gone' || q.thr >= act[0]) continue;
+    const ds = wrapS(q.s - eS), dz = q.za - eZ;
+    if (ds * ds + dz * dz > R2) continue;
+    q.lod = put(q.model, ds * ds + dz * dz, q.lod ?? 2, eS + ds, q.za, q.hd, q.ph, q.shirt, q.pants, q.skin, q.pose, q.scale, q.elev, 0, 0);
+  }
   if (BASEBALL.on) for (const q of BASEBALL.people) {                  // pemain dan penonton baseball
     if (n >= PEDS.max) break;
     const s = FIELD.s + q.u, za = FIELD.za + q.v, ds = wrapS(s - eS), dz = za - eZ;
@@ -19055,6 +19097,16 @@ function updatePeds() {                                                 // pilih
   if (RAIL37.people) for (const q of RAIL37.people) {                  // 37j: penumpang kereta dan kapsul (zona terminal)
     if (n >= PEDS.max) break;
     if (q.m === 'gone' || q.thr >= act[2]) continue;
+    const ds = wrapS(q.s - eS), dz = q.za - eZ;
+    if (ds * ds + dz * dz > R2) continue;
+    const o = n * 4;
+    P[o] = eS + ds; P[o + 1] = q.za; P[o + 2] = q.hd; P[o + 3] = q.ph;
+    I[o] = q.shirt; I[o + 1] = q.pants; I[o + 2] = q.skin; I[o + 3] = q.pose;
+    J[o] = q.scale; J[o + 1] = q.elev; J[o + 2] = 0; J[o + 3] = 0; n++;
+  }
+  if (BUS38.people) for (const q of BUS38.people) {                   // 38b / 38e: sopir dan penumpang bus aktif (zona kota)
+    if (n >= PEDS.max) break;
+    if (q.m === 'gone' || q.thr >= act[0]) continue;
     const ds = wrapS(q.s - eS), dz = q.za - eZ;
     if (ds * ds + dz * dz > R2) continue;
     const o = n * 4;
@@ -22130,6 +22182,7 @@ function bus38Frame(dt) {
     b38Pose(B, B38.mat); BUS38.hide = B.car;
     const a = TRAFFIC.aSim.array; a[B.car.i * 3 + 2] = 0; TRAFFIC.aSim.needsUpdate = true;   // kotak bus lama disembunyikan (juga di bayangan)
   }
+  if (BUS38.holdOutside) BUS38.holdOutside(dt);
   if (BUS38.visual) BUS38.visual(B, dt);
   if (BUS38.ride && BUS38.rideStep) BUS38.rideStep(dt);
   if (BUS38.crowdStep) BUS38.crowdStep(dt);
@@ -22154,6 +22207,188 @@ function busAction() { return BUS38.rideAction ? BUS38.rideAction() : null; }
 function busNear() { return BUS38.nearAction ? BUS38.nearAction() : null; }
 function busDo(key) { if (BUS38.doAct) BUS38.doAct(key); }
 function busPrompt(a, line) { return BUS38.prompt ? BUS38.prompt(a, line) : line; }
+// --- 38b: bus detail (hanya bus aktif). Bentuk sama dengan bus lama: 12 m, lebar 2,54 m, atap 3,1 m, bodi bawah warna jalur,
+// pita kaca, dinding atas dan atap putih, papan tujuan oranye di depan. Sisi samping datar dengan lengkung roda, sudut membulat;
+// dua pintu ganda geser di sisi trotoar (+x), ruang sopir di kanan depan (-x), kursi menghadap depan (sebagian di atas rumah roda),
+// lorong, tiang dan pegangan kuning, lampu plafon, layar rute, area kursi roda di seberang pintu tengah. Kaca bening (R37M.vglass).
+{
+  const M = R37M, FL = B38.fl, HW = B38.hw;
+  const BM = BUS38.BM = {
+    paint: motoMat(0xc8312a, [0.22, 0.05, 0]), white: motoMat(0xe2e3e0, [0.3, 0.04, 0]), dark: motoMat(0x1d2024, [0.5, 0.05, 0]),
+    inner: motoMat(0xcfccc4, [0.75, 0.03, 0]), ceil: motoMat(0xebeae5, [0.8, 0.02, 0]), floor: motoMat(0x3b4046, [0.7, 0.03, 0]),
+    seat: motoMat(0x2f4e6d, [0.8, 0.02, 0]), tyre: motoMat(0x141516, [0.85, 0.02, 0]), alu: motoMat(0xaab0b7, [0.3, 0.5, 1]),
+    yellow: motoMat(0xe0b52a, [0.45, 0.04, 0]), red: motoMat(0xb22a24, [0.5, 0.03, 0]), blue: motoMat(0x2a5fc4, [0.6, 0.03, 0]),
+    step: motoMat(0xd8b22e, [0.6, 0.03, 0]), lamp: motoEmit(0xfff3dc), tail: motoEmit(0xff2a1c), head: motoEmit(0xfff6e8),
+  };
+  BM.shell = motoMat(0x2a2d33, [0.4, 0.15, 0]); BM.cover = motoMat(0xe8e6df, [0.8, 0.02, 0]);
+  for (const k of ['inner', 'ceil', 'floor', 'seat', 'yellow', 'shell', 'cover', 'step']) BM[k].userData.cabin = true;   // lampu kabin malam
+  // papan tujuan (depan) dan layar rute (dalam): kanvas; papan = 3 baris (satu per jalur), layar digambar ulang saat halte berganti
+  {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 3 * 64; const g = cv.getContext('2d');
+    BUS.lines.forEach((Ln, i) => {
+      const y = i * 64; g.fillStyle = '#0b0b0b'; g.fillRect(0, y, 512, 64);
+      g.fillStyle = '#ffb12a'; g.font = 'bold 44px monospace'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(String(Ln.id), 22, y + 33);
+      g.font = 'bold 34px monospace'; g.textAlign = 'center'; g.fillText(t('Lingkar {c}', { c: t(['Merah', 'Biru', 'Hijau'][i]) }).toUpperCase(), 286, y + 33);
+    });
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.repeat.set(1, 1 / 3); tx.offset.set(0, 2 / 3); tx.anisotropy = 4;
+    BM.board = motoEmit(0xffffff, { map: tx });
+    const sc = document.createElement('canvas'); sc.width = 512; sc.height = 160;
+    const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace; st.anisotropy = 4;
+    BM.screen = motoEmit(0xffffff, { map: st }); BUS38.scr = { cv: sc, tx: st, key: '' };
+  }
+  if (TAAM.on) for (const m of Object.values(BM)) if (!m.userData.emit) m.userData.taaMove = true;
+  const L = [], IN = [];                                               // L: bodi luar (bayangan), IN: kabin (tanpa bayangan)
+  const AX = [3.3, -2.6], AR = 0.62, WR = 0.48, Y0 = 0.3, YW = 1.02, YT = 2.32;
+  // panel samping datar (bidang x = +-HW) dari garis besar (z, y); lengkung roda setengah lingkaran
+  const arch = (P, zc, dirz) => { for (let i = 0; i <= 10; i++) { const a = Math.PI * i / 10, sgn = dirz > 0 ? 1 : -1; P.push([zc - sgn * AR * Math.cos(a), FL + AR * Math.sin(a) - 0.0]); } };
+  const panel = (z0, z1, side) => {
+    const P = [[z0, Y0]]; for (const zc of [AX[1], AX[0]]) if (zc - AR > z0 && zc + AR < z1) { P.push([zc - AR, Y0]); arch(P, zc, 1); P.push([zc + AR, Y0]); }
+    P.push([z1, Y0], [z1, YW], [z0, YW]);
+    const sh = new THREE.Shape(); P.forEach(([z, y], i) => { const u = side > 0 ? -z : z; if (i) sh.lineTo(u, y); else sh.moveTo(u, y); });
+    const g = new THREE.ShapeGeometry(sh, 2).rotateY(side > 0 ? Math.PI / 2 : -Math.PI / 2).translate(side * HW, 0, 0); L.push([g, BM.paint]);
+  };
+  const D0 = B38.doors.map((z) => [z - 0.6, z + 0.6]);
+  for (const [a, b] of [[-5.8, D0[1][0]], [D0[1][1], D0[0][0]], [D0[0][1], 5.8]]) panel(a, b, 1);
+  panel(-5.8, 5.8, -1);
+  // pita kaca dan dinding atas putih (loft), sudut depan / belakang membulat (penampang menyempit di ujung)
+  const LOW = [[HW, Y0], [HW, YW]], GL = [[HW, YW], [HW - 0.005, 1.6], [HW - 0.015, YT]];
+  const UP = [[HW - 0.015, YT], [HW - 0.02, 2.62], [HW - 0.06, 2.88], [HW - 0.17, 3.02], [HW - 0.52, 3.09], [0, 3.11]];
+  const cornerF = [{ z: 5.8 }, { z: 5.9, sx: 0.985 }, { z: 5.96, sx: 0.955 }, { z: 6.0, sx: 0.9 }], cornerR = cornerF.map((q) => ({ ...q, z: -q.z }));
+  for (const sd of [1, -1]) {
+    for (const C of [cornerF, cornerR]) { r37Loft(L, BM.paint, LOW, C, sd); r37Loft(L, M.vglass, GL, C, sd); }
+    r37Loft(L, BM.white, UP, [cornerR[3], ...cornerR.slice(0, 3).reverse(), ...cornerF], sd);
+    const segs = sd > 0 ? [[-5.8, D0[1][0]], [D0[1][1], D0[0][0]], [D0[0][1], 5.8]] : [[-5.8, 5.8]];
+    for (const [a, b] of segs) r37Loft(L, M.vglass, GL, [{ z: a }, { z: b }], sd);
+    // tiang jendela, lis karet atas / bawah pita kaca
+    const posts = sd > 0 ? [-4.3, -2.7, -1.15, 0.15, 1.7, 3.2, 4.1, 5.4] : [-4.3, -2.7, -1.1, 0.5, 2.1, 3.7, 4.3];
+    for (const z of posts) mkBox(L, BM.dark, 0.05, YT - YW, 0.07, sd * (HW - 0.01), (YW + YT) / 2, z);
+    mkBox(L, BM.dark, 0.05, 0.05, 11.6, sd * (HW - 0.005), YW, 0); mkBox(L, BM.dark, 0.05, 0.05, 11.6, sd * (HW - 0.012), YT, 0);
+  }
+  // muka depan: panel bawah warna jalur, kaca depan lebar, papan tujuan, lampu, bemper; belakang: kaca kecil, lampu belakang
+  const sc = (P, k) => P.map(([x, y]) => [x * k, y]);
+  r37Cap(L, BM.paint, sc(LOW, 0.9), 6.0, 1); r37Cap(L, M.vglass, sc(GL, 0.9), 6.0, 1); r37Cap(L, BM.white, sc(UP, 0.9), 6.0, 1);
+  r37Cap(L, BM.paint, sc(LOW, 0.9), -6.0, -1); r37Cap(L, BM.white, sc([[HW, YW], [HW, 1.62]], 0.9), -6.0, -1); r37Cap(L, M.vglass, sc([[HW, 1.62], [HW - 0.015, YT]], 0.9), -6.0, -1); r37Cap(L, BM.white, sc(UP, 0.9), -6.0, -1);
+  for (const e of [-1, 1]) {
+    mkBox(L, BM.dark, 0.07, YT - YW + 0.04, 0.06, e * 1.1, (YW + YT) / 2, 5.99);                               // pilar depan
+    mkBox(L, BM.head, 0.36, 0.13, 0.03, e * 0.86, 0.66, 6.01); mkBox(L, BM.dark, 0.44, 0.2, 0.02, e * 0.86, 0.66, 6.0);
+    mkBox(L, BM.tail, 0.12, 0.5, 0.03, e * 1.0, 0.78, -6.01); mkBox(L, BM.dark, 0.18, 0.58, 0.02, e * 1.0, 0.78, -6.0);
+    mkRod(L, BM.dark, 0.022, 0.022, [e * 1.16, 2.55, 5.88], [e * 1.42, 2.62, 6.12], 6);                    // spion "telinga" menggantung
+    mkRod(L, BM.dark, 0.02, 0.02, [e * 1.42, 2.62, 6.12], [e * 1.44, 2.25, 6.16], 6);
+    mkBox(L, BM.dark, 0.08, 0.36, 0.2, e * 1.45, 2.06, 6.17);
+  }
+  mkBox(L, BM.dark, 2.18, 0.05, 0.05, 0, YW, 5.99); mkBox(L, BM.dark, 2.2, 0.06, 0.06, 0, YT + 0.02, 5.99);
+  mkBox(L, BM.board, 1.9, 0.3, 0.025, 0, 2.55, 6.005);
+  mkBox(L, BM.dark, 2.3, 0.22, 0.14, 0, 0.42, 6.02); mkBox(L, BM.dark, 2.3, 0.24, 0.14, 0, 0.42, -6.02);   // bemper
+  mkRod(L, BM.dark, 0.012, 0.012, [-0.1, YW + 0.06, 6.02], [-0.85, YW + 0.55, 6.02], 4);                // wiper
+  // atap: penutup baterai (bus listrik) dan unit AC; sasis gelap (tidak tembus dari bawah), rumah roda gelap
+  mkBox(L, BM.white, 2.0, 0.24, 5.2, 0, 3.2, 1.6); mkBox(L, BM.white, 1.8, 0.2, 0.4, 0, 3.18, 4.3);
+  mkBox(L, BM.alu, 1.5, 0.22, 2.2, 0, 3.2, -3.4); mkBox(L, BM.dark, 1.2, 0.02, 1.6, 0, 3.315, -3.4);
+  mkBox(L, BM.dark, 2.3, 0.05, 11.7, 0, Y0 + 0.02, 0);
+  for (const zc of AX) for (const e of [-1, 1]) mkBox(L, BM.dark, 0.3, 0.72, 2 * AR + 0.04, e * (HW - 0.17), Y0 + 0.36, zc);
+  // --- kabin ---
+  mkBox(IN, BM.floor, 2.4, 0.04, 11.7, 0, FL - 0.02, 0);
+  const POD = [[2.45, 3.95], [-3.4, -1.9]], PH = 0.36;                // panggung kursi di atas rumah roda
+  for (const [a, b] of POD) for (const e of [-1, 1]) { mkBox(IN, BM.inner, 0.94, PH, b - a, e * 0.74, FL + PH / 2, (a + b) / 2); mkBox(IN, BM.step, 0.03, 0.03, b - a, e * 0.285, FL + PH, (a + b) / 2); }
+  for (const sd of [1, -1]) {                                           // pelapis dinding bawah (sisi pintu berlubang)
+    const segs = sd > 0 ? [[-5.85, D0[1][0]], [D0[1][1], D0[0][0]], [D0[0][1], 5.85]] : [[-5.85, 5.85]];
+    for (const [a, b] of segs) mkBox(IN, BM.inner, 0.03, YW - FL, b - a, sd * (HW - 0.06), (FL + YW) / 2, (a + b) / 2);
+    mkBox(IN, BM.inner, 0.1, 0.05, 11.7, sd * (HW - 0.09), YW, 0);   // ambang jendela
+    r37Loft(IN, BM.ceil, [[HW - 0.06, YT], [HW - 0.1, 2.5], [HW - 0.22, 2.6], [HW - 0.32, 2.64]], [{ z: -5.85 }, { z: 5.85 }], sd, true);   // lengkung plafon
+  }
+  mkBox(IN, BM.ceil, 2 * (HW - 0.32), 0.03, 11.7, 0, 2.65, 0);
+  for (const e of [-1, 1]) mkBox(IN, BM.lamp, 0.07, 0.02, 10.6, e * 0.62, 2.63, -0.3);           // lampu garis plafon
+  mkBox(IN, BM.inner, 2.4, 1.62 - FL, 0.03, 0, (FL + 1.62) / 2, -5.88);                                   // dinding belakang dalam (kaca belakang terbuka)
+  mkBox(IN, BM.inner, 2.38, 0.12, 0.7, 0, FL + 0.06, -5.4);          // panggung bangku belakang
+  // tiang dan pegangan (kuning), tombol berhenti merah
+  const pole = (x, z, y0 = FL) => { mkRod(IN, BM.yellow, 0.018, 0.018, [x, y0, z], [x, 2.64, z], 8); mkBox(IN, BM.red, 0.05, 0.07, 0.04, x, 1.32, z - 0.03); };
+  for (const z of [3.2, 1.65, -1.9, -3.45]) for (const e of [-1, 1]) pole(e * 0.3, z);
+  for (const z of [4.2, 5.3]) pole(0.32, z);
+  for (const z of [-1.15, 0.12]) pole(1.12, z);
+  pole(-0.3, -4.3);
+  for (const e of [-1, 1]) mkRod(IN, BM.yellow, 0.016, 0.016, [e * 0.32, 1.95, -5.0], [e * 0.32, 1.95, 4.1], 8);
+  // area kursi roda (seberang pintu tengah): sandaran lipat, sabuk, tanda biru
+  mkBox(IN, BM.seat, 0.06, 0.55, 0.7, -(HW - 0.1), 0.95, -0.3); mkBox(IN, BM.blue, 0.02, 0.3, 0.3, -(HW - 0.08), 1.55, 0.35);
+  mkRod(IN, BM.yellow, 0.016, 0.016, [-(HW - 0.12), 1.0, -0.9], [-(HW - 0.12), 1.0, 0.45], 8);
+  // ruang sopir (kanan depan): sekat setengah kaca, dasbor, setir, layar; pembaca kartu di pintu depan
+  mkBox(IN, BM.inner, 0.92, 0.75, 0.04, -0.76, FL + 0.375, 4.38); mkBox(IN, M.vglass, 0.92, 0.75, 0.02, -0.76, FL + 1.12, 4.38);
+  mkRod(IN, BM.yellow, 0.016, 0.016, [-0.3, FL, 4.38], [-0.3, 1.9, 4.38], 8);
+  mkBox(IN, BM.dark, 1.0, 0.62, 0.42, -0.72, FL + 0.31 + 0.32, 5.72); mkBox(IN, BM.dark, 2.3, 0.08, 0.32, 0, YW - 0.04, 5.82);
+  mkBox(IN, BM.screen, 0.3, 0.16, 0.02, -0.62, 1.2, 5.52, -0.6);
+  mkRod(IN, BM.dark, 0.03, 0.03, [-0.72, 0.85, 5.62], [-0.72, 1.12, 5.4], 6);
+  IN.push([new THREE.TorusGeometry(0.23, 0.022, 6, 22).rotateX(-0.55).translate(-0.72, 1.17, 5.37), BM.dark]);
+  mkBox(IN, BM.shell, 0.55, 0.12, 0.5, -0.72, FL + 0.4, 4.95); mkBox(IN, BM.seat, 0.5, 0.1, 0.46, -0.72, FL + 0.5, 4.95);
+  mkBox(IN, BM.seat, 0.5, 0.72, 0.1, -0.72, FL + 0.95, 4.66, -0.15); mkBox(IN, BM.shell, 0.18, 0.4, 0.18, -0.72, FL + 0.18, 4.95);
+  mkRod(IN, BM.alu, 0.03, 0.03, [0.32, FL, 4.05], [0.32, 1.1, 4.05], 6); mkBox(IN, BM.dark, 0.14, 0.2, 0.1, 0.32, 1.18, 4.05); mkBox(IN, BM.screen, 0.1, 0.08, 0.01, 0.32, 1.2, 3.995);
+  // layar rute (menghadap belakang) di depan dan di tengah
+  for (const z of [4.1, -1.3]) { mkBox(IN, BM.dark, 0.98, 0.32, 0.05, 0.25, 2.44, z); mkBox(IN, BM.screen, 0.9, 0.28, 0.01, 0.25, 2.44, z - 0.03); }
+  // tangga pintu: garis kuning di tepi lantai pintu
+  for (const [a, b] of D0) mkBox(IN, BM.step, 0.05, 0.012, b - a, HW - 0.1, FL + 0.004, (a + b) / 2);
+  const G = BUS38.G = new THREE.Group(); G.matrixAutoUpdate = false; realGroup.add(G);
+  const outer = mkMerge(L), inner = mkMerge(IN);
+  inner.traverse((o) => { if (o.isMesh) o.userData.noShadow = true; });
+  G.add(outer); G.add(inner);
+  // kursi: InstancedMesh (bentuk kursi 37, lebar 0,78x), menghadap depan; [x, z, tinggi panggung]
+  const SEATS = BUS38.seats = [];
+  const onPod = (z) => POD.some(([a, b]) => z > a && z < b) ? PH : 0;
+  for (const z of [3.6, 2.85, 2.05, 1.25, 0.45, -1.45, -2.25, -3.05, -3.85, -4.65]) for (const x of [0.52, 0.97]) SEATS.push([x, z, onPod(z)]);
+  for (const z of [3.6, 2.85, 2.05, 1.25, -2.25, -3.05, -3.85, -4.65]) for (const x of [-0.52, -0.97]) SEATS.push([x, z, onPod(z)]);
+  for (const x of [-0.97, -0.52, 0, 0.52, 0.97]) SEATS.push([x, -5.35, 0.12]);
+  const ms = r37SeatMeshes(BM.seat, SEATS.length, BM), m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), v0 = new THREE.Vector3(), s0 = new THREE.Vector3(0.78, 1, 1);
+  SEATS.forEach(([x, z, p], i) => { m4.compose(v0.set(x, FL + p, z), q0, s0); for (const im of ms) im.setMatrixAt(i, m4); });
+  for (const im of ms) { im.userData.noShadow = true; G.add(im); }
+  // pintu: 4 daun (frame + kaca), InstancedMesh; geser keluar lalu ke samping (pintu sorong luar)
+  const DL = []; const dh = YT - FL;
+  mkBox(DL, BM.dark, 0.04, dh, 0.05, 0, dh / 2, -0.275); mkBox(DL, BM.dark, 0.04, dh, 0.05, 0, dh / 2, 0.275);
+  mkBox(DL, BM.dark, 0.04, 0.08, 0.6, 0, 0.04, 0); mkBox(DL, BM.dark, 0.04, 0.06, 0.6, 0, dh - 0.03, 0); mkBox(DL, BM.dark, 0.04, 0.05, 0.6, 0, 1.0, 0);
+  mkBox(DL, M.vglass, 0.015, dh - 0.12, 0.52, 0, dh / 2, 0);
+  BUS38.doorMs = mkMerge(DL).children.map((c) => { const im = new THREE.InstancedMesh(c.geometry, c.material, 4); im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (c.material.transparent) { im.renderOrder = 2; im.userData.noShadow = true; } G.add(im); return im; });
+  // roda: ban + pelek, berputar sesuai c.sp
+  const WL = []; WL.push([new THREE.CylinderGeometry(WR, WR, 0.3, 20).rotateZ(Math.PI / 2), BM.tyre]);
+  for (const e of [-1, 1]) WL.push([new THREE.CylinderGeometry(0.27, 0.27, 0.02, 14).rotateZ(Math.PI / 2).translate(e * 0.155, 0, 0), BM.alu]);
+  BUS38.wheelMs = mkMerge(WL).children.map((c) => { const im = new THREE.InstancedMesh(c.geometry, c.material, 4); im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); G.add(im); return im; });
+  BUS38.wheelPos = [[1.05, WR, AX[0]], [-1.05, WR, AX[0]], [1.05, WR, AX[1]], [-1.05, WR, AX[1]]];
+  BUS38.walk = [[-0.24, 0.24, -4.95, 4.25], [-0.24, 1.12, 4.15, 5.3], [-1.12, 1.12, -1.12, 0.1], [-1.12, -0.24, -1.2, 0.6]];
+  const _dm = new THREE.Matrix4(), _dq = new THREE.Quaternion(), _dv = new THREE.Vector3(), _ds = new THREE.Vector3(1, 1, 1), _dx = new THREE.Vector3(1, 0, 0);
+  BUS38.setDoors = (k) => {                                              // k 0 tutup .. 1 buka
+    const out = Math.min(1, k * 3) * 0.09, slide = Math.max(0, (k - 0.2) / 0.8) * 0.56;
+    let i = 0;
+    for (const zc of B38.doors) for (const e of [-1, 1]) { _dm.compose(_dv.set(HW + 0.005 + out, FL, zc + e * (0.3 + slide)), _dq.identity(), _ds); for (const im of BUS38.doorMs) im.setMatrixAt(i, _dm); i++; }
+    for (const im of BUS38.doorMs) im.instanceMatrix.needsUpdate = true;
+  };
+  BUS38.setWheels = (sp) => {
+    _dq.setFromAxisAngle(_dx, sp);
+    BUS38.wheelPos.forEach(([x, y, z], i) => { _dm.compose(_dv.set(x, y, z), _dq, _ds); for (const im of BUS38.wheelMs) im.setMatrixAt(i, _dm); });
+    for (const im of BUS38.wheelMs) im.instanceMatrix.needsUpdate = true;
+  };
+  BUS38.setDoors(0); BUS38.setWheels(0);
+  BUS38.mesh = G;
+  // layar rute: jalur, halte berikutnya, waktu (digambar ulang hanya bila teks berubah)
+  BUS38.drawScreen = (B) => {
+    const st = b38Stop(B), dw = b38Dwelling(B), key = `${LANG.cur}|${B.line}|${st ? st.no + st.dn : ''}|${dw}`;
+    const S = BUS38.scr; if (S.key === key) return; S.key = key;
+    const g = S.cv.getContext('2d'); g.fillStyle = '#071018'; g.fillRect(0, 0, 512, 160);
+    g.fillStyle = BUS.lines[B.line].color; g.fillRect(0, 0, 512, 40);
+    g.fillStyle = '#fff'; g.font = 'bold 26px sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(b38LineName(B.line), 14, 21);
+    g.fillStyle = '#9fe3ff'; g.font = '22px sans-serif'; g.fillText(t(dw ? 'Halte ini' : 'Halte berikutnya'), 14, 70);
+    g.fillStyle = '#ffffff'; g.font = 'bold 40px sans-serif'; g.fillText(b38Name(st), 14, 118);
+    S.tx.needsUpdate = true;
+  };
+  // sopir: pejalan kaki duduk (pose 2) di kursi sopir; selalu tampil bersama bus aktif (bukan bagian kepadatan orang)
+  const DRV = BUS38.driver = { s: 0, za: 0, hd: 0, ph: 0, shirt: 9, pants: 1, skin: 3, scale: 1.0, pose: 2, elev: 0, model: 433, thr: -1, lod: 2, m: 'gone' };
+  BUS38.people = [DRV];
+  // tiap frame: tampil / tidak, pose, warna jalur, pintu, roda, papan, layar
+  BUS38.visual = (B, dt) => {
+    G.visible = !!B; if (!B) { DRV.m = 'gone'; return; }
+    G.matrix.copy(B38.mat); G.matrixWorldNeedsUpdate = true;
+    if (BUS38.lineNow !== B.line) { BUS38.lineNow = B.line; BM.paint.color.set(BUS.lines[B.line].color); BM.board.map.offset.set(0, (2 - B.line) / 3); }
+    const want = b38Dwelling(B) && (B.dwell > 1.6 || BUS38.holdNow) ? 1 : 0;
+    if (BUS38.dkBus !== B) { BUS38.dkBus = B; B.dk = want; }
+    B.dk = want > (B.dk || 0) ? Math.min(1, (B.dk || 0) + dt / 1.1) : Math.max(0, (B.dk || 0) - dt / 1.1);
+    BUS38.setDoors(B.dk); BUS38.setWheels(B.car.sp);
+    BUS38.drawScreen(B);
+    b38World(-0.72, FL, 4.98, DRV); DRV.hd = b38ToGround(0); DRV.m = 'ride';
+  };
+}
 BUS38.ready = BUS38.on && BUS.buses.length > 0 && !!TRAFFIC.aSim;
 // <<< T38
 // 20b: grup kecil (lapangan baseball 173 mesh, kabin lift, hub, lobi menara lift) digabung per material, lalu semua grup kecil
@@ -23543,6 +23778,9 @@ PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
 window.__station = { T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
+Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
+Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
+Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
 Object.assign(window.__station, { R37: RAIL37, stepRail37, railDo, railNear, railAction, r37Choose: typeof r37Choose === 'function' ? r37Choose : null });
 /* =====================================================================
