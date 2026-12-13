@@ -23063,7 +23063,7 @@ if (HOME38.on && HOME38.lots.some((L) => L.b)) {
   };
   for (const L of HOME38.lots) if (L.b) HOME38.list.push(L.plaza ? buildApt(L) : buildTapak(L));
   HOME38.doors = doors;
-  for (const H of HOME38.list) { shadowProxy(H.G); enableCull(H.G, 120); }
+  HOME38.kit = { B, addM, mat, HM, r };                               // 38i: perabot memakai alat yang sama (bayangan dan cull dipasang setelah perabot)
   // 38h: pengunjung plaza apartemen: kelompok mengobrol dan merpati dipindah ke pelataran depan (antara jalur keliling dan lobi)
   const A = HOME38.list.find((H) => H.id === 'apt');
   if (A) {
@@ -23188,6 +23188,224 @@ function homeDo(key) {
   if (key === 'h38lift' && C) homeLiftGo(H, C.lvi === 0 ? 1 : 0, true);
   else if (key === 'h38call' && C) homeLiftGo(H, C.lvi, false);
   else if (key === 'h38gar') H.gOpen = H.gOpen ? 0 : 1;
+}
+// ===== 38i: perabot rumah pemain (unit apartemen lantai 7, lobi, rumah tapak, garasi, teras) =====
+// Perabot digabung per bahan ke grup rumah (beberapa draw call per rumah), dicahayai lampu rumah (uniform kabin seperti dinding dalam).
+// Bentuk: papan bersudut bulat (denah), bantal terpisah, kaki silinder; tidak ada bentuk lonjong. Tiap benda dibuat menghadap +z
+// di titik asal lalu diputar (rot: 0 = +z, PI/2 = +x, -PI/2 = -x, PI = -z) dan dipindah ke posisi lokal rumah.
+// Kolider perabot besar: HOME38.furnCol[id + lantai] (kotak lokal [x0, x1, z0, z1], dibaca homeWalls). Tempat duduk / tidur untuk 38k:
+// H.spots [{ kind, lvi, x, z, hd, y }]; layar TV: H.tv (mesh); tirai: H.curtains [{ G, k }].
+HOME38.furnCol = {};
+if (HOME38.ready) {
+  const { B, addM, mat, HM, r } = HOME38.kit;
+  const cab = (m) => { m.userData.cabin = true; patchLit(m); const ob = m.onBeforeCompile; m.onBeforeCompile = (sh, rr) => { ob(sh, rr); sh.uniforms.uCabin = HOME38.lampU; }; return m; };
+  const tvCv = document.createElement('canvas'); tvCv.width = 256; tvCv.height = 144;
+  { const g = tvCv.getContext('2d'); g.fillStyle = '#050607'; g.fillRect(0, 0, 256, 144); }
+  const tvTex = new THREE.CanvasTexture(tvCv); tvTex.colorSpace = THREE.SRGBColorSpace;
+  const FM = HOME38.FM = {
+    fabric: cab(mat(0x6d7884, [0.92, 0.02])), fabric2: cab(mat(0xb48a50, [0.9, 0.02])), linen: cab(mat(0xece8df, [0.88, 0.02])), blanket: cab(mat(0x56697b, [0.9, 0.02])),
+    oak: cab(mat(0xc49a6c, [0.45, 0.04, 0, false, false, 1])), walnut: cab(mat(0x6a4630, [0.4, 0.05, 0, false, false, 1])), black: cab(mat(0x232427, [0.4, 0.25, 1])),
+    white: cab(mat(0xf0efeb, [0.3, 0.06])), stone: cab(mat(0xdcd8d0, [0.18, 0.08])), ceramic: cab(mat(0xfafaf8, [0.1, 0.08])),
+    rug: cab(mat(0x9b8f7e, [0.95, 0.01])), leaf: cab(mat(0x4b7240, [0.7, 0.03])), pot: cab(mat(0xcbc2b4, [0.6, 0.03])),
+    book1: cab(mat(0x8b4f45)), book2: cab(mat(0x3f5f6e)), book3: cab(mat(0xc9b48a)), box: cab(mat(0xb39470, [0.9, 0.02])),
+    mirror: cab(mat(0xcfd8de, [0.03, 0.9, 1])), glossy: cab(mat(0x0e0f11, [0.08, 0.06])),
+    tv: motoEmit(0xffffff, { map: tvTex }),                          // layar TV (38k menggambar saluran di kanvas / target render)
+  };
+  HOME38.tvCv = tvCv; HOME38.tvTex = tvTex;
+  // papan bersudut bulat: denah [x0, x1] x [z0, z1] dibulatkan rad, tinggi y0..y1
+  const shp = (x0, x1, z0, z1, rad) => {
+    const s = new THREE.Shape(), q = Math.max(0.004, Math.min(rad, (x1 - x0) / 2 - 1e-3, (z1 - z0) / 2 - 1e-3)), b0 = -z1, b1 = -z0;
+    s.moveTo(x0 + q, b0); s.lineTo(x1 - q, b0); s.quadraticCurveTo(x1, b0, x1, b0 + q); s.lineTo(x1, b1 - q); s.quadraticCurveTo(x1, b1, x1 - q, b1);
+    s.lineTo(x0 + q, b1); s.quadraticCurveTo(x0, b1, x0, b1 - q); s.lineTo(x0, b0 + q); s.quadraticCurveTo(x0, b0, x0 + q, b0); return s;
+  };
+  const RB = (L, m, x0, x1, y0, y1, z0, z1, rad = 0.05) => {
+    const g = new THREE.ExtrudeGeometry(shp(x0, x1, z0, z1, rad), { depth: y1 - y0, bevelEnabled: false, curveSegments: 3 });
+    g.rotateX(-Math.PI / 2); g.translate(0, y0, 0); L.push([g, m]);
+  };
+  const CY = (L, m, x, z, y0, y1, rt, rb = rt, seg = 12) => { const g = new THREE.CylinderGeometry(rt, rb, y1 - y0, seg); g.translate(x, (y0 + y1) / 2, z); L.push([g, m]); };
+  const BX = (L, m, x0, x1, y0, y1, z0, z1) => B(L, m, x0, x1, y0, y1, z0, z1, 0);
+  const legs = (L, hw, hd, y1, rr = 0.022, m = FM.black) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) CY(L, m, sx * hw, sz * hd, 0, y1, rr, rr, 8); };
+  // ---------- benda (menghadap +z, titik asal di lantai) ----------
+  const sofa = (L, w = 2.4, d = 0.95, m = FM.fabric) => {
+    const a = 0.16, n = w > 1.8 ? 3 : w > 1.1 ? 2 : 1, cw = (w - 2 * a - 0.02 * (n - 1)) / n;
+    legs(L, w / 2 - 0.08, d / 2 - 0.08, 0.12, 0.022);
+    RB(L, m, -w / 2, w / 2, 0.12, 0.4, -d / 2, d / 2, 0.06);                      // alas
+    RB(L, m, -w / 2, w / 2, 0.4, 0.8, -d / 2, -d / 2 + 0.18, 0.05);               // sandaran
+    for (const sx of [-1, 1]) RB(L, m, sx > 0 ? w / 2 - a : -w / 2, sx > 0 ? w / 2 : -w / 2 + a, 0.4, 0.62, -d / 2, d / 2, 0.06);   // lengan
+    for (let i = 0; i < n; i++) {
+      const x0 = -w / 2 + a + i * (cw + 0.02);
+      RB(L, m, x0, x0 + cw, 0.4, 0.55, -d / 2 + 0.2, d / 2 - 0.01, 0.06);        // bantal duduk
+      RB(L, m, x0 + 0.02, x0 + cw - 0.02, 0.5, 0.9, -d / 2 + 0.17, -d / 2 + 0.34, 0.07);   // bantal sandaran
+    }
+    if (w > 1.1) for (const sx of [-1, 1]) RB(L, FM.fabric2, sx * (w / 2 - a - 0.45), sx * (w / 2 - a - 0.05), 0.55, 0.9, -d / 2 + 0.34, -d / 2 + 0.47, 0.05);   // bantal hias
+  };
+  const coffee = (L, w = 1.1, d = 0.6) => { RB(L, FM.oak, -w / 2, w / 2, 0.36, 0.4, -d / 2, d / 2, 0.1); legs(L, w / 2 - 0.08, d / 2 - 0.08, 0.36, 0.018); RB(L, FM.black, -w / 2 + 0.08, w / 2 - 0.08, 0.1, 0.12, -d / 2 + 0.08, d / 2 - 0.08, 0.02);
+    BX(L, FM.book2, -0.3, 0.0, 0.4, 0.43, -0.12, 0.1); BX(L, FM.book1, -0.28, -0.04, 0.43, 0.46, -0.1, 0.08); CY(L, FM.pot, 0.25, 0, 0.4, 0.58, 0.05, 0.06, 10); };
+  const tvUnit = (L, w = 1.9) => {
+    RB(L, FM.walnut, -w / 2, w / 2, 0.12, 0.5, -0.22, 0.2, 0.02); legs(L, w / 2 - 0.1, 0.12, 0.12, 0.018);
+    for (let k = 1; k < 3; k++) BX(L, FM.black, -w / 2 + k * w / 3 - 0.004, -w / 2 + k * w / 3 + 0.004, 0.14, 0.48, 0.2, 0.205);
+    BX(L, FM.black, -0.74, 0.74, 0.92, 1.76, -0.21, -0.17); BX(L, FM.tv, -0.72, 0.72, 0.94, 1.74, -0.17, -0.165);   // TV 65 inci di dinding
+    RB(L, FM.black, -0.45, 0.45, 0.5, 0.58, -0.12, 0.0, 0.03);             // soundbar
+    CY(L, FM.pot, w / 2 - 0.2, 0, 0.5, 0.68, 0.07, 0.06, 10); for (const [x, y, z, s] of [[w / 2 - 0.2, 0.8, 0, 0.12], [w / 2 - 0.25, 0.9, 0.03, 0.09]]) { const g = new THREE.IcosahedronGeometry(s, 0); g.translate(x, y, z); L.push([g, FM.leaf]); }
+  };
+  const lampF = (L) => { CY(L, FM.black, 0, 0, 0, 0.03, 0.15, 0.16, 16); CY(L, FM.black, 0, 0, 0.03, 1.4, 0.014, 0.014, 6); CY(L, FM.linen, 0, 0, 1.36, 1.62, 0.17, 0.22, 16); CY(L, HM.lampOn, 0, 0, 1.355, 1.36, 0.2, 0.2, 16); };
+  const plant = (L, h = 1.0) => {
+    CY(L, FM.pot, 0, 0, 0, 0.4, 0.2, 0.16, 14); CY(L, FM.walnut, 0, 0, 0.36, 0.38, 0.19, 0.19, 14); CY(L, FM.walnut, 0, 0, 0.38, 0.38 + h * 0.35, 0.02, 0.025, 6);
+    for (let i = 0; i < 6; i++) { const a = i * 2.4 + r(), y = 0.45 + h * (0.25 + 0.65 * i / 5), s = 0.16 + 0.12 * r(), g = new THREE.IcosahedronGeometry(s, 0); g.rotateY(r() * 3); g.translate(Math.cos(a) * 0.14, y, Math.sin(a) * 0.14); L.push([g, FM.leaf]); }
+  };
+  const rug = (L, w, d) => RB(L, FM.rug, -w / 2, w / 2, 0.004, 0.016, -d / 2, d / 2, 0.04);
+  const table = (L, w = 1.8, d = 0.9) => { RB(L, FM.oak, -w / 2, w / 2, 0.72, 0.76, -d / 2, d / 2, 0.05); legs(L, w / 2 - 0.12, d / 2 - 0.1, 0.72, 0.026); RB(L, FM.black, -w / 2 + 0.1, w / 2 - 0.1, 0.66, 0.7, -d / 2 + 0.08, d / 2 - 0.08, 0.02); };
+  const chair = (L) => { RB(L, FM.oak, -0.22, 0.22, 0.44, 0.48, -0.2, 0.22, 0.04); RB(L, FM.oak, -0.21, 0.21, 0.5, 0.86, -0.24, -0.2, 0.02); legs(L, 0.18, 0.18, 0.44, 0.016);
+    for (const sx of [-1, 1]) CY(L, FM.black, sx * 0.18, -0.22, 0.44, 0.6, 0.014, 0.014, 6); };
+  const stool = (L) => { CY(L, FM.fabric2, 0, 0, 0.66, 0.72, 0.18, 0.18, 16); CY(L, FM.black, 0, 0, 0, 0.66, 0.025, 0.025, 8); CY(L, FM.black, 0, 0, 0, 0.02, 0.2, 0.2, 16); CY(L, FM.black, 0, 0, 0.26, 0.28, 0.17, 0.17, 16); };
+  const pendant = (L, hc, rr = 0.22) => { CY(L, FM.black, 0, 0, hc - 0.85, hc, 0.004, 0.004, 4); CY(L, FM.black, 0, 0, hc - 0.95, hc - 0.85, 0.05, rr, 16); CY(L, HM.lampOn, 0, 0, hc - 0.955, hc - 0.95, rr - 0.01, rr - 0.01, 16); CY(L, FM.black, 0, 0, hc - 0.02, hc, 0.06, 0.06, 10); };
+  const kitchen = (L, len, sinkX, cookX) => {                            // deret dapur di dinding -z: kabinet putih, meja batu, kitchen set atas, kompor tanam, bak cuci
+    BX(L, FM.black, -len / 2, len / 2, 0, 0.1, -0.31, 0.24); BX(L, FM.white, -len / 2, len / 2, 0.1, 0.86, -0.31, 0.29);
+    for (let x = -len / 2 + 0.6; x < len / 2 - 0.1; x += 0.6) BX(L, FM.black, x - 0.003, x + 0.003, 0.12, 0.84, 0.29, 0.293);
+    BX(L, FM.black, -len / 2 + 0.02, len / 2 - 0.02, 0.76, 0.77, 0.29, 0.295);
+    BX(L, FM.stone, -len / 2, len / 2, 0.86, 0.9, -0.31, 0.32); BX(L, FM.ceramic, -len / 2, len / 2, 0.9, 1.42, -0.31, -0.3);
+    BX(L, FM.white, -len / 2, cookX - 0.45, 1.45, 2.15, -0.31, 0.04); BX(L, FM.white, cookX + 0.45, len / 2, 1.45, 2.15, -0.31, 0.04);
+    BX(L, HM.steel, cookX - 0.45, cookX + 0.45, 1.55, 1.7, -0.31, 0.2); BX(L, HM.steel, cookX - 0.16, cookX + 0.16, 1.7, 2.15, -0.31, -0.05);   // tudung asap
+    BX(L, FM.glossy, cookX - 0.3, cookX + 0.3, 0.9, 0.905, -0.22, 0.2); for (const [dx, dz, q] of [[-0.14, -0.1, 0.09], [0.14, -0.1, 0.07], [-0.14, 0.1, 0.07], [0.14, 0.1, 0.09]]) CY(L, FM.black, cookX + dx, dz, 0.905, 0.907, q, q, 16);
+    BX(L, HM.steel, sinkX - 0.32, sinkX + 0.32, 0.885, 0.902, -0.18, 0.18); CY(L, HM.steel, sinkX, -0.24, 0.9, 1.2, 0.015, 0.018, 8); BX(L, HM.steel, sinkX - 0.015, sinkX + 0.015, 1.18, 1.2, -0.24, -0.05);
+  };
+  const fridge = (L) => { RB(L, FM.white, -0.35, 0.35, 0.02, 1.98, -0.33, 0.33, 0.03); BX(L, FM.black, -0.35, 0.35, 1.2, 1.21, 0.33, 0.335); for (const [y0, y1] of [[0.3, 1.1], [1.3, 1.7]]) BX(L, HM.steel, 0.27, 0.29, y0, y1, 0.335, 0.36); };
+  const island = (L, w = 2.4, d = 0.9) => { BX(L, FM.black, -w / 2 + 0.05, w / 2 - 0.05, 0, 0.1, -d / 2 + 0.05, d / 2 - 0.3); BX(L, FM.walnut, -w / 2 + 0.05, w / 2 - 0.05, 0.1, 0.9, -d / 2 + 0.05, d / 2 - 0.3); RB(L, FM.stone, -w / 2, w / 2, 0.9, 0.94, -d / 2, d / 2, 0.03);
+    CY(L, FM.pot, -w / 2 + 0.35, 0, 0.94, 1.0, 0.16, 0.12, 14); for (const dx of [-0.05, 0.05]) { const g = new THREE.IcosahedronGeometry(0.06, 0); g.translate(-w / 2 + 0.35 + dx, 1.02, 0.02); L.push([g, FM.leaf]); } };
+  const bed = (L, w = 1.6, l = 2.1) => {
+    RB(L, FM.fabric, -w / 2 - 0.06, w / 2 + 0.06, 0, 1.05, -l / 2, -l / 2 + 0.08, 0.03);
+    RB(L, FM.walnut, -w / 2, w / 2, 0.12, 0.32, -l / 2 + 0.08, l / 2, 0.03); legs(L, w / 2 - 0.1, l / 2 - 0.15, 0.12, 0.025);
+    RB(L, FM.linen, -w / 2 + 0.03, w / 2 - 0.03, 0.32, 0.55, -l / 2 + 0.1, l / 2 - 0.03, 0.07);
+    RB(L, FM.blanket, -w / 2 - 0.02, w / 2 + 0.02, 0.5, 0.6, -l / 2 + 0.62, l / 2 + 0.02, 0.06); RB(L, FM.linen, -w / 2 - 0.01, w / 2 + 0.01, 0.6, 0.62, -l / 2 + 0.62, -l / 2 + 0.85, 0.03);
+    for (const sx of [-1, 1]) RB(L, FM.linen, sx > 0 ? 0.04 : -w / 2 + 0.1, sx > 0 ? w / 2 - 0.1 : -0.04, 0.55, 0.68, -l / 2 + 0.14, -l / 2 + 0.52, 0.07);
+  };
+  const night = (L) => { RB(L, FM.walnut, -0.22, 0.22, 0.12, 0.55, -0.2, 0.2, 0.03); legs(L, 0.17, 0.15, 0.12, 0.015); BX(L, FM.black, -0.18, 0.18, 0.4, 0.405, 0.2, 0.205);
+    CY(L, FM.black, 0, -0.04, 0.55, 0.58, 0.07, 0.07, 12); CY(L, FM.black, 0, -0.04, 0.58, 0.8, 0.01, 0.01, 6); CY(L, FM.linen, 0, -0.04, 0.78, 0.95, 0.09, 0.12, 14); };
+  const wardrobe = (L, w = 2.2) => { BX(L, FM.oak, -w / 2, w / 2, 0, 2.2, -0.3, 0.3); const n = Math.round(w / 0.55);
+    for (let i = 1; i < n; i++) BX(L, FM.black, -w / 2 + i * w / n - 0.003, -w / 2 + i * w / n + 0.003, 0.02, 2.18, 0.3, 0.303);
+    for (let i = 0; i < n; i++) { const x = -w / 2 + (i + (i % 2 ? 0.12 : 0.88)) * w / n; BX(L, HM.steel, x - 0.01, x + 0.01, 0.85, 1.35, 0.303, 0.325); } };
+  const desk = (L, w = 1.5) => { RB(L, FM.oak, -w / 2, w / 2, 0.72, 0.75, -0.3, 0.3, 0.03); for (const sx of [-1, 1]) { BX(L, FM.black, sx * (w / 2 - 0.06) - 0.02, sx * (w / 2 - 0.06) + 0.02, 0, 0.72, -0.26, -0.22); BX(L, FM.black, sx * (w / 2 - 0.06) - 0.02, sx * (w / 2 - 0.06) + 0.02, 0, 0.72, 0.22, 0.26); BX(L, FM.black, sx * (w / 2 - 0.06) - 0.02, sx * (w / 2 - 0.06) + 0.02, 0, 0.03, -0.26, 0.26); }
+    BX(L, FM.black, -0.3, 0.1, 0.75, 0.765, -0.05, 0.2); BX(L, FM.black, -0.3, 0.1, 0.765, 1.0, -0.06, -0.05); BX(L, FM.glossy, -0.29, 0.09, 0.775, 0.99, -0.0505, -0.0495); CY(L, FM.black, 0.45, -0.1, 0.75, 1.15, 0.01, 0.01, 6); CY(L, FM.linen, 0.45, -0.1, 1.08, 1.2, 0.06, 0.09, 12); };
+  const vanity = (L, w = 1.0) => { RB(L, FM.walnut, -w / 2, w / 2, 0.3, 0.82, -0.25, 0.25, 0.02); RB(L, FM.stone, -w / 2, w / 2, 0.82, 0.85, -0.25, 0.27, 0.02); CY(L, FM.ceramic, 0, 0.02, 0.85, 0.97, 0.21, 0.18, 18);
+    CY(L, HM.steel, 0, -0.2, 0.85, 1.12, 0.012, 0.015, 8); BX(L, HM.steel, -0.01, 0.01, 1.1, 1.12, -0.2, -0.05); RB(L, FM.mirror, -w / 2 + 0.05, w / 2 - 0.05, 1.15, 1.95, -0.25, -0.24, 0.08); BX(L, HM.lampOn, -w / 2 + 0.1, w / 2 - 0.1, 1.97, 2.0, -0.25, -0.22); };
+  const toilet = (L) => { RB(L, FM.ceramic, -0.18, 0.18, 0.25, 0.42, -0.3, 0.26, 0.15); RB(L, FM.white, -0.19, 0.19, 0.42, 0.44, -0.27, 0.27, 0.15); BX(L, FM.ceramic, -0.2, 0.2, 0.25, 0.95, -0.32, -0.28); BX(L, HM.steel, -0.12, 0.12, 0.98, 1.12, -0.32, -0.31); };
+  const bookshelf = (L, w = 1.4, h = 1.9, d = 0.35) => {
+    for (const sx of [-1, 1]) BX(L, FM.oak, sx * w / 2 - 0.02, sx * w / 2 + 0.02, 0, h, -d / 2, d / 2);
+    const n = 5; for (let i = 0; i <= n; i++) { const y = 0.05 + i * (h - 0.08) / n; BX(L, FM.oak, -w / 2, w / 2, y, y + 0.025, -d / 2, d / 2);
+      if (i < n) { let x = -w / 2 + 0.04; while (x < w / 2 - 0.2) { const bw = 0.03 + 0.03 * r(), bh = 0.2 + 0.12 * r(), mm = [FM.book1, FM.book2, FM.book3, FM.walnut][(r() * 4) | 0]; if (r() < 0.18) { x += 0.12; continue; } BX(L, mm, x, x + bw, y + 0.025, y + 0.025 + bh, -d / 2 + 0.04, d / 2 - 0.05); x += bw + 0.004; } } }
+    BX(L, FM.oak, -w / 2, w / 2, 0, h, -d / 2, -d / 2 + 0.015);
+  };
+  const mailbox = (L, w = 1.6) => { BX(L, HM.steel, -w / 2, w / 2, 0.9, 1.8, -0.3, 0.0); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const x = -w / 2 + 0.04 + i * (w - 0.08) / 6, y = 0.94 + j * 0.21; BX(L, FM.black, x + 0.02, x + (w - 0.08) / 6 - 0.02, y + 0.15, y + 0.165, 0.0, 0.004); } };
+  const bench = (L, w = 1.8) => { RB(L, FM.oak, -w / 2, w / 2, 0.42, 0.47, -0.22, 0.22, 0.04); for (const sx of [-1, 1]) { BX(L, FM.black, sx * (w / 2 - 0.15) - 0.03, sx * (w / 2 - 0.15) + 0.03, 0, 0.42, -0.2, 0.2); } };
+  const rtable = (L, rr = 0.35, h = 0.72) => { CY(L, FM.oak, 0, 0, h - 0.04, h, rr, rr, 20); CY(L, FM.black, 0, 0, 0, h - 0.04, 0.03, 0.03, 8); CY(L, FM.black, 0, 0, 0, 0.03, 0.22, 0.24, 16); };
+  const shower = (L, w, d, gx) => {                                     // nampan di sudut (asal = sudut dalam -x -z), kaca di sisi +x dan +z sampai gx
+    BX(L, FM.ceramic, 0, w, 0, 0.04, 0, d); CY(L, HM.steel, w * 0.5, 0.18, 1.9, 2.15, 0.01, 0.01, 6); CY(L, HM.steel, w * 0.5, 0.3, 1.88, 1.9, 0.12, 0.12, 16);
+    BX(L, HM.clear, w - 0.01, w + 0.01, 0.04, 2.0, 0, d); BX(L, HM.clear, 0, gx, 0.04, 2.0, d - 0.01, d + 0.01); BX(L, HM.steel, w - 0.02, w + 0.02, 1.98, 2.02, 0, d);
+  };
+  const shelfG = (L, w = 2.4) => { for (const sx of [-1, 1]) BX(L, FM.black, sx * w / 2 - 0.02, sx * w / 2 + 0.02, 0, 2.0, -0.22, 0.22); for (let i = 0; i < 4; i++) { const y = 0.1 + i * 0.6; BX(L, FM.black, -w / 2, w / 2, y, y + 0.03, -0.22, 0.22);
+    if (i < 3) { let x = -w / 2 + 0.1; while (x < w / 2 - 0.4) { const bw = 0.3 + 0.2 * r(), bh = 0.2 + 0.2 * r(); BX(L, FM.box, x, x + bw, y + 0.03, y + 0.03 + bh, -0.18, 0.15); x += bw + 0.05 + 0.2 * r(); } } } };
+  const shoe = (L, w = 1.1, mir = true) => { RB(L, FM.walnut, -w / 2, w / 2, 0.1, 0.9, -0.17, 0.17, 0.02); BX(L, FM.black, -w / 2 + 0.05, w / 2 - 0.05, 0, 0.1, -0.15, 0.15); if (mir) RB(L, FM.mirror, -0.35, 0.35, 1.2, 1.9, -0.17, -0.16, 0.3); };
+  // ---------- penempatan ----------
+  const put = (L, fn, x, z, y, rot = 0, ...a) => { const T = []; fn(T, ...a); for (const [g, m] of T) { if (rot) g.rotateY(rot); g.translate(x, y, z); L.push([g, m]); } };
+  const tr = (x, z, ix, iz, rot) => [x + ix * Math.cos(rot) + iz * Math.sin(rot), z - ix * Math.sin(rot) + iz * Math.cos(rot)];
+  const col = (list, x, z, hw, hd, rot = 0) => { const sw = Math.abs(Math.sin(rot)) > 0.5, a = sw ? hd : hw, b = sw ? hw : hd; list.push([x - a, x + a, z - b, z + b]); };
+  // tirai: lipatan vertikal dari titik jangkar sepanjang arah (sx, sz); dibuka = dikumpulkan di jangkar (scale.x)
+  const curtain = (H, G, ax, az, y0, y1, len, rot) => {
+    const L = [], n = Math.max(4, Math.round(len / 0.14));
+    for (let i = 0; i < n; i++) BX(L, FM.linen, i * len / n, (i + 1) * len / n + 0.004, y0, y1, (i % 2 ? 0.03 : -0.03) - 0.012, (i % 2 ? 0.03 : -0.03) + 0.012);
+    BX(L, FM.black, -0.02, len, y1 + 0.02, y1 + 0.05, -0.05, 0.05);
+    const C = mkMerge(L); C.position.set(ax, 0, az); C.rotation.y = rot; C.scale.x = 0.16; G.add(C);
+    (H.curtains || (H.curtains = [])).push({ G: C, k: 0 });
+  };
+  const furnish = (H) => {
+    const F = [], spots = H.spots = [];
+    if (H.id === 'apt') {
+      const y = H.lv[1].y, hc = 22.28 - y, c1 = HOME38.furnCol.apt1 = [], c0 = HOME38.furnCol.apt0 = [];
+      // ruang tamu (x 2..10, z -6,45..-0,5): TV di dinding x 2, sofa menghadap TV
+      put(F, tvUnit, 2.28, -3.5, y, Math.PI / 2); col(c1, 2.28, -3.5, 0.95, 0.23, Math.PI / 2);
+      put(F, rug, 4.7, -3.5, y, 0, 3.2, 2.4);
+      put(F, sofa, 6.42, -3.5, y, -Math.PI / 2, 2.6, 0.95); col(c1, 6.42, -3.5, 1.3, 0.48, -Math.PI / 2);
+      for (const iz of [-0.75, 0, 0.75]) { const [sx, sz] = tr(6.42, -3.5, iz, 0.12, -Math.PI / 2); spots.push({ kind: 'sofa', lvi: 1, x: sx, z: sz, hd: -Math.PI / 2, y }); }
+      put(F, coffee, 4.6, -3.5, y, Math.PI / 2); col(c1, 4.6, -3.5, 0.55, 0.3, Math.PI / 2);
+      put(F, sofa, 4.4, -5.62, y, 0, 0.9, 0.85, FM.fabric2); col(c1, 4.4, -5.62, 0.45, 0.43); spots.push({ kind: 'sofa', lvi: 1, x: 4.4, z: -5.5, hd: 0, y });
+      put(F, lampF, 6.95, -5.45, y); col(c1, 6.95, -5.45, 0.16, 0.16);
+      put(F, bookshelf, 2.25, -1.4, y, Math.PI / 2, 1.4, 1.9, 0.35); col(c1, 2.25, -1.4, 0.7, 0.18, Math.PI / 2);
+      for (const [px, pz, h] of [[9.45, -5.95, 1.4], [2.45, -6.0, 0.8], [9.45, 5.95, 1.2], [9.45, 1.55, 0.9]]) { put(F, plant, px, pz, y, 0, h); col(c1, px, pz, 0.21, 0.21); }
+      // dapur di dinding x -1 (deret 3,9 m + kulkas), pulau dengan 3 kursi bar, meja makan 4 kursi
+      put(F, kitchen, -0.63, 3.55, y, Math.PI / 2, 3.9, 1.15, -1.05); col(c1, -0.63, 3.55, 1.95, 0.33, Math.PI / 2);
+      put(F, fridge, -0.6, 5.88, y, Math.PI / 2); col(c1, -0.6, 5.88, 0.35, 0.34, Math.PI / 2);
+      spots.push({ kind: 'cook', lvi: 1, x: -0.05, z: 4.6, hd: -Math.PI / 2, y }, { kind: 'fridge', lvi: 1, x: -0.05, z: 5.88, hd: -Math.PI / 2, y });
+      put(F, island, 1.5, 3.9, y, Math.PI / 2, 2.4, 0.9); col(c1, 1.5, 3.9, 1.2, 0.45, Math.PI / 2);
+      for (const iz of [-0.7, 0, 0.7]) { put(F, stool, 2.22, 3.9 + iz, y); spots.push({ kind: 'stool', lvi: 1, x: 2.22, z: 3.9 + iz, hd: -Math.PI / 2, y: y + 0.25 }); }
+      for (const pz of [3.3, 4.5]) put(F, pendant, 1.5, pz, y, 0, hc, 0.14);
+      put(F, table, 6.2, 3.0, y, 0, 1.8, 0.9); col(c1, 6.2, 3.0, 0.9, 0.45); put(F, pendant, 6.2, 3.0, y, 0, hc);
+      for (const px of [5.75, 6.65]) { put(F, chair, px, 2.14, y, 0); put(F, chair, px, 3.86, y, Math.PI); spots.push({ kind: 'chair', lvi: 1, x: px, z: 2.14, hd: 0, y }, { kind: 'chair', lvi: 1, x: px, z: 3.86, hd: Math.PI, y }); }
+      put(F, shoe, -4.15, 1.25, y, Math.PI, 1.1); col(c1, -4.15, 1.25, 0.55, 0.18, Math.PI);
+      // kamar tidur (x -5..2, z -6,45..-0,5): kepala ranjang di dinding x -5
+      put(F, rug, -2.4, -3.6, y, 0, 2.0, 2.6); put(F, bed, -3.89, -3.6, y, Math.PI / 2, 1.6, 2.1); col(c1, -3.89, -3.6, 0.86, 1.05, Math.PI / 2);
+      spots.push({ kind: 'bed', lvi: 1, x: -3.7, z: -3.6, hd: Math.PI / 2, y });
+      for (const pz of [-4.72, -2.48]) { put(F, night, -4.72, pz, y, Math.PI / 2); col(c1, -4.72, pz, 0.22, 0.2, Math.PI / 2); }
+      put(F, wardrobe, -3.75, -0.86, y, Math.PI, 2.2); col(c1, -3.75, -0.86, 1.1, 0.3, Math.PI);
+      put(F, desk, 0.8, -6.05, y, 0, 1.5); col(c1, 0.8, -6.05, 0.75, 0.3); put(F, chair, 0.6, -5.45, y, Math.PI); spots.push({ kind: 'chair', lvi: 1, x: 0.6, z: -5.45, hd: Math.PI, y });
+      put(F, plant, 1.5, -1.0, y, 0, 0.9); col(c1, 1.5, -1.0, 0.21, 0.21);
+      // kamar mandi (x -5..-1, z 1,5..6,45)
+      put(F, vanity, -1.33, 2.6, y, -Math.PI / 2, 1.0); col(c1, -1.33, 2.6, 0.5, 0.27, -Math.PI / 2);
+      put(F, toilet, -1.36, 4.25, y, -Math.PI / 2); col(c1, -1.36, 4.25, 0.2, 0.3, -Math.PI / 2);
+      put(F, shower, -4.94, 6.4, y, Math.PI / 2, 1.4, 1.34, 0.6); c1.push([-4.94, -3.6, 4.95, 5.05], [-3.65, -3.55, 5.8, 6.4]);
+      // balkon: dua kursi dan meja bundar
+      put(F, rtable, 11.35, -2.9, y, 0, 0.3, 0.55); col(c1, 11.35, -2.9, 0.3, 0.3);
+      for (const pz of [-3.6, -2.2]) { put(F, chair, 10.75, pz, y, Math.PI / 2); spots.push({ kind: 'chair', lvi: 1, x: 10.75, z: pz, hd: Math.PI / 2, y }); }
+      // tirai kamar tidur dan ruang tamu (dinding depan)
+      for (const [ax, len, rot] of [[-4.95, 3.45, 0], [1.95, 3.45, Math.PI], [2.1, 3.9, 0], [9.85, 3.9, Math.PI]]) curtain(H, H.G, ax, -6.33, y + 0.05, y + hc - 0.1, len, rot);
+      // lobi: kotak surat, bangku, tanaman, keset
+      const y0 = H.lv[0].y;
+      put(F, mailbox, -4.5, 6.05, y0, Math.PI, 1.6); col(c0, -4.5, 6.2, 0.8, 0.16, Math.PI);
+      put(F, bench, 1.6, -1.5, y0, -Math.PI / 2, 1.8); col(c0, 1.6, -1.5, 0.9, 0.22, -Math.PI / 2); spots.push({ kind: 'chair', lvi: 0, x: 1.6, z: -1.5, hd: -Math.PI / 2, y: y0 });
+      for (const [px, pz] of [[1.4, -5.9], [-9.3, -5.9], [-9.3, 1.9]]) { put(F, plant, px, pz, y0, 0, 1.3); col(c0, px, pz, 0.21, 0.21); }
+      put(F, rug, -5, -5.6, y0, 0, 2.0, 1.1);
+    } else {
+      const y = H.lv[0].y + 0.02, hc = 3.2 - y, c0 = HOME38.furnCol.tapak0 = [];
+      // ruang keluarga (x -7..3): TV di dinding x 3, sofa menghadap +x
+      put(F, tvUnit, 2.72, -3.7, y, -Math.PI / 2); col(c0, 2.72, -3.7, 0.95, 0.23, -Math.PI / 2);
+      put(F, rug, 0.5, -3.7, y, 0, 3.0, 2.4);
+      put(F, sofa, -1.3, -3.7, y, Math.PI / 2, 2.6, 0.95); col(c0, -1.3, -3.7, 1.3, 0.48, Math.PI / 2);
+      for (const iz of [-0.75, 0, 0.75]) { const [sx, sz] = tr(-1.3, -3.7, iz, 0.12, Math.PI / 2); spots.push({ kind: 'sofa', lvi: 0, x: sx, z: sz, hd: Math.PI / 2, y }); }
+      put(F, coffee, 0.45, -3.7, y, Math.PI / 2); col(c0, 0.45, -3.7, 0.55, 0.3, Math.PI / 2);
+      put(F, lampF, -1.3, -5.18, y); col(c0, -1.3, -5.18, 0.16, 0.16);
+      put(F, bookshelf, -6.7, -4.6, y, Math.PI / 2, 1.2, 1.9, 0.35); col(c0, -6.7, -4.6, 0.6, 0.18, Math.PI / 2);
+      for (const [px, pz, h] of [[-6.4, 5.0, 1.3], [-6.4, -3.7, 0.8], [2.4, -5.0, 1.0]]) { put(F, plant, px, pz, y, 0, h); col(c0, px, pz, 0.21, 0.21); }
+      // dapur di dinding x 3 (z 0,9..4,6) + kulkas, pulau dengan kursi bar, meja makan
+      put(F, kitchen, 2.63, 2.75, y, -Math.PI / 2, 3.7, -0.95, 0.95); col(c0, 2.63, 2.75, 1.85, 0.33, -Math.PI / 2);
+      put(F, fridge, 2.6, 4.98, y, -Math.PI / 2); col(c0, 2.6, 4.98, 0.35, 0.34, -Math.PI / 2);
+      spots.push({ kind: 'cook', lvi: 0, x: 2.05, z: 3.7, hd: Math.PI / 2, y }, { kind: 'fridge', lvi: 0, x: 2.05, z: 4.98, hd: Math.PI / 2, y });
+      put(F, island, 1.2, 2.75, y, -Math.PI / 2, 2.4, 0.9); col(c0, 1.2, 2.75, 1.2, 0.45, -Math.PI / 2);
+      for (const iz of [-0.7, 0, 0.7]) { put(F, stool, 0.48, 2.75 + iz, y); spots.push({ kind: 'stool', lvi: 0, x: 0.48, z: 2.75 + iz, hd: Math.PI / 2, y: y + 0.25 }); }
+      for (const pz of [2.15, 3.35]) put(F, pendant, 1.2, pz, y, 0, hc, 0.14);
+      put(F, table, -4.4, 2.6, y, 0, 1.8, 0.9); col(c0, -4.4, 2.6, 0.9, 0.45); put(F, pendant, -4.4, 2.6, y, 0, hc);
+      for (const px of [-4.85, -3.95]) { put(F, chair, px, 1.74, y, 0); put(F, chair, px, 3.46, y, Math.PI); spots.push({ kind: 'chair', lvi: 0, x: px, z: 1.74, hd: 0, y }, { kind: 'chair', lvi: 0, x: px, z: 3.46, hd: Math.PI, y }); }
+      put(F, shoe, -3.5, -5.18, y, 0, 0.8, false); col(c0, -3.5, -5.18, 0.4, 0.18);
+      // kamar tidur (x 3..7, z 0,8..5,5): kepala ranjang di dinding x 3
+      put(F, bed, 4.12, 3.3, y, Math.PI / 2, 1.6, 2.1); col(c0, 4.12, 3.3, 0.86, 1.05, Math.PI / 2); spots.push({ kind: 'bed', lvi: 0, x: 4.3, z: 3.3, hd: Math.PI / 2, y });
+      for (const pz of [2.05, 4.55]) { put(F, night, 3.3, pz, y, Math.PI / 2); col(c0, 3.3, pz, 0.22, 0.2, Math.PI / 2); }
+      put(F, wardrobe, 6.1, 1.18, y, 0, 1.5); col(c0, 6.1, 1.18, 0.75, 0.3);
+      // kamar mandi (x 3..7, z -5,5..-2)
+      put(F, vanity, 3.33, -3.6, y, Math.PI / 2, 1.0); col(c0, 3.33, -3.6, 0.5, 0.27, Math.PI / 2);
+      put(F, toilet, 6.55, -2.9, y, -Math.PI / 2); col(c0, 6.55, -2.9, 0.2, 0.3, -Math.PI / 2);
+      put(F, shower, 6.86, -5.36, y, -Math.PI / 2, 1.3, 1.46, 0.55); c0.push([5.4, 6.86, -4.11, -4.01], [5.35, 5.45, -5.36, -4.81]);
+      // garasi: rak di dinding x 13
+      put(F, shelfG, 12.6, -2.0, H.lv[0].y, -Math.PI / 2, 2.4); col(c0, 12.6, -2.0, 1.2, 0.24, -Math.PI / 2);
+      // teras belakang (di luar): meja bundar dan dua kursi
+      put(F, rtable, -3.6, 7.6, 0.12, 0, 0.4, 0.72); gcol(H, -4.0, -3.2, 7.2, 8.0);
+      for (const [px, rot] of [[-4.35, Math.PI / 2], [-2.85, -Math.PI / 2]]) put(F, chair, px, 7.6, 0.12, rot);
+      // tirai: kamar tidur (jendela timur x 7) dan jendela depan ruang keluarga
+      for (const [ax, az, len, rot] of [[6.8, 1.85, 1.4, -Math.PI / 2], [6.8, 4.55, 1.4, Math.PI / 2], [-1.35, -5.3, 2.0, 0], [2.55, -5.3, 2.0, Math.PI], [-6.35, -5.3, 2.1, 0]]) curtain(H, H.G, ax, az, y + 0.05, 3.02, len, rot);
+    }
+    H.furn = addM(H.G, F);
+    H.tv = H.furn.find((m) => m.material === FM.tv) || null;
+  };
+  const gcol = (H, x0, x1, z0, z1) => addCollider(H.s + (x0 + x1) / 2, H.za + (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2);
+  for (const H of HOME38.list) furnish(H);
+  for (const H of HOME38.list) { shadowProxy(H.G); enableCull(H.G, 120); }
 }
 BUS38.ready = BUS38.on && BUS.buses.length > 0 && !!TRAFFIC.aSim;
 // <<< T38
