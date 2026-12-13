@@ -94,6 +94,7 @@ Sinematik (Millar M4): Spasi, Enter, Esc, atau klik = lewati. Pandangan orbit ti
 | V | Ganti kamera: kursi, luar kendaraan, lantai kaca (Ekspres). Di luar kereta tetap kamera luar seperti biasa |
 | Shift (tahan) | Waktu kendaraan dan lift 5x, sama seperti lift dan kapsul dermaga |
 | W A S D, Space, C | Hanya saat melayang di kabin Lingkar: gerak, naik, turun |
+- Perbaikan: di lift, peron dan kabin kereta / kapsul W A S D berjalan (dari kursi langsung berdiri, E duduk lagi); kamera luar (V) diputar dengan mouse. Pilihan "Turunkan preset dan resolusi otomatis" kini juga mengatur resolusi dinamis.
 
 ## Kontroler VR (Rencana VR, `shared/vr.js`, Oculus Touch)
 

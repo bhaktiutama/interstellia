@@ -159,3 +159,17 @@ Penyimpangan dari rencana:
 | Kapsul menunggu di stasiun | Kapsul dan kereta berjalan terus sebagai latar; dipanggil dari layar | Jaringan terlihat hidup; kapsul Lingkar yang tidak bisa berhenti tepat waktu menambah satu putaran (tunggu terlama sekitar 2 menit, Shift = 5x) |
 
 Beban saat tidak dinaiki: Ekspres 1 balok + tiang (satu mesh per bahan), tabung kaca dan rusuk hanya 350 m di sekitar kamera (InstancedMesh), kereta di-cull; Lingkar balok putar 720 ruas, garis pemandu, penyangga InstancedMesh, kapsul di-cull. Semua bagian rel Lingkar tanpa bayangan. FPS di GTX 1060 dan M1 belum diukur (perlu uji pemilik).
+
+## Perbaikan setelah uji pemilik (13 Desember 2026)
+
+| Keluhan | Penyebab | Perbaikan |
+| --- | --- | --- |
+| Dari lift, peron, kereta dan kapsul pandangan keluar gelap, datar ("blok bayangan silinder") | Kaca baru memakai `specMat` glass 1. Dilihat dari muka belakang (DoubleSide) Fresnel menjadi 1: kaca berubah jadi cermin buram pantulan `farEnv` dan alfa 1 | `R37M.glass` kini kaca bening tanpa pantulan, alfa 0,07 (kapsul Lingkar memakai bahan yang sama). Trem ekspres memakai kaca trem lama (glass 3), tidak kena |
+| Di peron dan di kursi tidak bisa bergerak | Pose dikunci ke satu titik | `R37.wk` + `r37Walk`: W A S D di lift, peron, kabin kereta (lorong dan lounge) dan kapsul (di depan kursi, hanya bila berat > 0,3 g). Dari kursi langsung berdiri, E duduk lagi |
+| Menoleh ke belakang menembus kursi | Mata 0,2 m di depan sandaran | `r37Back`: saat menoleh ke belakang mata condong 0,3 m ke depan dan naik 0,1 m |
+| Kamera luar (V) tidak bisa diputar mouse | Kamera luar tetap | Kamera luar mengorbit kendaraan mengikuti heading / pitch (pitch dibatasi agar tidak masuk tanah) |
+| Mobil (36m): lempengan di depan pengemudi dan pelat di atas atap | Dek atas bodi mobil detail (setinggi pinggang) menutup kabin; plafon kabin memakai `ct`, padahal atap bodi berpasak `ry` lebih rendah | `CN_FS`: dek di dalam kabin tidak digambar bila mata di dalam kabin mobil itu (`cnCab`); plafon, pilar dan mata di bawah atap asli |
+| Resolusi tiba-tiba buram walau otomatis dimatikan | Resolusi dinamis (`dynScale`) tetap jalan, terpisah dari pilihan otomatis | Resolusi dinamis hanya jalan bila "Turunkan preset dan resolusi otomatis" dicentang; bila tidak, skala kembali 1 |
+
+Program shader saat muat 166 (sebelumnya 163-164: kaca bening varian baru), 0 program baru di frame pertama dan saat tombol.
+
