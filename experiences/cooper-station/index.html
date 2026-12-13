@@ -13429,7 +13429,7 @@ function carShape(t) {
   g.setAttribute('aWheel', new THREE.Float32BufferAttribute(whl, 4)); g.setIndex(idx);
   g.setAttribute('aCarType', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3).fill(t), 1));   // 26d: jenis (konstanta per jenis di shader: carT(), carSeams())
   g.computeBoundingBox(); g.computeBoundingSphere();
-  g.userData = { type: CAR_TYPES[t].name, tris: idx.length / 3, verts: pos.length / 3, seams: S.seams };
+  g.userData = { type: CAR_TYPES[t].name, tris: idx.length / 3, verts: pos.length / 3, seams: S.seams, gh: { xB, yT, bt } };   // gh: kabin dalam 36m mengikuti rumah kaca
   return g;
 }
 // 26b: satu geometri per jenis, dibangun sekali saat muat (tanpa angka acak). ?mobil=lama: tidak dibangun
@@ -20522,7 +20522,13 @@ if (CAR36.on && CAR_NEAR.mat && CARGEO) {
     body.setMatrixAt(0, new THREE.Matrix4()); body.frustumCulled = false; body.layers.enable(1); body.userData.noLight = true;
     const SG = CAR_SHAPE[t].gh, ct = Math.min(T.ct, (SG.ry || T.ct) - SG.rup - SG.crown - 0.02);   // perbaikan 36m: plafon di bawah atap bodi asli (atap fin 4,5 cm lebih rendah dari ct)
     const wx = T.wx, bt = T.bt, c0 = T.c0, c1 = T.c1, hw = 0.8 * wx, dx = -0.37 * wx, cz = (c0 + c1) / 2, cl = c1 - c0;
-    const eyeY = Math.min(ct - 0.25, bt + 0.27 + 0.25 * Math.max(0, ct - bt - 0.52)), eyeZ = c1 - 1.15, topZ = c1 - 1.1 * (ct - bt);
+    const eyeY = Math.min(T.ct - 0.25, bt + 0.27 + 0.25 * Math.max(0, T.ct - bt - 0.52), ct - 0.12), eyeZ = c1 - 1.15;
+    // rumah kaca bodi pada tinggi y (rumus cincin carShape): setengah lebar w, z depan / belakang, jari-jari sudut denah; titik
+    // (w - d, z - d) dengan d = 0,3 r + tepi ada di dalam sudut membulat, jadi plafon dan pilar tidak menembus kaca / atap di jenis mana pun
+    const GH = CAR_SHAPE[t].gh, GU = src.userData.gh, l2 = (v, f) => v[0] + (v[1] - v[0]) * f;
+    const ring = (y, e) => { const f = Math.min(1, Math.max(0, (y - GU.bt) / (GU.yT - GU.bt))), rF = l2(GH.rcF, f), rR = l2(GH.rcR, f);
+      return { w: GU.xB - GH.tum * f - e, zf: l2(GH.zF, f) - l2(GH.bF, f) - 0.3 * rF - e, zr: l2(GH.zR, f) + l2(GH.bR, f) + 0.3 * rR + e }; };
+    const yL = ct - 0.06, RL = ring(yL + 0.02, 0.025), RP = ring(ct - 0.07, 0.04), RB = ring(bt + 0.02, 0.04), topZ = RP.zf;
     const L = [];
     mkBox(L, mt.floor, 2 * hw, 0.04, cl + 0.5, 0, 0.3, cz + 0.15);                         // lantai
     mkBox(L, mt.dash, 2 * hw, 0.3, 0.5, 0, bt - 0.1, c1 - 0.2);                            // dasbor
@@ -20530,19 +20536,19 @@ if (CAR36.on && CAR_NEAR.mat && CARGEO) {
     mkBox(L, mt.dash, 0.28, 0.32, 0.85, 0, 0.47, c1 - 0.85);                               // konsol tengah
     mkBox(L, mt.screen, 0.22, 0.13, 0.015, 0, bt - 0.04, c1 - 0.455);                      // layar tengah (menyala redup)
     for (const sx of [-1, 1]) {
-      const x = sx * 0.37 * wx;
+      const x = sx * 0.37 * wx, zB = c1 - 1.45, RBt = ring(ct - 0.07, 0.06);
       mkBox(L, mt.door, 0.05, bt - 0.32, cl + 0.15, sx * hw, (bt + 0.32) / 2, cz);          // panel pintu sampai ambang jendela
       mkBox(L, mt.trim, 0.09, 0.05, 0.55, sx * (hw - 0.05), bt - 0.2, eyeZ + 0.1);          // sandaran lengan
-      mkRod(L, mt.pillar, 0.045, 0.04, [sx * hw, bt + 0.02, c1 - 0.02], [sx * (hw - 0.1), ct - 0.07, topZ], 8);   // pilar A
-      if (c1 - 1.45 > c0 + 0.3) mkBox(L, mt.pillar, 0.08, ct - bt, 0.12, sx * (hw - 0.04), (bt + ct) / 2, c1 - 1.45);   // pilar B
-      mkBox(L, mt.pillar, 0.08, ct - bt, 0.2, sx * (hw - 0.04), (bt + ct) / 2, c0 + 0.1);   // pilar C
-      mkBox(L, mt.liner, 0.4, 0.02, 0.17, x, ct - 0.1, topZ - 0.12);                       // pelindung matahari
+      mkRod(L, mt.pillar, 0.045, 0.04, [sx * RB.w, bt + 0.02, Math.min(c1 - 0.02, RB.zf)], [sx * RP.w, ct - 0.07, RP.zf], 8);   // pilar A (mengikuti kaca depan)
+      if (zB > c0 + 0.3 && zB < RBt.zf - 0.1 && zB > RBt.zr + 0.1) mkBox(L, mt.pillar, 0.08, ct - bt, 0.12, sx * (RBt.w - 0.04), (bt + ct) / 2, zB);   // pilar B (di dalam atap)
+      mkRod(L, mt.pillar, 0.06, 0.05, [sx * RB.w, bt + 0.02, Math.max(c0 + 0.1, RB.zr)], [sx * RP.w, ct - 0.07, RP.zr], 8);   // pilar C (mengikuti kaca belakang)
+      mkBox(L, mt.liner, 0.4, 0.02, 0.17, x, ct - 0.1, topZ - 0.14);                       // pelindung matahari
       mkBox(L, mt.seat, 0.5, 0.14, 0.5, x, 0.5, eyeZ + 0.12);                              // jok
       mkBox(L, mt.seat, 0.5, 0.62, 0.12, x, 0.86, eyeZ - 0.2, -0.18);                       // sandaran
       mkBox(L, mt.seat, 0.26, 0.18, 0.1, x, eyeY + 0.08, eyeZ - 0.3);                       // sandaran kepala
     }
-    mkBox(L, mt.liner, 2 * hw, 0.03, cl - 0.05, 0, ct - 0.06, cz);                         // plafon
-    mkBox(L, mt.liner, 2 * hw, 0.07, 0.1, 0, ct - 0.09, topZ);                             // rangka atas kaca depan
+    mkBox(L, mt.liner, 2 * RL.w, 0.03, RL.zf - RL.zr, 0, yL, (RL.zf + RL.zr) / 2);           // plafon (sebatas atap bodi)
+    mkBox(L, mt.liner, 2 * RP.w - 0.1, 0.07, 0.1, 0, ct - 0.09, topZ - 0.04);              // rangka atas kaca depan
     if (cl > 1.9) mkBox(L, mt.seat, 2 * hw - 0.1, 0.45, 0.5, 0, 0.62, c0 + 0.45);          // jok belakang
     mkRod(L, mt.trim, 0.012, 0.012, [0, ct - 0.08, topZ - 0.04], [0, ct - 0.15, topZ - 0.06], 6);   // tangkai spion
     mkBox(L, MOTO_MT.black, 0.25, 0.07, 0.035, 0, ct - 0.18, topZ - 0.07);                // spion dalam (kotak gelap)
