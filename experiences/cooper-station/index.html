@@ -1175,6 +1175,42 @@ Object.assign(I18N.en, {                                            // tahap 38:
   "Panggil lift": "Call the lift",
   "Tutup pintu garasi": "Close the garage door",
   "Buka pintu garasi": "Open the garage door",
+  "Berbaring. E untuk tidur sampai pagi, gerak (W A S D) untuk bangun.": "Lying down. E to sleep until morning, move (W A S D) to get up.",
+  "Duduk. Gerak (W A S D) untuk berdiri.": "Sitting. Move (W A S D) to stand up.",
+  "Zzz...": "Zzz...",
+  "Selamat pagi! Pukul 07.00.": "Good morning! It is 07:00.",
+  "Kabar Stasiun": "Station News",
+  "Kamera luar": "Outside camera",
+  "Radio Copper": "Radio Copper",
+  "Lagu tema stasiun": "Station theme song",
+  "Cuaca: {w}": "Weather: {w}",
+  "Gerhana Saturnus dalam {h} j {m} m": "Saturn eclipse in {h} h {m} m",
+  "Bus kota dan kereta ring beroperasi normal": "City buses and ring trains running normally",
+  "Panen jagung di distrik pertanian sesuai jadwal": "Corn harvest in the farm district on schedule",
+  "Air mancur Coriolis ramai dikunjungi akhir pekan": "Coriolis fountain busy at the weekend",
+  "Tim bisbol stasiun berlatih di lapangan kota": "Station baseball team training at the city field",
+  "{f} siap di meja makan.": "{f} is ready on the dining table.",
+  "Tidur...": "Sleeping...",
+  "Tidur sampai pagi": "Sleep until morning",
+  "Nyalakan TV": "Turn on the TV",
+  "Matikan TV": "Turn off the TV",
+  "TV: {c}": "TV: {c}",
+  "Makan {f}": "Eat the {f}",
+  "Gerak (W A S D) untuk berdiri": "Move (W A S D) to stand up",
+  "Memasak {f}... {s} s": "Cooking {f}... {s} s",
+  "Masak {f}": "Cook {f}",
+  "Ambil air dingin": "Get cold water",
+  "Berbaring": "Lie down",
+  "Tutup tirai": "Close the curtains",
+  "Buka tirai": "Open the curtains",
+  "Nyalakan lampu": "Turn on the lights",
+  "Matikan lampu": "Turn off the lights",
+  "Enak! {f} habis.": "Delicious! The {f} is finished.",
+  "nasi goreng": "fried rice",
+  "mi rebus": "noodle soup",
+  "roti panggang": "toast",
+  "teh hangat": "hot tea",
+  "Air dingin dituang dari 30 cm jatuh bergeser sekitar 5 mm melawan arah putaran stasiun (Coriolis).": "Cold water poured from 30 cm lands about 5 mm against the station spin (Coriolis).",
 });
 translateDom(document.body);
 {                                                                  // tombol bahasa (layar mulai dan tab Lainnya)
@@ -23141,6 +23177,7 @@ function home38Frame(dt) {
   HOME38.lampU.value.set(1.0, 0.86, 0.68).multiplyScalar(HOME38.lampK);
   const lit = !nearH || nearH.lamp !== false;
   if (HOME38.lampShown !== lit) { HOME38.lampShown = lit; HOME38.M.lampOn.color.setHex(lit ? 0xfff3dc : 0x5e5b55); }
+  if (HOME38.tick) HOME38.tick(dt);                                // 38k: pose, tidur, TV, masak, tirai
 }
 // lift apartemen: 8 s antar lantai, pintu 1 s; E di dalam kabin = pindah lantai, E di depan pintu = panggil
 function liftStep(H, dt) {
@@ -23320,7 +23357,7 @@ if (HOME38.ready) {
     for (let i = 0; i < n; i++) BX(L, FM.linen, i * len / n, (i + 1) * len / n + 0.004, y0, y1, (i % 2 ? 0.03 : -0.03) - 0.012, (i % 2 ? 0.03 : -0.03) + 0.012);
     BX(L, FM.black, -0.02, len, y1 + 0.02, y1 + 0.05, -0.05, 0.05);
     const C = mkMerge(L); C.position.set(ax, 0, az); C.rotation.y = rot; C.scale.x = 0.16; G.add(C);
-    (H.curtains || (H.curtains = [])).push({ G: C, k: 0 });
+    (H.curtains || (H.curtains = [])).push({ G: C, k: 0, len, lvi: H.id === 'apt' ? 1 : 0 });
   };
   const furnish = (H) => {
     const F = [], spots = H.spots = [];
@@ -23409,9 +23446,202 @@ if (HOME38.ready) {
     H.tv = H.furn.find((m) => m.material === FM.tv) || null;
   };
   const gcol = (H, x0, x1, z0, z1) => addCollider(H.s + (x0 + x1) / 2, H.za + (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2);
+  HOME38.kit2 = { RB, CY, BX };
   for (const H of HOME38.list) furnish(H);
   for (const H of HOME38.list) { shadowProxy(H.G); enableCull(H.G, 120); }
 }
+// ===== 38k: interaksi rumah pemain (E): duduk, berbaring dan tidur, TV 3 saluran, masak dan makan, kulkas, tirai, lampu =====
+// Pose (HOME38.pose): duduk / berbaring = posisi dikunci di titik H.spots, tinggi mata lewat player.h (kamera biasa), mouse bebas
+// menoleh; gerak (W A S D) = berdiri. Tidur: layar gelap 5 s, di tengahnya jam stasiun lompat ke 07.00 berikutnya.
+// TV: saluran 1 Kabar Stasiun (kanvas 256 x 144, digambar ulang tiap 0,5 s), 2 Kamera luar (farScene ke target 256 x 144 tiap
+// 4 frame, hanya saat menyala di rumah ini), 3 Radio Copper (lagu tema, visual batang). Layar kanvas dan layar target = dua mesh
+// terpisah yang sama-sama tergambar saat muat (program dikompilasi saat muat, aturan P1), lalu yang tidak dipakai disembunyikan.
+if (HOME38.ready) {
+  const { CY, BX } = HOME38.kit2, FM = HOME38.FM;
+  const tvRT = HOME38.tvRT = new THREE.WebGLRenderTarget(256, 144, { type: THREE.HalfFloatType, depthBuffer: true, generateMipmaps: false });
+  const tvMat2 = HOME38.tvMat2 = motoEmit(0xffffff, { map: tvRT.texture });
+  HOME38.tvCam = new THREE.PerspectiveCamera(32, 16 / 9, farCam.near, farCam.far);
+  for (const H of HOME38.list) {
+    if (H.tv) { const m2 = new THREE.Mesh(H.tv.geometry, tvMat2); m2.userData.noLight = m2.userData.noShadow = true; m2.position.copy(H.tv.position); H.G.add(m2); H.tv2 = m2; }
+    const ck = H.spots.find((p) => p.kind === 'cook');
+    const P1 = [], P2 = [], y0 = ck.y;
+    // piring berisi makanan di tengah meja makan; panci di kompor saat memasak
+    const tx = H.id === 'apt' ? 6.2 : -4.4, tz = H.id === 'apt' ? 3.0 : 2.6;
+    CY(P1, FM.ceramic, tx, tz, y0 + 0.76, y0 + 0.775, 0.14, 0.12, 20); CY(P1, FM.box, tx, tz, y0 + 0.775, y0 + 0.81, 0.085, 0.1, 14); CY(P1, FM.leaf, tx + 0.04, tz - 0.03, y0 + 0.81, y0 + 0.82, 0.02, 0.02, 6);
+    const cx = H.id === 'apt' ? -0.63 : 2.63, cz = H.id === 'apt' ? 4.6 : 3.7, dx = H.id === 'apt' ? 0.12 : -0.12;
+    CY(P2, FM.black, cx + dx, cz, y0 + 0.907, y0 + 0.98, 0.15, 0.14, 18); CY(P2, HOME38.M.steel, cx + dx, cz, y0 + 0.98, y0 + 0.99, 0.15, 0.15, 18); CY(P2, FM.black, cx + dx, cz, y0 + 0.99, y0 + 1.03, 0.02, 0.02, 8);
+    H.food = mkMerge(P1); H.pan = mkMerge(P2); H.G.add(H.food, H.pan);
+    H.tvCh = 0; H.curtOpen = true; H.foodName = null; H.cook = null;
+    // saklar lampu (seluruh rumah): pelat kecil di dinding dekat pintu masuk dan pintu kamar
+    H.switches = H.id === 'apt' ? [[-4.6, 1.15, 1, -4.995, 'x'], [-1.35, -0.95, 1, -0.56, 'zb']] : [[-1.8, -4.85, 0, -5.38, 'zf'], [3.95, 1.25, 0, 0.86, 'zf'], [5.3, -2.45, 0, -2.06, 'zb']];   // [x, z aktivasi, lantai, bidang dinding, arah]
+    const SW = [], yy = H.lv[H.id === 'apt' ? 1 : 0].y;
+    for (const [sx, sz, , w, ax] of H.switches) {
+      if (ax === 'x') BX(SW, FM.white, w, w + 0.015, yy + 1.05, yy + 1.17, sz - 0.04, sz + 0.04);
+      else { const zz = ax === 'zf' ? w : w - 0.015; BX(SW, FM.white, sx - 0.04, sx + 0.04, yy + 1.05, yy + 1.17, zz, zz + 0.015); }
+    }
+    H.G.add(mkMerge(SW));
+  }
+  HOME38.warm = 2;                                                   // dua frame pertama: semua tergambar (pemanasan), lalu disembunyikan
+  HOME38.recipes = [['nasi goreng', 25], ['mi rebus', 20], ['roti panggang', 15], ['teh hangat', 10]]; HOME38.recipeI = 0;
+  // layar tidur
+  const sl = document.createElement('div'); sl.id = 'sleep38';
+  sl.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1s;z-index:60;display:flex;align-items:center;justify-content:center;color:#9aa3ad;font:600 22px system-ui,sans-serif;letter-spacing:.3em';
+  document.body.appendChild(sl); HOME38.sleepEl = sl;
+}
+// ---------- TV ----------
+const TV_CH = ['Kabar Stasiun', 'Kamera luar', 'Radio Copper'];
+function tvDraw(H, T) {
+  const cv = HOME38.tvCv, g = cv.getContext('2d'), W = 256, Hh = 144;
+  if (H.tvCh === 1) {                                                // Kabar Stasiun
+    g.fillStyle = '#0d1b2a'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#c8102e'; g.fillRect(0, 0, W, 20);
+    g.fillStyle = '#fff'; g.font = '600 12px system-ui,sans-serif'; g.fillText(t('Kabar Stasiun'), 8, 14);
+    const hh = Math.floor(clock.hour), mm = Math.floor((clock.hour - hh) * 60);
+    g.textAlign = 'right'; g.fillText(`${String(hh).padStart(2, '0')}.${String(mm).padStart(2, '0')}`, W - 8, 14); g.textAlign = 'left';
+    const wn = (WEATHER.modes.find((m) => m[0] === WEATHER.state) || [0, 'Cerah'])[1];
+    g.font = '500 11px system-ui,sans-serif'; g.fillStyle = '#d7e3ee';
+    g.fillText(t('Cuaca: {w}', { w: t(wn) }), 8, 40);
+    const e = eclipseIn(), eh = Math.floor(e / 3600), em = Math.floor((e % 3600) / 60);
+    g.fillText(t('Gerhana Saturnus dalam {h} j {m} m', { h: eh, m: em }), 8, 58);
+    g.fillText(t('Bus kota dan kereta ring beroperasi normal'), 8, 76);
+    // pita berita bergulir
+    const items = ['Panen jagung di distrik pertanian sesuai jadwal', 'Air mancur Coriolis ramai dikunjungi akhir pekan', 'Tim bisbol stasiun berlatih di lapangan kota'];
+    const txt = items.map((x) => t(x)).join('   +   ');
+    g.fillStyle = '#13263a'; g.fillRect(0, 118, W, 26); g.fillStyle = '#f2c14e'; g.fillRect(0, 118, 6, 26);
+    g.save(); g.beginPath(); g.rect(8, 118, W - 8, 26); g.clip(); g.fillStyle = '#fff'; g.font = '500 12px system-ui,sans-serif';
+    const tw = g.measureText(txt).width + 60, off = (T * 40) % tw; g.fillText(txt, W - off, 135); g.fillText(txt, W - off + tw, 135); g.restore();
+  } else if (H.tvCh === 3) {                                         // Radio Copper: batang spektrum
+    g.fillStyle = '#120d1c'; g.fillRect(0, 0, W, Hh);
+    g.fillStyle = '#e8dcff'; g.font = '600 12px system-ui,sans-serif'; g.fillText(t('Radio Copper'), 8, 18);
+    g.font = '500 10px system-ui,sans-serif'; g.fillStyle = '#a99cc4'; g.fillText(t('Lagu tema stasiun'), 8, 32);
+    for (let i = 0; i < 24; i++) { const v = 0.25 + 0.75 * Math.abs(Math.sin(T * (1.3 + i * 0.37) + i * 1.7) * Math.sin(T * 0.7 + i)); const h = v * 80;
+      g.fillStyle = `hsl(${260 + i * 4},70%,${55 + v * 15}%)`; g.fillRect(10 + i * 10, 130 - h, 7, h); }
+  }
+  HOME38.tvTex.needsUpdate = true;
+}
+function tvSet(H, ch) {
+  const was = H.tvCh; H.tvCh = ch;
+  if (ch === 3 && was !== 3) { HOME38.musicPrev = AUDIO.music; if (!AUDIO.ctx) startAudio(); setMusic('song'); }
+  if (ch !== 3 && was === 3 && HOME38.musicPrev !== undefined) { setMusic(HOME38.musicPrev); HOME38.musicPrev = undefined; }
+  if (H.tv) H.tv.visible = ch === 1 || ch === 3 || ch === 0;
+  if (H.tv2) H.tv2.visible = ch === 2;
+  if (ch === 0) { const g = HOME38.tvCv.getContext('2d'); g.fillStyle = '#050607'; g.fillRect(0, 0, 256, 144); HOME38.tvTex.needsUpdate = true; }
+  else tvDraw(H, performance.now() / 1000);
+}
+function tvCamFrame(H) {
+  const C = HOME38.tvCam; C.position.copy(farCam.position); C.lookAt(saturn.getWorldPosition(_v38)); C.updateMatrixWorld();
+  const prev = renderer.getRenderTarget(); renderer.setRenderTarget(HOME38.tvRT); renderer.clear(); renderer.render(farScene, C); renderer.setRenderTarget(prev);
+}
+const _v38 = new THREE.Vector3();
+// ---------- pose ----------
+function homePose(kind, P, H, C) {
+  HOME38.pose = { kind, P, H, lvi: C.lvi };
+  player.heading = P.hd; player.pitch = kind === 'lie' ? 1.15 : -0.08;
+  setLabText(kind === 'lie' ? 'Berbaring. E untuk tidur sampai pagi, gerak (W A S D) untuk bangun.' : 'Duduk. Gerak (W A S D) untuk berdiri.');
+}
+function homeStand() {
+  const Q = HOME38.pose; HOME38.pose = null; if (!Q || !HOME38.cur) return;
+  const H = Q.H, C = HOME38.cur, P = Q.P, fx = Math.sin(P.hd), fz = Math.cos(P.hd);
+  const cand = P.kind === 'bed' ? [[-fz * 1.3, fx * 1.3], [fz * 1.3, -fx * 1.3], [fx * 1.6, fz * 1.6]] : P.kind === 'sofa' ? [[fx * 0.8, fz * 0.8]] : [[0, 0]];
+  const W = homeWalls(H, C.lvi);
+  for (const [ox, oz] of cand) {
+    const x = P.x + ox, z = P.z + oz, [px, pz] = homePush(x, z, 0.3, W);
+    if (Math.hypot(px - x, pz - z) < 0.05 && H.lv[C.lvi].inside(px, pz)) { homeSet(H, C.y, px, pz); return; }
+  }
+  const [px, pz] = homePush(P.x + cand[0][0], P.z + cand[0][1], 0.3, W); homeSet(H, C.y, px, pz);
+}
+function homeSleep() {
+  if (HOME38.sleep) return;
+  HOME38.sleep = { t: 0, done: false }; HOME38.sleepEl.textContent = t('Zzz...'); HOME38.sleepEl.style.opacity = 1;
+}
+// ---------- tiap frame (dipanggil dari home38Frame) ----------
+HOME38.tick = (dt) => {
+  if (HOME38.warm > 0 && --HOME38.warm === 0) for (const H of HOME38.list) { if (H.tv2) H.tv2.visible = false; H.food.visible = false; H.pan.visible = false; }
+  const Q = HOME38.pose, C = HOME38.cur;
+  if (Q) {
+    if (!C || C.H !== Q.H || C.lvi !== Q.lvi) HOME38.pose = null;
+    else {
+      const [, , len] = readMoveInput();
+      if (len > 0.2 && !HOME38.sleep) homeStand();
+      else {
+        const P = Q.P; let x = P.x, z = P.z, eye = 1.15 + (P.y - C.y);
+        if (Q.kind === 'lie') { x -= Math.sin(P.hd) * 0.62; z -= Math.cos(P.hd) * 0.62; eye = 0.8; }
+        homeSet(Q.H, C.y, x, z); player.h += eye - CONFIG.eye; player.vA = player.vT = 0;
+      }
+    }
+  }
+  if (HOME38.sleep) {                                                // 5 s gelap; jam lompat ke 07.00 berikutnya di detik ke-2,5
+    const S = HOME38.sleep; S.t += dt;
+    if (!S.done && S.t > 2.5) { S.done = true; let dh = ((7 - clock.hour) % 24 + 24) % 24; if (dh < 0.05) dh = 24; shiftHour(dh); clock.totalH = (clock.totalH || 0) + dh; }
+    if (S.t > 4 && HOME38.sleepEl.style.opacity !== '0') HOME38.sleepEl.style.opacity = 0;
+    if (S.t > 5.2) { HOME38.sleep = null; setLabText(t('Selamat pagi! Pukul 07.00.')); }
+  }
+  for (const H of HOME38.list) {
+    if (H.curtains) for (const c of H.curtains) { const want = H.curtOpen ? 0 : 1; if (c.k !== want) { c.k = want > c.k ? Math.min(1, c.k + dt / 2) : Math.max(0, c.k - dt / 2); c.G.scale.x = 0.16 + 0.84 * sstep(0, 1, c.k); } }
+    if (H.cook) {
+      H.cook.t -= dt; H.pan.position.y = 0.004 * Math.sin(performance.now() / 70);
+      if (H.cook.t <= 0) { H.foodName = H.cook.name; H.cook = null; H.pan.visible = false; H.food.visible = true; cookSfx(false); setLabText(t('{f} siap di meja makan.', { f: t(H.foodName) })); }
+    }
+    const near = H.dist < 25;
+    if (H.tvCh && near) {
+      H.tvT = (H.tvT || 0) + dt;
+      if ((H.tvCh === 1 || H.tvCh === 3) && H.tvT > (H.tvCh === 3 ? 0.1 : 0.5)) { H.tvT = 0; tvDraw(H, performance.now() / 1000); }
+      if (H.tvCh === 2 && (HOME38.tvFrame = (HOME38.tvFrame || 0) + 1) % 4 === 0) tvCamFrame(H);
+    }
+    if (H.tvCh === 3 && !near) tvSet(H, 0);                          // radio mati saat rumah ditinggal
+  }
+};
+// suara desis saat memasak (derau pita sempit, WebAudio)
+function cookSfx(on) {
+  const A = AUDIO; if (!A.ctx || !A.master) return;
+  if (on && !HOME38.sizzle) {
+    if (!HOME38.noiseBuf) { const b = A.ctx.createBuffer(1, A.ctx.sampleRate, A.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; HOME38.noiseBuf = b; }
+    const s = A.ctx.createBufferSource(); s.buffer = HOME38.noiseBuf; s.loop = true;
+    const f = A.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 0.9;
+    const g = A.ctx.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(0.045, A.ctx.currentTime, 0.3);
+    s.connect(f); f.connect(g); g.connect(A.master); s.start(); HOME38.sizzle = { s, g };
+  } else if (!on && HOME38.sizzle) { const z = HOME38.sizzle; HOME38.sizzle = null; z.g.gain.setTargetAtTime(0, A.ctx.currentTime, 0.2); setTimeout(() => { try { z.s.stop(); } catch (e) { /* sudah berhenti */ } }, 1000); }
+}
+// ---------- aksi ----------
+HOME38.acts.push((H, C) => {
+  if (!C) return null;
+  const Q = HOME38.pose, [x, z] = homeLocal(H, C.y);
+  if (Q) {
+    if (Q.kind === 'lie') return HOME38.sleep ? { key: null, label: t('Tidur...') } : { key: 'h38sleep', label: t('Tidur sampai pagi') };
+    if (Q.P.kind === 'sofa' && H.tv) return { key: 'h38tv', label: t(H.tvCh === 0 ? 'Nyalakan TV' : H.tvCh === 3 ? 'Matikan TV' : 'TV: {c}', { c: t(TV_CH[H.tvCh]) }) };
+    if (Q.P.kind === 'chair' && H.foodName && Math.hypot(Q.P.x - (H.id === 'apt' ? 6.2 : -4.4), Q.P.z - (H.id === 'apt' ? 3 : 2.6)) < 1.3) return { key: 'h38eat', label: t('Makan {f}', { f: t(H.foodName) }) };
+    return { key: null, label: t('Gerak (W A S D) untuk berdiri') };
+  }
+  let best = null, bd = 1e9;
+  for (const P of H.spots) { if (P.lvi !== C.lvi) continue; const d = Math.hypot(x - P.x, z - P.z), lim = P.kind === 'bed' ? 1.8 : 0.85; if (d < lim && d < bd) { bd = d; best = P; } }
+  if (best) {
+    if (best.kind === 'cook') return H.cook ? { key: null, label: t('Memasak {f}... {s} s', { f: t(H.cook.name), s: Math.ceil(H.cook.t) }) } : { key: 'h38cook', label: t('Masak {f}', { f: t(HOME38.recipes[HOME38.recipeI][0]) }) };
+    if (best.kind === 'fridge') return { key: 'h38fridge', label: t('Ambil air dingin') };
+    HOME38.spotNear = best;
+    return { key: best.kind === 'bed' ? 'h38lie' : 'h38sit', label: t(best.kind === 'bed' ? 'Berbaring' : 'Duduk') };
+  }
+  if (H.tv && H.tv.parent) {                                         // berdiri di depan TV (dalam 3,5 m, di sisi layar)
+    const tvp = H.id === 'apt' ? [2.28, -3.5, 1] : [2.72, -3.7, -1];
+    if ((H.id !== 'apt' || C.lvi === 1) && Math.abs(z - tvp[1]) < 1.6 && (x - tvp[0]) * tvp[2] > 0.3 && (x - tvp[0]) * tvp[2] < 3.5) return { key: 'h38tv', label: t(H.tvCh === 0 ? 'Nyalakan TV' : H.tvCh === 3 ? 'Matikan TV' : 'TV: {c}', { c: t(TV_CH[H.tvCh]) }) };
+  }
+  for (const [sx, sz, lvi] of H.switches || []) if (lvi === C.lvi && Math.hypot(x - sx, z - sz) < 1.1) return { key: 'h38lamp', label: t(H.lamp === false ? 'Nyalakan lampu' : 'Matikan lampu') };
+  if (H.curtains) for (const c of H.curtains) {                       // dekat jendela bertirai
+    const ax = c.G.position.x, az = c.G.position.z, ux = Math.cos(c.G.rotation.y), uz = -Math.sin(c.G.rotation.y), len = c.len;
+    const u = Math.max(0, Math.min(len, (x - ax) * ux + (z - az) * uz)), d = Math.hypot(x - (ax + ux * u), z - (az + uz * u));
+    if (d < 1.0 && c.lvi === C.lvi) return { key: 'h38curt', label: t(H.curtOpen ? 'Tutup tirai' : 'Buka tirai') };
+  }
+  return null;
+});
+HOME38.doAct = (key, H, C) => {
+  if (key === 'h38sit' || key === 'h38lie') { const P = HOME38.spotNear; if (P && C) homePose(key === 'h38lie' ? 'lie' : 'sit', P, H, C); return true; }
+  if (key === 'h38sleep') { homeSleep(); return true; }
+  if (key === 'h38tv') { tvSet(H, (H.tvCh + 1) % 4); if (H.tvCh) setLabText(t('TV: {c}', { c: t(TV_CH[H.tvCh - 1]) })); return true; }
+  if (key === 'h38cook') { const [n, s] = HOME38.recipes[HOME38.recipeI]; HOME38.recipeI = (HOME38.recipeI + 1) % HOME38.recipes.length; H.cook = { name: n, t: s }; H.pan.visible = true; H.food.visible = false; H.foodName = null; cookSfx(true); setLabText(t('Memasak {f}... {s} s', { f: t(n), s })); return true; }
+  if (key === 'h38eat') { setLabText(t('Enak! {f} habis.', { f: t(H.foodName) })); H.foodName = null; H.food.visible = false; return true; }
+  if (key === 'h38fridge') { setLabText('Air dingin dituang dari 30 cm jatuh bergeser sekitar 5 mm melawan arah putaran stasiun (Coriolis).'); return true; }
+  if (key === 'h38curt') { H.curtOpen = !H.curtOpen; return true; }
+  if (key === 'h38lamp') { H.lamp = H.lamp === false; return true; }
+  return false;
+};
 BUS38.ready = BUS38.on && BUS.buses.length > 0 && !!TRAFFIC.aSim;
 // <<< T38
 // 20b: grup kecil (lapangan baseball 173 mesh, kabin lift, hub, lobi menara lift) digabung per material, lalu semua grup kecil
