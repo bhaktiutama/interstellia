@@ -20799,6 +20799,128 @@ if (R37.lines.sx) {
   L.foot = (i) => ({ s: S.s0 + L.liftX + 2.4, za: S.st[i].za + L.liftDz });
   L.kiosk = (i) => ({ s: S.s0 + L.liftX + 2.4, za: S.st[i].za + L.liftDz - 1.2 });
 }
+// --- 37d: kereta Ekspres (3 gerbong 25 m, maglev) dan kabinnya -----------------------------------------------------------------
+// Kerangka lokal kereta: x = tangen, y = atas (0 = dasar badan, 12,15 m; lantai 0,3 = 12,45 m), z = sumbu (pusat kereta di V.z).
+// Melayang 7 cm di atas balok (pod magnet mengapit balok tanpa roda), pendar biru di celah bawah. Tiap gerbong punya lounge berlantai
+// kaca 6 m di tengah (Saturnus dan bintang terlihat di bawah kaki lewat jendela Skyway), 16 kursi putar (InstancedMesh, menghadap
+// arah gerak), lampu plafon, layar rute di atas pintu. Pintu (sisi peron, +x) disembunyikan saat terbuka.
+// Simulasi V: profil trapesium a = 1,5 m/s2, batas 100 m/s, rem tepat di titik henti; latar: A, Tengah, B, Tengah, A ... (dwell 22 s).
+if (R37.lines.sx) {
+  const L = R37.lines.sx, S = L.S, M = R37M;
+  const TM = L.TM = { paint: motoMat(0xedf0f3, [0.18, 0.06, 0]), stripe: motoMat(0x14918f, [0.25, 0.05, 0]), dark: motoMat(0x202329, [0.45, 0.05, 0]),
+    floor: motoMat(0x4a4e55, [0.75, 0.03, 0]), seat: motoMat(0x2d4a64, [0.7, 0.03, 0]) };
+  if (TAAM.on) for (const m of Object.values(TM)) m.userData.taaMove = true;
+  const list = [], dl = [], W = 1.45, CL = S.carL, h2 = CL / 2;
+  L.carZ = [-(CL + S.gap), 0, CL + S.gap];
+  const TG = L.TG = new THREE.Group(); TG.matrixAutoUpdate = false; scene.add(TG);
+  const side = (sx, a, b) => {                                         // satu ruas dinding samping dari z a ke b
+    const zc = (a + b) / 2, l = b - a, x = sx * (W - 0.04);
+    mkBox(list, TM.paint, 0.08, 0.9, l, x, 0.75, zc); mkBox(list, M.glass, 0.04, 1.25, l, x, 1.825, zc);
+    mkBox(list, TM.stripe, 0.02, 0.12, l, sx * (W + 0.005), 1.12, zc);
+    for (let z = a + 1.25; z < b - 0.5; z += 2.5) mkBox(list, TM.dark, 0.06, 1.25, 0.08, sx * (W - 0.02), 1.825, z);
+  };
+  L.carZ.forEach((zc, k) => {
+    for (const sg of [-1, 1]) {
+      mkBox(list, TM.paint, 2 * W, 0.3, h2 - 3, 0, 0.15, zc + sg * (3 + (h2 - 3) / 2));                 // dasar badan
+      mkBox(list, TM.floor, 2 * W - 0.2, 0.02, h2 - 3, 0, 0.31, zc + sg * (3 + (h2 - 3) / 2));          // lantai kabin
+      for (const sx of [-1, 1]) mkRod(list, M.steel, 0.025, 0.025, [sx * 1.15, 0.95, zc + sg * 3], [sx * 0.35, 0.95, zc + sg * 3], 5);   // pagar lounge
+    }
+    mkBox(list, M.glass, 2 * W - 0.3, 0.05, 6, 0, 0.28, zc);                                        // lantai kaca lounge
+    for (const sx of [-1, 1]) mkBox(list, TM.paint, 0.15, 0.3, 6, sx * (W - 0.075), 0.15, zc);
+    mkBox(list, M.glow, 2 * W - 0.4, 0.02, 6.2, 0, 0.005, zc);                                       // bingkai cahaya di bawah lantai kaca
+    side(-1, zc - h2, zc + h2);                                                                      // sisi -x (tanpa pintu)
+    const ed = [zc - h2, zc - 6.8, zc - 5.2, zc + 5.2, zc + 6.8, zc + h2];
+    for (let i = 0; i < ed.length; i += 2) side(1, ed[i], ed[i + 1]);
+    for (const d of [-6, 6]) {
+      for (const e of [-1, 1]) mkBox(list, TM.dark, 0.1, 2.15, 0.08, W - 0.03, 1.375, zc + d + e * 0.82);
+      mkBox(dl, TM.paint, 0.06, 0.9, 1.6, W - 0.04, 0.75, zc + d); mkBox(dl, M.glass, 0.04, 1.25, 1.6, W - 0.04, 1.825, zc + d);
+      mkBox(dl, TM.stripe, 0.02, 0.12, 1.6, W + 0.005, 1.12, zc + d);
+      mkBox(list, M.screen, 0.03, 0.2, 1.0, W - 0.1, 2.56, zc + d);                                  // layar rute di atas pintu
+    }
+    for (const sx of [-1, 1]) mkBox(list, TM.paint, 0.08, 0.3, CL, sx * (W - 0.04), 2.6, zc);       // dinding atas
+    for (const sx of [-1, 1]) mkBox(list, TM.paint, W - 0.55, 0.2, CL, sx * (W + 0.55) / 2, 2.85, zc);   // atap
+    mkBox(list, M.glass, 1.1, 0.04, CL - 1, 0, 2.9, zc);                                              // jendela atap
+    for (const sx of [-1, 1]) mkBox(list, TM.dark, 0.7, 0.16, CL - 3, sx * 1.0, 3.02, zc);          // rumah peralatan atap
+    for (const sx of [-1, 1]) mkBox(list, M.lamp, 0.1, 0.03, CL - 2, sx * 0.78, 2.73, zc);           // lampu plafon
+    for (const sx of [-1, 1]) mkBox(list, M.glow, 0.05, 0.03, CL - 1, sx * (W - 0.1), -0.02, zc);   // pendar maglev
+    for (const e of [-1, 1]) {                                                                       // pod magnet mengapit balok
+      const zb = zc + e * 9;
+      mkBox(list, TM.dark, 1.9, 0.08, 2.2, 0, -0.04, zb);
+      for (const sx of [-1, 1]) { mkBox(list, TM.dark, 0.26, 0.78, 2.2, sx * 0.86, -0.43, zb); mkBox(list, M.glow, 0.03, 0.5, 1.8, sx * 0.72, -0.42, zb); }
+    }
+    for (const e of [-1, 1]) {                                                                       // ujung gerbong
+      const ze = zc + e * h2, outer = (k === 0 && e < 0) || (k === 2 && e > 0);
+      if (outer) {
+        mkBox(list, TM.paint, 2 * W, 2.6, 0.1, 0, 1.5, ze - e * 0.05);
+        mkEll(list, TM.paint, W, 1.36, 4.4, 0, 1.46, ze, 22);                                        // hidung
+        mkEll(list, TM.dark, W * 0.8, 0.5, 3.0, 0, 2.06, ze + e * 0.95, 18);                         // kaca depan gelap
+        mkEll(list, TM.stripe, W * 1.005, 0.13, 4.0, 0, 1.12, ze, 18);
+        for (const sx of [-1, 1]) mkBox(list, M.lamp, 0.42, 0.12, 0.12, sx * 0.7, 0.78, ze + e * 3.2);
+      } else {
+        for (const sx of [-1, 1]) mkBox(list, TM.paint, W - 0.6, 2.6, 0.1, sx * (W + 0.6) / 2, 1.5, ze - e * 0.05);
+        mkBox(list, TM.paint, 1.2, 0.4, 0.1, 0, 2.6, ze - e * 0.05);
+        if (e > 0) mkBox(list, TM.dark, 1.4, 2.3, S.gap + 0.3, 0, 1.45, ze + S.gap / 2);            // bellow antar gerbong
+      }
+    }
+  });
+  const body = mkMerge(list); TG.add(body);
+  L.doors = mkMerge(dl); TG.add(L.doors);
+  // kursi putar: satu geometri (dudukan, sandaran, sandaran kepala, sandaran tangan), 48 instance
+  const sl = []; mkBox(sl, TM.seat, 0.6, 0.42, 0.56, 0, 0.52, 0.02); mkBox(sl, TM.seat, 0.6, 0.78, 0.12, 0, 1.12, -0.26);
+  mkBox(sl, TM.seat, 0.44, 0.22, 0.1, 0, 1.58, -0.28); for (const sx of [-1, 1]) mkBox(sl, TM.seat, 0.06, 0.08, 0.5, sx * 0.31, 0.78, 0);
+  const seatGeo = mkMerge(sl).children[0].geometry;
+  L.seatPos = [];
+  for (const zc of L.carZ) for (const sg of [-1, 1]) for (const rz of [4.6, 7.6, 9.6, 11.4]) for (const sx of [-1, 1]) L.seatPos.push([sx * 0.82, zc + sg * rz]);
+  L.seats = new THREE.InstancedMesh(seatGeo, TM.seat, L.seatPos.length); L.seats.frustumCulled = false; TG.add(L.seats);
+  L.seatDir = 0;
+  L.turnSeats = (dir) => {                                            // kursi berputar menghadap arah gerak
+    if (dir === L.seatDir) return; L.seatDir = dir;
+    L.seatPos.forEach(([x, z], i) => { _r37m.makeRotationY(dir > 0 ? 0 : Math.PI).setPosition(x, 0, z); L.seats.setMatrixAt(i, _r37m); });
+    L.seats.instanceMatrix.needsUpdate = true;
+  };
+  L.turnSeats(1);
+  enableCull(TG, 60);
+  // simulasi kereta
+  const V = L.V = { z: S.st[1].za, u: 0, acc: 0, dir: 1, q: [], at: 1, dwell: 8, doors: 1, hold: false, amb: true, ambDir: 1 };
+  L.chime = () => { if (AUDIO.ctx && AUDIO.on && Math.abs(wrapS(player.theta * R - S.s0)) < 80 && Math.abs(player.za - V.z) < 120) { const c = AUDIO.ctx.currentTime; ding(c + 0.02, 1046, 0.035, 0.7); ding(c + 0.32, 784, 0.035, 0.9); } };
+  L.step = (dt) => {
+    if (V.dwell > 0 || V.hold) {
+      if (!V.hold) V.dwell -= dt;
+      V.doors = V.hold || V.dwell > 1.6 ? Math.min(1, V.doors + dt / 1.4) : Math.max(0, V.doors - dt / 1.4);
+      V.u = 0; V.acc = 0; return;
+    }
+    if (V.doors > 0) { V.doors = Math.max(0, V.doors - dt / 1.4); return; }
+    if (!V.q.length) {
+      if (!V.amb) return;
+      let nx = V.at + V.ambDir; if (nx < 0 || nx >= S.st.length) { V.ambDir = -V.ambDir; nx = V.at + V.ambDir; }
+      V.q.push(nx);
+    }
+    const goal = S.st[V.q[0]].za, d = goal - V.z, ad = Math.abs(d), sg = Math.sign(d) || V.dir;
+    if (V.u > 0.01 && sg !== V.dir) {                                 // arah tujuan berbalik (dipanggil): rem dulu
+      const u0 = V.u; V.u = Math.max(0, u0 - S.a * dt); V.z += V.dir * (u0 + V.u) / 2 * dt; V.acc = -S.a; return;
+    }
+    if (V.u < 0.01) L.turnSeats(sg);
+    V.dir = sg;
+    const u0 = V.u, u = ad <= u0 * u0 / (2 * S.a) + 0.05 ? Math.sqrt(2 * S.a * ad) : Math.min(S.vmax, u0 + S.a * dt), step = (u0 + u) / 2 * dt;
+    if (step >= ad || ad < 0.03) {
+      V.z = goal; V.u = 0; V.acc = 0; V.at = V.q.shift(); V.dwell = V.q.length ? S.dwellMid : S.dwell; L.chime();
+    } else { V.z += sg * step; V.acc = (u - u0) / dt; V.u = u; }
+  };
+  L.mat = (m) => surfaceMatrix(m, S.th, V.z, S.hb + 0.15);
+  L.atStation = (i) => V.u === 0 && V.at === i && !V.q.length && V.doors >= 1 && Math.abs(V.z - S.st[i].za) < 0.1;
+  L.visual = () => {
+    L.mat(TG.matrix); TG.matrixWorldNeedsUpdate = true;
+    L.doors.visible = V.doors < 0.5;
+    S.st.forEach((q, i) => {
+      const here = Math.abs(V.z - q.za) < 45, open = here && V.u === 0 && V.doors >= 0.5;
+      L.stDoor[i].visible = !open;
+      L.lampM[i].color.setHex(here ? 0xffa020 : 0x30ff70);
+      L.liftM[i].position.y = L.liftY[i];
+    });
+    const U = L.guide.uniforms; U.uZ.value = V.z; U.uDir.value = V.dir; U.uV.value = V.u; U.uT.value = clock.sim; U.uI.value = 0.6 + 1.6 * BUILD_U.uNight.value;
+    L.tubeWin();
+  };
+}
 // 37a: kerangka saja (perjalanan diisi 37e)
 function stepRail37(dt) { if (player.state === 'rail' && !R37.ride) player.state = 'ground'; for (const L of Object.values(R37.lines)) { if (L.step) L.step(dt); if (L.visual) L.visual(); } }
 function railCamera() { upAt(player.theta, _up); tanAt(player.theta, _t); lookBasis(_up, _t); groundPoint(player.theta, player.za, player.h + CONFIG.eye, _eye); }
