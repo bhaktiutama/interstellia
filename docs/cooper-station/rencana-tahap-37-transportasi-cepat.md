@@ -1,78 +1,136 @@
 # Rencana tahap 37: transportasi massal cepat Copper Corn Station
 
-Per 13 Desember 2026 · Status: **rencana, kode belum diubah** · Cabang: `claude/project-thread-0i6c84` (main sudah berisi tahap 36, PR #3)
+Per 13 Desember 2026 (revisi 2) · Status: **rencana, kode belum diubah** · Cabang: `claude/project-thread-0i6c84` (main sudah berisi tahap 36, PR #3)
 
 ## Ringkasan
 
-- Silinder 8 km belum punya angkutan cepat dari ujung ke ujung. Trem jalan (`TRAM`) paling cepat 25 m/s (90 km/h) dengan 8 halte, jadi A ke B sekitar 9 menit (hitungan dari `maxV`, `accel` 1 m/s2, dan `dwell` 12 s, bukan hasil ukur). Motor, mobil (36m), lift, hub, kapsul dermaga, dan shuttle tidak dibuat untuk jarak itu.
-- Tahap 37 menambah dua jalur rel dengan fisika yang saling bertolak belakang, sebagai pelajaran kerangka berputar:
-  1. **Ekspres Skyway**: kereta maglev di tabung kaca layang sepanjang jendela Skyway, sejajar sumbu putar. Coriolis nol, berat tetap 1 g, A ke B sekitar 2,3 menit.
-  2. **Lingkar Nol-G**: kereta keliling di kaki end cap B yang melaju melawan arah putaran. Pada 96-97 m/s kereta diam terhadap bintang, penumpang tanpa bobot, dan bintang di balik kaca end cap berhenti berputar.
-- Syarat tetap sama: memperbaiki yang sudah ada tanpa menurunkan FPS secara drastis. Bila tidak sedang dinaiki, kedua jalur hanya berupa rel dan tiang instanced. Kabin rinci hanya digambar saat pemain di dalam.
-- Langkah yang **ditandai berisiko**: 37b (kaca tabung transparan sepanjang 7,4 km, hanya boleh digambar dekat), 37f (rel di depan kaca end cap B, bayangan dan cahaya Matahari masuk lewat cap itu), 37g (kamera miring saat percepatan bisa memusingkan, perlu pilihan horizon tetap).
+- Silinder 8 km belum punya angkutan cepat dari ujung ke ujung. Trem jalan (`TRAM`) paling cepat 90 km/h dengan 8 halte, jadi A ke B sekitar 9 menit (hitungan dari `maxV` 25 m/s, `accel` 1 m/s2, `dwell` 12 s, bukan hasil ukur).
+- Tahap 37 menambah **jaringan rel masa depan** dengan dua jalur yang fisikanya saling bertolak belakang:
+  1. **Ekspres Skyway**: kereta maglev superkonduktor yang melayang tanpa roda di dalam tabung kaca bertekanan rendah, 12 m di atas jendela Skyway, sejajar sumbu putar. Coriolis nol, berat tetap 1 g, ujung ke ujung sekitar 2,3 menit, puncak 360 km/h.
+  2. **Lingkar Nol-G**: kapsul maglev yang mengelilingi kaki end cap B melawan arah putaran. Di 351 km/h kapsul diam terhadap bintang: penumpang tanpa bobot, bisa lepas sabuk dan melayang di kabin, dan bintang di balik kaca end cap berhenti berputar.
+- Lingkar menyambung sisi trem (s = 0) dengan sisi Skyway (s = 3,14 km), jadi trem, Lingkar, dan Ekspres menjadi satu jaringan.
+- Syarat tetap sama: memperbaiki yang sudah ada tanpa menurunkan FPS secara drastis. Bila tidak dinaiki, kedua jalur hanya berupa rel, tiang, dan lampu instanced. Kabin rinci hanya digambar saat pemain di dalam.
+- Langkah yang **ditandai berisiko**: 37b (kaca tabung transparan sepanjang 7,4 km, hanya digambar dekat), 37f (rel di depan kaca end cap B tempat Matahari masuk), 37g (kamera miring bisa memusingkan, ada pilihan horizon tetap), 37h (melayang di kabin yang bergerak, perlu dijaga agar pemain tidak keluar kabin).
+
+## Teknologi yang dipakai (fiksi ilmiah yang masuk akal)
+
+| Teknologi | Di mana | Yang dilihat pemain |
+| --- | --- | --- |
+| Maglev superkonduktor dengan motor linear | Ekspres dan Lingkar | Kereta melayang sekitar 10 cm di atas rel tanpa roda, kilau biru tipis di celah bawah badan, tanpa getaran |
+| Tabung kaca bertekanan rendah | Ekspres | Kaca bening dengan rusuk tipis; di stasiun ada gerbang kedap udara dengan lampu tekanan hijau / kuning |
+| Lampu pemandu | Ekspres dan Lingkar | Garis cahaya di rel menyala berurutan beberapa ratus meter di depan kereta yang datang, lalu padam di belakangnya |
+| Pintu peron kaca | Semua stasiun | Kereta berhenti tepat di depan pintu kaca yang membuka bersamaan dengan pintu kereta |
+| Kaca AR | Jendela kabin Ekspres | Label tempat (distrik, danau, gedung tinggi) dan jarak muncul di kaca mengikuti pandangan; layar rute di atas pintu |
+| Lantai kaca | Tengah tiap gerbong Ekspres | Saturnus, bintang, dan cincin terlihat di bawah kaki lewat jendela Skyway |
+| Kursi putar dan sabuk otomatis | Ekspres dan Lingkar | Kursi berputar menghadap arah gerak; di Lingkar sabuk mengunci sendiri sebelum berangkat |
+| Panggil kereta | Peron | Layar sentuh peron: pilih tujuan, kereta tiba dalam 20-40 detik. Saat tidak dipanggil, kereta tetap lewat berkala sebagai latar |
+
+Semua desain orisinal: tidak meniru kendaraan film atau merek kereta cepat tertentu.
+
+## Peta jaringan
+
+| Jalur | Sisi | Stasiun | Arah |
+| --- | --- | --- | --- |
+| Trem (sudah ada) | s = 0 | Spaceport, New York, Pasar New York, Kairo, Taman Nil, Pampas, Utilitas, Museum Cooper | Dua arah |
+| Ekspres Skyway | s = 3,14 km (jendela Skyway) | Skyway A (za sekitar 300), Skyway Tengah (za sekitar 3.900, menghindari pita struktur 4.000), Skyway B (za sekitar 7.700) | Dua arah; Ekspres tanpa henti atau Lambat berhenti di Tengah |
+| Lingkar Nol-G | Kaki end cap B, 15 m di atas tanah | Cap B Barat (s = 0, sekitar 700 m dari halte trem Museum Cooper), Cap B Skyway (s = 3,14 km, tangga ke Skyway B) | Satu arah, selalu melawan putaran |
+
+Contoh rute: Spaceport ke Museum Cooper dengan trem sekitar 9 menit. Skyway A ke Skyway B dengan Ekspres sekitar 2,3 menit. Museum Cooper ke Skyway lewat Lingkar setengah putaran sekitar 1,3 menit.
 
 ## Angka fisika (dari angka dasar stasiun)
 
 omega = 0,09905 rad/s, R = 1.000 m, g = 9,81 m/s2. Berat terasa di kerangka berputar untuk gerak keliling dengan kecepatan v (positif = searah putaran) pada jari-jari r: g' = (omega r + v)^2 / r. Gerak sejajar sumbu tidak mengubah g' dan tidak menimbulkan Coriolis, karena omega sejajar v.
 
-| Jalur | Jari-jari | Profil | Waktu | Puncak | Berat terasa |
+| Perjalanan | Jari-jari | Profil | Waktu | Puncak | Berat terasa |
 | --- | --- | --- | --- | --- | --- |
-| Ekspres Skyway, tanpa henti | 988 m (rel 12 m di atas kaca) | a = 1,5 m/s2 (0,15 g), batas 100 m/s, 7,4 km | sekitar 140 s | 360 km/h | 0,99 g tetap, dorongan 0,15 g ke depan atau belakang saat percepat dan rem |
-| Ekspres Skyway, lambat (berhenti di tengah) | 988 m | dua ruas 3,7 km, berhenti 30 s | sekitar 3,8 menit | 268 km/h | sama |
-| Lingkar Nol-G, satu putaran | 985 m (15 m di atas tanah) | a = 2 m/s2 (0,2 g) sampai 97,6 m/s, meluncur, rem, 6,19 km | sekitar 113 s, 15 s di antaranya nol-g | 351 km/h | 1 g turun ke 0 g |
-| Lingkar Nol-G, dua putaran | 985 m | sama, 12,4 km | sekitar 2,9 menit, 78 s nol-g | 351 km/h | 1 g turun ke 0 g |
-| Lingkar searah putaran (dibatasi) | 985 m | v = 20 m/s | pelan | 72 km/h | 1,43 g |
+| Ekspres Skyway A ke B tanpa henti | 988 m | a = 1,5 m/s2 (0,15 g), batas 100 m/s, 7,4 km | sekitar 140 s | 360 km/h | 0,99 g tetap; dorongan 0,15 g ke depan atau belakang saat percepat dan rem |
+| Ekspres Lambat (berhenti di Tengah) | 988 m | dua ruas 3,7 km, berhenti 30 s | sekitar 3,8 menit | 268 km/h | sama |
+| Lingkar setengah putaran (pindah sisi) | 985 m | a = 2 m/s2 (0,2 g), 3,1 km | sekitar 79 s | 283 km/h | 1 g turun ke 0,04 g |
+| Lingkar satu putaran (wisata) | 985 m | a = 0,2 g sampai 97,6 m/s, meluncur, rem, 6,19 km | sekitar 113 s, 15 s nol-g | 351 km/h | 1 g turun ke 0 g |
+| Lingkar dua putaran | 985 m | sama, 12,4 km | sekitar 2,9 menit, 78 s nol-g | 351 km/h | 1 g turun ke 0 g |
 
-Catatan: arah searah putaran menambah berat dengan cepat (20 m/s sudah 1,43 g, 50 m/s 2,25 g), jadi Lingkar hanya melaju cepat ke arah melawan putaran. Arah searah dipakai pelan untuk kembali ke depo, bila perlu.
+Arah searah putaran menambah berat dengan cepat (20 m/s sudah 1,43 g, 50 m/s 2,25 g), karena itu Lingkar satu arah, selalu melawan putaran.
+
+## Pengalaman pemain
+
+### Ekspres Skyway
+
+1. **Menuju stasiun**: tombol 5 (Skyway) atau klik stasiun di peta M. Dari promenade, naik tangga atau lift kaca ke peron 12 m.
+2. **Di peron**: tekan E di layar sentuh peron, pilih tujuan dan Ekspres atau Lambat. Lampu pemandu menyala di kejauhan, kereta tiba dalam 20-40 detik, melambat tanpa suara rem, pintu peron dan pintu kereta membuka bersama.
+3. **Naik**: E di pintu. Pemain duduk otomatis, kursi berputar menghadap arah gerak.
+4. **Berangkat**: gerbang kedap menutup, lampu tekanan berubah hijau, dengung motor linear naik nada. Dorongan halus ke sandaran (0,15 g) selama sekitar 67 detik.
+5. **Melaju**: 360 km/h, tetapi angka g di HUD tetap 0,99. Kota lewat di kiri-kanan, Saturnus dan bintang berputar di bawah lantai kaca, label AR di jendela menyebut distrik yang dilewati.
+6. **Tiba**: tubuh terdorong pelan ke depan saat mengerem, pintu membuka, E untuk turun.
+
+Kontrol di dalam: mouse menoleh, V ganti kamera (kursi, luar kereta, ke bawah lantai kaca), tahan Shift = waktu 5x (seperti kapsul dermaga), F foto, H sembunyikan HUD, E turun di stasiun. HUD: kecepatan, sisa jarak, waktu tiba, g terasa.
+
+Kartu fakta: "Melaju 360 km/h sejajar sumbu putar tidak mengubah berat: gaya Coriolis nol karena arah gerak sejajar sumbu putaran."
+
+### Lingkar Nol-G
+
+1. **Menuju stasiun**: jalan kaki sekitar 700 m dari halte trem Museum Cooper ke Cap B Barat, atau tangga dari Skyway B ke Cap B Skyway, atau klik di peta M.
+2. **Di peron**: E di layar sentuh, pilih Pindah sisi (setengah putaran) atau Wisata nol-g (satu putaran bawaan, dua putaran pilihan). Kapsul bulat 2 gerbong tiba.
+3. **Naik**: E di pintu. Kursi menghadap kaca end cap (angkasa); sabuk mengunci sendiri.
+4. **Berangkat**: dorongan 0,2 g. Arah "bawah" yang terasa pelan-pelan miring ke belakang karena gabungan gravitasi spin yang melemah dan dorongan mesin. Meter g besar di depan kursi turun: 1,0, 0,5, 0,2, 0,05.
+5. **Nol-g** (wisata): mesin berhenti, kapsul meluncur 351 km/h, tepat secepat lantai stasiun tetapi berlawanan arah, jadi kapsul diam terhadap bintang. Meter g menunjukkan 0,00. Gantungan di kabin melayang, bola (B) yang dilempar melayang lurus, dan bintang di balik kaca end cap berhenti berputar, sementara daratan stasiun terlihat berputar sekali tiap 63 detik.
+6. **Lepas sabuk** (37h): E saat nol-g = lepas sabuk dan melayang di kabin dengan kontrol seperti di hub (WASD, Space, Shift). 5 detik sebelum rem, sabuk menarik pemain kembali ke kursi.
+7. **Rem dan tiba**: berat kembali naik ke 1 g, pintu membuka, E untuk turun.
+
+Kontrol di dalam: mouse menoleh, V ganti kamera (kursi, luar kapsul), E lepas sabuk saat nol-g, F foto, H sembunyikan HUD. Pilihan Horizon tetap di panel ` untuk yang mudah pusing.
+
+Kartu fakta: "Di 351 km/h melawan putaran, kapsul diam terhadap bintang. Tidak ada lantai yang mendorong ke atas, jadi berat hilang."
 
 ## Kondisi sekarang (audit dari kode, 13 Desember 2026)
 
-| Aspek | Yang sudah ada | Yang bisa dipakai ulang |
+| Aspek | Yang sudah ada | Yang dipakai ulang |
 | --- | --- | --- |
-| Trem | `TRAM` (8 halte, `maxV` 25, `accel` 1, `dwell` 12), `tram`, `TRAM_CAR`, `TRAM_SEATS`, `TRAM_PARTS`, `updateTramVisual()`, lampu kabin malam `CABIN_LIGHT.uCabin`, `player.state` 'tram' | Pola halte dan jadwal, kabin malam, kursi, papan tujuan, suara bel |
-| Skyway | Jendela strip `WIN` (theta = pi, lebar 30 m), promenade di `SKY_S` = 3.141,6 m, jembatan jalan arteri `SKY_ROADS` tiap 250 m, akuaduk `SKYX`, lantai kaca `glass` / `glassMat`, tombol 5 | Jalur lurus 8 km tanpa gedung di atasnya, sudah ada tombol pindah ke sana |
+| Trem | `TRAM` (8 halte, `maxV` 25, `accel` 1, `dwell` 12), `tram`, `TRAM_CAR`, `TRAM_SEATS`, `TRAM_PARTS`, `updateTramVisual()`, `CABIN_LIGHT.uCabin`, `player.state` 'tram' | Pola halte dan jadwal, kabin malam, kursi, papan tujuan |
+| Skyway | Jendela strip `WIN` (theta = pi, lebar 30 m), promenade di `SKY_S` = 3.141,6 m, jembatan `SKY_ROADS` tiap 250 m, akuaduk `SKYX`, lantai kaca `glass` / `glassMat`, tombol 5 | Jalur lurus 8 km tanpa gedung di atasnya, sudah ada tombol pindah |
 | End cap | `CAP` (12 jari-jari, rim 14 m), kaca cap `capGlassGeo` di kedua ujung, Matahari masuk lewat cap B | Pemandangan angkasa lewat kaca cap |
-| Berat terasa | `MOTO.gFelt` (rumus kerangka berputar), 35c HUD g saat jalan dan lari | Rumus dan tampilan g untuk HUD kereta |
-| Peta dan paspor | `MAP_MARKS` (peta M), `PASPOR_LIST` (35h) | Penanda stasiun dan cap paspor baru |
-| Muat | P1: program dikompilasi saat muat, `warmShaders`, `WARMKIT`; `patchLit`, `userData.taaMove` (36g) | Material baru wajib ikut aturan ini |
+| Hub nol-g | `player.state` 'float', gerak melayang di hub | Kontrol melayang di kabin Lingkar (37h) |
+| Kapsul dermaga | `PORT.pod`, `stepPod()`, Shift 5x | Pola perjalanan otomatis dan waktu 5x |
+| Berat terasa | `MOTO.gFelt`, 35c HUD g | Rumus dan tampilan g |
+| Peta, paspor, foto | `MAP_MARKS` (peta M, `go`), `PASPOR_LIST` (35h), `camAllowed()` | Penanda stasiun, cap paspor, foto di kabin |
+| Muat | P1: `warmShaders`, `WARMKIT`, `patchLit`, `userData.taaMove` (36g) | Material baru ikut aturan ini |
 
 ## Aturan biaya
 
 - Biaya GPU di tabel adalah **perkiraan** dari jenis kerja, bukan hasil ukur. Sandbox SwiftShader tidak bisa mengukur waktu GPU.
-- Patokan GTX 1060 (`docs/app/hasil-uji-gtx1060.md`): kota Ultra 46-49 FPS. Batas tambahan untuk semua langkah 37 yang menyala bawaan saat **tidak** naik kereta: sekitar 0,3 ms GPU. Saat naik kereta boleh sampai 0,5 ms, karena trem dan perabot jalan jauh bisa dikurangi selama itu.
+- Patokan GTX 1060 (`docs/app/hasil-uji-gtx1060.md`): kota Ultra 46-49 FPS. Batas tambahan untuk semua langkah 37 saat **tidak** naik kereta: sekitar 0,3 ms GPU. Saat naik boleh sampai 0,5 ms, karena perabot jalan dan pejalan kaki di sekitar bisa dikurangi selama itu.
 - Tidak boleh ada program shader baru saat tombol atau saat naik (P1). Kabin dan tabung dihangatkan di `warmShaders` dengan grup dibuat terlihat sementara, seperti `CAR36`.
-- Aturan NaN M1 berlaku untuk shader kaca tabung dan efek bintang.
+- Label AR dan layar sentuh peron memakai lapisan HTML yang sudah ada (bukan teks 3D), jadi tidak menambah draw call.
+- Aturan NaN M1 berlaku untuk shader kaca, lampu pemandu, dan kilau maglev.
 - Satu saklar `?t37=0` mematikan semua tahap 37. Saklar per langkah di tabel.
 - Teks UI baru lewat `t('...')` dengan entri `I18N.en`.
-- Desain kereta orisinal. Tidak meniru kendaraan film atau merek kereta cepat tertentu.
 
 ## Langkah
 
-| Langkah | Topik | Perubahan | Preset | Perkiraan biaya GPU | Risiko FPS | Effort | Model | Thinking | File / fungsi |
+| Langkah | Topik | Perubahan | Saklar | Perkiraan biaya GPU | Risiko FPS | Effort | Model | Thinking | File / fungsi |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 37a | Fondasi | Saklar `T37` (`?t37=0`, per langkah), data jalur `RAIL37` (titik rel, stasiun, profil gerak), audit lintasan: jembatan `SKY_ROADS`, akuaduk `SKYX`, pita `RINGS_Z` (stasiun tengah di sekitar za 3.900, bukan 4.000), jalur tur Y yang keluar lewat celah Skyway, jari-jari dan rim end cap B | Semua | 0 | Tidak ada | Medium | Sonnet 5.5 | medium | `T35` sebagai pola, `WIN`, `SKY_S`, `SKY_ROADS`, `SKYX`, `CAP`, data tur |
-| 37b | Ekspres Skyway | Rel layang 12 m di atas jendela: tiang tiap 50 m di bingkai jendela (s = SKY_S +- 17 m), balok rel, rusuk tabung instanced sepanjang 7,4 km. Kaca tabung hanya dalam 300 m dari kamera; jauh hanya rusuk. Kendaraan di jembatan lewat di bawah rel | Semua (radius kaca per preset) | +3-4 draw call instanced, sekitar 0,1-0,2 ms | **Rendah, kaca transparan wajib dibatasi dekat** | Medium | Sonnet 5.5 | medium | grup baru `SKYEX`, `FURN` atau InstancedMesh sendiri, `glassMat`, `enableCull()` |
-| 37c | Ekspres Skyway | Tiga stasiun (dekat end cap A, tengah, dekat end cap B): peron di ketinggian rel, tangga dan lift kecil dari promenade, kanopi, papan tujuan dengan waktu kereta berikutnya, lampu malam | Semua | +2-3 draw call (digabung `mergeByMaterial`) | Tidak ada | Medium | Sonnet 5.5 | medium | `mergeByMaterial()`, papan tujuan trem, `STOP_LIGHT` |
-| 37d | Ekspres Skyway | Kereta 3 gerbong (sekitar 25 m), bentuk orisinal: hidung ramping, jendela lebar, panel lantai kaca di tengah tiap gerbong. Dari luar: badan instanced dengan `taaMove`. Dari dalam: kursi menghadap jendela, pegangan, layar rute, lampu kabin malam | Semua | Luar: 1-2 draw call. Dalam: 2-3 draw call, 10-20 ribu segitiga, hanya saat naik | Rendah | Medium | Sonnet 5.5 | medium | pola `TRAM_CAR`, `CABIN_LIGHT`, `patchLit`, `userData.taaMove` |
-| 37e | Ekspres Skyway | Naik dan perjalanan: E di peron = naik, state baru `rail` (semua tempat yang memeriksa 'tram' ditelusuri: `camAllowed()`, HUD, `availableAction()`, paspor, foto), pilih Ekspres atau Lambat, mouse menoleh, kamera kursi atau berdiri, HUD kecepatan, sisa jarak, g terasa 0,99. Suara dengung maglev dari synth yang ada. Kereta tetap jalan sesuai jadwal saat tidak dinaiki | Semua | 0 tambahan | Tidak ada | Medium | Sonnet 5.5 | medium | `player.state`, `availableAction()`, `doAction()`, HUD, `camAllowed()`, suara trem |
-| 37f | Lingkar Nol-G | Rel keliling 6,19 km di kaki end cap B (jari-jari 985 m, 15 m di atas tanah), menempel di bingkai kaca cap dan rim, melewati 12 jari-jari cap. Satu stasiun di dekat Museum Cooper dengan tangga. Kereta 2 gerbong berjendela ke kaca cap, dengan roda penjepit atas-bawah (kereta tetap di rel saat berat nol) | Semua | +2-3 draw call instanced, sekitar 0,05-0,1 ms; rel tidak masuk pass bayangan | **Rendah-sedang: di depan kaca end cap B, tempat Matahari masuk; cek bayangan dan pantulan** | High | Opus 5.5 | high | `CAP`, `capGlassGeo`, sinar Matahari lewat cap di `LIGHT_GLSL`, `COOPER` |
-| 37g | Lingkar Nol-G | Fisika dan pengalaman: profil a = 0,2 g, meluncur di 97,6 m/s, rem; g' dari rumus kerangka berputar di HUD (1 g turun ke 0). Arah "bawah" yang terasa miring saat percepat dan rem (gabungan g' dan a), kamera ikut miring sedikit dengan pilihan horizon tetap. Benda lepas di kabin (bola dari tombol B) melayang saat nol-g. Bintang di balik kaca cap berhenti berputar saat meluncur. Pilihan satu atau dua putaran | Semua | 0 tambahan (kabin dari 37f) | Tidak ada, tetapi **risiko pusing** bila kamera miring terlalu banyak | High | Opus 5.5 | xhigh | `stepRail()` baru, rumus `MOTO.gFelt`, lempar bola B, kamera, `scene.rotation.z` |
-| 37h | Integrasi | Penanda stasiun di peta M, 2 cap paspor baru (Ekspres Skyway, Nol-G), kartu fakta fisika, baris bantuan, catatan di `docs/app/tombol.md` (E sudah dipakai), entri `I18N.en` | Semua | 0 | Tidak ada | Low | Sonnet 5.5 | low | `MAP_MARKS`, `PASPOR_LIST`, `I18N`, bantuan |
-| 37i | Opsional | Trem ekspres: jadwal yang hanya berhenti di 3 halte (Spaceport, Taman Nil, Museum Cooper), A ke B sekitar 6 menit. Batas tetap 90 km/h karena perlintasan jalan | Semua | 0 | Tidak ada | Low | Sonnet 5.5 | low | `TRAM.stops`, `tram.target`, papan tujuan |
-| 37j | Uji | `tools/uji_rel37.py`: naik kedua jalur, sampai tujuan, puncak Lingkar g' di bawah 0,02 g, tidak menabrak jembatan atau tur, 0 program baru saat naik, tanpa error | - | - | - | Medium | Sonnet 5.5 | medium | `tools/`, pola `uji_lalu_lintas.py` |
+| 37a | Fondasi | Saklar `T37`, data jaringan `RAIL37` (titik rel, stasiun, profil gerak, jadwal latar), state baru `rail` (semua tempat yang memeriksa 'tram' ditelusuri: `camAllowed()`, HUD, `availableAction()`, paspor, foto, gamepad). Audit lintasan: jembatan `SKY_ROADS`, akuaduk `SKYX`, pita `RINGS_Z`, jalur tur Y yang keluar lewat celah Skyway, jari-jari dan rim end cap B | `?t37=0` | 0 | Tidak ada | Medium | Sonnet 5.5 | medium | `T35` sebagai pola, `WIN`, `SKY_S`, `SKY_ROADS`, `SKYX`, `CAP`, data tur |
+| 37b | Ekspres: rel | Rel layang 12 m: tiang tiap 50 m di bingkai jendela (s = SKY_S +- 17 m), balok rel, rusuk tabung instanced 7,4 km, garis lampu pemandu (satu InstancedMesh emisif, nyala diatur uniform posisi kereta). Kaca tabung hanya dalam 300 m dari kamera; jauh hanya rusuk | `?skyex=0` | +3-4 draw call instanced, sekitar 0,1-0,2 ms | **Rendah, kaca transparan wajib dibatasi dekat** | Medium | Sonnet 5.5 | medium | grup `SKYEX`, InstancedMesh, `glassMat`, `enableCull()` |
+| 37c | Ekspres: stasiun | Tiga stasiun: peron 12 m, tangga dan lift kaca dari promenade, pintu peron kaca, gerbang kedap dengan lampu tekanan, kanopi, layar sentuh tujuan (HTML), lampu malam | `?skyex=0` | +2-3 draw call (digabung `mergeByMaterial`) | Tidak ada | Medium | Sonnet 5.5 | medium | `mergeByMaterial()`, `STOP_LIGHT`, lapisan HTML |
+| 37d | Ekspres: kereta | 3 gerbong orisinal (sekitar 25 m): hidung ramping, jendela lebar, celah maglev berkilau, lantai kaca di tengah gerbong. Luar: badan instanced, `taaMove`. Dalam: kursi putar, pegangan, layar rute, lampu kabin malam; label AR di kaca lewat HTML | `?skyex=0`, `?arkaca=0` | Luar 1-2 draw call. Dalam 2-3 draw call, 10-20 ribu segitiga, hanya saat naik | Rendah | Medium | Sonnet 5.5 | medium | pola `TRAM_CAR`, `CABIN_LIGHT`, `patchLit`, `userData.taaMove` |
+| 37e | Ekspres: perjalanan | Panggil kereta, naik E, duduk otomatis, profil gerak (Ekspres / Lambat), kamera V (kursi, luar, lantai kaca), Shift 5x, HUD (kecepatan, sisa, waktu tiba, g 0,99), suara motor linear dan desis gerbang dari synth yang ada, turun E | `?skyex=0` | 0 tambahan | Tidak ada | Medium | Sonnet 5.5 | medium | `availableAction()`, `doAction()`, HUD, suara trem, `stepPod()` sebagai pola |
+| 37f | Lingkar: rel dan stasiun | Rel keliling 6,19 km di kaki end cap B (jari-jari 985 m, 15 m di atas tanah), menempel di bingkai kaca cap dan melewati 12 jari-jari cap; lampu pemandu; dua stasiun (Cap B Barat, Cap B Skyway) dengan tangga, pintu peron, layar sentuh; kapsul bulat 2 gerbong berkaca menghadap angkasa, roda penjepit atas-bawah | `?lingkar=0` | +2-3 draw call instanced, sekitar 0,05-0,1 ms; rel tidak masuk pass bayangan | **Rendah-sedang: di depan kaca end cap B, tempat Matahari masuk; cek bayangan dan pantulan** | High | Opus 5.5 | high | `CAP`, `capGlassGeo`, sinar Matahari lewat cap di `LIGHT_GLSL`, `COOPER` |
+| 37g | Lingkar: fisika | `stepRail()` untuk Lingkar: profil a = 0,2 g, meluncur 97,6 m/s, rem; g' dari rumus kerangka berputar ke meter g besar dan HUD; arah "bawah" yang terasa miring (gabungan g' dan a), kamera ikut miring sedikit; bintang berhenti berputar saat meluncur (kamera dalam kerangka inersia); bola B melayang lurus; pilihan setengah, satu, atau dua putaran | `?lingkar=0`, Horizon tetap: tombol panel atau `?horizon=tetap` | 0 tambahan | Tidak ada, tetapi **risiko pusing** bila kamera miring terlalu banyak | High | Opus 5.5 | xhigh | `stepRail()`, rumus `MOTO.gFelt`, lempar bola B, kamera, `scene.rotation.z` |
+| 37h | Lingkar: lepas sabuk | E saat nol-g = lepas sabuk, melayang di kabin dengan kontrol hub (`float`), dibatasi dinding kabin; 5 detik sebelum rem, pemain ditarik halus kembali ke kursi | `?melayang=0` | 0 tambahan | Tidak ada; **risiko keluar kabin**, dijaga batas kotak kabin | High | Opus 5.5 | high | state `float`, gerak hub, batas kabin |
+| 37i | Integrasi | Penanda stasiun dan garis jalur di peta M, 3 cap paspor baru (Ekspres Skyway, Pindah sisi, Nol-G), 2 kartu fakta, baris bantuan, catatan di `docs/app/tombol.md` (E sudah dipakai, tidak ada tombol baru), entri `I18N.en`, tombol gamepad A = E | - | 0 | Tidak ada | Low | Sonnet 5.5 | low | `MAP_MARKS`, `PASPOR_LIST`, `I18N`, bantuan, `PADKIT` |
+| 37j | Opsional | Trem ekspres: jadwal yang hanya berhenti di Spaceport, Taman Nil, Museum Cooper; A ke B sekitar 6 menit. Batas tetap 90 km/h karena perlintasan jalan | `?tremekspres=0` | 0 | Tidak ada | Low | Sonnet 5.5 | low | `TRAM.stops`, `tram.target`, papan tujuan |
+| 37k | Uji | `tools/uji_rel37.py`: panggil dan naik kedua jalur, sampai tujuan, puncak Lingkar g' di bawah 0,02 g, kereta tidak menembus jembatan atau jalur tur, 0 program baru saat naik dan saat tombol V, tanpa error | - | - | - | Medium | Sonnet 5.5 | medium | `tools/`, pola `uji_lalu_lintas.py`, `ukur_muat.py` |
 
-Urutan pengerjaan: 37a, 37b-37e (Ekspres Skyway bisa dipakai penuh), 37f-37g (Lingkar), 37h, 37j, lalu 37i bila Bhakti mau.
+Urutan pengerjaan: 37a, 37b-37e (Ekspres Skyway sudah bisa dipakai penuh), 37f-37h (Lingkar), 37i, 37k, lalu 37j bila dipilih. Satu commit per langkah, uji sandbox sesudah tiap langkah.
 
 ## Ide yang ditunda
 
 | Ide | Alasan ditunda |
 | --- | --- |
 | Kereta vakum bawah tanah | Fisikanya sama dengan Ekspres Skyway tetapi tanpa pemandangan. Bisa jadi pengganti bila 37b ternyata berat di M1 |
-| Kapsul pribadi pilih tujuan di peta | Perlu jalur layang atau bawah tanah ke banyak tempat; lebih cocok sesudah 37 jadi dan peta stasiun ada |
+| Kapsul pribadi pilih tujuan di peta | Perlu jalur ke banyak tempat; lebih cocok sesudah jaringan 37 dan peta stasiun ada |
 | Shuttle poros nol-g lewat sumbu | Untuk A ke B justru lebih lambat (lift 1 km di tiap ujung, end cap B butuh lift baru), dan dari tengah sumbu seluruh kota terlihat ke semua arah sehingga FPS berisiko |
 
-## Pertanyaan untuk Bhakti
+## Pilihan untuk Bhakti (dengan usulan)
 
-1. Lingkar Nol-G di end cap B (dekat Museum Cooper, kaca tempat Matahari masuk) atau di end cap A (dekat spaceport, sudah ada lift dan hub)? Rencana ini memakai B karena end cap A sudah padat.
-2. Lingkar bawaan satu putaran (sekitar 2 menit, 15 s nol-g) atau dua putaran (sekitar 2,9 menit, 78 s nol-g)?
-3. 37i trem ekspres dikerjakan sekalian atau tidak?
+1. **Letak Lingkar**: end cap B atau A. Usulan: **B**. End cap A sudah padat (lift, hub, spaceport), dan di B Lingkar sekaligus menyambung sisi trem dengan Skyway.
+2. **Wisata nol-g bawaan**: satu putaran (sekitar 113 s, 15 s nol-g) atau dua putaran (sekitar 2,9 menit, 78 s nol-g). Usulan: **satu putaran bawaan**, dua putaran sebagai pilihan di layar peron, karena 15 s sudah cukup untuk melihat bintang berhenti dan lepas sabuk sebentar.
+3. **Trem ekspres 37j**: dikerjakan atau tidak. Usulan: **dikerjakan di akhir**, karena biayanya hampir nol dan membantu pemain yang ada di sisi trem.
