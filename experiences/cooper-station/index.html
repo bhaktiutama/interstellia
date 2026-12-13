@@ -314,6 +314,8 @@
         <tr class="desk-only"><td>Motor (C)</td><td>W gas · S rem, saat diam mundur pelan · A/D belok (motor miring di tikungan) · Shift sport sampai 150 km/h · Space klakson · O gas terus · mouse menoleh (kembali ke depan sendiri) · C atau E turun di bawah 10 km/h. Searah putaran stasiun berat terasa naik, melawan putaran turun (sekitar 2,0 g dan 0,34 g di 150 km/h); cengkeraman ban ikut berubah, lebih licin saat hujan dan di tanah. Malam: lampu depan menyorot jalan</td></tr>
         <tr class="desk-only"><td>1 - 9 · 0</td><td>Pindah ke rumah Cooper · puncak bukit · ladang jagung · ladang gandum · Skyway · lapangan baseball · terminal spaceport · kokpit shuttle · air mancur Coriolis (E di plakat) · 0 hutan lebat</td></tr>
         <tr class="desk-only"><td>Spaceport</td><td>Terminal (7): E di gerbang B1 (dinding utara, ikuti papan jingga) = lift, hub, terowongan, kokpit otomatis (E lagi = langsung ke kokpit). Atau manual: lift (L) ke hub nol-g, E di pintu ujung hub = kapsul terowongan ke dermaga</td></tr>
+        <tr class="desk-only"><td>Ekspres Skyway</td><td>E di layar kaki lift kaca stasiun Skyway A, Tengah, atau B (peta X, Y, Z): pilih ekspres atau lambat. Di kereta: V kamera (kursi, luar, lantai kaca), tahan Shift = 5x, E turun di tujuan. 360 km/h sejajar sumbu, berat tetap</td></tr>
+        <tr class="desk-only"><td>Lingkar Nol-G</td><td>E di layar kaki lift stasiun Cap B Barat atau Cap B Skyway (peta O, Q): wisata 1 putaran (bawaan), pindah sisi, atau 2 putaran; pilihan 4 = horizon tetap. Saat nol-g: E lepas sabuk, WASD melayang, Space naik, C turun</td></tr>
     </table>
     <table data-pane="kamera">
         <tr class="desk-only"><td>V</td><td>Kamera luar: seret / WASD putar, Ctrl + seret / seret kanan geser pusat, klik ganda kembali, scroll / + - zoom, C orbit otomatis, 1-4 fokus</td></tr>
@@ -1045,6 +1047,86 @@ Object.assign(I18N.en, {
   "C atau E turun · Space klakson": "C or E to get off · Space horn",
   "Space klakson · pelankan untuk turun": "Space horn · slow down to get off",
   "{g} g (terasa di motor)": "{g} g (felt on the motorbike)",
+});
+Object.assign(I18N.en, {                                            // tahap 37: transportasi massal cepat
+  "{n} detik": "{n} s",
+  "{n} menit": "{n} min",
+  "{n} m": "{n} m",
+  "{n} km": "{n} km",
+  "{n} · Ekspres tanpa henti · sekitar {m}": "{n} · Nonstop express · about {m}",
+  "{n} · Lambat, berhenti di {m2} · sekitar {m}": "{n} · Local, stops at {m2} · about {m}",
+  "lift kaca": "glass lift",
+  "di peron": "on the platform",
+  "duduk di kereta": "seated on the train",
+  "duduk di kapsul": "seated in the capsule",
+  "Tiba di {n}. Melaju 360 km/h sejajar sumbu putar tidak mengubah berat: gaya Coriolis nol karena arah gerak sejajar sumbu putaran.": "Arrived at {n}. Travelling 360 km/h parallel to the spin axis does not change your weight: the Coriolis force is zero because the motion is parallel to the rotation axis.",
+  "Lift kaca naik ke peron {n}": "Glass lift rising to the {n} platform",
+  "Lift kaca turun ke {n}": "Glass lift descending at {n}",
+  "Batal, turun lagi": "Cancel, go back down",
+  "Naik kereta ke {n}": "Board the train to {n}",
+  "Naik kapsul ({m})": "Board the capsule ({m})",
+  "Turun di {n}": "Get off at {n}",
+  "Kembali ke kursi dan kencangkan sabuk": "Return to the seat and fasten the belt",
+  "Lepas sabuk dan melayang di kabin": "Unbuckle and float in the cabin",
+  "Layar {l}: pilih tujuan dari {n}": "{l} screen: choose a destination from {n}",
+  "{l} · {n}": "{l} · {n}",
+  "Tutup (Esc)": "Close (Esc)",
+  "Pintu terbuka": "Doors open",
+  "{v} tiba sekitar {s}": "{v} arriving in about {s}",
+  "Kereta": "Train",
+  "Kapsul": "Capsule",
+  "Lambat": "Local",
+  "Ekspres": "Express",
+  "Menunggu di peron {n} · tahan Shift = 5x · E batal": "Waiting on the {n} platform · hold Shift = 5x · E cancel",
+  "Ekspres Skyway": "Skyway Express",
+  "ke {n}": "to {n}",
+  "sisa {d} · tiba sekitar {s} · {g} g": "{d} left · arriving in about {s} · {g} g",
+  "V kamera (kursi, luar, lantai kaca) · tahan Shift = 5x · mouse menoleh": "V camera (seat, outside, glass floor) · hold Shift = 5x · mouse looks around",
+  "V kamera": "V camera",
+  "Lift kaca · {h} m": "Glass lift · {h} m",
+  "Halte {n}": "{n} stop",
+  "Danau": "Lake",
+  "Menara lift": "Lift tower",
+  "Kamera: kursi": "Camera: seat",
+  "Kamera: luar kendaraan": "Camera: outside the vehicle",
+  "Kamera: lantai kaca": "Camera: glass floor",
+  "Maglev dalam tabung kaca bertekanan rendah, 12 m di atas jendela Skyway. Pilih tujuan (1-4, E = pilihan pertama):": "Maglev in a low-pressure glass tube, 12 m above the Skyway window. Choose a destination (1-4, E = first option):",
+  "Kapsul maglev melawan arah putaran. Di 351 km/h kapsul diam terhadap bintang dan berat terasa nol. Pilih perjalanan (1-4, E = pilihan pertama):": "Maglev capsule running against the spin. At 351 km/h the capsule is at rest relative to the stars and felt weight is zero. Choose a trip (1-4, E = first option):",
+  "Wisata nol-g, 1 putaran (kembali ke sini) · sekitar {m}": "Zero-g tour, 1 lap (back here) · about {m}",
+  "Pindah sisi ke {n} · sekitar {m}": "Cross over to {n} · about {m}",
+  "Wisata nol-g, 2 putaran · sekitar {m}": "Zero-g tour, 2 laps · about {m}",
+  "Horizon: ikut miring (ubah ke tetap, untuk yang mudah pusing)": "Horizon: tilts with you (switch to fixed if you get motion sick)",
+  "Horizon: tetap (ubah ke ikut miring)": "Horizon: fixed (switch to tilting)",
+  "Nol-g. Di 351 km/h melawan putaran, kapsul diam terhadap bintang. Tidak ada lantai yang mendorong ke atas, jadi berat hilang.": "Zero g. At 351 km/h against the spin the capsule is at rest relative to the stars. No floor pushes up on you, so your weight disappears.",
+  "Tiba di {n}. Setengah putaran melawan arah putaran: berat turun ke 0,04 g di tengah jalan.": "Arrived at {n}. Half a lap against the spin: weight dropped to 0.04 g halfway.",
+  "Kembali di {n}. Lama nol-g sekitar {s}.": "Back at {n}. Zero g lasted about {s}.",
+  "Lingkar Nol-G": "Zero-G Loop",
+  "{v} km/h · sisa {d} · tiba sekitar {s}": "{v} km/h · {d} left · arriving in about {s}",
+  "V kamera (kursi, luar kapsul) · tahan Shift = 5x · mouse menoleh": "V camera (seat, outside the capsule) · hold Shift = 5x · mouse looks around",
+  "Sabuk terbuka. WASD melayang menurut arah pandang, Space naik, C turun. Sabuk menarik kembali 5 detik sebelum rem.": "Belt open. WASD floats along your view, Space up, C down. The belt pulls you back 5 seconds before braking.",
+  "Sabuk menarik kembali ke kursi sebelum rem.": "The belt pulls you back to the seat before braking.",
+  "Skyway A": "Skyway A",
+  "Skyway Tengah": "Skyway Central",
+  "Skyway B": "Skyway B",
+  "Cap B Barat": "Cap B West",
+  "Cap B Skyway": "Cap B Skyway",
+  "Wisata nol-g 1 putaran": "Zero-g tour, 1 lap",
+  "Wisata nol-g 2 putaran": "Zero-g tour, 2 laps",
+  "Pindah sisi": "Cross over",
+  "Stasiun Skyway A": "Skyway A station",
+  "Stasiun Skyway Tengah": "Skyway Central station",
+  "Stasiun Skyway B": "Skyway B station",
+  "Stasiun Cap B Barat": "Cap B West station",
+  "Stasiun Cap B Skyway": "Cap B Skyway station",
+  "Ekspres Skyway 360 km/h": "Skyway Express 360 km/h",
+  "Melaju sejajar sumbu putar tidak mengubah berat: Coriolis nol, g tetap 0,99.": "Moving parallel to the spin axis does not change weight: zero Coriolis, g stays 0.99.",
+  "Lingkar: pindah sisi": "Loop: cross over",
+  "Setengah putaran melawan arah putaran, berat turun ke 0,04 g di tengah jalan.": "Half a lap against the spin, weight drops to 0.04 g halfway.",
+  "Lingkar: nol-g": "Loop: zero g",
+  "Di 351 km/h melawan putaran, kapsul diam terhadap bintang dan berat hilang.": "At 351 km/h against the spin the capsule is at rest relative to the stars and weight disappears.",
+  "Trem ekspres": "Express tram",
+  "E di layar kaki lift kaca stasiun Skyway A, Tengah, atau B (peta X, Y, Z): pilih ekspres atau lambat. Di kereta: V kamera (kursi, luar, lantai kaca), tahan Shift = 5x, E turun di tujuan. 360 km/h sejajar sumbu, berat tetap": "E at the screen by the glass lift of Skyway A, Central or B station (map X, Y, Z): choose express or local. On the train: V camera (seat, outside, glass floor), hold Shift = 5x, E to get off. 360 km/h parallel to the axis, weight unchanged",
+  "E di layar kaki lift stasiun Cap B Barat atau Cap B Skyway (peta O, Q): wisata 1 putaran (bawaan), pindah sisi, atau 2 putaran; pilihan 4 = horizon tetap. Saat nol-g: E lepas sabuk, WASD melayang, Space naik, C turun": "E at the screen by the lift of Cap B West or Cap B Skyway station (map O, Q): 1-lap tour (default), cross over, or 2 laps; option 4 = fixed horizon. In zero g: E unbuckle, WASD float, Space up, C down",
 });
 translateDom(document.body);
 {                                                                  // tombol bahasa (layar mulai dan tab Lainnya)
@@ -8383,6 +8465,7 @@ function drawMap() {
     const bx = mapX(Ln.za); g.strokeStyle = Ln.color; g.lineWidth = 2 * d; g.globalAlpha = 0.8;
     g.beginPath(); g.moveTo(bx, 0); g.lineTo(bx, H); g.stroke(); g.globalAlpha = 1;
   }
+  if (RAIL37.map) RAIL37.map(g, k, d);                                // 37i: Ekspres Skyway dan Lingkar Nol-G
   if (MAPV.zoom >= 1.3) for (const st of BUS.stops) {
     const px = mapX(st.za), r = 2.5 * d; g.fillStyle = BUS.lines[st.line].color; g.strokeStyle = '#fff'; g.lineWidth = 1 * d;
     for (const n of [-1, 0, 1]) { const py = mapY(st.s) + n * CIRC * k; if (py < -10 || py > H + 10) continue; g.fillRect(px - r, py - r, 2 * r, 2 * r); g.strokeRect(px - r, py - r, 2 * r, 2 * r); }
@@ -21506,6 +21589,38 @@ if (R37.lines.lk && R37.float) {
   L.floatPose = (r, P) => {
     L.mat(_r37m); P.eye.copy(R37.fl.p).applyMatrix4(_r37m); r37Axes(_r37m, P);
     P.acc = 0; P.G = L.gfNow() * CONFIG.g; player.vT = -C.v; player.vA = 0;
+  };
+}
+// --- 37i: peta M (garis, stasiun, kendaraan, penanda klik = pindah ke kaki lift), paspor (3 cap), kartu bantuan ---------------------
+if (R37.ready !== undefined) {
+  const SP = (key, L, i, heading) => { const f = L.foot(i); SPOTS[key] = { s: f.s, za: f.za, heading, pitch: 0, name: L.st[i].name }; return key; };
+  const marks = [];
+  if (R37.lines.sx) { const L = R37.lines.sx; ['X', 'Y', 'Z'].forEach((k, i) => { const key = SP('r37sx' + i, L, i, -90); marks.push({ key: k, name: 'Stasiun ' + L.st[i].name, at: () => L.foot(i), go: () => teleport(key) }); }); }
+  if (R37.lines.lk) { const L = R37.lines.lk; ['O', 'Q'].forEach((k, i) => { const key = SP('r37lk' + i, L, i, 0); marks.push({ key: k, name: 'Stasiun ' + L.st[i].name, at: () => L.foot(i), go: () => teleport(key) }); }); }
+  const at = MAP_MARKS.findIndex((m) => m.fis); MAP_MARKS.splice(at < 0 ? MAP_MARKS.length : at, 0, ...marks);
+  if (R37.lines.sx) PASPOR_LIST.push({ id: 'skyex', name: 'Ekspres Skyway 360 km/h', fact: 'Melaju sejajar sumbu putar tidak mengubah berat: Coriolis nol, g tetap 0,99.', ok: () => R37.stamp.sx });
+  if (R37.lines.lk) PASPOR_LIST.push({ id: 'pindah', name: 'Lingkar: pindah sisi', fact: 'Setengah putaran melawan arah putaran, berat turun ke 0,04 g di tengah jalan.', ok: () => R37.stamp.half },
+    { id: 'nolg', name: 'Lingkar: nol-g', fact: 'Di 351 km/h melawan putaran, kapsul diam terhadap bintang dan berat hilang.', ok: () => R37.stamp.zero });
+  // garis di peta: Ekspres (biru) sejajar sumbu, Lingkar (jingga) keliling di za 7994; stasiun kotak putih, kendaraan titik
+  R37.map = (g, k, d) => {
+    const box = (px, py, r, col) => { g.fillStyle = col; g.strokeStyle = '#fff'; g.lineWidth = 1 * d; g.fillRect(px - r, py - r, 2 * r, 2 * r); g.strokeRect(px - r, py - r, 2 * r, 2 * r); };
+    if (R37.lines.sx) {
+      const S = R37.SX, V = R37.lines.sx.V;
+      g.strokeStyle = '#3fc6ff'; g.lineWidth = 2.5 * d;
+      for (const n of [-1, 0, 1]) {
+        const y = mapY(S.s0) + n * CIRC * k; g.beginPath(); g.moveTo(mapX(S.z0), y); g.lineTo(mapX(S.z1), y); g.stroke();
+        for (const q of S.st) box(mapX(q.za), y, 3.5 * d, '#3fc6ff');
+        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(mapX(V.z), y, 4 * d, 0, TAU); g.fill();
+      }
+    }
+    if (R37.lines.lk) {
+      const K = R37.LK, C = R37.lines.lk.V, x = mapX(K.za);
+      g.strokeStyle = '#f2994a'; g.lineWidth = 2.5 * d; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, MAPV.H); g.stroke();
+      for (const n of [-1, 0, 1]) {
+        for (const q of K.st) box(x, mapY(q.s) + n * CIRC * k, 3.5 * d, '#f2994a');
+        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, mapY(C.th * R) + n * CIRC * k, 4 * d, 0, TAU); g.fill();
+      }
+    }
   };
 }
 RAIL37.ready = !!(R37.lines.sx || R37.lines.lk);
