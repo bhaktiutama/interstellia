@@ -8,6 +8,20 @@ Disusun 13 Desember 2026 atas permintaan Bhakti. Belum ada perubahan kode. Syara
 - **Rumah pemain**: usulan satu unit khusus yang dibangun sungguhan (luar dan dalam), seperti rumah Cooper yang sudah bisa dimasuki, bukan membuka gedung kota acak. Interior hanya digambar saat pemain dekat atau di dalam. Isi: ruang tamu, dapur, kamar tidur, kamar mandi, balkon. Interaksi: duduk, tiduran dan tidur, nonton TV, masak, kulkas, lampu, tirai, semuanya disimpan di simpanan yang sudah ada.
 - **Biaya**: saat tidak naik bus dan jauh dari rumah, tambahan hampir 0. Saat naik bus sekitar 0,1-0,2 ms GPU. Di dalam rumah sekitar 0,2-0,4 ms GPU (perkiraan, belum diukur). Tidak ada program shader baru saat tombol atau saat masuk.
 
+## Keputusan Bhakti (13 Desember 2026)
+
+| No | Pilihan | Keputusan |
+| --- | --- | --- |
+| 1 | Jenis rumah | Keduanya: apartemen (unit lantai atas) dan rumah tapak modern dengan garasi. Dari dalam ruangan kota asli tetap terlihat lewat jendela |
+| 2 | Lokasi | Keduanya: apartemen di New York dekat halte bus merah dan trem, rumah tapak di distrik yang lebih tenang |
+| 3 | Bus | Pakai sopir. Jalur, bus, dan jadwal yang sudah ada dipakai apa adanya, hanya dibuat bisa dinaiki (kabin dan sopir) |
+| 4 | Halte | Bentuk lama, ditambah layar saja |
+| 5 | Shift di bus | Tanpa percepatan, kecepatan normal |
+| 6 | Tidur | Layar gelap 5 detik, lalu jam stasiun lompat ke pagi |
+| 7 | TV kamera luar | Dibuat |
+
+Akibat ke rencana: 38b membuat bus detail berbentuk sama dengan bus lama (12 m, cat jalur di bawah, atas putih, papan tujuan) dengan kabin dan sopir di kursi kanan depan (lalu lintas di lajur kiri, pintu di sisi kiri). Kursi panorama depan tidak dibuat. 38h-38m membuat dua rumah: apartemen dan rumah tapak bergarasi, memakai modul perabot yang sama.
+
 ## Kondisi sekarang (audit dari kode, 13 Desember 2026)
 
 | Aspek | Yang sudah ada | Catatan |
