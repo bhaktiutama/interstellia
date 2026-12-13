@@ -20663,6 +20663,72 @@ function r37SignBox(L, row, w, h, x, y, z, ry = 0) {                 // kotak pa
   for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (row + 1) / 5 + uv.getY(i) / 5);
   L.push([g.rotateY(ry).translate(x, y, z), R37M.sign]);
 }
+// --- 37b: Ekspres Skyway, rel layang dan tabung kaca (?skyex=0 = tidak ada) --------------------------------------------------
+// Rel lurus sejajar sumbu di s = SKY_S + ds (11 m dari garis tengah jendela: jalur turun tur Y lewat tengah), atas balok 12 m.
+// Grup G di kerangka lokal permukaan (x = tangen / s, y = tinggi, z = za). Tiang tiap 50 m di s = SKY_S + 18,5 (di luar kaca
+// jendela 15 m), menghindari jembatan SKY_ROADS, akuaduk SKYX, pita struktur RINGS_Z, dan stasiun. Tabung kaca (jari-jari 2,7 m)
+// dan rusuknya digambar hanya 350 m di sekitar kamera (InstancedMesh, jumlah diatur tiap frame); jauh hanya balok dan tiang.
+if (R37.SX.on) {
+  const S = R37.SX, L = R37.lines.sx = { id: 'sx', S, st: S.st, name: 'Ekspres Skyway' };
+  S.s0 = SKY_S + S.ds; S.th = S.s0 / R; S.tubeY = S.hb + 1.8; S.tubeR = 2.7;
+  const G = L.G = new THREE.Group(); G.matrixAutoUpdate = false; surfaceMatrix(G.matrix, S.th, 0, 0); scene.add(G);
+  const M = R37M, list = [], z0 = S.z0, z1 = S.z1, zm = (z0 + z1) / 2, len = z1 - z0, yb = S.hb - 1.1;
+  mkBox(list, M.conc, 1.2, 1.1, len, 0, S.hb - 0.55, zm);                       // balok pemandu, atas 12 m
+  for (const sx of [-1, 1]) mkBox(list, M.steel, 0.08, 0.5, len, sx * 0.64, S.hb - 0.3, zm);   // pelat reaksi motor linear (sisi balok)
+  for (const e of [z0, z1]) mkBox(list, M.dark, 2.4, 1.8, 1.2, 0, S.hb + 0.7, e + (e === z0 ? -0.6 : 0.6));   // penahan ujung rel
+  const xc = SKY_S + 18.5 - S.s0, cols = [];
+  for (let z = z0 + 25; z < z1 - 10; z += 50) {
+    if (S.st.some((q) => Math.abs(z - q.za) < 52)) continue;
+    if (SKY_ROADS.some((zc) => Math.abs(z - zc) < ROAD.art / 2 + 3)) continue;
+    if (Math.abs(z - SKYX.riverZ) < RIVER.width / 2 + 8) continue;
+    if (RINGS_Z.some((zr) => Math.abs(z - zr) < 10)) continue;
+    cols.push(z);
+  }
+  for (const z of cols) {
+    mkBox(list, M.conc, 1.0, yb + 0.4, 1.0, xc, (yb - 0.4) / 2, z);             // tiang -0,4 .. 10,9 m
+    mkBox(list, M.conc, 1.8, 0.35, 1.8, xc, 0.1, z);                             // tapak
+    mkBox(list, M.conc, xc + 0.8, 0.6, 0.9, (xc - 0.6) / 2 + 0.1, yb - 0.3, z);  // lengan kantilever di bawah balok
+    mkRod(list, M.steel, 0.12, 0.12, [xc - 0.3, yb - 2.2, z], [xc * 0.45, yb - 0.5, z], 6);   // penopang miring
+    addCollider(S.s0 + xc, z, 0.6, 0.6);
+  }
+  L.cols = cols;
+  G.add(mkMerge(list));
+  // garis pemandu di kedua tepi atas balok
+  L.guide = R37_GUIDE.clone();
+  const gm = new THREE.Mesh(r37GuideGeo([-0.52, 0.52].map((x) => new THREE.BoxGeometry(0.08, 0.02, len).translate(x, S.hb + 0.006, zm)), (x, y, z) => z), L.guide);
+  gm.userData.noLight = gm.userData.noShadow = true; gm.renderOrder = 3; G.add(gm);
+  // tabung kaca: ruas di antara stasiun (stasiun punya aula kaca sendiri), ruas <= 100 m dan rusuk tiap 25 m
+  const spans = []; let a0 = z0;
+  for (const q of S.st) { if (q.za - 44 - a0 > 1) spans.push([a0, q.za - 44]); a0 = q.za + 44; }
+  if (z1 - a0 > 1) spans.push([a0, z1]);
+  L.segs = []; L.ribs = [];
+  for (const [a, b] of spans) {
+    const n = Math.ceil((b - a) / 100), sl = (b - a) / n;
+    for (let i = 0; i < n; i++) L.segs.push([a + (i + 0.5) * sl, sl]);
+    for (let z = a + 12.5; z < b; z += 25) L.ribs.push(z);
+  }
+  const tubeGeo = new THREE.CylinderGeometry(S.tubeR, S.tubeR, 100, 32, 1, true).rotateX(Math.PI / 2).translate(0, S.tubeY, 0);
+  const ribGeo = new THREE.TorusGeometry(S.tubeR + 0.03, 0.07, 5, 32).translate(0, S.tubeY, 0);
+  L.tube = new THREE.InstancedMesh(tubeGeo, M.glass, 10); L.tube.count = 0;
+  L.rib = new THREE.InstancedMesh(ribGeo, M.steel, 32); L.rib.count = 0;
+  for (const m of [L.tube, L.rib]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); G.add(m); }
+  L.tube.userData.noShadow = true; L.tube.renderOrder = 2; L.rib.userData.noShadow = true;
+  L.tubeAt = -1e9;
+  L.tubeWin = () => {                                                // ruas dan rusuk dalam 350 m dari kamera (diperbarui tiap geser 20 m)
+    const cz = camera.position.z + HALF_L;
+    if (Math.abs(cz - L.tubeAt) < 20) return;
+    L.tubeAt = cz;
+    let n = 0;
+    for (const [zc, sl] of L.segs) if (Math.abs(zc - cz) < 350 + sl / 2 && n < 10) { _r37m.makeScale(1, 1, sl / 100).setPosition(0, 0, zc); L.tube.setMatrixAt(n++, _r37m); }
+    if (!n) { _r37m.makeScale(1, 1, L.segs[0][1] / 100).setPosition(0, 0, L.segs[0][0]); L.tube.setMatrixAt(n++, _r37m); }   // >= 1: program kaca instans tetap terkompilasi
+    L.tube.count = n; L.tube.instanceMatrix.needsUpdate = true;
+    n = 0;
+    for (const z of L.ribs) if (Math.abs(z - cz) < 350 && n < 32) { _r37m.makeTranslation(0, 0, z); L.rib.setMatrixAt(n++, _r37m); }
+    if (!n) { _r37m.makeTranslation(0, 0, L.ribs[0]); L.rib.setMatrixAt(n++, _r37m); }
+    L.rib.count = n; L.rib.instanceMatrix.needsUpdate = true;
+  };
+  L.tubeWin();
+}
 // 37a: kerangka saja (perjalanan diisi 37e)
 function stepRail37(dt) { if (player.state === 'rail' && !R37.ride) player.state = 'ground'; for (const L of Object.values(R37.lines)) { if (L.step) L.step(dt); if (L.visual) L.visual(); } }
 function railCamera() { upAt(player.theta, _up); tanAt(player.theta, _t); lookBasis(_up, _t); groundPoint(player.theta, player.za, player.h + CONFIG.eye, _eye); }
