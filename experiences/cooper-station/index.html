@@ -21471,6 +21471,43 @@ if (R37.lines.lk) {
     const U = L.guide.uniforms; U.uZ.value = C.th * K.r; U.uV.value = C.v; U.uT.value = clock.sim; U.uI.value = 0.6 + 1.6 * BUILD_U.uNight.value;
   };
 }
+// --- 37h: lepas sabuk saat nol-g (?melayang=0 = tidak ada) -----------------------------------------------------------------
+// E saat meluncur (g' < 0,02) dan masih > 6 s sebelum rem: sabuk terbuka, pemain melayang di kabin (WASD menurut arah pandang,
+// Space naik, C turun, redaman halus), dibatasi kotak kabin kedua gerbong. 5 s sebelum rem sabuk menarik pemain kembali ke kursi.
+if (R37.lines.lk && R37.float) {
+  const L = R37.lines.lk, K = L.K, C = L.V, SEAT = new THREE.Vector3(-5.2, 1.54, -0.2);
+  const BOX = { x0: -7.8, x1: 7.8, y0: 0.7, y1: 2.05, z0: -1.05, z1: 1.05 };
+  const tBrake = () => C.goal === null || C.v < 1 ? 0 : Math.max(0, (C.rem - C.v * C.v / (2 * K.a)) / C.v);
+  L.canFloat = (r) => !R37.fl && R37.gf < 0.02 && tBrake() > 6;
+  L.floatStart = () => { R37.fl = { p: SEAT.clone(), v: new THREE.Vector3(0, 0.15, 0.05), back: 0 }; R37.view = 0; setLabText(t('Sabuk terbuka. WASD melayang menurut arah pandang, Space naik, C turun. Sabuk menarik kembali 5 detik sebelum rem.')); };
+  L.floatEnd = () => { if (R37.fl) { R37.fl.back = 1; } };
+  const _f = new THREE.Vector3(), _rt = new THREE.Vector3(), _w = new THREE.Vector3();
+  L.floatStep = (r, dt) => {
+    const F = R37.fl; if (!F) return;
+    if (!F.back && tBrake() < 5) { F.back = 1; setLabText(t('Sabuk menarik kembali ke kursi sebelum rem.')); }
+    if (F.back) {                                                     // kembali ke kursi dengan halus
+      F.p.lerp(SEAT, Math.min(1, dt * 2.5)); F.v.set(0, 0, 0);
+      if (F.p.distanceTo(SEAT) < 0.03) R37.fl = null;
+      return;
+    }
+    const h = player.heading, p = player.pitch, cp = Math.cos(p);
+    _f.set(Math.sin(h) * cp, Math.sin(p), Math.cos(h) * cp); _rt.set(-Math.cos(h), 0, Math.sin(h));
+    _w.set(0, 0, 0);
+    if (keys.has('KeyW')) _w.add(_f); if (keys.has('KeyS')) _w.sub(_f);
+    if (keys.has('KeyD')) _w.add(_rt); if (keys.has('KeyA')) _w.sub(_rt);
+    if (keys.has('Space')) _w.y += 1; if (keys.has('KeyC')) _w.y -= 1;
+    if (_w.lengthSq() > 0) _w.normalize().multiplyScalar(2.2);
+    F.v.addScaledVector(_w, dt).multiplyScalar(Math.exp(-0.6 * dt));
+    F.p.addScaledVector(F.v, dt);
+    for (const [a, lo, hi] of [['x', BOX.x0, BOX.x1], ['y', BOX.y0, BOX.y1], ['z', BOX.z0, BOX.z1]]) {
+      if (F.p[a] < lo) { F.p[a] = lo; F.v[a] = Math.abs(F.v[a]) * 0.3; } else if (F.p[a] > hi) { F.p[a] = hi; F.v[a] = -Math.abs(F.v[a]) * 0.3; }
+    }
+  };
+  L.floatPose = (r, P) => {
+    L.mat(_r37m); P.eye.copy(R37.fl.p).applyMatrix4(_r37m); r37Axes(_r37m, P);
+    P.acc = 0; P.G = L.gfNow() * CONFIG.g; player.vT = -C.v; player.vA = 0;
+  };
+}
 RAIL37.ready = !!(R37.lines.sx || R37.lines.lk);
 // <<< T37
 // 20b: grup kecil (lapangan baseball 173 mesh, kabin lift, hub, lobi menara lift) digabung per material, lalu semua grup kecil
