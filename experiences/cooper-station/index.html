@@ -22435,6 +22435,122 @@ BUS38.stopHud = () => {                                                // papan 
   if (h !== BUS38.hudLast) { BUS38.hud.innerHTML = h; BUS38.hudLast = h; }
   BUS38.hud.hidden = false; return true;
 };
+// --- 38d: naik, berjalan, duduk, turun. Di halte: E saat bus berhenti dan pintu terbuka, dalam 3,5 m dari salah satu pintu.
+// Di dalam: W A S D berjalan di lorong / ruang pintu (BUS38.walk), E duduk di kursi kosong terdekat (1,1 m), W A S D berdiri lagi,
+// E saat bus berhenti di halte = turun ke trotoar di pintu terdekat. Pintu ditahan terbuka (paling lama 20 s tambahan) selama pemain
+// berdiri dekat pintu di dalam, atau mendekat dari halte. V = mata / luar bus. Tanpa percepatan Shift (keputusan 5).
+{
+  const FL = B38.fl, HW = B38.hw, W = BUS38.wk;
+  const inWalk = (x, z) => BUS38.walk.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+  const seatTaken = (i) => BUS38.crowdSeat ? BUS38.crowdSeat(i) : false;
+  const freeSeatNear = (x, z, r = 1.6) => { let best = -1, bd = r; BUS38.seats.forEach(([sx, sz], i) => { const d = Math.hypot(sx - x, sz - z); if (d < bd && !seatTaken(i)) { bd = d; best = i; } }); return best; };
+  const doorNear = (x, z) => { let best = null, bd = 1e9; for (const zc of B38.doors) { const d = Math.hypot(x - (HW - 0.3), z - zc); if (d < bd) { bd = d; best = zc; } } return [best, bd]; };
+  const _w = { s: 0, za: 0, elev: 0 };
+  // jarak pemain (darat) ke titik pintu luar bus aktif (pose B38 dari frame ini)
+  const outsideDoor = () => { let best = null, bd = 1e9; for (const zc of B38.doors) { b38World(HW + 2.0, 0, zc, _w); const d = Math.hypot(wrapS(_w.s - player.theta * R), _w.za - player.za); if (d < bd) { bd = d; best = zc; } } return [best, bd]; };
+  BUS38.nearAction = () => {
+    const B = BUS38.act;
+    if (B && b38Dwelling(B) && (B.dk || 0) > 0.6 && !player.deck) {
+      const [, d] = outsideDoor();
+      if (d < 3.8) return { key: 'b38board', label: t('Naik {b} (halte berikutnya: {n})', { b: b38LineName(B.line), n: b38Name(B.car.ln.busStops[(B.si + 1) % B.car.ln.busStops.length]) }) };
+    }
+    return null;
+  };
+  BUS38.rideAction = () => {
+    const B = BUS38.ride; if (!B) return null;
+    if (b38Dwelling(B) && (B.dk || 0) > 0.6) return { key: 'b38off', label: t('Turun di halte {n}', { n: b38Name(b38Stop(B)) }) };
+    if (BUS38.seat < 0) { const i = freeSeatNear(W.x, W.z); if (i >= 0) return { key: 'b38sit', label: t('Duduk') }; }
+    return null;
+  };
+  BUS38.doAct = (key) => {
+    const B = key === 'b38board' ? BUS38.act : BUS38.ride; if (!B) return;
+    if (key === 'b38board') {
+      const [zc] = outsideDoor();
+      if (MOTO.on) motoPark();
+      if (!plaqueEl.hidden) plaqueEl.hidden = true;
+      b38Pose(B, B38.mat);
+      BUS38.ride = B; BUS38.view = 0; BUS38.seat = -1; W.x = HW - 0.45; W.z = zc; BUS38.hold = 0;
+      player.state = 'bus'; player.mode = t('di bus'); player.body.done = true; PORT.trip = false;
+      player.heading = Math.PI / 2 + Math.PI; player.pitch = -4 * DEG;   // masuk menghadap lorong (-x)
+      BUS38.boarded = (BUS38.boarded || 0) + 1; BUS38.from = b38Stop(B);
+      b38RidePose(); if (BUS38.onBoard) BUS38.onBoard(B);
+      setLabText(t('Di dalam bus. W A S D berjalan, E duduk di kursi kosong, V kamera luar. E saat bus berhenti di halte untuk turun.'));
+    } else if (key === 'b38sit') {
+      const i = freeSeatNear(W.x, W.z); if (i < 0) return;
+      BUS38.seat = i; const [sx, sz] = BUS38.seats[i]; W.x = sx; W.z = sz; player.heading = 0; player.pitch = -3 * DEG;
+    } else if (key === 'b38off') {
+      const st = b38Stop(B), x = BUS38.seat >= 0 ? BUS38.seats[BUS38.seat][0] : W.x, z = BUS38.seat >= 0 ? BUS38.seats[BUS38.seat][1] : W.z;
+      const [zc] = doorNear(x, z), gh = b38ToGround(Math.PI / 2, B38.dir);
+      b38World(HW + 2.3, 0, zc, _w);
+      busClean();
+      Object.assign(player, { state: 'ground', theta: _w.s / R, za: _w.za, h: groundH(_w.s, _w.za), vA: 0, vT: 0, heading: gh, pitch: 0 });
+      if (BUS38.onAlight) BUS38.onAlight(B, st);
+    }
+  };
+  // pose pemain dari posisi lokal (berdiri / duduk) -> BUS38.P dan player.*
+  function b38RidePose() {
+    const P = BUS38.P, m = B38.mat;
+    if (BUS38.seat >= 0) {
+      const [sx, sz, pod] = BUS38.seats[BUS38.seat], k = r37Back(Math.cos(player.heading));
+      P.eye.set(sx, FL + pod + 1.16 + 0.08 * k, sz + 0.03 + 0.3 * k);    // menoleh ke belakang: badan condong ke depan, mata tidak masuk sandaran
+    } else P.eye.set(W.x, FL + CONFIG.eye, W.z);
+    P.eye.applyMatrix4(m); r37Axes(m, P); P.ok = true;
+    const e = P.eye, rr = Math.hypot(e.x, e.y);
+    player.theta = (Math.atan2(e.y, e.x) + TAU) % TAU; player.za = e.z + HALF_L; player.h = Math.max(0, R - rr - (BUS38.seat >= 0 ? 1.2 : CONFIG.eye));
+    player.vT = B38.v * B38.dir; player.vA = 0;
+    BUS38.gf = (OMEGA * rr + B38.v * B38.dir) ** 2 / rr / CONFIG.g;
+  }
+  BUS38.rideStep = (dt) => {
+    const B = BUS38.ride;
+    // berjalan (mata) — tidak saat kamera luar
+    let f = 0, s = 0;
+    if (BUS38.view === 0) {
+      if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
+      if (keys.has('KeyD') || keys.has('ArrowRight')) s += 1; if (keys.has('KeyA') || keys.has('ArrowLeft')) s -= 1;
+    }
+    if ((f || s) && BUS38.seat >= 0) {                                   // berdiri dari kursi ke lorong
+      const [sx, sz] = BUS38.seats[BUS38.seat]; BUS38.seat = -1; W.x = Math.max(-0.2, Math.min(0.2, sx * 0.1)); W.z = Math.max(-4.9, Math.min(4.2, sz));
+      if (!inWalk(W.x, W.z)) { W.x = 0; W.z = Math.max(-4.9, Math.min(4.2, sz)); }
+      setLabText(t('Berdiri dari kursi. W A S D berjalan, E duduk lagi.'));
+    } else if (f || s) {
+      const h = player.heading, sp = 1.3 * dt / Math.hypot(f, s);
+      const nx = W.x + (Math.sin(h) * f - Math.cos(h) * s) * sp, nz = W.z + (Math.cos(h) * f + Math.sin(h) * s) * sp;
+      if (inWalk(nx, nz)) { W.x = nx; W.z = nz; } else if (inWalk(nx, W.z)) W.x = nx; else if (inWalk(W.x, nz)) W.z = nz;
+    }
+    // pintu ditahan: pemain berdiri dekat pintu (di dalam) saat bus berhenti
+    BUS38.holdNow = false;
+    if (b38Dwelling(B) && BUS38.seat < 0) {
+      const [, d] = doorNear(W.x, W.z);
+      if (d < 1.5 && B.dwell < 2 && (B.hold || 0) < 20) { B.dwell = 2; B.hold = (B.hold || 0) + dt; BUS38.holdNow = true; }
+    }
+    if (!b38Dwelling(B)) B.hold = 0;
+    b38RidePose();
+  };
+  // menahan pintu dari luar: pemain di trotoar dekat pintu bus yang berhenti
+  BUS38.holdOutside = (dt) => {
+    const B = BUS38.act; if (!B || BUS38.ride || player.state !== 'ground') return;
+    if (!b38Dwelling(B)) { B.hold = 0; return; }
+    const [, d] = outsideDoor();
+    if (d < 6 && B.dwell < 2 && (B.hold || 0) < 20) { B.dwell = 2; B.hold = (B.hold || 0) + dt; }
+  };
+  // baris petunjuk dan HUD perjalanan
+  BUS38.prompt = (a, line) => {
+    if (player.state !== 'bus' || !BUS38.ride) {
+      if (!BUS38.stopHud || !BUS38.stopHud()) { if (BUS38.hud && !BUS38.hud.hidden) BUS38.hud.hidden = true; }
+      return line;
+    }
+    const B = BUS38.ride, st = b38Stop(B), dw = b38Dwelling(B), v = B.car.v * 3.6;
+    const eta = dw ? 0 : b38Eta(B, st);
+    let h = `${b38LineTag(B.line)}<b>${b38LineName(B.line)}</b><br><span class="big">${fmtInt(v)} km/h</span><br>`
+      + (dw ? t('Berhenti di halte {n}', { n: b38Name(st) }) : t('Berikutnya: halte {n} · sekitar {s}', { n: b38Name(st), s: b38Dur(eta) }))
+      + `<br>${t('berat terasa {g} g', { g: fmtN(BUS38.gf, 2) })} · ${t(B38.dir > 0 ? 'searah putaran' : 'melawan putaran')}`;
+    if (h !== BUS38.hudLast) { BUS38.hud.innerHTML = h; BUS38.hudLast = h; }
+    BUS38.hud.hidden = false;
+    let l = a ? (a.key ? `E · ${a.label}` : a.label) : '';
+    const tail = BUS38.seat >= 0 ? t('W A S D berdiri · V kamera · mouse menoleh') : t('W A S D berjalan · V kamera · mouse menoleh');
+    return l ? `${l} · ${tail}` : tail;
+  };
+}
 BUS38.ready = BUS38.on && BUS.buses.length > 0 && !!TRAFFIC.aSim;
 // <<< T38
 // 20b: grup kecil (lapangan baseball 173 mesh, kabin lift, hub, lobi menara lift) digabung per material, lalu semua grup kecil
@@ -23824,6 +23940,7 @@ PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
 window.__station = { T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
+Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
