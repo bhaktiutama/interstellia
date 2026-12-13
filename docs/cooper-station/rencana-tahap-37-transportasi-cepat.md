@@ -134,3 +134,28 @@ Urutan pengerjaan: 37a, 37b-37e (Ekspres Skyway sudah bisa dipakai penuh), 37f-3
 1. **Letak Lingkar**: end cap B atau A. Usulan: **B**. End cap A sudah padat (lift, hub, spaceport), dan di B Lingkar sekaligus menyambung sisi trem dengan Skyway.
 2. **Wisata nol-g bawaan**: satu putaran (sekitar 113 s, 15 s nol-g) atau dua putaran (sekitar 2,9 menit, 78 s nol-g). Usulan: **satu putaran bawaan**, dua putaran sebagai pilihan di layar peron, karena 15 s sudah cukup untuk melihat bintang berhenti dan lepas sabuk sebentar.
 3. **Trem ekspres 37j**: dikerjakan atau tidak. Usulan: **dikerjakan di akhir**, karena biayanya hampir nol dan membantu pemain yang ada di sisi trem.
+
+## Catatan pengerjaan (13 Desember 2026)
+
+Semua langkah 37a sampai 37k selesai di cabang `claude/project-thread-0i6c84`, satu commit per langkah. Pilihan yang dipakai: Lingkar di end cap B, wisata satu putaran sebagai bawaan (dua putaran dan pindah sisi ada di layar peron), trem ekspres 37j dikerjakan.
+
+| Langkah | Hasil uji sandbox (SwiftShader) |
+| --- | --- |
+| 37a-37d | Muat tanpa error, program shader 158 jadi 163-164 (`?t37=0` tetap 158), 0 program baru di frame pertama dan saat tombol V |
+| 37e | Skyway A ke B: tunggu kereta lalu 142 s di kereta, puncak 360 km/h, g tetap 0,986, tiba, turun lift, kembali ke tanah |
+| 37f-37h | Lingkar 1 putaran: 116 s, puncak 351 km/h, g' turun ke 0, 28 s di bawah 0,02 g, lepas sabuk lalu kembali ke kursi sebelum rem; pindah sisi: g' terendah 0,037 |
+| 37i | `tools/uji_bahasa.py`: 0 `t('...')` tanpa entri English (8 teks statis lama tetap gagal seperti sebelum tahap 37) |
+| 37k | `tools/uji_rel37.py`: kedua jalur dinaiki sampai tujuan, cap paspor, tanpa program baru |
+
+Saklar URL: `?t37=0` (semua mati), `?skyex=0`, `?lingkar=0`, `?arkaca=0` (label AR), `?horizon=tetap`, `?melayang=0`, `?tremekspres=0`.
+
+Penyimpangan dari rencana:
+
+| Rencana | Yang dikerjakan | Alasan |
+| --- | --- | --- |
+| Tangga ke stasiun | Lift kaca saja di tiap stasiun (7 s, tahan Shift = 5x) | Satu jalur masuk lebih mudah dijaga tabrakannya; layar sentuh ada di kaki lift |
+| Horizon tetap di panel ` | Pilihan 4 di layar peron Lingkar dan saklar `?horizon=tetap` | Pilihan ada tepat saat dibutuhkan, tanpa menambah tab panel |
+| Kamera ikut berat terasa | Ekspres: angguk setengah, batas 6 derajat; Lingkar: guling penuh, batas 20 derajat, dihaluskan | Mengurangi risiko pusing |
+| Kapsul menunggu di stasiun | Kapsul dan kereta berjalan terus sebagai latar; dipanggil dari layar | Jaringan terlihat hidup; kapsul Lingkar yang tidak bisa berhenti tepat waktu menambah satu putaran (tunggu terlama sekitar 2 menit, Shift = 5x) |
+
+Beban saat tidak dinaiki: Ekspres 1 balok + tiang (satu mesh per bahan), tabung kaca dan rusuk hanya 350 m di sekitar kamera (InstancedMesh), kereta di-cull; Lingkar balok putar 720 ruas, garis pemandu, penyangga InstancedMesh, kapsul di-cull. Semua bagian rel Lingkar tanpa bayangan. FPS di GTX 1060 dan M1 belum diukur (perlu uji pemilik).
