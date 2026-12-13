@@ -20729,6 +20729,76 @@ if (R37.SX.on) {
   };
   L.tubeWin();
 }
+// --- 37c: Ekspres Skyway, tiga stasiun --------------------------------------------------------------------------------------
+// Aula kaca 88 m menutup rel (tabung berhenti di gerbang kedap tiap ujung; lampu tekanan hijau = tertutup, kuning = kereta di
+// peron), peron di sisi luar jendela (x 1,65..6,5, lantai 12,45 m sama dengan lantai kereta), pintu peron kaca di depan 6 pintu
+// kereta, kanopi kaca, lampu malam, lift kaca dari promenade (x 8,2) dan layar sentuh di kaki lift (E). Penopang di s >= SKY_S + 15.
+if (R37.lines.sx) {
+  const L = R37.lines.sx, S = L.S, G = L.G, M = R37M, list = [], pf = S.fl;
+  L.doorZ = [-32, -20, -6, 6, 20, 32];                                 // pintu kereta relatif pusat kereta (gerbong +-26, pintu +-6)
+  L.stDoor = []; L.lampM = []; L.liftM = []; L.liftY = new Float32Array(S.st.length); L.liftTop = pf; L.liftX = 8.2; L.liftDz = 30;
+  S.st.forEach((q, i) => {
+    const z = q.za;
+    mkBox(list, M.conc, 4.85, 0.5, 86, 4.075, pf - 0.25, z);                     // peron
+    mkBox(list, M.yellow, 0.3, 0.012, 86, 1.82, pf + 0.006, z);                  // garis tepi
+    for (let k = -3; k <= 3; k++) {
+      const zz = z + k * 13;
+      mkBox(list, M.conc, 7.4, 0.6, 0.9, 2.9, S.hb - 1.4, zz);                  // balok silang di bawah rel
+      mkBox(list, M.conc, 4.85, 0.3, 0.6, 4.075, pf - 0.65, zz);                // balok di bawah peron
+      mkBox(list, M.conc, 0.9, pf - 0.8 + 0.4, 0.9, 5.6, (pf - 0.8 - 0.4) / 2, zz);   // tiang
+      addCollider(S.s0 + 5.6, zz, 0.55, 0.55);
+    }
+    // pintu peron kaca: panel tetap di antara bukaan, daun pintu (disembunyikan saat terbuka), kusen dan ambang atas
+    const dl = [], edges = [z - 42, ...L.doorZ.flatMap((d) => [z + d - 0.85, z + d + 0.85]), z + 42];
+    for (let k = 0; k < edges.length; k += 2) { const a = edges[k], b = edges[k + 1]; mkBox(list, M.glass, 0.04, 2.2, b - a, 1.95, pf + 1.1, (a + b) / 2); }
+    for (const d of L.doorZ) {
+      for (const e of [-1, 1]) mkBox(list, M.dark, 0.12, 2.2, 0.1, 1.95, pf + 1.1, z + d + e * 0.85);
+      mkBox(dl, M.glass, 0.03, 2.1, 1.66, 1.95, pf + 1.05, z + d); mkBox(dl, M.dark, 0.05, 0.08, 1.66, 1.95, pf + 1.05, z + d);
+    }
+    mkBox(list, M.dark, 0.2, 0.3, 84, 1.95, pf + 2.35, z);
+    const dg = mkMerge(dl); G.add(dg); L.stDoor.push(dg);
+    // aula: dinding kaca luar (x 6,9) dan dalam (x -2,4), atap kaca dengan gording, tiang
+    const yr = pf + 4.6;
+    mkBox(list, M.glass, 0.04, yr - pf, 88, 6.9, (yr + pf) / 2, z);
+    mkBox(list, M.glass, 0.04, yr - (S.hb - 1.1), 88, -2.4, (yr + S.hb - 1.1) / 2, z);
+    mkBox(list, M.glass, 9.3, 0.04, 88, 2.25, yr + 0.12, z);
+    for (let k = -4; k <= 4; k++) {
+      const zz = z + k * 11;
+      mkBox(list, M.dark, 9.5, 0.25, 0.25, 2.25, yr, zz);
+      mkBox(list, M.dark, 0.2, yr - pf, 0.2, 6.9, (yr + pf) / 2, zz);
+      mkBox(list, M.dark, 0.2, yr - (S.hb - 1.1), 0.2, -2.4, (yr + S.hb - 1.1) / 2, zz);
+    }
+    for (const x of [-2.4, 6.9]) mkBox(list, M.dark, 0.3, 0.35, 88.4, x, yr, z);
+    for (const x of [0, 4.2]) mkBox(list, M.lamp, 0.14, 0.04, 80, x, yr - 0.15, z);      // lampu atap
+    // gerbang kedap di kedua ujung: cincin gelap di mulut tabung, dinding kaca di sisi peron, lampu tekanan
+    const lm = motoEmit(0x30ff70); L.lampM.push(lm);
+    for (const e of [-1, 1]) {
+      const ze = z + e * 44;
+      list.push([new THREE.TorusGeometry(S.tubeR + 0.15, 0.22, 6, 32).translate(0, S.tubeY, ze), M.dark]);
+      mkBox(list, M.glass, 0.04, yr - pf, 3.6, 4.9, (yr + pf) / 2, ze); mkBox(list, M.glass, 3.6, yr - pf, 0.04, 5.1, (yr + pf) / 2, ze);
+      mkBox(list, M.dark, 9.3, 0.6, 0.3, 2.25, yr - 0.3, ze);
+      mkBox(list, lm, 0.6, 0.22, 0.12, 0, S.tubeY + S.tubeR + 0.55, ze - e * 0.2);
+      r37SignBox(list, i, 5.2, 0.62, 4.3, yr - 1.0, ze - e * 0.3);
+    }
+    // lift kaca dari promenade: ruang luncur kaca, tiang sudut, atap; jembatan ke aula; layar sentuh di kaki lift
+    const lx = L.liftX, lz = z + L.liftDz;
+    mkBox(list, M.glass, 2.6, yr + 0.4, 2.6, lx, (yr + 0.4) / 2 - 0.2, lz);
+    for (const ex of [-1, 1]) for (const ez of [-1, 1]) mkBox(list, M.dark, 0.16, yr + 0.6, 0.16, lx + ex * 1.3, (yr + 0.6) / 2 - 0.2, lz + ez * 1.3);
+    mkBox(list, M.dark, 2.9, 0.3, 2.9, lx, yr + 0.35, lz);
+    mkBox(list, M.conc, 0.6, 0.3, 2.2, 6.75, pf - 0.15, lz);
+    mkBox(list, M.dark, 0.35, 1.3, 0.25, lx + 2.4, 0.65, lz - 2.2); mkBox(list, M.screen, 0.04, 0.55, 0.42, lx + 2.24, 1.15, lz - 2.2);
+    r37SignBox(list, i, 3.4, 0.42, lx + 1.36, 3.1, lz, Math.PI / 2);
+    addCollider(S.s0 + lx, lz, 1.45, 1.45);
+    // kabin lift (bergerak saat dinaiki)
+    const cl = []; mkBox(cl, M.dark, 2.4, 0.12, 2.4, 0, 0.06, 0); mkBox(cl, M.dark, 2.4, 0.1, 2.4, 0, 2.55, 0);
+    for (const ex of [-1, 1]) mkRod(cl, M.steel, 0.03, 0.03, [ex * 1.1, 1.0, -1.1], [ex * 1.1, 1.0, 1.1], 5);
+    mkBox(cl, M.lamp, 1.6, 0.03, 0.3, 0, 2.48, 0);
+    const cab = mkMerge(cl); cab.position.set(lx, 0, lz); G.add(cab); L.liftM.push(cab);
+  });
+  G.add(mkMerge(list));
+  L.foot = (i) => ({ s: S.s0 + L.liftX + 2.4, za: S.st[i].za + L.liftDz });
+  L.kiosk = (i) => ({ s: S.s0 + L.liftX + 2.4, za: S.st[i].za + L.liftDz - 1.2 });
+}
 // 37a: kerangka saja (perjalanan diisi 37e)
 function stepRail37(dt) { if (player.state === 'rail' && !R37.ride) player.state = 'ground'; for (const L of Object.values(R37.lines)) { if (L.step) L.step(dt); if (L.visual) L.visual(); } }
 function railCamera() { upAt(player.theta, _up); tanAt(player.theta, _t); lookBasis(_up, _t); groundPoint(player.theta, player.za, player.h + CONFIG.eye, _eye); }
