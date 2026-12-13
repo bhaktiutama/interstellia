@@ -317,6 +317,7 @@
         <tr class="desk-only"><td>Ekspres Skyway</td><td>E di layar kaki lift kaca stasiun Skyway A, Tengah, atau B (peta X, Y, Z): pilih ekspres atau lambat. Di kereta: V kamera (kursi, luar, lantai kaca), tahan Shift = 5x, E turun di tujuan. 360 km/h sejajar sumbu, berat tetap</td></tr>
         <tr class="desk-only"><td>Lingkar Nol-G</td><td>E di layar kaki lift stasiun Cap B Barat atau Cap B Skyway (peta O, Q): wisata 1 putaran (bawaan), pindah sisi, atau 2 putaran; pilihan 4 = horizon tetap. Saat nol-g: E lepas sabuk, WASD melayang, Space naik, C turun</td></tr>
         <tr class="desk-only"><td>Bus kota</td><td>Tunggu di halte (layarnya menunjukkan bus berikutnya), E saat pintu terbuka untuk naik. Di dalam: W A S D berjalan, E duduk di kursi kosong, V kamera luar, E saat berhenti di halte untuk turun. Peta M: perbesar, klik halte untuk pindah ke sana</td></tr>
+        <tr class="desk-only"><td>Rumah</td><td>Apartemen lantai 7 di New York (lift di lobi) dan rumah tapak bergarasi di Galileo, keduanya di peta M. Di dalam: E di depan perabot untuk duduk, berbaring, tidur sampai pagi, menyalakan TV (E lagi = ganti saluran), memasak, makan, membuka tirai, dan saklar lampu dekat pintu. Bergerak = berdiri lagi</td></tr>
     </table>
     <table data-pane="kamera">
         <tr class="desk-only"><td>V</td><td>Kamera luar: seret / WASD putar, Ctrl + seret / seret kanan geser pusat, klik ganda kembali, scroll / + - zoom, C orbit otomatis, 1-4 fokus</td></tr>
@@ -1211,6 +1212,13 @@ Object.assign(I18N.en, {                                            // tahap 38:
   "roti panggang": "toast",
   "teh hangat": "hot tea",
   "Air dingin dituang dari 30 cm jatuh bergeser sekitar 5 mm melawan arah putaran stasiun (Coriolis).": "Cold water poured from 30 cm lands about 5 mm against the station spin (Coriolis).",
+  "Apartemen (rumahmu)": "Apartment (your home)",
+  "Rumah tapak (rumahmu)": "House (your home)",
+  "Pulang ke rumah": "Coming home",
+  "Di rumah": "At home",
+  "Rumah": "Home",
+  "Di rumah pun, air yang dituang dari 30 cm bergeser sekitar 5 mm melawan arah putaran stasiun.": "Even at home, water poured from 30 cm lands about 5 mm against the station spin.",
+  "Apartemen lantai 7 di New York (lift di lobi) dan rumah tapak bergarasi di Galileo, keduanya di peta M. Di dalam: E di depan perabot untuk duduk, berbaring, tidur sampai pagi, menyalakan TV (E lagi = ganti saluran), memasak, makan, membuka tirai, dan saklar lampu dekat pintu. Bergerak = berdiri lagi": "A 7th-floor apartment in New York (lift in the lobby) and a house with a garage in Galileo, both on map M. Inside: E at furniture to sit, lie down, sleep until morning, turn on the TV (E again = next channel), cook, eat, open the curtains, and the light switch by the door. Move to stand up again",
 });
 translateDom(document.body);
 {                                                                  // tombol bahasa (layar mulai dan tab Lainnya)
@@ -9089,15 +9097,18 @@ document.getElementById('go').addEventListener('click', () => {
 const SAVE = { on: T35.on('lanjut'), key: 'cooperStation.save', data: null };
 try { const d = JSON.parse(localStorage.getItem(SAVE.key) || 'null'); if (d && d.v === 1 && d.planet === PLANET.key && isFinite(d.theta) && isFinite(d.za)) SAVE.data = d; } catch (e) { /* abaikan */ }
 function saveGame() {
-  if (!SAVE.on || !startEl.hidden || TOUR.on || player.state !== 'ground' || player.deck || HOME38.cur || MOTO.on || PORT.trip || ext.active) return;
+  if (!SAVE.on || !startEl.hidden || TOUR.on || player.state !== 'ground' || player.deck || (HOME38.saveBlock && HOME38.saveBlock()) || MOTO.on || PORT.trip || ext.active) return;
   const d = { v: 1, planet: PLANET.key, theta: +player.theta.toFixed(6), za: +player.za.toFixed(2), heading: +player.heading.toFixed(4), pitch: +player.pitch.toFixed(4),
     hour: +clock.hour.toFixed(3), rate: clock.hourRate, orbit: +clock.orbit.toFixed(1), wmode: WEATHER.mode, wstate: WEATHER.state, cover: +WEATHER.cover.toFixed(3), at: Date.now() };
+  if (HOME38.saveData) d.home = HOME38.saveData();                   // 38l: rumah pemain (posisi di dalam, lampu, tirai, makanan)
   try { localStorage.setItem(SAVE.key, JSON.stringify(d)); } catch (e) { /* abaikan */ }
 }
 function loadGame(d) {                                               // dipanggil sebelum Mulai; posisi di dalam gedung didorong keluar, di air = titik awal
   Object.assign(player, { theta: d.theta, za: Math.max(5, Math.min(CONFIG.L - 5, d.za)), h: 0, state: 'ground', heading: d.heading || 0, pitch: d.pitch || 0, vA: 0, vT: 0, deck: false });
-  for (let k = 0; k < 4; k++) collide(0.35);
-  if (waterAt(player.theta * R, player.za)) respawn();
+  if (!(HOME38.loadData && HOME38.loadData(d.home))) {               // 38l: di dalam rumah pemain = langsung ke posisi lokalnya
+    for (let k = 0; k < 4; k++) collide(0.35);
+    if (waterAt(player.theta * R, player.za)) respawn();
+  }
   clock.hour = ((d.hour % 24) + 24) % 24; if (TIME_RATES.some((r) => r[0] === d.rate)) clock.hourRate = d.rate;
   if (isFinite(d.orbit)) clock.orbit = d.orbit;
   if (WEATHER.modes.some((m) => m[0] === d.wmode)) { WEATHER.mode = d.wmode; if (d.wstate) WEATHER.state = d.wstate; if (isFinite(d.cover)) WEATHER.cover = d.cover; }
@@ -9111,7 +9122,7 @@ if (SAVE.on) {
     const d = SAVE.data, z = CONFIG.zones.find((q) => d.za < q.to) || CONFIG.zones[CONFIG.zones.length - 1];
     b.hidden = false;
     uiLabel('goOnInfo', () => t('Disimpan {d} · jam {h} · {z}', { d: new Date(d.at).toLocaleString(LANG.cur === 'id' ? 'id-ID' : 'en-US', { dateStyle: 'short', timeStyle: 'short' }),
-      h: `${String(Math.floor(d.hour)).padStart(2, '0')}:${String(Math.floor((d.hour % 1) * 60)).padStart(2, '0')}`, z: t(z.name) }));
+      h: `${String(Math.floor(d.hour)).padStart(2, '0')}:${String(Math.floor((d.hour % 1) * 60)).padStart(2, '0')}`, z: d.home && d.home.in ? t('Di rumah') : t(z.name) }));
     b.addEventListener('click', () => { loadGame(SAVE.data); document.getElementById('go').click(); setLabText(t('Melanjutkan dari tempat terakhir.')); });
   }
 }
@@ -23642,6 +23653,44 @@ HOME38.doAct = (key, H, C) => {
   if (key === 'h38lamp') { H.lamp = H.lamp === false; return true; }
   return false;
 };
+// --- 38l: simpan / lanjutkan (posisi di dalam rumah + lampu, tirai, makanan), penanda peta M, cap paspor "Pulang ke rumah"
+if (HOME38.ready) {
+  // data simpan: keadaan tiap rumah, dan posisi lokal bila pemain di dalam (lift berjalan atau tidur = tidak disimpan)
+  HOME38.saveBlock = () => !!(HOME38.sleep || (HOME38.cur && HOME38.cur.H.lift && HOME38.cur.H.lift.mv));
+  HOME38.saveData = () => {
+    const d = { st: {} };
+    for (const H of HOME38.list) d.st[H.id] = { lamp: H.lamp !== false, curt: H.curtOpen !== false, food: H.foodName || null };
+    const C = HOME38.cur;
+    if (C) { const [x, z] = homeLocal(C.H, C.y); d.in = { id: C.H.id, lvi: C.lvi, x: +x.toFixed(2), z: +z.toFixed(2) }; }
+    return d;
+  };
+  HOME38.loadData = (d) => {                                         // true = pemain ditaruh di dalam rumah
+    if (!d || typeof d !== 'object') return false;
+    for (const H of HOME38.list) {
+      const s = d.st && d.st[H.id]; if (!s) continue;
+      H.lamp = s.lamp !== false; H.curtOpen = s.curt !== false;
+      for (const c of H.curtains || []) { c.k = H.curtOpen ? 0 : 1; c.G.scale.x = H.curtOpen ? 0.16 : 1; }
+      const R38 = HOME38.recipes || [], f = R38.find((q) => q[0] === s.food);
+      H.foodName = f ? f[0] : null; if (H.food) H.food.visible = !!f;
+    }
+    const q = d.in, H = q && HOME38.list.find((h) => h.id === q.id);
+    if (!H || !H.lv[q.lvi] || !isFinite(q.x) || !isFinite(q.z) || !H.lv[q.lvi].inside(q.x, q.z)) return false;
+    const y = H.lv[q.lvi].y; HOME38.cur = { H, lvi: q.lvi, y }; HOME38.pose = null;
+    homeSet(H, y, q.x, q.z);
+    const [x, z] = homePush(q.x, q.z, 0.3, homeWalls(H, q.lvi)); homeSet(H, y, x, z);
+    if (H.car && q.lvi > 0) H.lift = { lvi: q.lvi, y, door: 0, mv: null, hold: 0 };   // kereta lift menunggu di lantai pemain
+    return true;
+  };
+  // penanda peta M (Tempat): depan pintu lobi apartemen dan depan pintu rumah tapak, menghadap pintu
+  const marks = [];
+  for (const H of HOME38.list) {
+    const key = 'h38' + H.id, apt = H.id === 'apt', lx = apt ? -5 : -2.5, lz = apt ? -9.5 : -8.5;
+    SPOTS[key] = { s: modS(H.s + lx), za: H.za + lz, heading: 0, pitch: 0, name: apt ? 'Apartemen (rumahmu)' : 'Rumah tapak (rumahmu)' };
+    marks.push({ key: apt ? 'A' : 'T', name: SPOTS[key].name, at: () => SPOTS[key], go: () => teleport(key) });
+  }
+  const at = MAP_MARKS.findIndex((m) => m.fis); MAP_MARKS.splice(at < 0 ? MAP_MARKS.length : at, 0, ...marks);
+  PASPOR_LIST.push({ id: 'rumah', name: 'Pulang ke rumah', fact: 'Di rumah pun, air yang dituang dari 30 cm bergeser sekitar 5 mm melawan arah putaran stasiun.', ok: () => !!HOME38.cur && HOME38.cur.lvi === (HOME38.cur.H.id === 'apt' ? 1 : 0) });
+}
 BUS38.ready = BUS38.on && BUS.buses.length > 0 && !!TRAFFIC.aSim;
 // <<< T38
 // 20b: grup kecil (lapangan baseball 173 mesh, kabin lift, hub, lobi menara lift) digabung per material, lalu semua grup kecil
