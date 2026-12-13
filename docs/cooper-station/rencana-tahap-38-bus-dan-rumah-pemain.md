@@ -1,0 +1,156 @@
+# Rencana tahap 38: naik bus di semua halte dan rumah pemain
+
+Disusun 13 Desember 2026 atas permintaan Bhakti. Belum ada perubahan kode. Syarat yang berlaku: meningkatkan yang sudah ada tanpa menurunkan performa secara drastis, bentuk modern yang jelas (bukan kotak polos atau lonjong yang aneh), dan tidak mengubah hal di luar permintaan.
+
+## Ringkasan
+
+- **Bus**: 24 bus di 3 jalur lingkar (merah za 500, biru za 1.250, hijau za 1.750) dan 72 halte sudah berjalan, tetapi bus hanya bodi luar tanpa kabin. Tahap 38 menambah bus detail dengan kabin (hanya untuk bus yang ditunggu atau dinaiki), layar kedatangan di halte, naik dan turun di semua 72 halte, berjalan, duduk dan berdiri bebas di dalam, penumpang lain, kamera dan tombol yang sama dengan trem, Skyway dan Lingkar.
+- **Rumah pemain**: usulan satu unit khusus yang dibangun sungguhan (luar dan dalam), seperti rumah Cooper yang sudah bisa dimasuki, bukan membuka gedung kota acak. Interior hanya digambar saat pemain dekat atau di dalam. Isi: ruang tamu, dapur, kamar tidur, kamar mandi, balkon. Interaksi: duduk, tiduran dan tidur, nonton TV, masak, kulkas, lampu, tirai, semuanya disimpan di simpanan yang sudah ada.
+- **Biaya**: saat tidak naik bus dan jauh dari rumah, tambahan hampir 0. Saat naik bus sekitar 0,1-0,2 ms GPU. Di dalam rumah sekitar 0,2-0,4 ms GPU (perkiraan, belum diukur). Tidak ada program shader baru saat tombol atau saat masuk.
+
+## Kondisi sekarang (audit dari kode, 13 Desember 2026)
+
+| Aspek | Yang sudah ada | Catatan |
+| --- | --- | --- |
+| Bus | `BUS` (3 jalur, `perDir` 4, lajur 7 m), 24 bus di simulasi lalu lintas `TRAFFIC` (bodi jenis 6 di `CAR_TYPES`, 12 m), berhenti 15-25 s di tiap halte (`stepTraffic`, `B.dwell`) | Komentar kode: "tidak bisa dinaiki". Bodi hanya shader luar, tanpa kursi atau lantai dalam |
+| Halte bus | 72 halte (24 per jalur, 12 per arah), tidak ada yang dibuang (`BUS.dropped` 0). Kerangka atap, bangku, kaca, tiang tanda (`busStop`, `busStopC`, `busStopG`), tampil di peta M | Belum punya nama sendiri dan belum ada info kedatangan |
+| Kecepatan bus | 10-11,2 m/s (36-40 km/h), satu putaran jalur sekitar 14 menit termasuk berhenti, jarak antar bus searah sekitar 3,5 menit | Hitungan dari `moves` dan `NPD` di kode |
+| Berat terasa | `MOTO.gFelt = (OMEGA r + v sin a)^2 / r / g` | Bus searah putaran 11 m/s: sekitar 1,23 g. Berlawanan: sekitar 0,79 g. Ini fisika asli stasiun dan menarik ditampilkan |
+| Naik kendaraan | Trem (`state` 'tram'), Skyway dan Lingkar (`state` 'rail', `R37`, `walkOk`, kursi `r37SeatMeshes`, kamera V, penumpang 37j) | Pola naik, jalan di kabin, kursi dan penumpang dipakai ulang |
+| Gedung kota | 541 gedung apartemen (gaya 2) dan 11.700 rumah (gaya 3), digambar satu shader instanced; jendela memakai ruangan maya (interior mapping) | Tidak ada ruang dalam sungguhan, jadi tidak bisa dimasuki langsung |
+| Interior sungguhan | Rumah Cooper (tahap 8): lantai bawah bisa dimasuki, dinding plester, lantai papan, jendela kaca, rak buku | Bukti bahwa interior asli dengan cahaya stasiun sudah jalan |
+| Simpanan | `SAVE` (`cooperStation.save`, tahap 35 "lanjut") | Dipakai untuk status rumah |
+| Lampu kabin | `CABIN_LIGHT.uCabin` (lampu kabin malam trem) | Pola untuk lampu rumah |
+
+## Bagian A: bus bisa dinaiki di semua halte
+
+### Pengalaman pemain
+
+1. Pemain berjalan ke halte mana saja (72 halte). Di tiang halte ada layar kedatangan (lapisan HTML, seperti layar sentuh stasiun 37): jalur, arah, nama halte berikutnya, dan perkiraan bus datang ("Bus merah ke New York, 2 menit").
+2. Bus datang dan berhenti. Pintu depan dan tengah terbuka dengan suara desis. Tekan **E** di dekat pintu untuk naik. Selama pemain sedang berjalan ke pintu, bus menahan pintu paling lama 20 s tambahan, jadi tidak ditinggal.
+3. Di dalam bus pemain bebas berjalan di lorong, berdiri memegang tiang, atau duduk dengan **E** di kursi kosong. Saat duduk mouse tetap bisa menoleh ke mana saja dan kamera tidak menembus sandaran (pelajaran dari perbaikan kursi tahap 37).
+4. HUD: jalur, halte berikutnya, waktu tiba, kecepatan, dan berat terasa ("1,23 g, searah putaran stasiun"). Kartu fakta menjelaskan kenapa bus searah putaran terasa lebih berat.
+5. Turun: tekan **E** di dekat pintu saat bus berhenti di halte. Pemain berdiri di trotoar halte itu.
+6. **V** berganti pandangan: mata pemain, kamera luar di belakang bus, dan kursi depan panorama.
+
+### Bentuk bus (modern, jelas, tidak lonjong)
+
+| Bagian | Desain |
+| --- | --- |
+| Badan | Bus listrik otomatis 12 m, kotak dengan sudut membulat kecil (jari-jari 0,25 m) seperti kapsul Lingkar yang sudah disetujui, bukan elips |
+| Depan | Kaca depan besar setinggi kabin, kursi panorama di depan (tanpa ruang sopir, bila pilihan 3 = otomatis) |
+| Jendela | Pita kaca lebar di kedua sisi, pilar tipis, kaca bening dari dalam (pola kaca 3 trem) |
+| Pintu | Dua pintu ganda geser di sisi trotoar (depan dan tengah), lampu hijau di bingkai saat terbuka |
+| Lantai | Lantai rendah 0,35 m, lantai karet abu dengan garis kuning di pintu |
+| Kursi | Kursi menghadap depan berpasangan, kursi menghadap samping dekat pintu tengah, area kursi roda, sekitar 26 kursi |
+| Pegangan | Tiang vertikal kuning, pegangan atap, tombol berhenti di tiang |
+| Atap dalam | Panel lampu LED memanjang (menyala malam lewat pola `CABIN_LIGHT`), layar rute di atas lorong |
+| Luar | Warna jalur (merah, biru, hijau) di pita bawah dan papan tujuan menyala di depan |
+
+Bus detail hanya dibuat untuk satu bus: bus yang sedang ditunggu pemain (begitu jaraknya di bawah 150 m) atau yang sedang dinaiki. Bus lain tetap bodi lama. Bus instanced untuk mobil itu disembunyikan selama bus detail tampil, jadi tidak ada dobel.
+
+### Langkah bus
+
+| Langkah | Topik | Perubahan | Saklar | Perkiraan biaya GPU | Risiko | Effort | Model | Thinking | File / fungsi |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 38a | Fondasi | Saklar `T38`, state baru `bus` (semua tempat yang memeriksa 'tram' dan 'rail' ditelusuri: `camAllowed()`, HUD, `availableAction()`, paspor, foto, peta, suara, gamepad, simpanan). Nama halte: distrik + nomor ("Halte Kairo 3") dari `districtAt` | `?t38=0`, `?bus=0` | 0 | Tidak ada | Medium | Sonnet 5.5 | medium | `BUS`, `availableAction()`, `doAction()`, pola state 'rail' |
+| 38b | Bus detail | Model bus modern di atas (badan loft bersudut bulat, kaca, pintu bergerak, kabin lengkap). Digabung per bahan, dipasang di pose bus aktif tiap frame; mobil instanced itu disembunyikan lewat penanda per instance | `?bus=0` | 2-3 draw call, 15-25 ribu segitiga, hanya untuk 1 bus dekat | Rendah | Medium | Sonnet 5.5 | medium | helper `r37Loft`, `r37SeatMeshes`, `mergeByMaterial()`, `TRAFFIC`, `CAR_NEAR` sebagai pola sembunyi |
+| 38c | Halte | Layar kedatangan HTML di 72 halte (muncul saat pemain dalam 8 m): perkiraan waktu dari posisi dan kecepatan bus berikutnya di lajur itu plus waktu berhenti; E = tunggu bus jalur ini (bus itu jadi bus aktif) | `?bus=0` | 0 (HTML) | Tidak ada | Low | Sonnet 5.5 | low | `BUS.stops`, `ln.busStops`, lapisan HTML layar 37 |
+| 38d | Naik, jalan, duduk, turun | Tahan pintu paling lama 20 s tambahan saat pemain menuju pintu. Pose pemain = pose bus (lajur keliling, `groundH`, jembatan) + posisi lokal di kabin. `walkOk` lorong, pintu dan area berdiri; kursi E; turun E di pintu saat berhenti. Kamera V (mata, luar, panorama), bidang dekat kamera seperti kabin mobil 36m. HUD dan berat terasa dari rumus `gFelt` | `?bus=0` | 0 tambahan | **Sedang**: kerangka berputar, kamera menembus dinding, pemain jatuh keluar bus. Dijaga batas kabin dan uji | High | Opus 5.5 | high | `stepTraffic` (dwell), pola `stepRail37`, `walkOk`, `carCamera`, `MOTO.gFelt` |
+| 38e | Penumpang lain | Pakai ulang sistem penumpang 37j dengan adapter bus: 0-4 orang menunggu di halte dekat pemain, 6-14 orang di bus aktif, naik dan turun bergiliran saat berhenti, kursi pemain dibebaskan. Tidak ada penumpang di bus lain (tak terlihat dari luar, jadi tidak perlu) | `?penumpang=0` (sudah ada) | 0 draw call baru (pejalan kaki instanced) | Rendah | Medium | Sonnet 5.5 | medium | `R37.people`, `R37.crowdStep`, adapter 37j |
+| 38f | Integrasi | Peta M: halte bisa diklik (pindah ke halte), garis rute dan bus bergerak. Cap paspor "Naik bus searah putaran" dan "berlawanan putaran", kartu fakta berat terasa, baris bantuan, `docs/app/tombol.md` (tidak ada tombol baru), entri `I18N.en`, tombol gamepad A = E | - | 0 | Tidak ada | Low | Sonnet 5.5 | low | `MAP_MARKS`, `PASPOR_LIST`, `I18N`, `PADKIT` |
+| 38g | Uji bus | `tools/uji_bus38.py`: naik di halte tiap jalur dan arah, sampai halte berikutnya, turun, berat terasa searah sekitar 1,23 g dan berlawanan sekitar 0,79 g, tidak keluar kabin, 0 program baru saat naik dan tombol V, tanpa error | - | - | - | Medium | Sonnet 5.5 | medium | pola `tools/uji_rel37.py`, `ukur_muat.py` |
+
+Yang **tidak** diubah: jumlah bus, kecepatan, posisi 72 halte, jadwal berhenti (kecuali tahan pintu saat pemain naik), lalu lintas lain, bentuk halte (kecuali pilihan 4).
+
+## Bagian B: rumah pemain
+
+### Tiga strategi yang mungkin
+
+| Strategi | Cara kerja | Kelebihan | Kekurangan | Risiko |
+| --- | --- | --- | --- | --- |
+| 1. Buka gedung kota mana saja | Gedung instanced yang dipilih disembunyikan saat pemain masuk, interior templat dipasang di dalam kotaknya | Bisa pilih dari ribuan rumah | Ukuran, pintu, dan jendela tiap gedung beda; dari luar jendela tetap ruangan maya; peta bayangan gedung asli menutup interior. Banyak kasus khusus | **Tinggi**, menyentuh `LIGHT_GLSL` dan `shUnroll`, mudah muncul bug gelap seperti kaca lift dulu |
+| 2. Satu rumah khusus dibangun sungguhan (usulan) | Satu kavling dipesan dengan `reserveSite` (pola menara ikon), gedung dimodel lengkap luar dan dalam seperti rumah Cooper. Interior hanya digambar saat dekat | Bentuk dan perabot bisa detail dan rapi, cahaya jendela dan bayangan alami, paling aman | Hanya satu lokasi (bisa ditambah kavling lain nanti) | Rendah-sedang |
+| 3. Interior terpisah (pintu = pindah ruang) | Masuk pintu = pindah ke ruang dalam yang terpisah dari kota | Paling ringan | Jendela tidak memperlihatkan kota asli, terasa seperti game lama, tidak believable | Rendah, tetapi bertentangan dengan permintaan realisme |
+
+**Usulan: strategi 2**, dibuat modular (modul ruang tamu, dapur, kamar, kamar mandi, balkon) supaya nanti bisa dipakai di 1-2 kavling lain sebagai pilihan "pindah rumah" tanpa menulis ulang.
+
+### Usulan rumah (menunggu pilihan 1 dan 2)
+
+| Item | Usulan |
+| --- | --- |
+| Jenis | Apartemen modern 8 lantai, unit pemain di lantai 7 (sekitar 18 m di atas tanah), satu unit per lantai di sisi depan |
+| Lokasi | Distrik New York, dekat halte bus jalur merah (za 500) dan halte trem New York (za 625), dekat titik mulai pemain |
+| Pemandangan | Balkon menghadap kota: dinding silinder naik melengkung ke atas, Skyway terlihat di langit, matahari garis |
+| Akses | Pintu lobi kaca (E), lobi kecil dengan kotak surat dan tanaman, lift kaca 10 s ke lantai 7 (pola lift kaca 37), lorong pendek ke pintu unit (E) |
+| Luas unit | Sekitar 14 x 9 m (126 m2): ruang tamu dan makan terbuka, dapur dengan pulau, 1 kamar tidur, 1 kamar mandi, balkon 14 x 2 m |
+| Gaya | Modern hangat: lantai kayu, dinding putih, aksen kayu dan batu, jendela lantai ke langit-langit, lampu tersembunyi di plafon |
+
+Lengkung lantai di unit 14 m hanya sekitar 2,5 cm (14^2 / (8 x 1.000)), jadi ruangan dibuat datar tanpa terlihat aneh.
+
+### Perabot dan interaksi
+
+| Ruang | Perabot | Interaksi (E di dekatnya) |
+| --- | --- | --- |
+| Ruang tamu | Sofa L, kursi santai, meja kopi, karpet, TV 65 inci di dinding, rak buku, tanaman, lampu lantai | Duduk (mouse bebas menoleh), tiduran di sofa, TV nyala dan ganti saluran (1-3 atau E lagi), lampu |
+| TV | Saluran 1 "Kabar Stasiun": jam, cuaca dari `WEATHER`, hitung mundur gerhana, jadwal trem dan bus. Saluran 2 "Kamera luar": Saturnus dan bintang dari `farScene`, layar kecil 256 x 144 tiap 4 frame, hanya saat TV menyala dan terlihat. Saluran 3: musik dari `shared/music.js` dengan visual | Suara TV mengecil saat menjauh |
+| Dapur | Pulau dapur dengan kursi bar, kompor induksi, oven, kulkas dua pintu, wastafel, rak gantung, ketel | Masak: pilih resep (nasi goreng, mi rebus, roti panggang, teh), panci di kompor, uap partikel, suara desis dari synth, sekitar 20-40 s, hasil piring di meja. Buka kulkas (pintu bergerak, lampu dalam). Tuang air: kartu fakta "air yang jatuh 30 cm bergeser sekitar 5 mm karena Coriolis" |
+| Ruang makan | Meja makan 4 kursi, lampu gantung | Duduk, makan hasil masakan |
+| Kamar tidur | Ranjang queen, nakas, lampu baca, lemari, meja kerja kecil, cermin | Tiduran (kamera menatap plafon, bisa menoleh), tidur: layar meredup lalu waktu lompat ke pagi (pilihan 6) |
+| Kamar mandi | Wastafel, cermin, toilet, shower kaca | Lampu, air wastafel (suara) |
+| Balkon | Pagar kaca, dua kursi, meja kecil, tanaman | Duduk sambil melihat kota melengkung, bola B bisa dilempar dari balkon (fisika lama) |
+| Umum | Tirai otomatis, lampu tiap ruang, pintu geser | Buka atau tutup tirai, nyala atau mati lampu |
+
+Status lampu, tirai, saluran TV, dan makanan di meja disimpan di `SAVE` yang sudah ada. Peta M mendapat penanda "Rumah" yang bisa diklik untuk pindah ke pintu lobi.
+
+### Cara kerja teknis rumah
+
+| Hal | Cara |
+| --- | --- |
+| Kavling | `reserveSite('rumah', ...)` seperti menara ikon New York: generator kota tidak menaruh gedung di kavling itu. Hanya kavling ini yang berubah |
+| Luar gedung | Mesh sungguhan (kaca, panel, balkon), selalu tampil seperti rumah Cooper, 2-3 draw call. Jendela unit lain memakai tekstur ruangan maya sederhana |
+| Dalam | Dibuat sekali saat muat (geometri ringan) tetapi hanya digambar bila pemain dalam 40 m dan di sisi gedung yang benar; lobi, lorong, dan unit dipisah supaya hanya bagian yang dekat yang tampil |
+| Bahan | Bahan baru dikompilasi saat muat (aturan P1, `warmShaders`), bayangan halus perabot dibakar sekali (`aoColor`, pola 36f), jadi tidak ada program baru saat masuk |
+| Cahaya | Matahari garis masuk lewat jendela memakai model cahaya yang ada, bayangan dari gedung itu sendiri, lampu rumah lewat uniform baru seperti `CABIN_LIGHT`. Kaca memakai pola kaca 3 (tembus pandang dari dalam) |
+| Gerak | Pemain tetap state 'ground' di lantai unit (ketinggian lantai seperti dek pandang menara `player.deck`), tabrakan dengan dinding dan perabot lewat kotak tabrakan yang ada |
+| Lift | Pola lift kaca 37 (10 s, lantai lobi ke lantai 7) |
+
+### Langkah rumah
+
+| Langkah | Topik | Perubahan | Saklar | Perkiraan biaya GPU | Risiko | Effort | Model | Thinking | File / fungsi |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 38h | Kavling dan gedung | Pesan kavling, gedung apartemen 8 lantai modern (luar), pintu lobi, lobi, lift, lorong. Tabrakan dan pintu | `?rumah=0` | 2-3 draw call selalu, sekitar 0,05 ms | Rendah | Medium | Sonnet 5.5 | medium | `reserveSite()`, `building()`, pola `COOPER_HOUSE`, lift 37 |
+| 38i | Isi unit | Lima modul ruang, perabot di tabel di atas, bahan kayu, kain, keramik, batu; digabung per bahan; tampil hanya dekat | `?rumah=0` | 6-10 draw call, 40-80 ribu segitiga, hanya saat di dalam atau dalam 40 m | Rendah | Medium | Sonnet 5.5 | medium | `mergeByMaterial()`, `aoColor`, `warmShaders` |
+| 38j | Cahaya dalam | Sinar matahari lewat jendela, bayangan gedung sendiri, lampu rumah malam, kaca tembus, tanpa NaN M1 | `?rumah=0` | Termasuk di 38i | **Sedang**: ruangan bisa terlalu gelap atau bocor cahaya karena resolusi peta bayangan, seperti masalah kaca lift dulu | High | Opus 5.5 | high | `LIGHT_GLSL`, `patchLit`, `CABIN_LIGHT`, `shUnroll` |
+| 38k | Interaksi | Duduk, tiduran, tidur, TV 3 saluran, masak, kulkas, lampu, tirai, pintu | `?rumah=0` | TV kamera luar sekitar 0,05 ms saat menyala | Rendah | Medium | Sonnet 5.5 | medium | `availableAction()`, `doAction()`, `shiftHour()`, `farScene`, synth suara |
+| 38l | Simpan dan peta | Status rumah di `SAVE`, penanda Rumah di peta M, cap paspor "Pulang ke rumah", bantuan, `I18N.en` | - | 0 | Tidak ada | Low | Sonnet 5.5 | low | `SAVE`, `MAP_MARKS`, `PASPOR_LIST` |
+| 38m | Uji rumah | `tools/uji_rumah38.py`: masuk lobi, lift, unit, semua interaksi, tidur, simpan dan muat, 0 program baru saat masuk dan saat tombol, tanpa error. `ukur_muat.py --cek` | - | - | - | Medium | Sonnet 5.5 | medium | pola `uji_rel37.py` |
+
+Urutan: 38a sampai 38g (bus bisa dipakai penuh), lalu 38h sampai 38m. Satu commit per langkah, uji sandbox sesudah tiap langkah, laporan singkat tiap langkah selesai. Rencana disusun Opus 5.5 karena 38d dan 38j berlabel High.
+
+## Aturan biaya
+
+- Angka biaya GPU adalah **perkiraan** dari jenis kerja, belum diukur. Sandbox SwiftShader tidak bisa mengukur waktu GPU; uji FPS tetap di GTX 1060 dan M1 oleh Bhakti.
+- Patokan GTX 1060 (`docs/app/hasil-uji-gtx1060.md`): kota Ultra 46-49 FPS. Batas tambahan tahap 38 saat tidak naik bus dan jauh dari rumah: sekitar 0,1 ms. Saat naik bus: 0,3 ms. Di dalam rumah: 0,5 ms, karena perabot jalan dan pejalan kaki di luar bisa dikurangi selama itu.
+- Tidak boleh ada program shader baru saat tombol, naik bus, atau masuk rumah (P1).
+- Aturan NaN M1 berlaku untuk kaca bus, kaca rumah, dan lampu rumah.
+- Teks UI baru lewat `t('...')` dengan entri `I18N.en`.
+
+## Pilihan untuk Bhakti (dengan usulan)
+
+1. **Jenis rumah**: apartemen lantai atas, rumah tapak modern 2 lantai dengan halaman dan garasi (mobil 36m bisa diparkir di garasi), atau keduanya bertahap. Usulan: **apartemen lantai 7**, karena pemandangan kota melengkung dari balkon adalah hal yang hanya ada di silinder O'Neill.
+2. **Lokasi**: New York dekat halte bus merah dan trem (usulan), atau distrik perumahan yang lebih tenang.
+3. **Bus**: otomatis tanpa sopir dengan kursi panorama depan (usulan, cocok dengan masa depan dan bisa melihat ke depan seperti kereta 37), atau dengan sopir.
+4. **Halte**: bentuk lama ditambah layar kedatangan (usulan, karena tidak diminta diubah), atau diperbarui modern seperti stasiun 37 (+1 draw call, sekitar 0,02 ms).
+5. **Shift saat naik bus**: mempercepat seluruh lalu lintas 3x supaya cepat sampai (usulan), atau tidak ada percepatan.
+6. **Tidur**: waktu stasiun lompat ke pagi berikutnya (usulan), atau hanya layar gelap 10 detik tanpa mengubah jam.
+7. **TV saluran kamera luar**: dikerjakan (usulan, sekitar 0,05 ms hanya saat menyala) atau hanya saluran Kabar Stasiun dan musik.
+
+## Ide yang ditunda
+
+| Ide | Alasan ditunda |
+| --- | --- |
+| Membuka gedung kota mana saja | Risiko tinggi pada cahaya dan bayangan (strategi 1). Lebih aman setelah modul rumah 38 terbukti |
+| Pindah rumah ke kavling lain | Bisa memakai modul yang sama sesudah 38m, cukup tambah 1-2 kavling |
+| Memajang foto F di bingkai dinding | Butuh penyimpanan gambar (IndexedDB). Kecil, bisa menyusul |
+| Penumpang di semua bus | Tidak terlihat dari luar karena kaca bus jauh tidak digambar detail, jadi hanya menambah beban |
