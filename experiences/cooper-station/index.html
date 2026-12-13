@@ -1169,6 +1169,12 @@ Object.assign(I18N.en, {                                            // tahap 38:
   "Searah putaran stasiun berat terasa naik di atas 1 g.": "Riding with the station spin, felt weight rises above 1 g.",
   "Melawan putaran stasiun berat terasa turun di bawah 1 g.": "Riding against the station spin, felt weight drops below 1 g.",
   "Tunggu di halte (layarnya menunjukkan bus berikutnya), E saat pintu terbuka untuk naik. Di dalam: W A S D berjalan, E duduk di kursi kosong, V kamera luar, E saat berhenti di halte untuk turun. Peta M: perbesar, klik halte untuk pindah ke sana": "Wait at a stop (its screen shows the next bus), press E when the doors open to board. On board: W A S D to walk, E to take a free seat, V outside camera, E at a stop to get off. Map M: zoom in and click a stop to go there",
+  "Lift berjalan...": "Lift moving...",
+  "Lift ke lantai 7 (rumah)": "Lift to floor 7 (home)",
+  "Lift ke lobi": "Lift to the lobby",
+  "Panggil lift": "Call the lift",
+  "Tutup pintu garasi": "Close the garage door",
+  "Buka pintu garasi": "Open the garage door",
 });
 translateDom(document.body);
 {                                                                  // tombol bahasa (layar mulai dan tab Lainnya)
@@ -1230,6 +1236,11 @@ const T38 = (() => { const q = new URLSearchParams(location.search), all = q.get
 // (entri BUS.buses), BUS38.act = bus yang digambar detail (yang dinaiki, atau yang terdekat dari pemain). Isi dari modul 38 (bus38Frame).
 const BUS38 = { on: T38.on('bus'), ready: false, ride: null, act: null, hide: null, view: 0, gf: 1, seat: -1, wk: { x: 0, z: 0 },
   P: { ok: false, eye: new THREE.Vector3(), up: new THREE.Vector3(), tan: new THREE.Vector3(), zax: new THREE.Vector3() }, people: null };
+// 38h: rumah pemain. Dua kavling di taman / plaza kota yang sudah ada (dipilih tanpa angka acak, jadi urutan acak kota tetap):
+// apartemen 8 lantai di plaza New York dekat halte bus merah, rumah tapak bergarasi di taman permukiman Galileo. Pohon taman di
+// dalam kavling tidak ditanam (angka acak tetap dipakai). HOME38.cur = { H, y } saat pemain di dalam (lantai rata di ketinggian y).
+const HOME38 = { on: T38.on('rumah'), cur: null, lift: null, pose: null,
+  lots: [{ id: 'apt', plaza: true, s: 6078, za: 535, b: null }, { id: 'tapak', plaza: false, s: 2106, za: 425, b: null }] };
 const LANCAR = { on: T35.on('lancar'), dynT: -1e9 };
 const TINT36 = { on: T36.on('rona') };
 const ORN36 = { on: T36.on('ornamen'), count: {} };                // 36k: ornamen rumah (?ornamen=0 = mati)
@@ -6747,6 +6758,24 @@ function fountPush(s, za, r) {                                      // titik dal
   if (d >= r) return [s, za];
   return d > 1e-3 ? [FOUNT.s + ds * r / d, FOUNT.za + dz * r / d] : [FOUNT.s, FOUNT.za + r];
 }
+// 38h: kavling rumah pemain = blok taman / plaza terdekat dari titik sasaran (bukan blok air mancur). Pohon di dalam kotak bebas
+// kavling (HOME38.clear) dilewati di daftar pohon prosedural; tidak ada angka acak yang dipakai di sini.
+if (HOME38.on) for (const L of HOME38.lots) {
+  let bd = 1e9;
+  for (const b of parkBlocks) {
+    if (!!b[4] !== L.plaza || b === FOUNT.block) continue;
+    const cs = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, d = Math.hypot(wrapS(cs - L.s), cz - L.za);
+    if (d < bd && !inBallpark(cs, cz)) { bd = d; L.b = b; }
+  }
+  if (!L.b || bd > 60) { L.b = null; continue; }
+  L.s0 = L.b[0]; L.z0 = L.b[1]; L.s1 = L.b[2]; L.z1 = L.b[3];
+  const cs = (L.s0 + L.s1) / 2, cz = (L.z0 + L.z1) / 2;
+  if (L.plaza) { L.hs = cs; L.hz = cz; L.clear = [cs + 1, cz, 13.5, 8.5]; }   // apartemen di tengah plaza, pintu lobi menghadap -za
+  else if (L.s1 - L.s0 >= 70 && L.z1 - L.z0 >= 40) {                // rumah tapak dekat tepi -za; jalan masuk garasi di antara bangku tepi taman
+    L.hs = L.s0 + 43; L.hz = L.z0 + 15; L.clear = [L.hs + 3, L.hz - 1.5, 15, 14];
+  } else L.b = null;
+}
+const homeClear = (s, za, m = 0) => HOME38.on && HOME38.lots.some((L) => L.clear && Math.abs(wrapS(s - L.clear[0])) < L.clear[2] + m && Math.abs(za - L.clear[1]) < L.clear[3] + m);
 // pohon jalan di arteri kota (tidak di persimpangan)
 for (let i = 0; i < 26; i++) {
   const s = i * ART, blvd = Math.abs(wrapS(s - TRAM.s)) < 1;
@@ -6781,8 +6810,11 @@ for (const L of LAKES) for (let a = 0; a < TAU; a += 0.09) if (rnd() < 0.5) tree
 for (const [s, za] of YARD_TREES) tree(s, za, U(0.65, 0.95));   // 15d: pohon halaman belakang permukiman
 // tahap 6b: pohon kerucut gray-box diganti pohon prosedural (lihat modul realisme); di sini hanya kolisi.
 // rnd() tetap dipanggil 3x per pohon supaya urutan acak sesudahnya tidak berubah.
-treeList.forEach(([s, za, k]) => { rnd(); rnd(); rnd(); if (!nearRing(za)) addCollider(s, za, 0.4 * k, 0.4 * k); });
+treeList.forEach(([s, za, k]) => { rnd(); rnd(); rnd(); if (!nearRing(za) && !homeClear(s, za)) addCollider(s, za, 0.4 * k, 0.4 * k); });   // 38h: tanpa kolisi pohon di kavling rumah
 for (let q = 0; q < treeSkipped * 3; q++) rnd();                  // 13a/13c: pohon yang dibuang tetap memakai 3 angka acak
+if (HOME38.on) for (const L of HOME38.lots) if (L.b && !L.plaza) {   // 38h: jalan masuk garasi, jalan setapak ke pintu, teras belakang rumah tapak
+  lrect(L.hs + 8.25, L.z0, L.hs + 11.75, L.hz - 5.5, '#a3a096'); lrect(L.hs - 3.2, L.z0, L.hs - 1.8, L.hz - 5.5, '#a3a096'); lrect(L.hs - 7.5, L.hz + 5.5, L.hs + 5, L.hz + 9.5, '#b3ab9b');
+}
 // kanvas lahan diperbarui setelah taman/plaza ditambahkan
 landTex.needsUpdate = true;
 ROADM.fill();                                                    // 32c
@@ -7809,13 +7841,14 @@ function stepGround(dt) {
   const dT = player.vT * dt;
   player.distance += Math.hypot(zaNew - player.za, dT);
   player.za = zaNew;
-  player.theta = (player.theta + dT / (player.deck ? R - DECK.h : R) + TAU) % TAU;   // 23j: di dek langkah keliling dihitung di jari-jari dek
+  player.theta = (player.theta + dT / (player.deck ? R - DECK.h : HOME38.cur ? R - HOME38.cur.y : R) + TAU) % TAU;   // 23j: di dek langkah keliling dihitung di jari-jari dek (38h: juga lantai rumah)
   if (player.deck) { deckClamp(); player.h = DECK.h; return; }      // 18b: di dek pandang: di dalam pagar, tidak menembus rumah lift
+  if (HOME38.cur) { homeStep(); return; }                           // 38h: di dalam rumah pemain (lantai rata, dinding sendiri)
   collide(0.35);
   waterH();                                                         // 23e: tanah, lereng tebing, atau air (dulu: air = penghalang)
 }
 function waterH() {                                                // 23e: tinggi badan pemain di darat atau di air
-  if (player.deck) return;
+  if (player.deck || HOME38.cur) return;                            // 38h: lantai rumah diatur home38Frame
   const s = player.theta * R, W = waterAt(s, player.za);
   player.swim = !!W && W.depth > SWIM.depth;
   player.wade = W ? Math.min(W.depth, SWIM.depth) : 0;
@@ -7929,7 +7962,7 @@ function stepMoto(dt) {
   player.heading = M.hd + M.look;
   player.mode = M.car ? 'mengemudi' : 'naik motor';
 }
-function motoCanRide() { return player.state === 'ground' && !player.deck && !ext.active && !TOUR.on && !ext.flight; }
+function motoCanRide() { return player.state === 'ground' && !player.deck && !HOME38.cur && !ext.active && !TOUR.on && !ext.flight; }
 function motoMount() {                                             // naik: motor yang diparkir dekat, atau motor datang ke sebelah pemain
   const M = MOTO;
   if (M.on) return;
@@ -8048,6 +8081,7 @@ function stepAir(dt) {
   if (player.deck && !b.done && b.t > 0.05 && player.h <= DECK.h && onDeck(player.theta * R, player.za, 0.3)) {   // 18b: mendarat di dek
     b.done = true; player.h = DECK.h; player.state = 'ground'; player.vA = player.vT = 0; return;
   }
+  if (HOME38.cur && !b.done && b.t > 0.05 && player.h <= HOME38.cur.y) { b.done = true; player.state = 'ground'; player.vA = player.vT = 0; homeStep(); return; }   // 38h: mendarat di lantai rumah
   if (!b.done && gh > 0 && b.t > 0.05 && player.h <= gh) { b.done = true; b.hitWall = false; }   // mendarat di lereng bukit
   if (b.done) {
     if (b.hitWall) {                                         // menabrak dinding end cap: buang komponen sumbu
@@ -8377,6 +8411,7 @@ function availableAction() {
   if (player.state === 'float' && player.float.pos.z < -HALF_L + HUB.zaMin + 5 && Math.hypot(player.float.pos.x, player.float.pos.y) < 5.5) return { key: 'port', label: t('Masuk terowongan ke dermaga despun') };
   if (player.state !== 'ground') return null;
   if (MOTO.on) return Math.abs(MOTO.v) < 2.8 ? { key: 'motooff', label: t(MOTO.car ? 'Keluar dari mobil' : 'Turun dari motor') } : null;   // 19b; 36m
+  if (HOME38.ready && (HOME38.cur || HOME38.near)) { const h = homeAction(); if (h || HOME38.cur) return h && (h.key || h.label) ? h : null; }   // 38h: rumah pemain
   if (tram.dwell > 0 && nearDist(TRAM.s, tram.za) < 14) return { key: 'board', label: t('Naik trem (berikutnya: {stop})', { stop: t(TRAM.stops[tram.target].name) }) };
   if (RAIL37.ready) { const r = railNear(); if (r) return r; }   // 37a: layar stasiun Ekspres / Lingkar
   if (BUS38.ready) { const b = busNear(); if (b) return b; }      // 38a: naik bus di halte, layar halte
@@ -8417,6 +8452,7 @@ function doAction() {
   else if (a.key === 'car') carBoard();                             // 36m
   else if (a.key.startsWith('r37')) railDo(a.key);                  // 37a
   else if (a.key.startsWith('b38')) busDo(a.key);                   // 38a
+  else if (a.key.startsWith('h38')) homeDo(a.key);                  // 38h
 }
 function stepTramRider() {
   const [x, z] = TRAM_SEATS[player.seat || 0];
@@ -9017,7 +9053,7 @@ document.getElementById('go').addEventListener('click', () => {
 const SAVE = { on: T35.on('lanjut'), key: 'cooperStation.save', data: null };
 try { const d = JSON.parse(localStorage.getItem(SAVE.key) || 'null'); if (d && d.v === 1 && d.planet === PLANET.key && isFinite(d.theta) && isFinite(d.za)) SAVE.data = d; } catch (e) { /* abaikan */ }
 function saveGame() {
-  if (!SAVE.on || !startEl.hidden || TOUR.on || player.state !== 'ground' || player.deck || MOTO.on || PORT.trip || ext.active) return;
+  if (!SAVE.on || !startEl.hidden || TOUR.on || player.state !== 'ground' || player.deck || HOME38.cur || MOTO.on || PORT.trip || ext.active) return;
   const d = { v: 1, planet: PLANET.key, theta: +player.theta.toFixed(6), za: +player.za.toFixed(2), heading: +player.heading.toFixed(4), pitch: +player.pitch.toFixed(4),
     hour: +clock.hour.toFixed(3), rate: clock.hourRate, orbit: +clock.orbit.toFixed(1), wmode: WEATHER.mode, wstate: WEATHER.state, cover: +WEATHER.cover.toFixed(3), at: Date.now() };
   try { localStorage.setItem(SAVE.key, JSON.stringify(d)); } catch (e) { /* abaikan */ }
@@ -12259,6 +12295,7 @@ const TREES = { forestLod: 70, templates: [], list: [], lodD: 130, lastS: 1e9, l
   // 1) pohon lama (kota, taman, promenade, penahan angin, tepi danau) jadi pohon prosedural; kolisi sudah ada
   for (const [s, za, k] of treeList) {
     if (nearRing(za)) continue;
+    if (homeClear(s, za)) { if (!nearRing(za, 12)) r(); continue; }                       // 38h: kavling rumah pemain (angka acak rotasi tetap dipakai)
     const hv = hsh(s, za), lake = LAKES.some((L) => Math.hypot(wrapS(s - L.s) / (L.rs + 30), (za - L.za) / (L.rz + 30)) < 1.25);
     let tpl, sc;
     if (Math.abs(wrapS(s - SKY_S)) < 50) { tpl = 2 + (hv < 0.5 ? 0 : 1); sc = 0.8 * k; }                  // jalur elm di promenade
@@ -18982,7 +19019,7 @@ function stepPeds(dt, t = clock.sim) {
 // menjauhi pemain paling jauh 0,8 m tegak lurus arah jalannya (tidak bila tempat baru kena collider gedung / perabot), berhenti
 // sebentar bila pemain tepat di depannya (< 1,3 m). Pemain tertahan oleh orang (pedPushPlayer). Mati saat tur, motor, dek, kamera luar.
 const MINGGIR = { on: T35.on('minggir') };
-function minggirAktif() { return MINGGIR.on && !TOUR.on && !ext.active && !MOTO.on && !player.deck && (player.state === 'ground' || player.state === 'air'); }
+function minggirAktif() { return MINGGIR.on && !HOME38.cur && !TOUR.on && !ext.active && !MOTO.on && !player.deck && (player.state === 'ground' || player.state === 'air'); }
 function pedYield(p, v, dt) {
   let tgt = 0;
   const fs = Math.sin(p.hd), fz = Math.cos(p.hd), rs = fz, rz = -fs;   // maju (s, za) dan kanan
@@ -19692,6 +19729,7 @@ RAIN.vlat = 2 * OMEGA * RAIN.vt0 * RAIN.vt0 / CONFIG.g;              // sekitar 
 }
 function rainSheltered() {
   if (player.state === 'tram' || player.state === 'rail' || player.state === 'bus' || player.state === 'lift' || player.state === 'float' || player.state === 'pod' || player.state === 'ship') return true;
+  if (HOME38.cur) return true;                                      // 38h: di dalam rumah pemain
   const s = player.theta * R, za = player.za;
   return Math.abs(wrapS(s - TERM.s)) < TERM.w / 2 && Math.abs(za - TERM.za) < TERM.d / 2;   // di dalam terminal
 }
@@ -22780,6 +22818,377 @@ BUS38.stopHud = () => {                                                // papan 
   if (BUS38.on) PASPOR_LIST.push({ id: 'busW', name: 'Bus kota searah putaran', fact: 'Searah putaran stasiun berat terasa naik di atas 1 g.', ok: () => BUS38.stamp.w },
     { id: 'busA', name: 'Bus kota melawan putaran', fact: 'Melawan putaran stasiun berat terasa turun di bawah 1 g.', ok: () => BUS38.stamp.a });
 }
+// ===== 38h: rumah pemain: apartemen 8 lantai (unit lantai 7) dan rumah tapak bergarasi =====
+// Kavling dipilih di awal (HOME38.lots, sebelum pohon). Kerangka lokal tiap rumah = surfaceMatrix(s, za, 0): x searah +s, y ke atas
+// (ke sumbu), z searah +za; pintu depan di -z (ke jalan). Lantai di dalam rata di ketinggian y; posisi pemain lokal:
+// x = busur keliling x (R - y) / R, tinggi badan = y - x^2 / (2 (R - y)) supaya kaki tepat di lantai datar.
+// Tabrakan di dalam: kotak lokal [x0, x1, z0, z1] per lantai (HOME38.cur). Di luar: collider dinding biasa (addCollider).
+HOME38.list = []; HOME38.ready = false; HOME38.lampU = { value: new THREE.Vector3(0, 0, 0) };
+if (HOME38.on && HOME38.lots.some((L) => L.b)) {
+  const tex = (w, h, draw) => {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4; return tx;
+  };
+  let sd = 380038; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  const T = {
+    wood: tex(256, 256, (g, W, H) => {                                // lantai kayu: papan 1/8 petak (petak 1,6 m), serat halus
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) {
+        const v = 150 + r() * 28, x0 = j * W / 2 + (i % 2) * W / 4;
+        g.fillStyle = `rgb(${v},${v * 0.74 | 0},${v * 0.5 | 0})`; g.fillRect(x0, i * H / 8, W / 2, H / 8);
+        g.fillRect(x0 - W, i * H / 8, W / 2, H / 8);
+      }
+      for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(70,40,20,${0.04 + r() * 0.06})`; g.fillRect(r() * W, r() * H, 6 + r() * 40, 1); }
+      g.fillStyle = 'rgba(50,30,15,0.55)'; for (let i = 0; i <= 8; i++) g.fillRect(0, i * H / 8 - 1, W, 1);
+    }),
+    plaster: tex(64, 64, (g, W, H) => { g.fillStyle = '#ecebe6'; g.fillRect(0, 0, W, H); for (let k = 0; k < 160; k++) { g.fillStyle = `rgba(150,140,125,${r() * 0.05})`; g.fillRect(r() * W, r() * H, 2, 2); } }),
+    stone: tex(256, 256, (g, W, H) => {                               // panel batu abu-abu 1,2 x 0,6 m (petak 2,4 m)
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const v = 70 + r() * 14; g.fillStyle = `rgb(${v},${v + 1},${v + 3})`; g.fillRect(j * W / 2 + 1, i * H / 4 + 1, W / 2 - 2, H / 4 - 2); }
+      for (let k = 0; k < 500; k++) { g.fillStyle = `rgba(255,255,255,${r() * 0.05})`; g.fillRect(r() * W, r() * H, 2, 2); }
+    }),
+    tile: tex(128, 128, (g, W, H) => {                                // keramik 30 x 60 cm (petak 1,2 m)
+      g.fillStyle = '#a9aaa6'; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const v = 214 + r() * 10; g.fillStyle = `rgb(${v},${v},${v - 4})`; g.fillRect(j * W / 2 + 1, i * H / 4 + 1, W / 2 - 2, H / 4 - 2); }
+    }),
+    terr: tex(128, 128, (g, W, H) => {                                // lantai lobi teraso 60 x 60 cm
+      g.fillStyle = '#cfcac0'; g.fillRect(0, 0, W, H);
+      for (let k = 0; k < 700; k++) { const v = 120 + r() * 120; g.fillStyle = `rgba(${v},${v * 0.95 | 0},${v * 0.9 | 0},0.5)`; g.fillRect(r() * W, r() * H, 1 + r() * 2, 1 + r() * 2); }
+      g.fillStyle = 'rgba(90,85,78,0.5)'; g.fillRect(0, 0, W, 1); g.fillRect(0, 0, 1, H); g.fillRect(0, H / 2, W, 1); g.fillRect(W / 2, 0, 1, H);
+    }),
+    win: tex(128, 256, (g, W, H) => {                                 // kaca gelap lantai lain: bayangan tirai dan lampu ruang samar, kusen tipis
+      const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#26323a'); gr.addColorStop(1, '#1a2228'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(190,180,160,0.10)'; g.fillRect(4, 10, W * (0.25 + r() * 0.3), H - 20);
+      g.fillStyle = '#30353a'; g.fillRect(0, 0, 3, H); g.fillRect(W - 3, 0, 3, H);
+    }),
+    render: tex(64, 64, (g, W, H) => { g.fillStyle = '#e8e4dc'; g.fillRect(0, 0, W, H); for (let k = 0; k < 220; k++) { g.fillStyle = `rgba(120,110,95,${r() * 0.07})`; g.fillRect(r() * W, r() * H, 2, 2); } }),
+    cedar: tex(128, 128, (g, W, H) => {                               // papan kayu cedar vertikal (petak 1,2 m)
+      for (let i = 0; i < 8; i++) { const v = 128 + r() * 34; g.fillStyle = `rgb(${v},${v * 0.66 | 0},${v * 0.42 | 0})`; g.fillRect(i * W / 8, 0, W / 8 - 2, H); g.fillStyle = 'rgba(40,22,10,0.7)'; g.fillRect((i + 1) * W / 8 - 2, 0, 2, H); }
+    }),
+    garage: tex(128, 128, (g, W, H) => { g.fillStyle = '#5d6166'; g.fillRect(0, 0, W, H); for (let i = 0; i < 6; i++) { g.fillStyle = '#4a4e53'; g.fillRect(0, i * H / 6, W, 3); g.fillStyle = '#71767c'; g.fillRect(0, i * H / 6 + 3, W, 2); } }),
+  };
+  const mat = (c, sp, o) => { const m = new THREE.MeshBasicMaterial(Object.assign({ color: c }, o)); if (sp) specMat(m, ...sp); return m; };
+  const HM = HOME38.M = {
+    panel: mat(0xe8e5de, [0.75, 0.03, 0, 0, false, 2]), clad: mat(0xffffff, [0.5, 0.04], { map: T.stone }), frame: mat(0x2b2e33, [0.35, 0.3, 1]),
+    win: mat(0xffffff, [0.06, 0.06, 0, 2], { map: T.win }), render: mat(0xffffff, [0.8, 0.03], { map: T.render }), cedar: mat(0xffffff, [0.6, 0.03, 0, 0, false, 1], { map: T.cedar }),
+    garage: mat(0xffffff, [0.4, 0.2, 1], { map: T.garage }), roofEdge: mat(0x33363a, [0.5, 0.05]), pave: mat(0xa9a49a, [0.85, 0.02]),
+    glass: R37M.vglass, clear: R37M.glass, frost: mat(0xdfe6e8, [0.2, 0.04], { transparent: true, opacity: 0.85 }),
+    // bagian dalam: dicahayai lampu rumah (uniform HOME38.lampU, program kunci 'Cabin' yang sama dengan kabin trem)
+    floor: mat(0xffffff, [0.45, 0.04, 0, 0, false, 1], { map: T.wood }), wall: mat(0xffffff, null, { map: T.plaster }), ceil: mat(0xf4f3ef),
+    tile: mat(0xffffff, [0.25, 0.05], { map: T.tile }), terr: mat(0xffffff, [0.35, 0.05], { map: T.terr }), door: mat(0x8a6446, [0.55, 0.04, 0, 0, false, 1]),
+    steel: mat(0xa9afb6, [0.25, 0.5, 1]), lampOn: motoEmit(0xfff3dc), lampOff: mat(0xd8d6d0),
+  };
+  for (const k of ['floor', 'wall', 'ceil', 'tile', 'terr', 'door', 'steel', 'lampOff']) {
+    const m = HM[k]; m.userData.cabin = true; patchLit(m);
+    const ob = m.onBeforeCompile; m.onBeforeCompile = (sh, rr) => { ob(sh, rr); sh.uniforms.uCabin = HOME38.lampU; };
+  }
+  // kotak dari batas lokal; tile = [u, v] meter per petak tekstur (0 = uv 0..1)
+  const B = (L, m, x0, x1, y0, y1, z0, z1, tile = 1) => {
+    const w = x1 - x0, h = y1 - y0, d = z1 - z0, g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
+    const [tu, tv] = Array.isArray(tile) ? tile : [tile, tile];
+    if (tu > 0) for (let f = 0; f < 6; f++) {
+      const [du, dv] = f < 2 ? [d, h] : f < 4 ? [w, d] : [w, h];
+      for (let v = 0; v < 4; v++) { const k = f * 4 + v; uv.setXY(k, uv.getX(k) * du / tu, uv.getY(k) * dv / tv); }
+    }
+    L.push([g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), m]);
+  };
+  // dinding sejajar z di x (tebal t) dengan lubang [z0, z1, y0, y1]; dinding sejajar x di z
+  const wallX = (L, m, x, t, z0, z1, y0, y1, holes = [], tile = 1) => {
+    let z = z0;
+    for (const [a, b, ya, yb] of holes.slice().sort((p, q) => p[0] - q[0])) {
+      if (a > z) B(L, m, x - t / 2, x + t / 2, y0, y1, z, a, tile);
+      if (ya > y0) B(L, m, x - t / 2, x + t / 2, y0, ya, a, b, tile);
+      if (yb < y1) B(L, m, x - t / 2, x + t / 2, yb, y1, a, b, tile);
+      z = b;
+    }
+    if (z1 > z) B(L, m, x - t / 2, x + t / 2, y0, y1, z, z1, tile);
+  };
+  const wallZ = (L, m, z, t, x0, x1, y0, y1, holes = [], tile = 1) => {
+    let x = x0;
+    for (const [a, b, ya, yb] of holes.slice().sort((p, q) => p[0] - q[0])) {
+      if (a > x) B(L, m, x, a, y0, y1, z - t / 2, z + t / 2, tile);
+      if (ya > y0) B(L, m, a, b, y0, ya, z - t / 2, z + t / 2, tile);
+      if (yb < y1) B(L, m, a, b, yb, y1, z - t / 2, z + t / 2, tile);
+      x = b;
+    }
+    if (x1 > x) B(L, m, x, x1, y0, y1, z - t / 2, z + t / 2, tile);
+  };
+  const mullX = (L, x, z0, z1, y0, y1, step) => { for (let z = z0; z <= z1 + 1e-6; z += (z1 - z0) / Math.max(1, Math.round((z1 - z0) / step))) B(L, HM.frame, x - 0.04, x + 0.04, y0, y1, z - 0.03, z + 0.03, 0); };
+  const mullZ = (L, z, x0, x1, y0, y1, step) => { for (let x = x0; x <= x1 + 1e-6; x += (x1 - x0) / Math.max(1, Math.round((x1 - x0) / step))) B(L, HM.frame, x - 0.03, x + 0.03, y0, y1, z - 0.04, z + 0.04, 0); };
+  const addM = (G, list) => { const g = mkMerge(list), ms = [...g.children]; for (const m of ms) G.add(m); return ms; };   // meshes langsung di grup (shadowProxy)
+  const leaf = (P, m, x0, x1, y0, y1, z0, z1) => { const L = []; B(L, m, x0, x1, y0, y1, z0, z1, 0); const D = mkMerge(L); P.add(D); return D; };
+  const place = (H, G) => { G.matrixAutoUpdate = false; surfaceMatrix(G.matrix, H.s / R, H.za, 0); scene.add(G); return G; };
+  const gcol = (H, x0, x1, z0, z1) => { const i = COL.items.length; addCollider(H.s + (x0 + x1) / 2, H.za + (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2); return i; };
+  // pintu geser otomatis: daun (mesh terpisah, digeser di sumbu u) terbuka saat pemain dekat
+  const doors = [];
+  const slideDoor = (H, G, m, x0, x1, y0, y1, z0, z1, axis, dir, lv, near) => {
+    const D = leaf(G, m, x0, x1, y0, y1, z0, z1);
+    const w = axis === 'x' ? x1 - x0 : z1 - z0;
+    doors.push({ H, D, axis, dir, w: w * 0.96, lv, near, k: 0 }); return D;
+  };
+
+  // ---------- apartemen ----------
+  const buildApt = (L) => {
+    const H = { id: 'apt', s: L.hs, za: L.hz, lot: L, levels: [0.15, 19.52], lv: [], fp: [-10, 2, -6.5, 6.5], near: false, liftY: 0.15 };
+    const E = [], I = [], G = new THREE.Group();
+    const LV = [4.0, 7.1, 10.2, 13.3, 16.4, 19.5, 22.6, 25.7], F7 = 19.5;
+    // pelat lantai (pita putih), balkon tiap lantai (+x), parapet dan rumah mesin di atap
+    for (const Y of LV) { B(E, HM.panel, -10.1, 10.1, Y - 0.3, Y, -6.6, 6.6, 2); if (Y < 25) { B(E, HM.panel, 10.1, 12.05, Y - 0.25, Y - 0.05, -6.6, 6.6, 2); B(E, HM.frame, 11.95, 12.05, Y - 0.05, Y + 1.05, -6.6, 6.6, 0); } }
+    for (const Y of LV.slice(0, -1)) { B(E, HM.glass, 11.98, 12.02, Y - 0.05, Y + 1.0, -6.55, 6.55, 0); for (const sz of [-1, 1]) B(E, HM.glass, 10.1, 11.98, Y - 0.05, Y + 1.0, sz * 6.58 - 0.02, sz * 6.58 + 0.02, 0); }
+    B(E, HM.panel, -10.1, 10.1, 25.7, 26.6, -6.6, -6.4, 2); B(E, HM.panel, -10.1, 10.1, 25.7, 26.6, 6.4, 6.6, 2); B(E, HM.panel, -10.1, -9.9, 25.7, 26.6, -6.4, 6.4, 2); B(E, HM.panel, 9.9, 10.1, 25.7, 26.6, -6.4, 6.4, 2);
+    B(E, HM.clad, -9.6, -4.4, 25.7, 28.0, -3.2, 3.2, 2.4); B(E, HM.frame, 1, 6, 25.7, 26.5, -2.5, 2.5, 0);
+    // inti tangga dan lift berlapis batu (lantai 2 ke atas), lantai lain kaca gelap, lantai 7 kaca bening
+    B(E, HM.clad, -10.15, -5.2, 3.7, 25.7, -6.65, 6.65, 2.4);
+    for (let k = 0; k < 7; k++) {
+      const Y = LV[k], y1 = LV[k + 1] - 0.3;
+      if (Y === F7) continue;
+      B(E, HM.win, -5.2, 10, Y, y1, -6.55, -6.45, [1.5, y1 - Y]); B(E, HM.win, -5.2, 10, Y, y1, 6.45, 6.55, [1.5, y1 - Y]); B(E, HM.win, 9.95, 10.05, Y, y1, -6.5, 6.5, [1.5, y1 - Y]);
+    }
+    const y7 = LV[6] - 0.3;
+    B(E, HM.glass, -5.2, -1, F7, y7, -6.52, -6.48, 0); B(E, HM.glass, -1, 10, F7, y7, -6.52, -6.48, 0); B(E, HM.frost, -5.2, -1, F7, y7, 6.47, 6.53, 0); B(E, HM.glass, -1, 10, F7, y7, 6.48, 6.52, 0);
+    B(E, HM.glass, 9.98, 10.02, F7, y7, -6.5, -1, 0); B(E, HM.glass, 9.98, 10.02, F7, y7, 1, 6.5, 0); B(E, HM.frame, 9.94, 10.06, F7 + 2.3, F7 + 2.4, -1, 1, 0);
+    mullZ(E, -6.5, -5.2, 10, F7, y7, 2.55); mullZ(E, 6.5, -1, 10, F7, y7, 2.75); mullX(E, 10, -6.5, -1, F7, y7, 2.75); mullX(E, 10, 1, 6.5, F7, y7, 2.75);
+    // lantai dasar: lobi kaca di x -10..2 (pintu x -6..-4), blok tertutup x 2..10
+    B(E, HM.clad, -10.1, 10.1, 0, 0.15, -6.6, 6.6, 2.4);
+    B(E, HM.glass, -9.9, -6.1, 0.15, 3.7, -6.52, -6.48, 0); B(E, HM.glass, -3.9, 1.9, 0.15, 3.7, -6.52, -6.48, 0); B(E, HM.frame, -6.1, -3.9, 2.45, 3.7, -6.55, -6.45, 0);
+    mullZ(E, -6.5, -10, -6.05, 0.15, 3.7, 2); mullZ(E, -6.5, -3.95, 2, 0.15, 3.7, 2);
+    B(E, HM.win, 2, 10, 0.15, 3.7, -6.55, -6.45, [1.5, 3.55]); B(E, HM.win, 2, 10, 0.15, 3.7, 6.45, 6.55, [1.5, 3.55]); B(E, HM.win, 9.95, 10.05, 0.15, 3.7, -6.5, 6.5, [1.5, 3.55]);
+    B(E, HM.clad, -10.15, -9.95, 0.15, 3.7, -6.65, 6.65, 2.4); B(E, HM.clad, -10.15, 2, 0.15, 3.7, 6.45, 6.65, 2.4);
+    B(E, HM.frame, -10.15, 2.1, 3.7, 3.72, -7.6, -6.5, 0); B(E, HM.panel, -7.5, -2.5, 3.4, 3.7, -7.6, -6.5, 1);   // kanopi pintu lobi
+    // bagian dalam lobi
+    B(I, HM.terr, -9.95, 1.95, 0.13, 0.15, -6.45, 6.45, 1.2); B(I, HM.ceil, -9.95, 1.95, 3.68, 3.7, -6.45, 6.45, 0);
+    B(I, HM.wall, -9.95, -9.85, 0.15, 3.68, -6.45, 6.45); B(I, HM.wall, -9.95, 1.95, 0.15, 3.68, 6.35, 6.45); B(I, HM.wall, 1.85, 1.95, 0.15, 3.68, -6.45, 6.45);
+    // ruang luncur lift (x -9,8..-7,4, z 2,6..5,2) di lobi dan lantai 7: pintu di x -7,4, z 3,35..4,45
+    for (const fy of [0.15, F7 + 0.02]) {
+      const ft = fy + (fy < 1 ? 3.53 : 2.78);
+      wallX(I, HM.steel, -7.4, 0.12, 2.6, 5.2, fy, ft, [[3.35, 4.45, fy, fy + 2.15]], 0);
+      B(I, HM.wall, -9.85, -7.4, fy, ft, 2.5, 2.6); B(I, HM.wall, -9.85, -7.4, fy, ft, 5.2, 5.3);
+      B(I, HM.frame, -7.36, -7.3, fy, fy + 2.25, 3.25, 3.35, 0); B(I, HM.frame, -7.36, -7.3, fy, fy + 2.25, 4.45, 4.55, 0); B(I, HM.frame, -7.36, -7.3, fy + 2.15, fy + 2.25, 3.25, 4.55, 0);
+      B(I, HM.lampOn, -7.33, -7.31, fy + 2.35, fy + 2.5, 3.7, 4.1, 0);   // penunjuk lantai
+    }
+    // lantai 7: lorong (x -7,4..-5,2, z -1..5,5), pintu unit di x -5,1, z 0..1
+    B(I, HM.terr, -7.4, -5.2, F7, F7 + 0.02, -1, 5.5, 1.2); B(I, HM.ceil, -7.4, -5.0, y7 - 0.02, y7, -1, 5.5, 0);
+    B(I, HM.wall, -7.4, -5.2, F7, y7, -1.1, -1); B(I, HM.wall, -7.4, -5.2, F7, y7, 5.5, 5.6); wallX(I, HM.wall, -7.45, 0.1, -1, 2.6, F7, y7); wallX(I, HM.wall, -7.45, 0.1, 5.2, 5.5, F7, y7);
+    wallX(I, HM.wall, -5.1, 0.2, -6.45, 6.45, F7, y7, [[0, 1, F7, F7 + 2.15]]);
+    B(I, HM.frame, -5.22, -4.98, F7 + 2.15, F7 + 2.22, -0.05, 1.05, 0);
+    // unit: lantai kayu, plafon, sekat kamar tidur (z -0,5, x -5..2, pintu x -2,5..-1,5; x 2, z -6,5..-0,5), kamar mandi (z 1,5, pintu x -3..-2,2; x -1)
+    B(I, HM.floor, -5, 10, F7, F7 + 0.02, -6.45, 6.45, 1.6); B(I, HM.ceil, -5, 10, y7 - 0.02, y7, -6.45, 6.45, 0);
+    B(I, HM.tile, -5, -1, F7 + 0.02, F7 + 0.03, 1.5, 6.45, 1.2);
+    wallZ(I, HM.wall, -0.5, 0.12, -5, 2.06, F7, y7, [[-2.5, -1.5, F7, F7 + 2.15]]); wallX(I, HM.wall, 2, 0.12, -6.45, -0.44, F7, y7);
+    wallZ(I, HM.wall, 1.5, 0.12, -5, -0.94, F7, y7, [[-3, -2.2, F7, F7 + 2.15]]); wallX(I, HM.wall, -1, 0.12, 1.44, 6.45, F7, y7);
+    B(I, HM.tile, -4.95, -1.07, F7 + 0.03, F7 + 2.2, 6.4, 6.44, 1.2); B(I, HM.tile, -1.08, -1.07, F7 + 0.03, F7 + 2.2, 1.56, 6.4, 1.2);
+    B(I, HM.panel, 10.05, 12, F7 - 0.05, F7 - 0.04, -6.5, 6.5, 1);
+    // lampu plafon (panel tersembunyi): tiap ruang
+    for (const [x, z] of [[-1.5, -3.5], [6, -3], [6, 3], [1, 4], [-3, 4], [-6.3, 2]]) B(I, HM.lampOn, x - 0.6, x + 0.6, y7 - 0.04, y7 - 0.02, z - 0.6, z + 0.6, 0);
+    B(I, HM.lampOn, -4.5, -4, 3.64, 3.66, -4, 4, 0); B(I, HM.lampOn, -2, 1.4, 3.64, 3.66, -0.3, 0.3, 0);
+    addM(G, E); H.inner = addM(G, I);
+    // daun pintu: lobi (geser ke samping x), lift lobi / lantai 7 (dua daun z), unit (z), kamar (x), kamar mandi (x), balkon (z)
+    slideDoor(H, G, HM.glass, -6, -5, 0.15, 2.45, -6.52, -6.46, 'x', -1, 0, [-5, -6.5, 2.2]); slideDoor(H, G, HM.glass, -5, -4, 0.15, 2.45, -6.52, -6.46, 'x', 1, 0, [-5, -6.5, 2.2]);
+    slideDoor(H, G, HM.door, -5.16, -5.04, F7, F7 + 2.12, 0, 1, 'z', 1, 1, [-5.1, 0.5, 1.6]);
+    slideDoor(H, G, HM.door, -2.5, -1.5, F7, F7 + 2.12, -0.42, -0.36, 'x', -1, 1, [-2, -0.5, 1.5]);
+    slideDoor(H, G, HM.door, -3, -2.2, F7, F7 + 2.12, 1.58, 1.64, 'x', 1, 1, [-2.6, 1.5, 1.4]);
+    slideDoor(H, G, HM.glass, 9.94, 9.98, F7, F7 + 2.3, -1, 1, 'z', 1, 1, [10, 0, 1.8]);
+    H.liftDoor = [];
+    for (const [lvi, fy] of [[0, 0.15], [1, F7 + 0.02]]) for (const [z0, z1, dr] of [[3.35, 3.9, -1], [3.9, 4.45, 1]]) { const D = leaf(G, HM.steel, -7.38, -7.33, fy, fy + 2.15, z0, z1); D.userData.cd = { lvi, dr, car: false }; H.liftDoor.push(D); }
+    // kabin lift (bergerak di y)
+    const C = [];
+    B(C, HM.terr, -9.7, -7.5, -0.02, 0, 2.7, 5.1, 1.2); B(C, HM.steel, -9.75, -9.7, 0, 2.3, 2.7, 5.1, 0); B(C, HM.steel, -9.7, -7.5, 0, 2.3, 2.65, 2.7, 0); B(C, HM.steel, -9.7, -7.5, 0, 2.3, 5.1, 5.15, 0);
+    B(C, HM.ceil, -9.75, -7.45, 2.3, 2.35, 2.65, 5.15, 0); B(C, HM.lampOn, -9.3, -7.9, 2.28, 2.3, 3.2, 4.6, 0); B(C, HM.frame, -9.7, -9.6, 0.9, 1.0, 2.9, 4.9, 0);
+    B(C, HM.frame, -7.6, -7.5, 0.9, 1.5, 4.75, 4.95, 0); B(C, HM.lampOn, -7.62, -7.6, 1.3, 1.42, 4.8, 4.9, 0);
+    wallX(C, HM.steel, -7.47, 0.04, 2.65, 5.15, 0, 2.3, [[3.35, 4.45, 0, 2.15]], 0);
+    H.car = mkMerge(C); H.car.position.y = 0.15; G.add(H.car);
+    for (const [z0, z1, dr] of [[3.35, 3.9, -1], [3.9, 4.45, 1]]) { const D = leaf(H.car, HM.steel, -7.5, -7.46, 0, 2.15, z0, z1); D.userData.cd = { dr, car: true }; H.liftDoor.push(D); }
+    H.G = place(H, G);
+    // tabrakan lokal per lantai [x0, x1, z0, z1]; pintu lift tertutup ditambah saat kabin tidak di lantai itu atau pintu menutup
+    const shaft = [[-10.2, -9.7, 2.5, 5.3], [-9.9, -7.3, 2.45, 2.7], [-9.9, -7.3, 5.1, 5.35], [-7.5, -7.3, 2.5, 3.35], [-7.5, -7.3, 4.45, 5.3]];
+    H.lv[0] = { y: 0.15, walls: [[-10.3, -6, -6.75, -6.35], [-4, 2.2, -6.75, -6.35], [-10.3, 2.2, 6.35, 6.75], [-10.3, -9.85, -6.75, 6.75], [1.85, 2.3, -6.75, 6.75], ...shaft],
+      inside: (x, z) => x > -10 && x < 2 && z > -6.75 && z < 6.5 };
+    H.lv[1] = { y: F7 + 0.02, walls: [[-10.3, 12.2, -6.75, -6.4], [-10.3, 12.2, 6.4, 6.75], [-10.3, -7.4, -6.75, 2.6], [-10.3, -7.4, 5.2, 6.75], ...shaft,
+      [-7.4, -5.2, -6.75, -1], [-7.4, -5.2, 5.5, 6.75], [-5.25, -4.95, -6.75, 0], [-5.25, -4.95, 1, 6.75],
+      [-5, -2.5, -0.58, -0.42], [-1.5, 2.06, -0.58, -0.42], [1.94, 2.06, -6.5, -0.42], [-5, -3, 1.44, 1.56], [-2.2, -0.94, 1.44, 1.56], [-1.06, -0.94, 1.44, 6.5],
+      [9.9, 10.1, -6.5, -1], [9.9, 10.1, 1, 6.5], [11.9, 12.3, -6.75, 6.75]], inside: () => true };
+    H.liftZone = (x, z) => x > -9.7 && x < -7.45 && z > 2.7 && z < 5.1;
+    H.liftDoorBox = [-7.5, -7.3, 3.35, 4.45];
+    // di luar: dinding lantai dasar (pintu lobi x -6..-4 terbuka)
+    for (const b of [[-10, -6, -6.65, -6.35], [-4, 10, -6.65, -6.35], [-10, 10, 6.35, 6.65], [-10.15, -9.85, -6.5, 6.5], [9.85, 10.15, -6.5, 6.5]]) gcol(H, ...b);
+    houseList.push([modS(H.s), H.za, 20, 13, 26.6, 'rumah38']);
+    return H;
+  };
+
+  // ---------- rumah tapak (1 lantai, atap datar, garasi di +x) ----------
+  const buildTapak = (L) => {
+    const H = { id: 'tapak', s: L.hs, za: L.hz, lot: L, levels: [0.3], lv: [], near: false };
+    const E = [], I = [], G = new THREE.Group(), Y = 0.3, YT = 3.2;
+    B(E, HM.pave, -7.3, 7.3, 0, Y, -5.8, 5.8, 1); B(E, HM.pave, -3.3, -1.7, 0, 0.15, -6.6, -5.8, 1);   // pelat lantai, anak tangga pintu
+    B(E, HM.pave, -7.5, 5, 0, 0.12, 5.8, 9.5, 1); B(E, HM.pave, 7, 13, 0, Y, -5.5, 0.5, 1);
+    // dinding luar plester putih, aksen kayu cedar di sisi kiri depan; jendela kaca bening
+    wallZ(E, HM.render, -5.5, 0.25, -7, 7, Y, YT, [[-6.4, -4.2, 1.0, 2.7], [-3, -2, Y, 2.4], [-1.4, 2.6, 0.7, 2.7], [4.6, 6.0, 1.7, 2.5]], 1);
+    wallZ(E, HM.render, 5.5, 0.25, -7, 7, Y, YT, [[-6.4, 1.6, Y, 2.75], [3.6, 6.4, 0.9, 2.7]], 1);
+    wallX(E, HM.render, -7, 0.25, -5.5, 5.5, Y, YT, [[-3.5, 3.5, 0.9, 2.7]], 1); wallX(E, HM.render, 7, 0.25, 0.5, 5.5, Y, YT, [[1.8, 4.6, 0.9, 2.7]], 1);
+    B(E, HM.cedar, -7.2, -4.4, Y, YT, -5.7, -5.62, 1.2);
+    B(E, HM.glass, -6.4, -4.2, 1.0, 2.7, -5.52, -5.48, 0); B(E, HM.glass, -1.4, 2.6, 0.7, 2.7, -5.52, -5.48, 0); B(E, HM.frost, 4.6, 6.0, 1.7, 2.5, -5.52, -5.48, 0);
+    B(E, HM.glass, 3.6, 6.4, 0.9, 2.7, 5.48, 5.52, 0); B(E, HM.glass, -7.02, -6.98, 0.9, 2.7, -3.5, 3.5, 0); B(E, HM.glass, 6.98, 7.02, 0.9, 2.7, 1.8, 4.6, 0);
+    B(E, HM.glass, -6.4, -2.5, Y, 2.75, 5.47, 5.51, 0); B(E, HM.glass, -0.5, 1.6, Y, 2.75, 5.47, 5.51, 0);
+    mullZ(E, -5.5, -1.4, 2.6, 0.7, 2.7, 2); mullZ(E, 5.5, -6.4, 1.6, Y, 2.75, 2); mullX(E, -7, -3.5, 3.5, 0.9, 2.7, 1.75);
+    // garasi
+    wallZ(E, HM.render, -5.5, 0.25, 7, 13, Y, 2.9, [[7.6, 12.4, Y, 2.5]], 1); wallX(E, HM.render, 13, 0.25, -5.5, 0.5, Y, 2.9, [], 1); wallZ(E, HM.render, 0.5, 0.25, 7, 13, Y, 2.9, [], 1);
+    // atap datar menjorok, lis gelap, plafon teras
+    B(E, HM.panel, -7.8, 7.5, YT, YT + 0.35, -6.4, 6.4, 2); B(E, HM.roofEdge, -7.85, 7.55, YT + 0.25, YT + 0.45, -6.45, 6.45, 0);
+    B(E, HM.panel, 7, 13.6, 2.9, 3.2, -6.4, 1.0, 2); B(E, HM.roofEdge, 7, 13.65, 3.1, 3.3, -6.45, 1.05, 0);
+    B(E, HM.frame, -7.6, -7.45, 0, YT, 6.05, 6.2, 0); B(E, HM.frame, 7.15, 7.3, 0, YT, 6.05, 6.2, 0);
+    // dalam: lantai kayu, plafon, sekat sayap kanan (x 3), kamar mandi (z -2), kamar tidur (z 0,8)
+    B(I, HM.floor, -6.88, 6.88, Y, Y + 0.02, -5.38, 5.38, 1.6); B(I, HM.ceil, -6.88, 6.88, YT - 0.02, YT, -5.38, 5.38, 0);
+    B(I, HM.tile, 3.06, 6.88, Y + 0.02, Y + 0.03, -5.38, -2.06, 1.2); B(I, HM.terr, 7.12, 12.88, Y, Y + 0.02, -5.38, 0.38, 1.2); B(I, HM.ceil, 7.12, 12.88, 2.88, 2.9, -5.38, 0.38, 0);
+    wallX(I, HM.wall, 3, 0.12, -5.38, -2, Y, YT); wallX(I, HM.wall, 3, 0.12, 0.8, 5.38, Y, YT);
+    wallZ(I, HM.wall, -2, 0.12, 3, 6.88, Y, YT, [[4.2, 5.0, Y, Y + 2.15]]); wallZ(I, HM.wall, 0.8, 0.12, 3, 6.88, Y, YT, [[4.2, 5.2, Y, Y + 2.15]]);
+    wallX(I, HM.wall, 7, 0.26, -5.38, 0.5, Y, 2.9, [[-1.4, -0.4, Y, Y + 2.15]]);
+    B(I, HM.tile, 6.84, 6.86, Y + 0.03, Y + 2.2, -5.38, -2.06, 1.2);
+    for (const [x, z] of [[-4.5, -2.5], [-1, -2.5], [-3.5, 3], [0.5, 3], [5, 3], [5, -3.6], [5, -0.6], [10, -2.5]]) B(I, HM.lampOn, x - 0.5, x + 0.5, (x > 7 ? 2.88 : YT) - 0.04, (x > 7 ? 2.88 : YT) - 0.02, z - 0.5, z + 0.5, 0);
+    addM(G, E); H.inner = addM(G, I);
+    slideDoor(H, G, HM.door, -3, -2, Y, 2.4, -5.46, -5.4, 'x', -1, 0, [-2.5, -5.5, 1.8]);
+    slideDoor(H, G, HM.glass, -2.5, -0.5, Y, 2.75, 5.42, 5.46, 'x', 1, 0, [-1.5, 5.5, 1.8]);
+    slideDoor(H, G, HM.door, 4.2, 5.0, Y, Y + 2.12, -1.96, -1.9, 'x', -1, 0, [4.6, -2, 1.4]);
+    slideDoor(H, G, HM.door, 4.2, 5.2, Y, Y + 2.12, 0.84, 0.9, 'x', 1, 0, [4.7, 0.8, 1.4]);
+    slideDoor(H, G, HM.door, 6.83, 6.89, Y, Y + 2.12, -1.4, -0.4, 'z', 1, 0, [7, -0.9, 1.4]);
+    { const L2 = []; B(L2, HM.garage, 7.6, 12.4, Y, 2.5, -5.55, -5.47, [4.8, 2.2]); H.gdoor = mkMerge(L2); G.add(H.gdoor); H.gOpen = 0; H.gK = 0; H.gdoor.children[0].geometry.translate(0, -2.5, 0); H.gdoor.position.y = 2.5; }
+    H.G = place(H, G);
+    H.lv[0] = { y: Y, walls: [[-7.2, -3, -5.65, -5.35], [-2, 7.2, -5.65, -5.35], [-7.2, -2.5, 5.35, 5.65], [-0.5, 7.2, 5.35, 5.65], [-7.2, -6.85, -5.6, 5.6],
+      [6.85, 7.15, 0.5, 5.6], [6.85, 7.15, -5.6, -1.4], [6.85, 7.15, -0.4, 0.6], [7, 12.9, 0.35, 0.65], [12.85, 13.2, -5.6, 0.6], [7, 7.6, -5.65, -5.35], [12.4, 13.2, -5.65, -5.35],
+      [2.94, 3.06, -5.4, -2], [2.94, 3.06, 0.8, 5.4], [3, 4.2, -2.06, -1.94], [5.0, 6.9, -2.06, -1.94], [3, 4.2, 0.74, 0.86], [5.2, 6.9, 0.74, 0.86]],
+      inside: (x, z) => (x > -7 && x < 7 && z > -5.6 && z < 5.6) || (x > 7 && x < 13 && z > -5.6 && z < 0.5) };
+    H.gDoorBox = [7.6, 12.4, -5.65, -5.35];
+    H.fp = [-7, 13, -5.5, 5.5];
+    for (const b of [[-7.15, -3, -5.65, -5.35], [-2, 7.6, -5.65, -5.35], [12.4, 13.15, -5.65, -5.35], [-7.15, -2.5, 5.35, 5.65], [-0.5, 7.15, 5.35, 5.65], [-7.15, -6.85, -5.5, 5.5], [6.85, 7.15, 0.5, 5.5], [7, 13.15, 0.35, 0.65], [12.85, 13.15, -5.5, 0.5]]) gcol(H, ...b);
+    H.gcolDoor = gcol(H, ...H.gDoorBox);
+    houseList.push([modS(H.s + 3), H.za, 21, 12, 3.6, 'rumah38']);
+    return H;
+  };
+  for (const L of HOME38.lots) if (L.b) HOME38.list.push(L.plaza ? buildApt(L) : buildTapak(L));
+  HOME38.doors = doors;
+  for (const H of HOME38.list) { shadowProxy(H.G); enableCull(H.G, 120); }
+  // 38h: pengunjung plaza apartemen: kelompok mengobrol dan merpati dipindah ke pelataran depan (antara jalur keliling dan lobi)
+  const A = HOME38.list.find((H) => H.id === 'apt');
+  if (A) {
+    const L = A.lot, fr = [L.s0 + 4, L.z0 + 4, L.s1 - L.s0 - 8, Math.max(3, A.za - 8 - (L.z0 + 4))];
+    for (const G of VIS.groups) if (G.rect && Math.abs(wrapS(G.rect[0] - (L.s0 + 4))) < 0.5 && Math.abs(G.rect[1] - (L.z0 + 4)) < 0.5) {
+      G.rect = fr; const cs = fr[0] + fr[2] * (0.25 + 0.5 * r()), cz = fr[1] + fr[3] * 0.5; G.c = [cs, cz];
+      for (const p of G.members) { p.rect = fr; p.s = cs + Math.sin(p.ga) * 0.75; p.za = cz + Math.cos(p.ga) * 0.75; }
+    }
+    for (const G of BIRDS.groups) if (Math.abs(wrapS(G.s - A.s)) < 12 && Math.abs(G.za - A.za) < 8) {
+      const ds = wrapS(A.s - 4 - G.s), dz = A.za - 10.5 - G.za; G.s += ds; G.za += dz; G.c = [G.s, G.za];
+      for (const b of G.birds) { b.s += ds; b.za += dz; }
+    }
+  }
+  HOME38.ready = HOME38.list.length > 0;
+}
+// posisi lokal pemain di rumah H pada ketinggian y
+function homeLocal(H, y) { return [wrapS(player.theta * R - H.s) * (R - y) / R, player.za - H.za]; }
+function homeSet(H, y, x, z) { player.theta = (modS(H.s + x * R / (R - y)) / R); player.za = H.za + z; player.h = y - x * x / (2 * (R - y)); }
+function homePush(x, z, rad, walls) {                               // dorong lingkaran keluar dari kotak (2 lintasan)
+  for (let pass = 0; pass < 2; pass++) for (const [x0, x1, z0, z1] of walls) {
+    const cx = Math.max(x0, Math.min(x1, x)), cz = Math.max(z0, Math.min(z1, z)), dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz;
+    if (d2 >= rad * rad) continue;
+    if (d2 > 1e-10) { const d = Math.sqrt(d2), k = (rad - d) / d; x += dx * k; z += dz * k; }
+    else { const px = [x - x0, x1 - x, z - z0, z1 - z], m = Math.min(...px), i = px.indexOf(m); if (i === 0) x = x0 - rad; else if (i === 1) x = x1 + rad; else if (i === 2) z = z0 - rad; else z = z1 + rad; }
+  }
+  return [x, z];
+}
+function homeWalls(H, lvi) {
+  const W = H.lv[lvi].walls, extra = [];
+  if (H.liftDoorBox) { const Lf = H.lift; if (!Lf || Lf.lvi !== lvi || Lf.door < 0.9 || Lf.mv) extra.push(H.liftDoorBox); }
+  if (H.gDoorBox && H.gK < 0.9) extra.push(H.gDoorBox);
+  if (HOME38.furnCol && HOME38.furnCol[H.id + lvi]) extra.push(...HOME38.furnCol[H.id + lvi]);
+  return extra.length ? W.concat(extra) : W;
+}
+// dari stepGround (state ground, bukan motor) setelah posisi maju: pemain di dalam rumah
+function homeStep() {
+  const C = HOME38.cur, H = C.H;
+  let [x, z] = homeLocal(H, C.y);
+  [x, z] = homePush(x, z, 0.3, homeWalls(H, C.lvi));
+  if (!H.lv[C.lvi].inside(x, z)) { HOME38.cur = null; player.h = groundH(player.theta * R, player.za); return; }   // keluar lewat pintu
+  homeSet(H, C.y, x, z);
+}
+// tiap frame: rumah dekat, masuk lewat pintu, lift, daun pintu, lampu rumah
+function home38Frame(dt) {
+  const ps = player.theta * R, pz = player.za;
+  let best = null, bd = 1e9;
+  for (const H of HOME38.list) { const d = Math.hypot(wrapS(ps - H.s), pz - H.za); H.dist = d; if (d < bd) { bd = d; best = H; } }
+  HOME38.near = bd < 30 ? best : null;
+  const C = HOME38.cur;
+  if (C && (player.state !== 'ground' && player.state !== 'air' || C.H.dist > 30 || MOTO.on || ext.active || TOUR.on)) { HOME38.cur = null; HOME38.pose = null; }
+  if (!HOME38.cur && HOME38.near && player.state === 'ground' && !MOTO.on && !player.deck) {   // masuk lewat pintu (dinding luar = collider)
+    const H = HOME38.near, [x, z] = homeLocal(H, 0);
+    if (player.h < H.lv[0].y + 1.5 && H.lv[0].inside(x, z) && x > H.fp[0] + 0.1 && x < H.fp[1] - 0.1 && z > H.fp[2] + 0.05 && z < H.fp[3] - 0.05) HOME38.cur = { H, lvi: 0, y: H.lv[0].y };
+  }
+  if (HOME38.near && HOME38.near.car) liftStep(HOME38.near, dt);
+  if (HOME38.cur && player.state === 'ground') { const c = HOME38.cur, [x, z] = homeLocal(c.H, c.y); homeSet(c.H, c.y, x, z); }
+  // daun pintu otomatis (pemain dalam jarak 'near' di lantai yang sama)
+  for (const D of HOME38.doors) {
+    const H = D.H; let want = 0;
+    if (D.near && H.dist < 25) {
+      const lvY = H.lv[D.lv] ? H.lv[D.lv].y : 0, y = HOME38.cur && HOME38.cur.H === H ? HOME38.cur.y : 0;
+      if (Math.abs(y - lvY) < 1.5 || (!HOME38.cur && D.lv === 0)) { const [x, z] = homeLocal(H, lvY); want = Math.hypot(x - D.near[0], z - D.near[1]) < D.near[2] ? 1 : 0; }
+    }
+    if (D.k !== want) { D.k = want > D.k ? Math.min(1, D.k + dt / 0.7) : Math.max(0, D.k - dt / 0.9); const o = D.w * sstep(0, 1, D.k) * D.dir; D.D.position.set(D.axis === 'x' ? o : 0, 0, D.axis === 'z' ? o : 0); }
+  }
+  for (const H of HOME38.list) if (H.gdoor) {                       // pintu garasi (dibuka / ditutup lewat aksi di 38k)
+    if (H.gK !== H.gOpen) { H.gK = H.gOpen > H.gK ? Math.min(1, H.gK + dt / 4) : Math.max(0, H.gK - dt / 4); H.gdoor.scale.y = 1 - 0.92 * H.gK; }   // pintu gulung naik ke kotak di atas bukaan
+    const it = COL.items[H.gcolDoor]; if (it) it[2] = H.gK > 0.9 ? -5 : (H.gDoorBox[1] - H.gDoorBox[0]) / 2;   // collider pintu garasi mati saat terbuka
+  }
+  const nearH = HOME38.cur ? HOME38.cur.H : HOME38.near;
+  const lampK = nearH && nearH.lamp !== false ? 0.22 + 0.45 * BUILD_U.uNight.value : 0;
+  HOME38.lampU.value.set(1.0, 0.86, 0.68).multiplyScalar(lampK);
+}
+// lift apartemen: 8 s antar lantai, pintu 1 s; E di dalam kabin = pindah lantai, E di depan pintu = panggil
+function liftStep(H, dt) {
+  const Lf = H.lift || (H.lift = { lvi: 0, y: H.lv[0].y, door: 0, mv: null, hold: 0 });
+  const C = HOME38.cur && HOME38.cur.H === H ? HOME38.cur : null;
+  let inCar = false;
+  if (C) { const [x, z] = homeLocal(H, C.y); inCar = H.liftZone(x, z); }
+  if (Lf.mv) {
+    if (Lf.door > 0) Lf.door = Math.max(0, Lf.door - dt / 1.0);
+    else {
+      Lf.mv.t = Math.min(1, Lf.mv.t + dt / 8); const k = sstep(0, 1, Lf.mv.t);
+      Lf.y = Lf.mv.y0 + (Lf.mv.y1 - Lf.mv.y0) * k;
+      if (Lf.mv.ride && C) { C.y = Lf.y; C.lvi = Lf.mv.t > 0.5 ? Lf.mv.to : Lf.mv.from; }
+      if (Lf.mv.t >= 1) { Lf.lvi = Lf.mv.to; Lf.y = H.lv[Lf.lvi].y; if (Lf.mv.ride && C) { C.y = Lf.y; C.lvi = Lf.lvi; } Lf.mv = null; Lf.hold = 4; }
+    }
+  } else {
+    let want = 0;
+    if (C && C.lvi === Lf.lvi) { const [x, z] = homeLocal(H, C.y); want = inCar || (x > -7.4 && x < -5 && z > 2.8 && z < 5.0) ? 1 : 0; }
+    if (Lf.hold > 0) { Lf.hold -= dt; want = 1; }
+    Lf.door = want ? Math.min(1, Lf.door + dt / 1.0) : Math.max(0, Lf.door - dt / 1.0);
+  }
+  H.car.position.y = Lf.y;
+  for (const D of H.liftDoor) {
+    const cd = D.userData.cd, k = cd.car || (cd.lvi === Lf.lvi && (!Lf.mv || Lf.mv.t === 0)) ? Lf.door : 0;
+    D.position.z = 0.53 * sstep(0, 1, k) * cd.dr;
+  }
+}
+function homeLiftGo(H, to, ride) { const Lf = H.lift; if (!Lf || Lf.mv || Lf.lvi === to) return; Lf.mv = { from: Lf.lvi, to, y0: Lf.y, y1: H.lv[to].y, t: 0, ride }; Lf.hold = 0; }
+// aksi rumah (E): lift dan pintu garasi; 38k menambah duduk, tidur, TV, masak, lampu
+HOME38.acts = [];
+function homeAction() {
+  const C = HOME38.cur, H = C ? C.H : HOME38.near;
+  if (!H) return null;
+  for (const f of HOME38.acts) { const a = f(H, C); if (a) return a; }
+  if (H.car && C) {
+    const [x, z] = homeLocal(H, C.y), Lf = H.lift;
+    if (H.liftZone(x, z)) return Lf && Lf.mv ? { key: null, label: t('Lift berjalan...') } : { key: 'h38lift', label: t(C.lvi === 0 ? 'Lift ke lantai 7 (rumah)' : 'Lift ke lobi') };
+    if (x > -7.4 && x < -5 && z > 2.6 && z < 5.2 && Lf && Lf.lvi !== C.lvi && !Lf.mv) return { key: 'h38call', label: t('Panggil lift') };
+  }
+  if (H.gdoor) {
+    const y = C ? C.y : 0, [x, z] = homeLocal(H, y);
+    if (x > 7.4 && x < 12.6 && Math.abs(z + 5.5) < 3) return { key: 'h38gar', label: t(H.gOpen ? 'Tutup pintu garasi' : 'Buka pintu garasi') };
+  }
+  return C ? { key: null, label: '' } : null;
+}
+function homeDo(key) {
+  const C = HOME38.cur, H = C ? C.H : HOME38.near;
+  if (!H) return;
+  if (HOME38.doAct && HOME38.doAct(key, H, C)) return;
+  if (key === 'h38lift' && C) homeLiftGo(H, C.lvi === 0 ? 1 : 0, true);
+  else if (key === 'h38call' && C) homeLiftGo(H, C.lvi, false);
+  else if (key === 'h38gar') H.gOpen = H.gOpen ? 0 : 1;
+}
 BUS38.ready = BUS38.on && BUS.buses.length > 0 && !!TRAFFIC.aSim;
 // <<< T38
 // 20b: grup kecil (lapangan baseball 173 mesh, kabin lift, hub, lobi menara lift) digabung per material, lalu semua grup kecil
@@ -23937,6 +24346,7 @@ function worldStep(dt) {                         // K: bagian simulasi frame (ju
   lfMark('orang');
   stepTraffic(Math.min(0.25, clock.sim - TRAFFIC.lastT)); TRAFFIC.lastT = clock.sim;   // 12b-1
   if (BUS38.ready) bus38Frame(Math.min(0.1, dt));   // 38a: bus yang dinaiki / terdekat (setelah lalu lintas, sebelum kamera)
+  if (HOME38.ready) home38Frame(Math.min(0.1, dt)); // 38h: rumah pemain (masuk, lift, pintu, lampu)
   lfMark('lalin');
   stepTour(dt);                                    // 12d
   pasporStep(dt);                                  // 35h
@@ -24169,7 +24579,7 @@ PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
 window.__station = { T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
-Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, b38Dwelling, H38: typeof H38 !== 'undefined' ? H38 : null });
+Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, b38Dwelling, HOME38, home38Frame, homeDo, homeAction });
 Object.assign(window.__station, { R37: RAIL37, stepRail37, railDo, railNear, railAction, r37Choose: typeof r37Choose === 'function' ? r37Choose : null });
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
