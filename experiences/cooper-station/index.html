@@ -22440,14 +22440,14 @@ BUS38.stopHud = () => {                                                // papan 
 // E saat bus berhenti di halte = turun ke trotoar di pintu terdekat. Pintu ditahan terbuka (paling lama 20 s tambahan) selama pemain
 // berdiri dekat pintu di dalam, atau mendekat dari halte. V = mata / luar bus. Tanpa percepatan Shift (keputusan 5).
 {
-  const FL = B38.fl, HW = B38.hw, W = BUS38.wk;
+  const FL = B38.fl, HW = B38.hw, W = BUS38.wk, KX = ROAD.art / 2 - BUS.lat + 0.6;   // x lokal bus: trotoar di balik kerb
   const inWalk = (x, z) => BUS38.walk.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
   const seatTaken = (i) => BUS38.crowdSeat ? BUS38.crowdSeat(i) : false;
   const freeSeatNear = (x, z, r = 1.6) => { let best = -1, bd = r; BUS38.seats.forEach(([sx, sz], i) => { const d = Math.hypot(sx - x, sz - z); if (d < bd && !seatTaken(i)) { bd = d; best = i; } }); return best; };
   const doorNear = (x, z) => { let best = null, bd = 1e9; for (const zc of B38.doors) { const d = Math.hypot(x - (HW - 0.3), z - zc); if (d < bd) { bd = d; best = zc; } } return [best, bd]; };
   const _w = { s: 0, za: 0, elev: 0 };
   // jarak pemain (darat) ke titik pintu luar bus aktif (pose B38 dari frame ini)
-  const outsideDoor = () => { let best = null, bd = 1e9; for (const zc of B38.doors) { b38World(HW + 2.0, 0, zc, _w); const d = Math.hypot(wrapS(_w.s - player.theta * R), _w.za - player.za); if (d < bd) { bd = d; best = zc; } } return [best, bd]; };
+  const outsideDoor = () => { let best = null, bd = 1e9; for (const zc of B38.doors) { b38World(KX - 0.3, 0, zc, _w); const d = Math.hypot(wrapS(_w.s - player.theta * R), _w.za - player.za); if (d < bd) { bd = d; best = zc; } } return [best, bd]; };
   BUS38.nearAction = () => {
     const B = BUS38.act;
     if (B && b38Dwelling(B) && (B.dk || 0) > 0.6 && !player.deck) {
@@ -22481,7 +22481,7 @@ BUS38.stopHud = () => {                                                // papan 
     } else if (key === 'b38off') {
       const st = b38Stop(B), x = BUS38.seat >= 0 ? BUS38.seats[BUS38.seat][0] : W.x, z = BUS38.seat >= 0 ? BUS38.seats[BUS38.seat][1] : W.z;
       const [zc] = doorNear(x, z), gh = b38ToGround(Math.PI / 2, B38.dir);
-      b38World(HW + 2.3, 0, zc, _w);
+      b38World(KX, 0, zc, _w);
       busClean();
       Object.assign(player, { state: 'ground', theta: _w.s / R, za: _w.za, h: groundH(_w.s, _w.za), vA: 0, vT: 0, heading: gh, pitch: 0 });
       if (BUS38.onAlight) BUS38.onAlight(B, st);
@@ -22549,6 +22549,180 @@ BUS38.stopHud = () => {                                                // papan 
     let l = a ? (a.key ? `E · ${a.label}` : a.label) : '';
     const tail = BUS38.seat >= 0 ? t('W A S D berdiri · V kamera · mouse menoleh') : t('W A S D berjalan · V kamera · mouse menoleh');
     return l ? `${l} · ${tail}` : tail;
+  };
+}
+// --- 38e: penumpang lain. Hanya di sekitar pemain: penunggu di halte dalam 80 m (0-4 orang, mengikuti jam dan kepadatan
+// orang) dan penumpang bus aktif (sampai 14, disimpan di bus itu sendiri: kembali ke bus yang sama = orang yang sama).
+// Saat bus berhenti dan pintu terbuka: yang sampai tujuan turun lewat pintu belakang ke trotoar lalu berjalan pergi, penunggu
+// naik lewat pintu depan ke kursi kosong (atau berdiri di area kursi roda). Pintu ditahan sampai semua lewat (paling lama 25 s).
+// Dua kerangka: 'h' = lokal halte (x sepanjang arah bus, z ke jalan), 'b' = lokal bus; diubah saat bus diam di halte.
+// RNG sendiri (r38) agar urutan acak pembangunan kota tidak bergeser.
+{
+  const FL = B38.fl, HW = B38.hw, WALK = 1.3, KX = ROAD.art / 2 - BUS.lat + 0.6;   // x lokal bus: trotoar 0,6 m di balik kerb
+  B38.kx = KX;
+  let sd = 38038; const r38 = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const person = () => ({ s: 0, za: 0, hd: 0, ph: r38() * TAU, shirt: Math.floor(r38() * 14), pants: Math.floor(r38() * 8), skin: Math.floor(r38() * 6),
+    scale: 0.92 + 0.14 * r38(), pose: 1, elev: 0, model: Math.floor(r38() * 997), thr: -1, lod: 2, m: 'gone', f: 'h', st: null,
+    x: 0, z: 0, path: null, seat: -1, dest: 0, t: 0, sp: 1, face: 0, bench: -1, B: null });
+  const BENCH = [-1.2, -0.72, -0.24, 0.24, 0.72, 1.2];                  // bangku halte (z -0,45)
+  const STAND = [[-0.8, -0.9], [-0.8, 0.15], [-0.3, -0.4], [0.3, 0.35]];  // berdiri di area kursi roda (x, z lokal bus)
+  const act = () => Math.max(0, Math.min(1, pedAct(clock.hour, 0) * PEDS.dens * PEDS.user));
+  const people = BUS38.people;                                          // [sopir, ...orang aktif]
+  const NEAR = [];                                                      // halte yang sedang punya penunggu
+  const placeOf = (q) => {                                              // posisi dunia dari kerangka orang
+    if (q.f === 'b') { b38World(q.x, q.y, q.z, q); return; }
+    const st = q.st, d = st.dir; q.s = modS(st.s + q.x * d); q.za = st.za + q.z * d; q.elev = q.y || 0;
+  };
+  const hdOf = (q, dx, dz) => q.f === 'b' ? b38ToGround(Math.atan2(dx, dz)) : Math.atan2(dx * q.st.dir, dz * q.st.dir);
+  // ubah kerangka (hanya saat bus diam di halte, B.cK / B.cD dari arrive): halte <-> bus
+  function frameTo(q, B, f) {
+    if (q.f === f) return;
+    if (f === 'b') { const bz = q.x - B.cD, bx = B.cK - q.z; q.x = bx; q.z = bz; }
+    else { const hx = B.cD + q.z, hz = B.cK - q.x; q.x = hx; q.z = hz; }
+    q.f = f;
+  }
+  // jalan ke titik berikut [x, z, kerangka, y]; true saat titik terakhir tercapai
+  function walk(q, dt, B) {
+    const P = q.path; if (!P || !P.length) return true;
+    const [tx, tz, f, y] = P[0]; if (f !== q.f) frameTo(q, B, f);
+    const dx = tx - q.x, dz = tz - q.z, d = Math.hypot(dx, dz), st = WALK * q.sp * dt;
+    q.pose = 0; q.ph += st / 1.45 * TAU;
+    if (d > 1e-3) q.hd = hdOf(q, dx, dz);
+    if (y !== undefined) q.y = y;
+    if (d <= st) { q.x = tx; q.z = tz; P.shift(); return !P.length; }
+    q.x += dx / d * st; q.z += dz / d * st; return false;
+  }
+  // --- penunggu halte
+  function waitAt(st, q, fresh) {
+    const W = st.cw; q.m = 'wait'; q.f = 'h'; q.st = st; q.y = 0; q.path = null; q.t = 2 + r38() * 10; q.bench = -1;
+    const free = W.b.map((o, k) => (o ? -1 : k)).filter((k) => k >= 0);
+    if (fresh !== false && free.length && r38() < 0.45) { const k = free[Math.floor(r38() * free.length)]; W.b[k] = q; q.bench = k; q.x = BENCH[k]; q.z = -0.45; q.face = Math.atan2(0, st.dir); q.pose = 2; }
+    else { if (fresh !== false) { q.x = -2.6 + r38() * 5.2; q.z = 0.2 + r38() * 1.3; } q.face = Math.atan2(-0.6 * st.dir, st.dir) + (r38() - 0.5) * 0.8; q.pose = 1; }   // menghadap jalan, sedikit ke arah bus datang
+    q.hd = q.face;
+  }
+  function stopTick(st, dt) {
+    let W = st.cw;
+    if (!W) { W = st.cw = { list: [], b: new Array(BENCH.length).fill(null), wr: 0.35 + 0.65 * r38(), next: 0 }; }
+    const tgt = Math.floor(4.99 * act() * W.wr);
+    if (!W.init) { W.init = true; for (let k = 0; k < tgt; k++) { const q = person(); waitAt(st, q); W.list.push(q); people.push(q); } }
+    if (W.list.length < tgt && (W.next -= dt) < 0) {                    // orang baru datang dari trotoar
+      W.next = 15 + r38() * 35;
+      const q = person(), e = r38() < 0.5 ? -1 : 1; q.m = 'come'; q.f = 'h'; q.st = st; q.y = 0; q.x = e * 22; q.z = 0.9 + r38() * 0.6; q.sp = 0.9 + r38() * 0.25;
+      q.path = [[-1 + r38() * 2, 0.6 + r38() * 0.8, 'h']]; W.list.push(q); people.push(q);
+    }
+    for (const q of W.list) {
+      if (q.m === 'come') { if (walk(q, dt)) waitAt(st, q, false); }
+      else if (q.m === 'wait' && q.pose === 1 && (q.t -= dt) < 0) { q.t = 5 + r38() * 12; q.hd = q.face + (r38() - 0.5) * 0.9; }
+      else if (q.m === 'leave' && walk(q, dt)) q.m = 'gone';
+      if (q.m !== 'gone') placeOf(q);
+    }
+    if (W.list.some((q) => q.m === 'gone')) { for (const q of W.list) if (q.m === 'gone') { const i = people.indexOf(q); if (i >= 0) people.splice(i, 1); } W.list = W.list.filter((q) => q.m !== 'gone'); }
+  }
+  function stopDrop(st) {                                               // halte jauh: penunggunya dilepas (dibuat lagi saat dekat)
+    const W = st.cw; if (!W) return;
+    for (const q of W.list) { q.m = 'gone'; const i = people.indexOf(q); if (i >= 0) people.splice(i, 1); }
+    W.list.length = 0; W.b.fill(null); W.init = false;
+  }
+  // --- penumpang bus aktif
+  const playerSeat = (B) => (BUS38.ride === B ? BUS38.seat : -1);
+  const used = (B, i) => B.cr.some((q) => q.seat === i && q.m !== 'gone') || playerSeat(B) === i;
+  BUS38.crowdSeat = (i) => { const B = BUS38.ride || BUS38.act; return !!(B && B.cr && B.cr.some((q) => q.seat === i && q.m !== 'gone' && q.seat < 100)); };
+  function freeSeat(B, nearZ) {                                         // kursi kosong (acak di antara tiga terdekat pintu), lalu tempat berdiri
+    const c = [];
+    BUS38.seats.forEach(([, z], i) => { if (!used(B, i)) c.push([Math.abs(z - nearZ) + r38() * 2.5, i]); });
+    if (c.length) { c.sort((a, b) => a[0] - b[0]); return c[Math.floor(r38() * Math.min(3, c.length))][1]; }
+    for (let k = 0; k < STAND.length; k++) if (!used(B, 100 + k)) return 100 + k;
+    return -1;
+  }
+  const seatXYZ = (i) => (i >= 100 ? [STAND[i - 100][0], STAND[i - 100][1], 0] : BUS38.seats[i]);
+  function seatIn(B, q, i) {
+    q.seat = i; q.m = 'ride'; q.f = 'b'; q.path = null; const [x, z, p] = seatXYZ(i); q.x = x; q.z = z; q.y = FL + p;
+    q.pose = i >= 100 ? 1 : 2; q.hd = 0;
+  }
+  function busFill(B) {                                                 // penumpang awal bus (sekali per bus)
+    B.cr = [];
+    const n = Math.min(14, Math.round(14 * act()));
+    for (let k = 0; k < n; k++) { const q = person(); const i = freeSeat(B, -2 + r38() * 6); if (i < 0 || i >= 100) break; seatIn(B, q, i); q.dest = B.si + 1 + Math.floor(r38() * 6); q.B = B; B.cr.push(q); }
+  }
+  let cur = null;
+  function busSwitch(B) {
+    if (cur) for (const q of cur.cr) { const i = people.indexOf(q); if (i >= 0) people.splice(i, 1); if (q.m === 'in' || q.m === 'out') { if (q.m === 'in' && q.f === 'b') seatIn(cur, q, q.seat); else q.m = 'gone'; } }
+    if (cur) cur.cr = cur.cr.filter((q) => q.m === 'ride');
+    cur = B;
+    if (!B) return;
+    if (!B.cr) busFill(B);
+    for (const q of B.cr) people.push(q);
+  }
+  function arrive(B, st) {                                              // pintu terbuka penuh di halte st: turun dulu, lalu naik
+    B.cs = B.si; B.cK = (B38.za - st.za) * B38.dir; B.cD = wrapS(B38.s - st.s) * B38.dir; B.cSt = st; B.cHold = 0;
+    const dz = B38.doors[1], fz = B38.doors[0];
+    let k = 0;
+    for (const q of B.cr) if (q.m === 'ride' && q.dest <= B.si) {      // turun lewat pintu belakang
+      const [sx, sz] = seatXYZ(q.seat), ex = r38() < 0.5 ? -1 : 1;
+      q.m = 'out'; q.t = 0.4 + 1.2 * k++ + r38() * 0.8; q.sp = 0.95 + r38() * 0.2;
+      q.path = [[sx * 0.2, sz, 'b', FL], [0, dz, 'b', FL], [HW - 0.25, dz, 'b', FL], [HW + 0.3, dz, 'b', 0], [KX, dz, 'b', 0]];
+      q.ex = ex;
+      q.seat = -1;
+    }
+    const W = st.cw; let j = 0;
+    if (W) for (const q of W.list) if (q.m === 'wait' && r38() < 0.9) {  // naik lewat pintu depan
+      const i = freeSeat(B, fz); if (i < 0) break;
+      if (q.bench >= 0) W.b[q.bench] = null; q.bench = -1;
+      const [sx, sz, p] = seatXYZ(i);
+      q.m = 'in'; q.seat = i; q.t = 0.6 + 1.3 * j++ + r38() * 0.8; q.sp = 0.95 + r38() * 0.25; q.dest = B.si + 1 + Math.floor(r38() * 7); q.B = B;
+      q.path = [[B.cD + fz, B.cK - KX, 'h', 0], [HW + 0.3, fz, 'b', 0], [HW - 0.45, fz, 'b', FL], [0, Math.min(4.2, fz - 0.5), 'b', FL], [0, sz, 'b', FL], [sx, sz, 'b', FL + p]];
+      W.list.splice(W.list.indexOf(q), 1); B.cr.push(q);
+    }
+  }
+  BUS38.crowdStep = (dt) => {
+    if (!BUS38.ready) return;
+    dt = Math.min(0.25, dt);
+    // halte dekat pemain
+    const ps = player.theta * R, pz = player.za;
+    for (const st of BUS.stops) {
+      const d = Math.hypot(wrapS(st.s - ps), st.za - pz), on = NEAR.includes(st);
+      if (d < 80 && (player.state === 'ground' || player.state === 'air' || player.state === 'bus')) { if (!on) NEAR.push(st); stopTick(st, dt); }
+      else if (on && d > 110) { stopDrop(st); NEAR.splice(NEAR.indexOf(st), 1); }
+      else if (on) stopTick(st, dt);
+    }
+    const B = BUS38.act;
+    if (B !== cur) busSwitch(B);
+    if (!B) return;
+    const st = b38Stop(B), dw = b38Dwelling(B);
+    if (dw && (B.dk || 0) > 0.9 && B.cs !== B.si && st) arrive(B, st);
+    let busy = false;
+    for (const q of B.cr.slice()) {
+      if (q.m === 'in') {
+        if (!dw && q.f === 'h') {                                       // bus pergi sebelum sempat naik: kembali menunggu
+          B.cr.splice(B.cr.indexOf(q), 1); q.seat = -1; const S = B.cSt; if (S && S.cw && NEAR.includes(S)) { S.cw.list.push(q); waitAt(S, q, false); } else { q.m = 'gone'; people.splice(people.indexOf(q), 1); }
+          continue;
+        }
+        if (!dw) { seatIn(B, q, q.seat); }
+        else { busy = true; if ((q.t -= dt) > 0) q.pose = 1; else if (walk(q, dt, B)) seatIn(B, q, q.seat); }
+      } else if (q.m === 'out') {
+        if (!dw && q.f === 'b') { const i = freeSeat(B, 0); if (i >= 0) { seatIn(B, q, i); q.dest = B.si + 1; } else q.m = 'gone'; }
+        else {
+          if (q.f === 'b') busy = true;
+          if ((q.t -= dt) > 0) q.pose = 1;
+          else if (walk(q, dt, B)) {                                    // di trotoar: pindah ke halte, berjalan pergi
+            const S = B.cSt; frameTo(q, B, 'h'); q.st = S; q.m = 'leave'; q.y = 0;
+            q.path = [[q.x + q.ex * 3, 0.9 + r38() * 0.5, 'h', 0], [q.ex * 24, 0.8 + r38() * 0.7, 'h', 0]];
+            B.cr.splice(B.cr.indexOf(q), 1);
+            if (S && S.cw && NEAR.includes(S)) S.cw.list.push(q); else { q.m = 'gone'; const i = people.indexOf(q); if (i >= 0) people.splice(i, 1); }
+            continue;
+          }
+        }
+      }
+      if (q.m === 'ride') { const [x, z, p] = seatXYZ(q.seat); q.x = x; q.z = z; q.y = FL + p; q.hd = b38ToGround(q.seat >= 100 ? (q.x < 0 ? Math.PI / 2 : -Math.PI / 2) : 0); q.pose = q.seat >= 100 ? 1 : 2; }
+      if (q.m === 'gone') continue;
+      if (q.f === 'b') placeOf(q); else { const S = B.cSt; if (S) { q.st = S; placeOf(q); } }
+    }
+    if (B.cr.some((q) => q.m === 'gone')) {                            // yang sudah pergi dibuang
+      for (const q of B.cr) if (q.m === 'gone') { const i = people.indexOf(q); if (i >= 0) people.splice(i, 1); }
+      B.cr = B.cr.filter((q) => q.m !== 'gone');
+    }
+    if (dw && busy && B.dwell < 2 && (B.cHold || 0) < 25) { B.dwell = 2; B.cHold = (B.cHold || 0) + dt; }   // tahan pintu
+    if (!dw) B.cHold = 0;
   };
 }
 BUS38.ready = BUS38.on && BUS.buses.length > 0 && !!TRAFFIC.aSim;
@@ -23940,6 +24114,9 @@ PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
 window.__station = { T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
+Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, b38Dwelling, H38: typeof H38 !== 'undefined' ? H38 : null });
+Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
+Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
