@@ -316,6 +316,7 @@
         <tr class="desk-only"><td>Spaceport</td><td>Terminal (7): E di gerbang B1 (dinding utara, ikuti papan jingga) = lift, hub, terowongan, kokpit otomatis (E lagi = langsung ke kokpit). Atau manual: lift (L) ke hub nol-g, E di pintu ujung hub = kapsul terowongan ke dermaga</td></tr>
         <tr class="desk-only"><td>Ekspres Skyway</td><td>E di layar kaki lift kaca stasiun Skyway A, Tengah, atau B (peta X, Y, Z): pilih ekspres atau lambat. Di kereta: V kamera (kursi, luar, lantai kaca), tahan Shift = 5x, E turun di tujuan. 360 km/h sejajar sumbu, berat tetap</td></tr>
         <tr class="desk-only"><td>Lingkar Nol-G</td><td>E di layar kaki lift stasiun Cap B Barat atau Cap B Skyway (peta O, Q): wisata 1 putaran (bawaan), pindah sisi, atau 2 putaran; pilihan 4 = horizon tetap. Saat nol-g: E lepas sabuk, WASD melayang, Space naik, C turun</td></tr>
+        <tr class="desk-only"><td>Bus kota</td><td>Tunggu di halte (layarnya menunjukkan bus berikutnya), E saat pintu terbuka untuk naik. Di dalam: W A S D berjalan, E duduk di kursi kosong, V kamera luar, E saat berhenti di halte untuk turun. Peta M: perbesar, klik halte untuk pindah ke sana</td></tr>
     </table>
     <table data-pane="kamera">
         <tr class="desk-only"><td>V</td><td>Kamera luar: seret / WASD putar, Ctrl + seret / seret kanan geser pusat, klik ganda kembali, scroll / + - zoom, C orbit otomatis, 1-4 fokus</td></tr>
@@ -1159,6 +1160,15 @@ Object.assign(I18N.en, {                                            // tahap 38:
   "berat terasa {g} g": "felt weight {g} g",
   "W A S D berdiri · V kamera · mouse menoleh": "W A S D to stand · V camera · mouse looks around",
   "W A S D berjalan · V kamera · mouse menoleh": "W A S D to walk · V camera · mouse looks around",
+  "Halte {n}": "Stop {n}",
+  "Bus kota": "City bus",
+  "Bus melaju {v} km/h searah putaran stasiun. Kecepatan keliling bertambah, jadi lantai harus mendorong lebih kuat: berat terasa {g} g.": "The bus is doing {v} km/h with the station spin. Its speed around the axis goes up, so the floor has to push harder: felt weight {g} g.",
+  "Bus melaju {v} km/h melawan putaran stasiun. Kecepatan keliling berkurang, jadi lantai mendorong lebih lemah: berat terasa {g} g.": "The bus is doing {v} km/h against the station spin. Its speed around the axis goes down, so the floor pushes less: felt weight {g} g.",
+  "Bus kota searah putaran": "City bus with the spin",
+  "Bus kota melawan putaran": "City bus against the spin",
+  "Searah putaran stasiun berat terasa naik di atas 1 g.": "Riding with the station spin, felt weight rises above 1 g.",
+  "Melawan putaran stasiun berat terasa turun di bawah 1 g.": "Riding against the station spin, felt weight drops below 1 g.",
+  "Tunggu di halte (layarnya menunjukkan bus berikutnya), E saat pintu terbuka untuk naik. Di dalam: W A S D berjalan, E duduk di kursi kosong, V kamera luar, E saat berhenti di halte untuk turun. Peta M: perbesar, klik halte untuk pindah ke sana": "Wait at a stop (its screen shows the next bus), press E when the doors open to board. On board: W A S D to walk, E to take a free seat, V outside camera, E at a stop to get off. Map M: zoom in and click a stop to go there",
 });
 translateDom(document.body);
 {                                                                  // tombol bahasa (layar mulai dan tab Lainnya)
@@ -8516,6 +8526,7 @@ function drawMap() {
     const px = mapX(st.za), r = 2.5 * d; g.fillStyle = BUS.lines[st.line].color; g.strokeStyle = '#fff'; g.lineWidth = 1 * d;
     for (const n of [-1, 0, 1]) { const py = mapY(st.s) + n * CIRC * k; if (py < -10 || py > H + 10) continue; g.fillRect(px - r, py - r, 2 * r, 2 * r); g.strokeRect(px - r, py - r, 2 * r, 2 * r); }
   }
+  if (BUS38.map) BUS38.map(g, k, d);                                  // 38f: bus bergerak dan nama halte
   g.font = `600 ${12 * d}px system-ui, sans-serif`;
   for (const z of CONFIG.zones) if ((z.to - z.from) * k > 60 * d) text(t(z.name), mapX((z.from + z.to) / 2), 14 * d, '#e8e2d0', 'center');
   // 16f: distrik (batas garis putus + nama) dan ikon fasilitas
@@ -8842,7 +8853,7 @@ mapCv.addEventListener('pointermove', (e) => {
 const mapUp = (e) => {
   if (!MAPV.pts.has(e.pointerId)) return;
   const p = MAPV.pts.get(e.pointerId); MAPV.pts.delete(e.pointerId); MAPV.pinchD = 0;
-  if (!MAPV.pts.size) { mapCv.classList.remove('drag'); if (MAPV.drag && MAPV.drag.moved < 6 * MAPV.dpr && e.button !== 2) { const i = mapPick(p[0], p[1]); if (i >= 0) mapGo(MAP_MARKS[i]); } MAPV.drag = null; }
+  if (!MAPV.pts.size) { mapCv.classList.remove('drag'); if (MAPV.drag && MAPV.drag.moved < 6 * MAPV.dpr && e.button !== 2) { const i = mapPick(p[0], p[1]); if (i >= 0) mapGo(MAP_MARKS[i]); else if (BUS38.mapClick) BUS38.mapClick(p[0], p[1]); } MAPV.drag = null; }
 };
 mapCv.addEventListener('pointerup', mapUp); mapCv.addEventListener('pointercancel', mapUp);
 document.getElementById('mapZoomIn').addEventListener('click', (e) => { mapZoomAt(1.6); e.currentTarget.blur(); });
@@ -22186,6 +22197,7 @@ function bus38Frame(dt) {
   if (BUS38.visual) BUS38.visual(B, dt);
   if (BUS38.ride && BUS38.rideStep) BUS38.rideStep(dt);
   if (BUS38.crowdStep) BUS38.crowdStep(dt);
+  if (BUS38.factStep) BUS38.factStep(dt);
 }
 function busCamera() {
   const P = BUS38.P;
@@ -22724,6 +22736,49 @@ BUS38.stopHud = () => {                                                // papan 
     if (dw && busy && B.dwell < 2 && (B.cHold || 0) < 25) { B.dwell = 2; B.cHold = (B.cHold || 0) + dt; }   // tahan pintu
     if (!dw) B.cHold = 0;
   };
+}
+// --- 38f: peta M (bus bergerak di rute, nama halte saat diperbesar, klik halte = pindah ke halte), cap paspor searah / berlawanan
+// putaran, kartu fakta berat terasa. Gamepad tidak perlu tombol baru: B sudah = E (aksi).
+{
+  const busS = (B) => { const c = B.car, ln = c.ln; return modS(ln.seg0 + (ln.dir > 0 ? c.u : ln.L - c.u)); };
+  BUS38.map = (g, k, d) => {
+    if (MAPV.zoom < 1.3) return;
+    for (const B of BUS.buses) {
+      const ln = B.car.ln, px = mapX(ln.line - ln.lat * ln.dir), s = busS(B);
+      g.fillStyle = BUS.lines[B.line].color; g.strokeStyle = B === BUS38.ride ? '#ffe36a' : '#fff'; g.lineWidth = (B === BUS38.ride ? 2.5 : 1.2) * d;
+      for (const n of [-1, 0, 1]) { const py = mapY(s) + n * CIRC * k; if (py < -10 || py > MAPV.H + 10) continue; g.beginPath(); g.arc(px, py, 3.6 * d, 0, TAU); g.fill(); g.stroke(); }
+    }
+    if (MAPV.zoom >= 3) {
+      g.font = `${10 * d}px system-ui, sans-serif`; g.textBaseline = 'middle';
+      for (const st of BUS.stops) {
+        const al = st.dir > 0 ? 'right' : 'left', px = mapX(st.za) + (st.dir > 0 ? -6 : 6) * d;
+        for (const n of [-1, 0, 1]) {
+          const py = mapY(st.s) + n * CIRC * k; if (py < -10 || py > MAPV.H + 10) continue;
+          g.textAlign = al; g.fillStyle = 'rgba(0,0,0,0.75)'; g.fillText(b38Name(st), px + d, py + d); g.fillStyle = '#e9eef2'; g.fillText(b38Name(st), px, py);
+        }
+      }
+    }
+  };
+  BUS38.mapClick = (px, py) => {                                       // halte terdekat dalam 10 px -> pindah ke trotoar depan halte
+    if (MAPV.zoom < 1.3 || (HOLO.on && HOLO.ctl)) return false;
+    let best = null, bd = 10 * MAPV.dpr; const k = MAPV.k;
+    for (const st of BUS.stops) for (const n of [-1, 0, 1]) { const q = Math.hypot(mapX(st.za) - px, mapY(st.s) + n * CIRC * k - py); if (q < bd) { bd = q; best = st; } }
+    if (!best) return false;
+    SPOTS.b38h = { s: best.s, za: best.za + 1.2 * best.dir, heading: b38ToGround(-Math.PI / 2, best.dir) / DEG, pitch: 0, name: t('Halte {n}', { n: b38Name(best) }) };
+    toggleMap(); teleport('b38h'); return true;
+  };
+  // cap paspor dan kartu fakta: bus melaju di atas 25 km/h selama 4 s, searah atau berlawanan arah putaran
+  BUS38.stamp = { w: false, a: false, t: 0 };
+  BUS38.factStep = (dt) => {
+    const B = BUS38.ride, S = BUS38.stamp;
+    if (!B || B38.v < 7) { S.t = 0; return; }
+    if ((S.t += dt) < 4) return;
+    const kmh = Math.round(B38.v * 3.6), g = BUS38.gf.toFixed(2).replace('.', LANG.cur === 'id' ? ',' : '.');
+    if (B38.dir > 0 && !S.w) { S.w = true; setLabText(t('Bus melaju {v} km/h searah putaran stasiun. Kecepatan keliling bertambah, jadi lantai harus mendorong lebih kuat: berat terasa {g} g.', { v: kmh, g })); }
+    if (B38.dir < 0 && !S.a) { S.a = true; setLabText(t('Bus melaju {v} km/h melawan putaran stasiun. Kecepatan keliling berkurang, jadi lantai mendorong lebih lemah: berat terasa {g} g.', { v: kmh, g })); }
+  };
+  if (BUS38.on) PASPOR_LIST.push({ id: 'busW', name: 'Bus kota searah putaran', fact: 'Searah putaran stasiun berat terasa naik di atas 1 g.', ok: () => BUS38.stamp.w },
+    { id: 'busA', name: 'Bus kota melawan putaran', fact: 'Melawan putaran stasiun berat terasa turun di bawah 1 g.', ok: () => BUS38.stamp.a });
 }
 BUS38.ready = BUS38.on && BUS.buses.length > 0 && !!TRAFFIC.aSim;
 // <<< T38
@@ -24114,6 +24169,7 @@ PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
 window.__station = { T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
+Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, b38Dwelling, H38: typeof H38 !== 'undefined' ? H38 : null });
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, b38Dwelling, H38: typeof H38 !== 'undefined' ? H38 : null });
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
