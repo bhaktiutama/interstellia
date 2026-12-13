@@ -168,3 +168,37 @@ Urutan: 38a sampai 38g (bus bisa dipakai penuh), lalu 38h sampai 38m. Satu commi
 | Pindah rumah ke kavling lain | Bisa memakai modul yang sama sesudah 38m, cukup tambah 1-2 kavling |
 | Memajang foto F di bingkai dinding | Butuh penyimpanan gambar (IndexedDB). Kecil, bisa menyusul |
 | Penumpang di semua bus | Tidak terlihat dari luar karena kaca bus jauh tidak digambar detail, jadi hanya menambah beban |
+
+## Hasil pelaksanaan (13 Desember 2026)
+
+Semua langkah 38a sampai 38m dikerjakan di cabang `claude/project-thread-0i6c84`, satu commit per langkah. Uji: `tools/uji_bus38.py` dan `tools/uji_rumah38.py` (sandbox SwiftShader, simulasi dilangkahkan manual), `tools/uji_bahasa.py`, `tools/ukur_muat.py cooper-station --cek`. FPS di GTX 1060 dan M1 belum diukur.
+
+### Yang berbeda dari rencana
+
+| Rencana | Yang dikerjakan | Alasan |
+| --- | --- | --- |
+| Kavling lewat `reserveSite` | Dua kavling di taman / plaza kota yang sudah ada (`HOME38.lots`), dipilih tanpa angka acak; pohon taman di dalam kavling tidak ditanam, urutan angka acak kota tetap | Gedung kota lain tidak bergeser sama sekali |
+| Lift kaca 10 s | Lift di ruang luncur tertutup, 8 s antara lobi dan lantai 7 | Tanpa kaca lift, tidak ada lagi pemandangan yang tertutup bayangan silinder seperti di lift kaca dulu |
+| TV ganti saluran dengan 1-3 atau E | Hanya E (E lagi = saluran berikutnya, lalu mati) | Tombol 1-3 sudah dipakai untuk pindah lokasi |
+| Suara TV mengecil saat menjauh | Saluran radio mati sendiri saat pemain keluar dari rumah; saluran lain tanpa suara | Belum dikerjakan |
+| Tiduran di sofa | Berbaring hanya di ranjang; sofa untuk duduk dan menonton TV | Belum dikerjakan |
+| Uap partikel saat masak, pintu kulkas bergerak dan lampu dalamnya | Panci bergoyang dan suara desis; kulkas memberi kartu fakta Coriolis tanpa animasi pintu | Belum dikerjakan |
+| Tuang air dan suara wastafel di kamar mandi, bola B dari balkon dengan aturan khusus | Tidak ada aksi khusus di kamar mandi; bola B tetap memakai fisika lama | Belum dikerjakan |
+| Simpan saluran TV | Yang disimpan: posisi di dalam rumah, lampu, tirai, makanan di meja. TV selalu mati saat dilanjutkan | Saluran radio mengganti musik global, jadi lebih aman mulai dalam keadaan mati |
+
+### Perubahan di luar permintaan (dicatat jujur)
+
+| Perubahan | Alasan |
+| --- | --- |
+| Titik naik dan turun bus di trotoar depan halte, baris bantuan bus, 2 cap paspor bus | Bagian dari rencana 38f yang disetujui, dicatat agar jelas |
+| Kelompok orang mengobrol dan merpati di plaza apartemen dipindah ke pelataran depan | Sebelumnya berdiri di dalam gedung baru |
+| Pohon taman di dalam dua kavling tidak ditanam | Kavling dipakai rumah |
+| Kavling rumah tapak diberi cat jalan masuk, jalan setapak, dan teras; 2 bangku taman dan 1 tempat sampah tetap di halaman depan | Bangku dan tempat sampah milik taman lama, dibiarkan |
+| Collider dunia baru (dinding rumah, meja teras) dan 2 entri `houseList` (peta, cahaya ambient dibakar) | Rumah perlu tabrakan dan tampil di peta |
+| Di dalam rumah: dorongan pejalan kaki dan minggir dimatikan, hujan tidak membasahi, simpan otomatis lama dilewati sampai 38l | Pemain di dalam gedung |
+| Lampu lobi dan lift apartemen selalu menyala, tidak ikut saklar unit | Ruang umum gedung |
+| Tidur juga menambah jam pertumbuhan tanaman (`clock.totalH`) | Jam stasiun lompat, jadi ladang ikut tumbuh |
+| Saluran radio TV mengganti musik global ke lagu tema, lalu dikembalikan saat TV pindah saluran atau pemain pergi | Radio memakai pemutar musik yang ada |
+| Penjaga ketinggian saat masuk lewat pintu lobi | Mencegah masuk lobi dari lantai atas |
+| Info tombol Lanjutkan menulis "Di rumah" bila tersimpan di dalam rumah | Bagian dari 38l |
+| Perbaikan skrip perakit blok (ekspor ganda) | Alat kerja, bukan fitur |
