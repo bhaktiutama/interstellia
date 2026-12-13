@@ -85,6 +85,17 @@ Sinematik (Millar M4): Spasi, Enter, Esc, atau klik = lewati. Pandangan orbit ti
 | Millar | tidak ada | Tubuh astronaut (Mati / Bayangan / Tampil) hanya di panel kontrol `, tanpa tombol (M6a) |
 | Millar | tidak ada | Visor helm (Mati / Tipis / Penuh) hanya di panel kontrol `, tanpa tombol (M6d) |
 
+## Perubahan 13 Desember 2026 (tahap 37, Copper)
+
+| Tombol | Saat naik Ekspres Skyway atau Lingkar Nol-G (`player.state` 'rail') |
+| --- | --- |
+| E | Layar sentuh di kaki lift stasiun (buka pilihan), naik, turun, lepas sabuk / kembali ke kursi saat nol-g. Gamepad B = E |
+| 1-4, Enter, Esc | Hanya saat layar stasiun terbuka: pilih tujuan, pilihan pertama, tutup (tidak memindah lokasi) |
+| V | Ganti kamera: kursi, luar kendaraan, lantai kaca (Ekspres). Di luar kereta tetap kamera luar seperti biasa |
+| Shift (tahan) | Waktu kendaraan dan lift 5x, sama seperti lift dan kapsul dermaga |
+| W A S D, Space, C | Hanya saat melayang di kabin Lingkar: gerak, naik, turun |
+- Perbaikan: di lift, peron dan kabin kereta / kapsul W A S D berjalan (dari kursi langsung berdiri, E duduk lagi); kamera luar (V) diputar dengan mouse. Pilihan "Turunkan preset dan resolusi otomatis" kini juga mengatur resolusi dinamis.
+
 ## Kontroler VR (Rencana VR, `shared/vr.js`, Oculus Touch)
 
 Keyboard tetap berlaku di VR: W A S D jalan ke arah kepala, Shift lari, tombol lain seperti biasa. Mouse = memutar badan (klik layar monitor sekali agar kursor terkunci, Esc melepas; kecepatan atau mati di menu VR). Arah jalan bawaan = arah badan, kepala bebas melihat sekeliling tanpa mengubah arah jalan (menu VR Arah jalan: badan / kepala). Kontroler Touch dipetakan ke tombol lama (dikirim sebagai tombol papan ketik), jadi tidak ada fungsi baru yang memakai huruf.
