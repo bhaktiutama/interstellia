@@ -173,3 +173,18 @@ Beban saat tidak dinaiki: Ekspres 1 balok + tiang (satu mesh per bahan), tabung 
 
 Program shader saat muat 166 (sebelumnya 163-164: kaca bening varian baru), 0 program baru di frame pertama dan saat tombol.
 
+
+## Realisme kendaraan dan stasiun, penumpang lain (13 Desember 2026)
+
+Permintaan pemilik: stasiun dan kereta modern yang realistis, bukan kotak, dan penumpang lain dalam jumlah wajar. Trem lama (tahap 10) tidak diubah.
+
+| Bagian | Sebelumnya | Sekarang |
+| --- | --- | --- |
+| Badan kereta Skyway | Kotak | Disapu dari profil (`r37Loft`): badan bawah melengkung, sabuk kaca, atap membulat, skylight kaca, garis teal, sambungan bellow, fairing peralatan di atap. Ujung luar (setelah uji pemilik: bukan hidung lonjong): badan lurus 2,2 m, muka depan tegak sampai y 1,2 dengan pita LED, lampu garis dan bumper, kaca panorama miring ke belakang di atasnya; kabin berlanjut sampai kaca (tanpa dinding ujung dalam), pagar pandang, boleh berjalan sampai ujung (`L.walkOk`) |
+| Kabin Skyway | Lantai dan kursi kotak, cahaya biru solid di bawah lantai kaca lounge | Lapisan dinding dan plafon, karpet, lampu LED lorong, rak bagasi kaca, lampu plafon, tiang pegangan di pintu, tepi pintu kuning, layar dan LED di atas pintu, lantai kaca lounge kini bening (cahaya hanya bingkai tipis di tepi, terlihat balok dan tanah di bawah), kursi modern (`r37SeatMeshes`: cangkang, bantal, sandaran miring, sandaran kepala bersarung, sandaran tangan) |
+| Kapsul Lingkar | Lambung elips, gelembung kaca, puncak lambung setinggi pinggang menutupi kursi | Dibuat ulang (setelah uji pemilik: bukan lonjong): gerbong kotak membulat 8 m, badan bawah bercat sampai y 0,9, pita jendela kaca bening 0,9..2,1 di kedua sisi dengan tiang, atap membulat berlapis, sudut denah dibulatkan; pintu kaca di sisi peron, ujung luar kaca panorama, lorong bellow antargerbong, lantai, karpet, rel pegangan, lampu plafon, layar rute; kursi modern di atas lantai kabin |
+| Stasiun Skyway | Atap datar, pilar kotak | Atap kaca melengkung dengan rusuk baja, tiang bulat, pita granit dan LED di tepi peron, 6 bangku kayu, tempat sampah, papan keberangkatan gantung, ujung atap kaca, kabin lift berdinding kaca |
+| Stasiun Lingkar | Atap datar | Kanopi kaca melengkung dengan rusuk, tiang bulat, pita granit dan LED, bangku, tempat sampah, kabin lift kaca |
+| Penumpang (37j) | Hanya pemain | Orang pejalan kaki menunggu di peron (berdiri menghadap rel, sebagian duduk di bangku), naik saat pintu terbuka (pintu terdekat, lorong, kursi kosong; Skyway juga berdiri di lounge), duduk selama perjalanan, turun di stasiun tujuan lalu ke lift, datang lagi dari lift. Hanya yang sempat yang naik atau turun. Kursi pemain dikosongkan. Jumlah: Skyway 9 per stasiun + 18 di kereta, Lingkar 4 per stasiun + 4 di kapsul; tampil menurut kepadatan jam (zona terminal) dan pilihan pejalan kaki. `?penumpang=0` mematikan |
+
+Biaya: penumpang memakai ember instance pejalan kaki yang sudah ada (tanpa draw call baru); kursi satu InstancedMesh per bahan.
