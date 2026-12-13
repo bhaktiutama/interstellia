@@ -21228,6 +21228,124 @@ function r37Sound(r) {
   S.fl.frequency.setTargetAtTime(220 + 900 * f + 500 * ac, c, 0.2);
   S.g.gain.setTargetAtTime(k * (0.01 + 0.022 * f + 0.02 * ac), c, 0.25);
 }
+// --- 37f: Lingkar Nol-G, rel keliling dan dua stasiun (?lingkar=0 = tidak ada) ---------------------------------------------------
+// Rel cincin di kaki end cap B: jari-jari 985 m (14,8 m di atas tanah), za 7993,4..7994,6, 6 m di depan kaca cap dan di depan pita
+// lampu tepi cap (r 0,985 R). Balok dibuat dengan putaran profil (720 ruas, normal eksplisit), garis pemandu di muka atas (aU = sudut x
+// 985 m), penyangga ke bingkai kaca cap tiap 30 m (InstancedMesh). Semua bagian rel tanpa bayangan (Matahari masuk lewat cap B).
+// Stasiun: Cap B Barat (s = 25 m, dekat sisi trem) dan Cap B Skyway (s = SKY_S + 30). Kerangka lokal stasiun: surfaceMatrix(theta_i,
+// 7994, 0) -> x = tangen, y = tinggi, z = za - 7994 (+z ke kaca cap). Peron z -8..-1,75 setinggi lantai kapsul (15,49 m), pintu peron kaca,
+// kanopi kaca, lift kaca di z -10,5, layar sentuh di kaki lift (E).
+if (R37.LK.on) {
+  const K = R37.LK, L = R37.lines.lk = { id: 'lk', K, st: K.st, name: 'Lingkar Nol-G' }, M = R37M;
+  K.C = TAU * K.r; K.vmax = OMEGA * K.r; K.capH = R - K.r + 0.15;      // lantai kapsul: 15,15 m dasar, 15,49 m lantai
+  K.st.forEach((q) => { q.s = q.sky ? SKY_S + q.ds : q.ds; q.th = q.s / R; });
+  K.fl = K.capH + 0.34;
+  // putaran profil: muka-muka [r0, z0, r1, z1, nr, nz] diputar mengelilingi sumbu (z dunia = za - HALF_L)
+  function revolve(faces, n) {
+    const pos = [], nor = [], idx = [];
+    for (const [r0, z0, r1, z1, nr, nz] of faces) {
+      const b = pos.length / 3;
+      for (let i = 0; i <= n; i++) {
+        const a = i / n * TAU, c = Math.cos(a), s = Math.sin(a);
+        pos.push(r0 * c, r0 * s, z0 - HALF_L, r1 * c, r1 * s, z1 - HALF_L);
+        nor.push(nr * c, nr * s, nz, nr * c, nr * s, nz);
+      }
+      // urutan sudut segitiga diperiksa terhadap normal, dibalik bila perlu (muka depan menghadap normal)
+      const p = (k) => new THREE.Vector3(pos[3 * (b + k)], pos[3 * (b + k) + 1], pos[3 * (b + k) + 2]);
+      const e1 = p(2).sub(p(0)), e2 = p(1).sub(p(0)), cr = e1.cross(e2), nn = new THREE.Vector3(nr, 0, nz);
+      const flip = cr.dot(nn) < 0;
+      for (let i = 0; i < n; i++) {
+        const a0 = b + 2 * i, a1 = a0 + 1, b0 = a0 + 2, b1 = a0 + 3;
+        if (!flip) idx.push(a0, b0, a1, a1, b0, b1); else idx.push(a0, a1, b0, a1, b1, b0);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setIndex(idx); return g;
+  }
+  const r0 = K.r + 0.2, r1 = K.r + 1.0, za0 = K.za - 0.6, za1 = K.za + 0.6;
+  const beam = revolve([[r0, za0, r0, za1, -1, 0], [r1, za0, r1, za1, 1, 0], [r0, za0, r1, za0, 0, -1], [r0, za1, r1, za1, 0, 1]], 720);
+  const plate = revolve([[r0 + 0.1, za0 - 0.06, r1 - 0.1, za0 - 0.06, 0, -1], [r0 + 0.1, za1 + 0.06, r1 - 0.1, za1 + 0.06, 0, 1]], 720);
+  const track = new THREE.Group(); track.userData.noShadow = true;
+  const bm = new THREE.Mesh(beam, M.conc), pm = new THREE.Mesh(plate, M.steel);
+  for (const m of [bm, pm]) { m.userData.noShadow = true; track.add(m); }
+  // garis pemandu di muka atas (menghadap sumbu), dua garis, aU = sudut x r
+  L.guide = R37_GUIDE.clone(); L.guide.uniforms.uLen.value = K.C; L.guide.uniforms.uDir.value = -1;
+  {
+    const n = 720, pos = [], au = [], idx = [], rr = r0 - 0.01;
+    for (const zc of [K.za - 0.4, K.za + 0.4]) {
+      const b = pos.length / 3;
+      for (let i = 0; i <= n; i++) {
+        const a = i / n * TAU, c = Math.cos(a), s = Math.sin(a);
+        pos.push(rr * c, rr * s, zc - 0.04 - HALF_L, rr * c, rr * s, zc + 0.04 - HALF_L); au.push(a * K.r, a * K.r);
+        if (i < n) { const a0 = b + 2 * i; idx.push(a0, a0 + 1, a0 + 2, a0 + 1, a0 + 3, a0 + 2); }
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aU', new THREE.Float32BufferAttribute(au, 1)); g.setIndex(idx);
+    const gm = new THREE.Mesh(g, L.guide); gm.userData.noLight = gm.userData.noShadow = true; gm.renderOrder = 3;
+    L.guide.side = THREE.DoubleSide; track.add(gm);
+  }
+  // penyangga: lengan dari balok ke bingkai kaca cap (za 7999,6) dan pelat jangkar, tiap sekitar 30 m
+  {
+    const bl = [];
+    mkBox(bl, M.steel, 0.45, 0.45, 5.0, 0, 0, 3.1); mkBox(bl, M.steel, 1.6, 1.6, 0.2, 0, 0, 5.5);
+    mkRod(bl, M.steel, 0.08, 0.08, [0, -0.2, 0.7], [0, 0.9, 5.4], 5);
+    const geo = mkMerge(bl).children[0].geometry, n = Math.round(K.C / 30);
+    const im = new THREE.InstancedMesh(geo, M.steel, n); im.userData.noShadow = true;
+    for (let i = 0; i < n; i++) { surfaceMatrix(_r37m, (i + 0.5) / n * TAU, K.za, R - K.r - 0.6); im.setMatrixAt(i, _r37m); }
+    im.computeBoundingSphere(); track.add(im);
+  }
+  scene.add(track); L.track = track;
+  // stasiun
+  L.stDoor = []; L.lampM = []; L.liftM = []; L.liftY = new Float32Array(K.st.length); L.liftTop = K.fl; L.G = [];
+  K.st.forEach((q, i) => {
+    const G = new THREE.Group(); G.matrixAutoUpdate = false; surfaceMatrix(G.matrix, q.th, K.za, 0); scene.add(G); L.G.push(G);
+    const list = [], pf = K.fl, yr = pf + 3.4;
+    mkBox(list, M.conc, 24, 0.45, 6.25, 0, pf - 0.225, -4.875);                                 // peron
+    mkBox(list, M.yellow, 24, 0.012, 0.3, 0, pf + 0.006, -2.05);                                // garis tepi
+    for (const x of [-10, 0, 10]) {
+      mkBox(list, M.conc, 0.9, pf - 0.45, 0.9, x, (pf - 0.45) / 2, -5.5);                       // tiang
+      mkBox(list, M.conc, 1.6, 0.3, 1.6, x, 0.1, -5.5);
+      addCollider(q.s + x, K.za - 5.5, 0.55, 0.55);
+    }
+    mkBox(list, M.conc, 24, 0.5, 0.8, 0, pf - 0.7, -2.4); mkBox(list, M.conc, 24, 0.5, 0.8, 0, pf - 0.7, -7.4);
+    // pintu peron kaca di z -1,75, bukaan di pintu tiap gerbong (x -4,4 dan +4,4)
+    const dl = [], doors = [-K.carL / 2 - K.gap / 2, K.carL / 2 + K.gap / 2], edges = [-12, ...doors.flatMap((d) => [d - 0.85, d + 0.85]), 12];
+    for (let k = 0; k < edges.length; k += 2) { const a = edges[k], b = edges[k + 1]; mkBox(list, M.glass, b - a, 2.2, 0.04, (a + b) / 2, pf + 1.1, -1.8); }
+    for (const d of doors) {
+      for (const e of [-1, 1]) mkBox(list, M.dark, 0.1, 2.2, 0.12, d + e * 0.85, pf + 1.1, -1.8);
+      mkBox(dl, M.glass, 1.66, 2.1, 0.03, d, pf + 1.05, -1.8); mkBox(dl, M.dark, 1.66, 0.08, 0.05, d, pf + 1.05, -1.8);
+    }
+    const dg = mkMerge(dl); G.add(dg); L.stDoor.push(dg);
+    // kanopi kaca dan rangka; dinding kaca di kedua ujung dan belakang
+    mkBox(list, M.glass, 24.4, 0.05, 8.4, 0, yr, -4.0);
+    for (const x of [-12, -6, 0, 6, 12]) { mkBox(list, M.dark, 0.2, 0.3, 8.6, x, yr - 0.1, -4.0); mkBox(list, M.dark, 0.18, yr - pf, 0.18, x, (yr + pf) / 2, -8.0); }
+    mkBox(list, M.dark, 24.4, 0.3, 0.25, 0, yr - 0.1, -8.0); mkBox(list, M.dark, 24.4, 0.3, 0.25, 0, yr - 0.1, 0.1);
+    for (const e of [-1, 1]) mkBox(list, M.glass, 0.04, yr - pf, 6.2, e * 12.2, (yr + pf) / 2, -4.9);
+    mkBox(list, M.glass, 9.4, yr - pf, 0.04, -6.8, (yr + pf) / 2, -8.05); mkBox(list, M.glass, 9.4, yr - pf, 0.04, 6.8, (yr + pf) / 2, -8.05);
+    mkBox(list, M.lamp, 20, 0.04, 0.14, 0, yr - 0.28, -3.0); mkBox(list, M.lamp, 20, 0.04, 0.14, 0, yr - 0.28, -6.2);
+    const lm = motoEmit(0x30ff70); L.lampM.push(lm);
+    for (const e of [-1, 1]) { mkBox(list, lm, 0.12, 0.22, 0.6, e * 11.9, pf + 2.75, -2.3); r37SignBox(list, 3 + i, 4.6, 0.6, e * 6, yr - 0.75, -2.0); }
+    // lift kaca dari tanah ke peron, jembatan, layar sentuh di kaki lift
+    const lz = -10.5;
+    mkBox(list, M.glass, 2.6, yr + 0.4, 2.6, 0, (yr + 0.4) / 2 - 0.2, lz);
+    for (const ex of [-1, 1]) for (const ez of [-1, 1]) mkBox(list, M.dark, 0.16, yr + 0.6, 0.16, ex * 1.3, (yr + 0.6) / 2 - 0.2, lz + ez * 1.3);
+    mkBox(list, M.dark, 2.9, 0.3, 2.9, 0, yr + 0.35, lz);
+    mkBox(list, M.conc, 2.2, 0.3, 1.2, 0, pf - 0.15, -8.6);
+    mkBox(list, M.dark, 0.35, 1.3, 0.25, 1.6, 0.65, lz - 2.3); mkBox(list, M.screen, 0.42, 0.55, 0.04, 1.6, 1.15, lz - 2.44);
+    r37SignBox(list, 3 + i, 3.4, 0.42, 0, 3.1, lz - 1.36, Math.PI);
+    addCollider(q.s, K.za + lz, 1.45, 1.45);
+    const cl = []; mkBox(cl, M.dark, 2.4, 0.12, 2.4, 0, 0.06, 0); mkBox(cl, M.dark, 2.4, 0.1, 2.4, 0, 2.55, 0);
+    for (const ex of [-1, 1]) mkRod(cl, M.steel, 0.03, 0.03, [ex * 1.1, 1.0, -1.1], [ex * 1.1, 1.0, 1.1], 5);
+    mkBox(cl, M.lamp, 1.6, 0.03, 0.3, 0, 2.48, 0);
+    const cab = mkMerge(cl); cab.position.set(0, 0, lz); G.add(cab); L.liftM.push(cab);
+    G.add(mkMerge(list));
+  });
+  L.foot = (i) => ({ s: K.st[i].s, za: K.za - 12.8 });
+  L.faceIn = 0;                                                         // dari lift menghadap peron dan kaca cap (+z)
+  L.liftPose = (i, P) => { P.eye.set(0, L.liftY[i] + CONFIG.eye, -10.5).applyMatrix4(L.G[i].matrix); r37Axes(L.G[i].matrix, P); P.acc = 0; P.G = OMEGA * OMEGA * (R - L.liftY[i]); };
+  L.platPose = (i, P) => { P.eye.set(-4.4, K.fl + CONFIG.eye, -4.2).applyMatrix4(L.G[i].matrix); r37Axes(L.G[i].matrix, P); P.acc = 0; P.G = OMEGA * OMEGA * (R - K.fl); };
+}
 RAIL37.ready = !!(R37.lines.sx || R37.lines.lk);
 // <<< T37
 // 20b: grup kecil (lapangan baseball 173 mesh, kabin lift, hub, lobi menara lift) digabung per material, lalu semua grup kecil
