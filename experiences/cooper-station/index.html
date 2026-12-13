@@ -22389,6 +22389,52 @@ function busPrompt(a, line) { return BUS38.prompt ? BUS38.prompt(a, line) : line
     b38World(-0.72, FL, 4.98, DRV); DRV.hd = b38ToGround(0); DRV.m = 'ride';
   };
 }
+// --- 38c: layar halte dan papan kedatangan. Layar fisik dipasang di halte (BUS38.on, kind busStopS); di dalam 8 m dari halte
+// kotak HUD menampilkan nama halte, jalur, dan perkiraan tibanya dua bus berikutnya di lajur itu (jarak / 9 m/s + 20 s per halte antara).
+{
+  const st = document.createElement('style');
+  st.textContent = `#b38hud { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 6; pointer-events: none; text-align: center; min-width: 230px;
+      padding: 8px 14px; border-radius: 10px; background: rgba(10, 18, 22, .58); color: #e3f2f6; font: 13px/1.45 system-ui, sans-serif; text-shadow: 0 1px 2px #000; }
+    #b38hud .big { font-size: 26px; font-weight: 600; letter-spacing: .02em; }
+    #b38hud .ln { display: inline-block; min-width: 18px; padding: 0 5px; margin-right: 5px; border-radius: 4px; color: #fff; font-weight: 700; text-shadow: none; }
+    #b38hud .row { display: flex; justify-content: space-between; gap: 14px; }
+    .ui-hide #b38hud { display: none; }`;
+  document.head.appendChild(st);
+  BUS38.hud = document.createElement('div'); BUS38.hud.id = 'b38hud'; BUS38.hud.hidden = true; document.body.appendChild(BUS38.hud);
+  BUS38.hudLast = '';
+}
+const B38_VAVG = 9, B38_DWELL = 20;
+// perkiraan detik sampai bus B tiba (pintu terbuka) di halte st pada lajurnya
+function b38Eta(B, st) {
+  const c = B.car, ln = c.ln, L = ln.L, bs = ln.busStops || [];
+  if (b38Stop(B) === st && b38Dwelling(B)) return 0;
+  const d = (st.u - c.u + L) % L; let mid = 0;
+  for (const q of bs) { if (q === st) continue; const dq = (q.u - c.u + L) % L; if (dq > 2 && dq < d) mid++; }
+  if (b38Dwelling(B)) mid += 0;
+  return d / B38_VAVG + mid * B38_DWELL + (b38Dwelling(B) ? B.dwell : 0);
+}
+function b38Arrivals(st, n = 2) {
+  const out = [];
+  for (const B of BUS.buses) if (B.car.ln === st.ln) out.push({ B, e: b38Eta(B, st) });
+  return out.sort((a, b) => a.e - b.e).slice(0, n);
+}
+function b38Dur(s) { return s < 20 ? t('segera') : s < 90 ? t('{n} detik', { n: fmtInt(Math.round(s / 10) * 10) }) : t('{n} menit', { n: fmtInt(Math.round(s / 60)) }); }
+function b38LineTag(li) { return `<span class="ln" style="background:${BUS.lines[li].color}">${BUS.lines[li].id}</span>`; }
+// halte terdekat dari pemain (darat) dalam r m
+function b38NearStop(r) {
+  const ps = player.theta * R, pz = player.za; let best = null, bd = r * r;
+  for (const st of BUS.stops) { const ds = wrapS(st.s - ps), dz = st.za - pz, d2 = ds * ds + dz * dz; if (d2 < bd) { bd = d2; best = st; } }
+  return best;
+}
+BUS38.stopHud = () => {                                                // papan kedatangan (HTML) di dekat halte
+  const st = player.state === 'ground' && !MOTO.on && !player.deck ? b38NearStop(8) : null;
+  if (!st) return false;
+  const A = b38Arrivals(st), dirName = t(st.dir > 0 ? 'searah putaran' : 'melawan putaran');
+  let h = `<b>${t('Halte {n}', { n: b38Name(st) })}</b><br>${b38LineTag(st.line)}${b38LineName(st.line)} · ${dirName}`;
+  for (const [k, a] of A.entries()) h += `<div class="row"><span>${t(k ? 'Berikutnya' : 'Bus tiba')}</span><b>${a.e === 0 ? t('di halte, pintu terbuka') : b38Dur(a.e)}</b></div>`;
+  if (h !== BUS38.hudLast) { BUS38.hud.innerHTML = h; BUS38.hudLast = h; }
+  BUS38.hud.hidden = false; return true;
+};
 BUS38.ready = BUS38.on && BUS.buses.length > 0 && !!TRAFFIC.aSim;
 // <<< T38
 // 20b: grup kecil (lapangan baseball 173 mesh, kabin lift, hub, lobi menara lift) digabung per material, lalu semua grup kecil
@@ -23778,6 +23824,7 @@ PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
 window.__station = { T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
+Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, H38: typeof H38 !== 'undefined' ? H38 : null });
