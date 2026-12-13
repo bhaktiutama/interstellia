@@ -3,6 +3,7 @@
    - POSTKIT.wb(kelvin, tint): pengali RGB linear untuk white balance, relatif 6.500 K, luminans tetap.
      6.500 K dan tint 0 = tepat [1, 1, 1] (gambar identik dengan sebelum V0).
    - POSTKIT.dynRes(opt): pengendali resolusi dinamis (skala render naik-turun per langkah mengikuti FPS).
+   - 36b / 36c: POSTKIT.gradeLut / gradeMix / gradeDiff / GRADE_NEUTRAL (LUT 3D dari parameter grading), GRADE_GLSL (AgX, lutApply).
    - V5: POSTKIT.halton, POSTKIT.lensDirt(THREE) tekstur noda lensa, POSTKIT.TAA_FS shader resolve TAA (Copper dan Millar).
    Tiap experience tetap memakai kurva ACES dan pipeline post miliknya sendiri (beda kurva = beda tampilan,
    jadi tidak disamakan tanpa diminta). */
@@ -81,15 +82,23 @@
   // tHist (riwayat), tDepth (kedalaman frame ini), uProjInv (invers proyeksi bergeser), uCamWorld, uPrevVP (proyeksi x view
   // frame lalu tanpa geser), uTexel, uValid. Proyeksi ulang dari kedalaman terdekat 3x3, riwayat Catmull-Rom, dijepit ke
   // sebaran tetangga di YCoCg, bobot frame baru 0,09-0,3 (naik saat gerak cepat). Keluaran a = luma.
+  // 36g (Copper): dengan #define TAA_MASK, tCur.a = 0 untuk objek bergerak (1 diam); topeng dilebarkan 3x3, dibawa di a riwayat,
+  // dan membuat jepit lebih ketat (0,75 sigma) serta bobot frame baru 0,5. Tanpa define perilaku sama persis dengan V5.
   const TAA_FS = `
   uniform sampler2D tCur, tHist, tDepth; uniform mat4 uProjInv, uCamWorld, uPrevVP; uniform vec2 uTexel; uniform float uValid;
   varying vec2 vUv;
   vec3 yc(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); }
   vec3 rgb(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
+  #ifdef TAA_UP
+  uniform vec2 uTexelH;                                              // 36i (Copper): riwayat seukuran layar, frame kini lebih kecil
+  #define HTX uTexelH
+  #else
+  #define HTX uTexel
+  #endif
   vec3 hist(vec2 uv) {                                               // Catmull-Rom 5 sampel bilinear (riwayat tidak kabur)
-    vec2 sz = 1.0 / uTexel, p = uv * sz, tc = floor(p - 0.5) + 0.5, f = p - tc;
+    vec2 sz = 1.0 / HTX, p = uv * sz, tc = floor(p - 0.5) + 0.5, f = p - tc;
     vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
-    vec2 w12 = w1 + w2, t0 = (tc - 1.0) * uTexel, t3 = (tc + 2.0) * uTexel, t12 = (tc + w2 / w12) * uTexel;
+    vec2 w12 = w1 + w2, t0 = (tc - 1.0) * HTX, t3 = (tc + 2.0) * HTX, t12 = (tc + w2 / w12) * HTX;
     vec3 s = textureLod(tHist, vec2(t12.x, t0.y), 0.0).rgb * (w12.x * w0.y) + textureLod(tHist, vec2(t0.x, t12.y), 0.0).rgb * (w0.x * w12.y)
            + textureLod(tHist, t12, 0.0).rgb * (w12.x * w12.y) + textureLod(tHist, vec2(t3.x, t12.y), 0.0).rgb * (w3.x * w12.y)
            + textureLod(tHist, vec2(t12.x, t3.y), 0.0).rgb * (w12.x * w3.y);
@@ -98,10 +107,13 @@
   }
   void main() {
     vec3 c = textureLod(tCur, vUv, 0.0).rgb, m1 = vec3(0.0), m2 = vec3(0.0);
-    float dmin = 2.0; vec2 duv = vUv;
+    float dmin = 2.0, mv = 0.0; vec2 duv = vUv;
     for (int k = 0; k < 9; k++) {
       vec2 o = vec2(float(k - (k / 3) * 3) - 1.0, float(k / 3) - 1.0), uv = vUv + o * uTexel;
-      vec3 s = yc(textureLod(tCur, uv, 0.0).rgb); m1 += s; m2 += s * s;
+      vec4 s4 = textureLod(tCur, uv, 0.0); vec3 s = yc(s4.rgb); m1 += s; m2 += s * s;
+      #ifdef TAA_MASK
+      mv = max(mv, 1.0 - s4.a);                                      // 36g: a = 0 objek bergerak (mobil, trem), dilebarkan 3x3
+      #endif
       float d = textureLod(tDepth, uv, 0.0).r; if (d < dmin) { dmin = d; duv = uv; }   // kedalaman terdekat: tepi objek ikut gerak objek
     }
     vec3 mu = m1 / 9.0, sg = sqrt(max(m2 / 9.0 - mu * mu, vec3(0.0)));
@@ -109,16 +121,91 @@
     vec4 wp = dmin >= 0.99999 ? vec4(mat3(uCamWorld) * vp, 0.0) : uCamWorld * vec4(vp, 1.0);   // langit: arah saja
     vec4 pc = uPrevVP * wp;
     vec2 pv = vUv + (pc.xy / max(pc.w, 1e-6) * 0.5 + 0.5 - duv);
-    if (uValid < 0.5 || pc.w <= 0.0 || any(lessThan(pv, vec2(0.0))) || any(greaterThan(pv, vec2(1.0)))) { gl_FragColor = vec4(c, dot(c, vec3(0.299, 0.587, 0.114))); return; }
+    #ifdef TAA_MASK
+    float oa = mv;                                                   // keluaran a = topeng gerak (riwayat ikut membawa)
+    #else
+    float oa = -1.0;
+    #endif
+    if (uValid < 0.5 || pc.w <= 0.0 || any(lessThan(pv, vec2(0.0))) || any(greaterThan(pv, vec2(1.0)))) { gl_FragColor = vec4(c, oa >= 0.0 ? oa : dot(c, vec3(0.299, 0.587, 0.114))); return; }
     vec3 h = yc(hist(pv)), cy = yc(c);
-    vec3 lo = mu - 1.25 * sg, hi = mu + 1.25 * sg;                    // jepit riwayat ke kotak sebaran (clip ke arah pusat)
+    #ifdef TAA_MASK
+    mv = max(mv, 0.7 * textureLod(tHist, pv, 0.0).a);                // piksel yang baru ditinggal objek bergerak: jejaknya cepat hilang
+    #endif
+    float kc = mix(1.25, 0.75, mv);
+    vec3 lo = mu - kc * sg, hi = mu + kc * sg;                        // jepit riwayat ke kotak sebaran (clip ke arah pusat)
     vec3 e = 0.5 * (hi - lo) + 1e-4, dd = h - 0.5 * (hi + lo), a3 = abs(dd / e);
     float ma = max(a3.x, max(a3.y, a3.z));
     if (ma > 1.0) h = 0.5 * (hi + lo) + dd / ma;
     float sp = length((pv - vUv) / uTexel), al = mix(0.09, 0.3, clamp(sp / 30.0, 0.0, 1.0));   // gerak cepat = riwayat lebih pendek
+    al = mix(al, 0.5, mv);                                           // 36g: objek bergerak lebih banyak frame kini
     vec3 o = rgb(mix(h, cy, al));
-    gl_FragColor = vec4(o, dot(o, vec3(0.299, 0.587, 0.114)));
+    gl_FragColor = vec4(o, oa >= 0.0 ? oa : dot(o, vec3(0.299, 0.587, 0.114)));
   }`;
 
-  window.POSTKIT = { kelvinRGB, wb, dynRes, halton, lensDirt, TAA_FS };
+
+  /* 36b / 36c (Copper tahap 36): grading warna dengan LUT 3D dan kurva AgX.
+     gradeLut(P, N, out, z0, z1): isi irisan z0..z1-1 dari LUT RGBA8 N^3 (indeks (z N + y) N + x, masukan sRGB 0..1).
+       P = { lift, gamma, gain (rgb), sat, con, sh, hi (rgb, warna bayangan / sorot terang) }; P netral = identitas.
+     gradeMix(a, b, k, out): campur dua set parameter. gradeDiff(a, b): selisih terbesar (untuk menunda bangun ulang).
+     GRADE_GLSL: uniform tLutA / tLutB (sampler3D), uLutMix, uLutOn, uLutN, uTm (0 ACES, 1 AgX); fungsi agx(), lutApply(). */
+  const GRADE_NEUTRAL = { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, con: 1, sh: [0, 0, 0], hi: [0, 0, 0] };
+  const GKEYS3 = ['lift', 'gamma', 'gain', 'sh', 'hi'], GKEYS1 = ['sat', 'con'];
+  function gradeMix(a, b, k, out) {
+    out = out || { lift: [0, 0, 0], gamma: [0, 0, 0], gain: [0, 0, 0], sat: 0, con: 0, sh: [0, 0, 0], hi: [0, 0, 0] };
+    for (const q of GKEYS3) for (let i = 0; i < 3; i++) out[q][i] = a[q][i] + (b[q][i] - a[q][i]) * k;
+    for (const q of GKEYS1) out[q] = a[q] + (b[q] - a[q]) * k;
+    return out;
+  }
+  function gradeDiff(a, b) {
+    let d = 0;
+    for (const q of GKEYS3) for (let i = 0; i < 3; i++) d = Math.max(d, Math.abs(a[q][i] - b[q][i]));
+    for (const q of GKEYS1) d = Math.max(d, Math.abs(a[q] - b[q]));
+    return d;
+  }
+  function gradeLut(P, N, out, z0, z1) {
+    const ig = P.gamma.map((g) => 1 / Math.max(g, 0.05)), c = [0, 0, 0];
+    for (let z = z0; z < z1; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      c[0] = x / (N - 1); c[1] = y / (N - 1); c[2] = z / (N - 1);
+      for (let i = 0; i < 3; i++) {
+        const v = c[i] * P.gain[i] + P.lift[i] * (1 - c[i]);
+        c[i] = Math.pow(Math.max(v, 0), ig[i]);
+      }
+      const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], ls = (1 - l) * (1 - l), lh = l * l;
+      for (let i = 0; i < 3; i++) {
+        let v = l + (c[i] - l) * P.sat;
+        v = (v - 0.45) * P.con + 0.45;
+        v += P.sh[i] * ls + P.hi[i] * lh;
+        c[i] = v;
+      }
+      const o = ((z * N + y) * N + x) * 4;
+      out[o] = Math.round(255 * Math.min(1, Math.max(0, c[0])));
+      out[o + 1] = Math.round(255 * Math.min(1, Math.max(0, c[1])));
+      out[o + 2] = Math.round(255 * Math.min(1, Math.max(0, c[2])));
+      out[o + 3] = 255;
+    }
+  }
+  const GRADE_GLSL = `
+  uniform sampler3D tLutA, tLutB; uniform float uLutMix, uLutOn, uLutN, uTm;
+  vec3 agxContrast(vec3 x) { vec3 x2 = x * x, x4 = x2 * x2;
+    return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232; }
+  vec3 agx(vec3 v) {                                               // AgX (pendekatan polinom B. Wrensch); keluaran linear 0..1
+    const mat3 mi = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336,
+      0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+    const mat3 mo = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+      -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
+    const float lo = -12.47393, hi = 4.026069;
+    v = mi * max(v * 1.1, vec3(0.0));
+    v = clamp(log2(max(v, vec3(1e-10))), lo, hi);                    // log2 hanya bilangan positif (aman di M1)
+    v = pow(max(agxContrast((v - lo) / (hi - lo)), vec3(0.0)), vec3(1.35));   // look "punchy": abu-abu tengah setara ACES
+    v = mo * v;
+    return clamp(pow(max(v, vec3(0.0)), vec3(2.2)), 0.0, 1.0);       // pow dari bilangan >= 0
+  }
+  vec3 lutApply(vec3 c) {                                          // c = sRGB 0..1
+    if (uLutOn < 0.5) return c;
+    vec3 u = clamp(c, 0.0, 1.0) * ((uLutN - 1.0) / uLutN) + 0.5 / uLutN;
+    vec3 a = texture(tLutA, u).rgb;
+    return uLutMix > 0.001 ? mix(a, texture(tLutB, u).rgb, uLutMix) : a;
+  }`;
+
+  window.POSTKIT = { kelvinRGB, wb, dynRes, halton, lensDirt, TAA_FS, GRADE_NEUTRAL, gradeMix, gradeDiff, gradeLut, GRADE_GLSL };
 })();

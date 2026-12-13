@@ -220,6 +220,9 @@
         <button id="labPost" type="button">Efek layar: Tinggi (P)</button>
         <button id="labRays" type="button">Sunrays: nyala</button>
         <button id="labAdapt" type="button">Adaptasi mata: nyala</button>
+        <button id="labGrade" type="button">Warna: otomatis</button>
+        <button id="labTm" type="button">Kurva warna: ACES</button>
+        <button id="labTaaH" type="button">TAA di Tinggi: mati</button>
         <button id="labSsr" type="button">Pantulan air: nyala</button>
         <button id="labLeaf" type="button">Suasana daun: Campur</button>
         <button id="labFall" type="button">Daun jatuh: nyala</button>
@@ -851,6 +854,32 @@ Object.assign(I18N.en, {
   "Efek layar: {m} (P)": "Screen effects: {m} (P)",
   "Adaptasi mata: nyala": "Eye adaptation: on",
   "Adaptasi mata: {s}": "Eye adaptation: {s}",
+  "Warna: otomatis": "Color: auto",
+  "Kurva warna: ACES": "Tone curve: ACES",
+  "Warna: {s}": "Color: {s}",
+  "Kurva warna: {s}": "Tone curve: {s}",
+  "TAA di Tinggi: mati": "TAA on High: off",
+  "TAA di Tinggi: {s}": "TAA on High: {s}",
+  " (hanya Tinggi)": " (High only)",
+  " (mati: ?grade=0)": " (off: ?grade=0)",
+  "Kemudikan mobil": "Drive the car",
+  "Keluar dari mobil": "Get out of the car",
+  "mengemudi": "driving",
+  "Mobil {v} km/h · gigi {g} · berat terasa {w} g{d} · {k}": "Car {v} km/h · gear {g} · felt weight {w} g{d} · {k}",
+  "C atau E keluar · Space klakson · V kamera belakang": "C or E to get out · Space horn · V rear camera",
+  "Space klakson · V kamera belakang · pelankan untuk keluar": "Space horn · V rear camera · slow down to get out",
+  "Tabrakan pada {v} km/h. Mobil berhenti.": "Crash at {v} km/h. The car stops.",
+  "Mobil berhenti di tepi air.": "The car stops at the water's edge.",
+  "{g} g (terasa di mobil)": "{g} g (felt in the car)",
+  "Pelankan dulu (di bawah 10 km/h) untuk keluar.": "Slow down first (below 10 km/h) to get out.",
+  "Keluar dari mobil. E di dekat mobil = kemudikan lagi.": "Out of the car. E next to a parked car to drive it.",
+  "Mengemudikan mobil.": "Driving the car.",
+  "Mengemudi: W gas, S rem / mundur, A/D setir, Shift sport, Space klakson, V kamera belakang, C atau E keluar (di bawah 10 km/h). Mobil diparkir di tempat Anda keluar.": "Driving: W throttle, S brake / reverse, A/D steer, Shift sport, Space horn, V rear camera, C or E to get out (below 10 km/h). The car stays where you get out.",
+  "otomatis": "auto",
+  "netral": "neutral",
+  "hangat": "warm",
+  "film": "film",
+  "hitam putih": "black and white",
   "berenang": "swimming",
   "mengarung": "wading",
   "Pantulan air: nyala": "Water reflections: on",
@@ -1048,10 +1077,19 @@ async function bootStep(frac, label, sub) {
 // tiap langkah juga punya saklar sendiri, mis. ?lancar=0 (35a). T35.on(nama) = fitur boleh aktif.
 const T35 = (() => { const q = new URLSearchParams(location.search), all = q.get('t35') !== '0';
   return { all, q, on: (k) => all && q.get(k) !== '0' }; })();
+// Tahap 36 (docs/cooper-station/rencana-tahap-36-cahaya-dan-detail.md): ?t36=0 = semua fitur 36 mati (sama dengan sebelum 36);
+// saklar per langkah, mis. ?salin=lama (36a), ?grade=0 (36b), ?tm=agx (36c). T36.on(nama) = fitur boleh aktif.
+const T36 = (() => { const q = new URLSearchParams(location.search), all = q.get('t36') !== '0';
+  return { all, q, on: (k) => all && q.get(k) !== '0', get: (k) => all ? q.get(k) : null }; })();
 // 35a: kurangi tersendat. LANCAR.on (?lancar=0 = cara lama): grid sel untuk perabot dekat (updateFurniture), histeresis resolusi dinamis.
 // Pencatat frame panjang (?prof=1 atau ?tersendat=1): tiap frame > 33 ms dicatat dengan waktu tiap blok pembaruan (lfMark) dan
 // jeda di luar frame (GC, sinkron GPU, tab lain). Ringkasan: window.__station.tersendat() dan console tiap 10 s.
 const LANCAR = { on: T35.on('lancar'), dynT: -1e9 };
+const TINT36 = { on: T36.on('rona') };
+const ORN36 = { on: T36.on('ornamen'), count: {} };                // 36k: ornamen rumah (?ornamen=0 = mati)
+const KOTA36 = { on: T36.on('kota') };                              // 36l: ornamen kota (?kota=0 = mati)
+const CAR36 = { on: T36.on('mobil'), ok: false, active: false, chase: false, slot: [], probe: [0] };   // 36m: kemudikan mobil parkir (?mobil=0 = mati)
+const TAAM = { on: T36.on('taamask'), px: 0, fwd: new THREE.Vector3(0, 0, -1), sharp: 0.22 };   // 36g: topeng objek bergerak untuk TAA; ?taamask=0 = TAA V5 apa adanya                               // 36e: ?rona=0 = ambient satu warna (cara lama)
 const LF = { on: T35.q.has('tersendat') || T35.q.get('prof') === '1', last: 0, t0: 0, end: 0, seg: {}, log: [], ev: [], n: 0, nLong: 0, rep: 0 };
 function lfMark(name) { if (!LF.on) return; const n = performance.now(); LF.seg[name] = (LF.seg[name] || 0) + n - LF.last; LF.last = n; }
 function lfEvent(e) { if (LF.on) LF.ev.push(e); }
@@ -1144,7 +1182,12 @@ renderer.setClearColor(0x000000, 1);
 renderer.autoClear = false;              // render 2 scene: jauh dulu, lalu dekat
 renderer.info.autoReset = false;
 let dynScale = 1.0;
-function applyPixelRatio() { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CONFIG.dprMax) * dynScale); }
+// 36i (eksperimen, ?taau=1): resolusi dinamis tidak lagi mengecilkan kanvas; scene dan efek layar digambar dengan skala dynScale,
+// lalu TAA (Ultra, atau Tinggi bila 36h nyala) menyusun keluaran seukuran layar dari riwayat (riwayat seukuran kanvas). Tanpa TAA
+// (FXAA / salin) gambar kecil diperbesar bilinear di pass akhir, sama seperti kanvas kecil yang diperbesar browser. Mode kamera = penuh.
+const TAAU = { on: T36.all && T36.q.get('taau') === '1' };
+function rScale() { return TAAU.on && !(typeof CAMKIT !== 'undefined' && CAMKIT.on) ? dynScale : 1; }
+function applyPixelRatio() { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CONFIG.dprMax) * (TAAU.on ? 1 : dynScale)); }   // 36i
 applyPixelRatio();
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 
@@ -1191,6 +1234,9 @@ const LIGHT = { uniforms: {
   uL_Detail: { value: 0 },
   // 23a: pantulan ruang layar (salinan frame sebelumnya: rgb HDR, a = kedalaman pandang; VP frame itu; K.x aktif)
   uL_Ssr: { value: null }, uL_SsrVP: { value: new THREE.Matrix4() }, uL_SsrK: { value: new THREE.Vector4(0, 0, 0, 0) },
+  // 36d: peta cahaya sekitar (dibakar saat muat, lihat BAKED). K = (kekuatan 0 = mati, 1 / keliling, 1 / panjang, pantulan lampu malam)
+  uL_AmbMap: { value: null }, uL_AmbK: { value: new THREE.Vector4(0, 1, 1, 0) },
+  uL_AmbTint: { value: 0 }, uL_LandAvg: { value: new THREE.Vector3(0.311, 0.351, 0.14) },   // 36e: warna ambient dari daratan tepat di seberang
 } };
 // 18b-3: peta bayangan dirender dalam koordinat silinder terbuka: tiap titik dipindah ke bidang singgung di sudut th0 dengan
 // busur (di jari-jari R) dan jarak dari sumbu tetap. Kolom peta = arah atas lokal di mana pun, arah cahaya cincin cap sama
@@ -1220,6 +1266,8 @@ const LIGHT_GLSL = /* glsl */`
   uniform vec2 uL_Rot;
   vec3 stF(vec3 v) { return vec3(uL_Rot.x * v.x - uL_Rot.y * v.y, uL_Rot.y * v.x + uL_Rot.x * v.y, v.z); }
   uniform sampler2D uL_ShadowMap, uL_Land, uL_Cloud, uL_SunSh, uL_SunShN;
+  uniform sampler2D uL_AmbMap; uniform vec4 uL_AmbK;                 // 36d
+  uniform float uL_AmbTint; uniform vec3 uL_LandAvg;                 // 36e
   uniform mat4 uL_SunShNMat; uniform vec3 uL_SunShNK; uniform float uL_SunShNOn, uL_SunShNTh;   // revisi V1: peta bayangan sunline dekat
   uniform mat4 uL_ShadowMat, uL_SunShMat;
   uniform vec3 uL_FarLight, uL_FarAvg, uL_FogCol, uL_CloudCol, uL_SunShK;
@@ -1397,7 +1445,12 @@ const LIGHT_GLSL = /* glsl */`
     float h = uL_R - r, s = atan(p.y, p.x) * uL_R, za = p.z + uL_HalfL;
     float face = 0.45 + 0.55 * max(dot(n, up), 0.0);
     vec3 c = vec3(0.0);
-    if (uL_Night > 0.01) c += vec3(1.0, 0.72, 0.42) * 1.5 * uL_Night * lampPoolL(s, za) * face * (1.0 - smoothstep(6.0, 18.0, h));
+    if (uL_Night > 0.01) {
+      float pool = lampPoolL(s, za);
+      c += vec3(1.0, 0.72, 0.42) * 1.5 * uL_Night * pool * face * (1.0 - smoothstep(6.0, 18.0, h));
+      // 36d: pantulan kolam lampu dari aspal ke dinding di atasnya (hangat, lemah, sampai sekitar 40 m)
+      c += vec3(0.9, 0.66, 0.42) * 0.22 * uL_AmbK.w * uL_Night * pool * smoothstep(3.0, 10.0, h) * (1.0 - smoothstep(16.0, 40.0, h));
+    }
     #ifndef NO_TRAM_LIGHT
     if (uL_Tram.w > 0.01) c += vec3(1.0, 0.9, 0.75) * uL_Tram.w * tramPoolL(s, za) * face * (1.0 - smoothstep(2.0, 6.0, h));
     #endif
@@ -1515,6 +1568,30 @@ const LIGHT_GLSL = /* glsl */`
     float edge = smoothstep(0.0, 0.08, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y)));
     return mix(1.0, s, edge);
   }
+  // 36d: keterlihatan langit (cahaya sekitar) dari peta yang dibakar saat muat. Peta: r = di 1 m, g = di 20 m di atas dasar sel,
+  // b = tinggi penghalang terbesar sekitar (/255 m), a = tinggi dasar sel (atap gedung /255 m; jalan 0). Dinding mengambil sel di
+  // depannya (digeser searah normal). Di atas 20 m naik ke 1 sampai setinggi penghalang sekitar. Batas bawah 0,2.
+  float ambVis(vec3 p, vec3 n) {
+    if (uL_AmbK.x < 0.001) return 1.0;
+    float r = length(p.xy);
+    if (r < uL_R - 400.0 || r > uL_R + 2.0 || abs(p.z) > uL_HalfL) return 1.0;   // jauh di atas gedung (dan dekat sumbu: atan aman)
+    vec3 up = vec3(-p.xy / r, 0.0);
+    vec3 q = p + (n - up * dot(n, up)) * 3.5;                           // komponen mendatar normal: dinding melihat ke jalan
+    float rq = max(length(q.xy), 1.0);
+    vec4 m = texture2D(uL_AmbMap, vec2(atan(q.y, q.x) * uL_R * uL_AmbK.y, (q.z + uL_HalfL) * uL_AmbK.z));
+    float h = max(uL_R - rq - m.a * 255.0, 0.0), hs = m.b * 255.0;
+    float v = h < 20.0 ? mix(m.r, m.g, clamp((h - 1.0) / 19.0, 0.0, 1.0)) : mix(m.g, 1.0, clamp((h - 20.0) / max(hs - 20.0, 1.0), 0.0, 1.0));
+    return mix(1.0, max(v, 0.2), uL_AmbK.x);
+  }
+  // 36e: probe warna sekitar. Ambient siang = pantulan sisi seberang; warnanya kini dari daratan tepat di seberang (mip kasar,
+  // sekitar 500 m), dibanding rata-rata seluruh daratan. Rona saja: luminans dinormalkan ke 1, dibatasi 0,6..1,6. Aman NaN.
+  vec3 ambTint(vec3 p, float r) {
+    if (uL_AmbTint < 0.001 || r < 1.0) return vec3(1.0);
+    vec2 uv = vec2(fract(atan(-p.y, -p.x) / 6.2831853 + 1.0), clamp((p.z + uL_HalfL) / (2.0 * uL_HalfL), 0.0, 1.0));
+    vec3 q = textureLod(uL_Land, uv, 7.5).rgb / max(uL_LandAvg, vec3(0.02));
+    q /= max(dot(q, vec3(0.2126, 0.7152, 0.0722)), 0.05);
+    return mix(vec3(1.0), clamp(q, vec3(0.6), vec3(1.6)), uL_AmbTint);
+  }
   vec3 stationLight(vec3 p, vec3 n) {
     p = stF(p); n = stF(n);                                            // X2
     float r = length(p.xy);
@@ -1522,7 +1599,8 @@ const LIGHT_GLSL = /* glsl */`
     float d = dot(n, up);
     float roof, vis = sunlineShadow(p, n, roof);
     vec3 col = uL_SunlineCol * uL_Sunline * max(0.55 + 0.45 * d, 0.1) * vis;   // sunline (cahaya garis di sumbu), 17f: bayangan
-    col += uL_AmbCol * (0.7 + 0.3 * d) * (1.0 - 0.75 * roof);                  // pantulan dari sisi seberang (17d: warna daratan); atap menghalangi
+    float av = ambVis(p, n);                                                    // 36d: gang, halaman dalam, bawah tajuk lebih teduh
+    col += uL_AmbCol * (0.7 + 0.3 * d) * (1.0 - 0.75 * roof) * av * ambTint(p, r);             // pantulan dari sisi seberang (17d: warna daratan); atap menghalangi
     vec2 rim = r > 1.0 ? p.xy / r : vec2(1.0, 0.0);
     for (int k = 0; k < 2; k++) {                                           // cincin lampu end cap A dan B
       float sz = k == 0 ? -uL_HalfL : uL_HalfL;
@@ -1531,7 +1609,7 @@ const LIGHT_GLSL = /* glsl */`
       vec3 L = dv / dist;
       float fall = 1.0 / (1.0 + (dist / 2200.0) * (dist / 2200.0));
       float sh = (uL_ShadowOn > 0.5 && abs(float(k) - uL_ShadowCap) < 0.5) ? stationShadow(p) : 1.0;
-      col += uL_CapCol * uL_CapI * fall * max(dot(n, L), 0.0) * sh * (1.0 - 0.6 * roof);
+      col += uL_CapCol * uL_CapI * fall * max(dot(n, L), 0.0) * sh * (1.0 - 0.6 * roof) * (0.5 + 0.5 * av);
     }
     if (abs(uL_SunDir.z) > 1e-3) {                                          // sinar Matahari lewat kaca end cap
       float capZ = uL_SunDir.z > 0.0 ? uL_HalfL : -uL_HalfL;
@@ -1674,8 +1752,16 @@ function patchLit(mat) {
   if (mat.userData.lit) return;
   mat.userData.lit = true;
   const cabin = !!mat.userData.cabin, sp = mat.userData.spec, glass = sp && sp.glass ? (sp.glass === 3 ? 3 : sp.glass === 2 ? 2 : 1) : 0, noTram = !!mat.userData.noTramLight, ssr = !!(sp && sp.ssr), noDet = !!(sp && sp.noDetail), klas = REALISME.on && sp && !glass && !noDet && sp.klas > 0 ? (sp.klas | 0) : 0;   // 33g: klas material (0 = tanpa; kunci cache ikut membedakan); 26a: noDet = tanpa matDetail (kunci cache program ikut membedakan); 20a: trem tidak disinari cahayanya sendiri
+  const mvA = !!mat.userData.taaMove && !mat.transparent;            // 36g: objek bergerak menulis a = 0,5 (topeng TAA)
+  const bendF = mat.userData.treeBend;                               // 36j: batang pohon ikut lengkung angin (TREE_BEND_GLSL)
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LIGHT.uniforms);
+    if (mvA) sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a = 0.5;');
+    if (bendF != null) {
+      sh.uniforms.uTime = VU.uTime; sh.uniforms.uWind = VU.uWind; sh.uniforms.uFlexB = { value: bendF };
+      sh.vertexShader = 'uniform float uTime, uFlexB;\nuniform vec3 uWind;\n' + TREE_BEND_GLSL + '\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n  #ifdef USE_INSTANCING\n  transformed += treeBend(transformed, vec3(instanceMatrix[3]), uFlexB);\n  #endif');
+    }
     if (cabin) Object.assign(sh.uniforms, CABIN_LIGHT);
     if (sp) { sh.uniforms.uSpec = { value: new THREE.Vector3(sp.r, sp.f0, sp.metal) }; mat.userData.specU = sh.uniforms.uSpec; }
     if (klas) sh.uniforms.uMatK = { value: klas };
@@ -1695,7 +1781,7 @@ function patchLit(mat) {
     if (cabin) sh.fragmentShader = 'uniform vec3 uCabin;\n' + sh.fragmentShader;
     if (sp) sh.fragmentShader = 'uniform vec3 uSpec;\n' + sh.fragmentShader;
   };
-  mat.customProgramCacheKey = () => 'stationLit' + (cabin ? 'Cabin' : '') + (sp ? (glass === 3 ? 'WinT' : glass === 2 ? 'Win' : glass ? 'Glass' : 'Spec') : '') + (ssr ? 'Ssr' : '') + (noDet ? 'NoDet' : '') + (klas ? 'K' : '') + (noTram ? 'NoTram' : '');
+  mat.customProgramCacheKey = () => (mvA ? 'Mv' : '') + (bendF != null ? 'Bend' : '') + 'stationLit' + (cabin ? 'Cabin' : '') + (sp ? (glass === 3 ? 'WinT' : glass === 2 ? 'Win' : glass ? 'Glass' : 'Spec') : '') + (ssr ? 'Ssr' : '') + (noDet ? 'NoDet' : '') + (klas ? 'K' : '') + (noTram ? 'NoTram' : '');
   mat.needsUpdate = true;
 }
 
@@ -4532,6 +4618,59 @@ function mergeSimple(parts) {
 // 33: pembantu geometri benda kecil (tahap 33, tanpa addon). merge() = seperti mergeSimple tetapi normal tidak dihitung ulang dari
 // seluruh gabungan: bagian smooth memakai normal bawaan (benda bulat), selain itu normal rata per segitiga; segitiga tanpa luas
 // dibuang (tidak ada normal nol). Atribut color per titik pada bagian = bayangan sentuh yang dibakar (dikalikan ke warna bagian).
+// 36f: AO per titik, dibakar sekali saat muat untuk templat kecil (mobil, perabot jalan, tempelan gedung, perabot halaman, halte).
+// Geometri diraster jadi kisi hunian (sel = ukuran terbesar / 96, min 3 cm); tiap titik menembak 16 sinar setengah bola (berbobot
+// kosinus) sejauh maxD dari titik yang digeser sel x 1,2 searah normal; kena = 1 - jarak / maxD. Pilihan: lantai y = ground ikut
+// menghalangi (kaki bangku, tiang). Hasil 1 - k x rata-rata, dibatasi min..1. Templat yang diskalakan tidak seragam per instance
+// (dinding rumah partsGeo) tidak dibakar: AO-nya akan ikut meregang; kaki dinding rumah sudah digelapkan peta 36d. ?ao=0 = mati.
+const AO36 = { on: T36.on('ao'), ms: 0, n: 0, verts: 0 };
+const AO_DIRS = (() => { const D = []; for (let i = 0; i < 16; i++) { const r = Math.sqrt((i + 0.5) / 16), f = i * 2.399963; D.push([r * Math.cos(f), r * Math.sin(f), Math.sqrt(1 - r * r)]); } return D; })();
+function aoBake(geo, o = {}) {
+  const t0 = performance.now(), P = geo.attributes.position.array, N = geo.attributes.normal.array, nv = P.length / 3;
+  const ix = geo.index ? geo.index.array : null, nt = ix ? ix.length / 3 : Math.floor(nv / 3);
+  let mnx = 1e9, mny = 1e9, mnz = 1e9, mxx = -1e9, mxy = -1e9, mxz = -1e9;
+  for (let i = 0; i < nv; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y; if (z < mnz) mnz = z; if (z > mxz) mxz = z; }
+  const maxD = o.maxD || 0.4, k = o.k == null ? 0.7 : o.k, lo = o.min == null ? 0.35 : o.min;
+  const c = o.cell || Math.max(0.03, Math.max(mxx - mnx, mxy - mny, mxz - mnz) / 96), pad = maxD + 2 * c;
+  const x0 = mnx - pad, y0 = mny - pad, z0 = mnz - pad, NX = Math.ceil((mxx - mnx + 2 * pad) / c) + 1, NY = Math.ceil((mxy - mny + 2 * pad) / c) + 1, NZ = Math.ceil((mxz - mnz + 2 * pad) / c) + 1;
+  const occ = new Uint8Array(NX * NY * NZ), ci = (x, y, z) => (Math.floor((z - z0) / c) * NY + Math.floor((y - y0) / c)) * NX + Math.floor((x - x0) / c);
+  for (let t = 0; t < nt; t++) {
+    const a = ix ? ix[t * 3] : t * 3, b = ix ? ix[t * 3 + 1] : t * 3 + 1, d = ix ? ix[t * 3 + 2] : t * 3 + 2;
+    const ax = P[a * 3], ay = P[a * 3 + 1], az = P[a * 3 + 2], ux = P[b * 3] - ax, uy = P[b * 3 + 1] - ay, uz = P[b * 3 + 2] - az, vx = P[d * 3] - ax, vy = P[d * 3 + 1] - ay, vz = P[d * 3 + 2] - az;
+    const m = Math.min(220, Math.ceil(Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)) / (0.5 * c)) || 1);
+    for (let u = 0; u <= m; u++) for (let v = 0; v <= m - u; v++) { const fu = u / m, fv = v / m; occ[ci(ax + ux * fu + vx * fv, ay + uy * fu + vy * fv, az + uz * fu + vz * fv)] = 1; }
+  }
+  const out = new Float32Array(nv), st = 0.75 * c, gY = o.ground;
+  for (let i = 0; i < nv; i++) {
+    let nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2]; const nl = Math.hypot(nx, ny, nz);
+    if (!(nl > 1e-6)) { out[i] = 1; continue; }
+    nx /= nl; ny /= nl; nz /= nl;
+    let tx, ty, tz; if (Math.abs(ny) < 0.9) { tx = nz; ty = 0; tz = -nx; } else { tx = 0; ty = -nz; tz = ny; }   // garis singgung: silang normal dengan sumbu y atau x
+    const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl;
+    const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx;
+    const ox = P[i * 3] + nx * 1.2 * c, oy = P[i * 3 + 1] + ny * 1.2 * c, oz = P[i * 3 + 2] + nz * 1.2 * c;
+    let hit = 0;
+    for (const D of AO_DIRS) {
+      const wx = tx * D[0] + bx * D[1] + nx * D[2], wy = ty * D[0] + by * D[1] + ny * D[2], wz = tz * D[0] + bz * D[1] + nz * D[2];
+      let dh = maxD;
+      if (gY != null && wy < -0.05) { const tg = (oy - gY) / -wy; if (tg >= 0 && tg < dh) dh = tg; }
+      for (let s = st; s < dh; s += st) if (occ[ci(ox + wx * s, oy + wy * s, oz + wz * s)]) { dh = s; break; }
+      if (dh < maxD) hit += 1 - dh / maxD;
+    }
+    out[i] = Math.max(lo, 1 - k * hit / AO_DIRS.length);
+  }
+  AO36.ms += performance.now() - t0; AO36.n++; AO36.verts += nv;
+  return new THREE.Float32BufferAttribute(out, 1);
+}
+// kalikan AO ke atribut color templat (mergeSimple / G33.merge); tanpa color: dibuat dari putih. Mengembalikan geo yang sama.
+function aoColor(geo, o) {
+  if (!AO36.on || !geo || !geo.attributes || !geo.attributes.normal) return geo;
+  const a = aoBake(geo, o).array, n = a.length;
+  let C = geo.attributes.color;
+  if (!C) { C = new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3); geo.setAttribute('color', C); }
+  const c = C.array; for (let i = 0; i < n; i++) { c[i * 3] *= a[i]; c[i * 3 + 1] *= a[i]; c[i * 3 + 2] *= a[i]; }
+  C.needsUpdate = true; return geo;
+}
 const G33 = (() => {
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
   function merge(parts) {
@@ -4867,7 +5006,7 @@ function fillHomes(s0, z0, s1, z1, d, sparse) {
       const front = axis === 'z' ? (dir === 1 ? 1 : 2) : (dir === 1 ? 3 : 4);
       if (!clearOf(cs, cz, ws, wz)) return false;
       building(t, cs, cz, ws, wz, h, col, 0, true, style, style === 3 || style === 9 ? front : 0);
-      (style === 3 ? TERAS_H : TERAS_G).push({ axis, e, dir, u, set: v - dd / 2, w, dd, D, kind });   // 32k
+      (style === 3 ? TERAS_H : TERAS_G).push({ axis, e, dir, u, set: v - dd / 2, w, dd, D, kind, h, tp: type });   // 32k; 36k: tinggi dan atap (tanpa angka acak)
       return true;
     };
     const yard = (u, v) => { if (u > a + 2 && u < b - 2) { YARD_TREES.push(axis === 'z' ? [u, e + dir * v] : [e + dir * v, u]); TERAS_T.push({ axis, e, dir, u, v }); } };   // 16a: tetap di dalam baris; 32k: dicatat
@@ -6436,7 +6575,8 @@ const treeList = [];
 // 13a: koridor rel trem (as rel s = TRAM.s; peron sampai +6,2 m). Tidak boleh ada pohon, tiang, perabot di dalamnya.
 const inTramCorridor = (s, m = 0) => Math.abs(wrapS(s - TRAM.s)) < 7 + m;
 let treeSkipped = 0;
-function tree(s, za, k) {
+const STREET_TREES = [];                                         // 36j: pohon trotoar arteri kota (kisi besi, penyangga)
+function tree(s, za, k, street = false) {
   if (inTramCorridor(s, 1) || onSkyRoad(s, za, 3)) { treeSkipped++; return; }   // 13a rel trem, 13c jalan Skyway
   if (inWater(s, za, 3) || inRiver(s, za, 3)) return;
   if (inReal(s, za, 3)) return;                                   // area uji memakai pohon prosedural sendiri
@@ -6445,6 +6585,7 @@ function tree(s, za, k) {
   if (Math.abs(wrapS(s - SKY_S)) < WIN.width / 2 + 10) return;   // 23j: tidak di atas jendela Skyway dan jalur bangku di tepinya (dulu barisan penahan angin melintang di atas kaca)
   if (ROAD_DETOURS.some((D) => D.pts.some(([ps, pz]) => Math.hypot(wrapS(s - ps), za - pz) < D.width / 2 + 3))) return;   // 23j: busur jalan danau
   treeList.push([modS(s), za, k]);
+  if (street) STREET_TREES.push([modS(s), za, k]);
 }
 // 21a-1: lokasi air mancur Coriolis (plaza pusat kota terdekat ke s 14, za 625) ditentukan sebelum pohon, pejalan kaki,
 // dan merpati, agar kolam (dinding 4,8 m) dan jalur di sekelilingnya kosong. Kolam sendiri dibangun di bagian air mancur.
@@ -6468,7 +6609,7 @@ for (let i = 0; i < 26; i++) {
   for (let z = CITY.za0 + 20; z < CITY.za1; z += 24) {
     if (Math.abs(((z % ART_Z) + ART_Z) % ART_Z - ART_Z / 2) > ART_Z / 2 - 16) continue;
     const zl = (sd) => { const ph = sd > 0 ? 0 : 22.5, q = ((z - 150 - ph) % 45 + 45) % 45; return Math.min(q, 45 - q) < 3.5 ? z + 4 : z; };   // jauhi tiang lampu
-    tree(s - off, zl(-1), U(0.75, 1)); tree(s + off, zl(1), U(0.75, 1));
+    tree(s - off, zl(-1), U(0.75, 1), true); tree(s + off, zl(1), U(0.75, 1), true);   // 36j: ditandai pohon jalan
   }
 }
 for (const [s0, z0, s1, z1, plaza, cross] of parkBlocks) {       // taman dan plaza kota
@@ -6508,6 +6649,7 @@ const FAR = { land: [0.311, 0.351, 0.14] };
   let r = 0, g = 0, b = 0, n = 0;
   for (let i = 0; i < d.length; i += 64) { r += lin(d[i]); g += lin(d[i + 1]); b += lin(d[i + 2]); n++; }
   if (n) FAR.land = [r / n, g / n, b / n];
+  LIGHT.uniforms.uL_LandAvg.value.set(FAR.land[0], FAR.land[1], FAR.land[2]);   // 36e
 }
 
 // --- kotak lain: rel trem, peron, rumah Cooper, base, plakat, tiang lampu cincin ---
@@ -6574,7 +6716,7 @@ if (REALISME.on) {
   P.push({ geo: bx(0.008, 0.2, 0.8, 3.357, 2.72, 0), color: WHITE });
   for (const z of [-0.26, 0, 0.26]) P.push({ geo: bx(0.01, 0.07, 0.17, 3.356, 2.76, z), color: BLUE });
   for (const z of [-0.25, 0.25]) P.push({ geo: bx(0.008, 0.05, 0.1, 3.357, 2.6, z), color: WHITE });
-  const one = G33.merge(P).translate(-3.8, 0, 0);                    // kerangka peron: pusat peron di x = 0
+  const one = aoColor(G33.merge(P).translate(-3.8, 0, 0), { ground: 0, maxD: 1.0, k: 0.6, cell: 0.08 });   // 36f: halte                    // kerangka peron: pusat peron di x = 0
   // decal lantai peron: ubin tulisan 4,7 x 2 m diulang 13x sepanjang peron (512 x 256 px)
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
   {
@@ -7256,7 +7398,7 @@ const TRAM_PARTS = {};
     const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); mg.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); mg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     tramMesh.add(new THREE.Mesh(mg, mat));
   }
-  tramMesh.traverse((o) => { o.frustumCulled = false; });
+  tramMesh.traverse((o) => { o.frustumCulled = false; if (TAAM.on && o.isMesh && o.material && !o.material.transparent) o.material.userData.taaMove = true; });   // 36g
 }
 scene.add(tramMesh);
 const tram = { za: TRAM.stops[1].za, v: 0, target: 2, dir: 1, dwell: TRAM.dwell, from: TRAM.stops[1].za, shownTarget: -1 };
@@ -7427,7 +7569,7 @@ try { const v = localStorage.getItem('cooperStation.bob'); if (v !== null && BOB
 // maju = (cos, sin) di bidang (za, s)), v m/s (negatif = mundur), yaw laju belok rad/s, lean miring rad (+ = ke kanan),
 // look = pandangan kepala relatif arah motor (mouse), gFelt = berat terasa (g) karena bergerak di kerangka berputar.
 // parked = diparkir di (s, za, hd) dengan standar samping. Model, lampu, dasbor, suara di bagian "TAHAP 19".
-const MOTO = { on: false, parked: false, s: 0, za: 0, h: 0, hd: 0, v: 0, yaw: 0, steer: 0, lean: 0, pitch: 0, look: 0, lookIdle: 0,
+const MOTO = { on: false, parked: false, car: false, s: 0, za: 0, h: 0, hd: 0, v: 0, yaw: 0, steer: 0, lean: 0, pitch: 0, look: 0, lookIdle: 0,
   thr: 0, acc: 0, rpm: 0, gear: 0, sport: false, horn: 0, gFelt: 1, surf: 'hard', surfT: 0, sy: 0, svy: 0, vh: 0, hPrev: 0,
   shake: 0, crashT: 0, hint: false, WB: 1.34, vMax: 16.9, vSport: 42.3, vRev: 1.6, vhS: 0,   // 19c: pembatas: puncak sekitar 60 dan 150 km/h
   GEARS: [11, 17, 24, 31, 37, 43.5] };                                  // batas atas kecepatan gigi 1-6 (m/s), V-twin 7.800 rpm
@@ -7493,7 +7635,7 @@ const SWIM = { depth: 1.25, wadeK: 0.45, speed: 1.1, fast: 1.7, eye: 0.3, near: 
 // 23h: bidang dekat kamera 0,25 m memotong permukaan air tepat di bawah mata perenang (0,25 m di atas air, ayunan kayuhan
 // +-5 cm): bagian bawah layar tembus ke luar silinder (bintang). Selama di air bidang dekat diturunkan ke SWIM.near.
 function waterNear() {
-  const want = player.state === 'ground' && !MOTO.on && !ext.active && (player.swim || player.wade > 0.15) ? SWIM.near : 0.25;
+  const want = player.state === 'ground' && !ext.active && (MOTO.car ? !CAR36.chase : !MOTO.on && (player.swim || player.wade > 0.15)) ? SWIM.near : 0.25;   // 36m: di kabin mobil juga (setir, pilar dekat mata)
   if (want === SWIM.near ? camera.near !== want : SWIM.nearOn) {
     SWIM.nearOn = want === SWIM.near;
     if (SWIM.nearOn || (player.state === 'ground' && !ext.active)) { camera.near = want; camera.updateProjectionMatrix(); }
@@ -7556,7 +7698,7 @@ function stepMoto(dt) {
   let a = 0;
   if (M.v >= -0.1) {
     // 19c: dorongan = min(batas awal, daya / v) (sport 5 m/s^2, daya 190 W/kg), pembatas kecepatan 1,5 m/s sebelum vmax, dibatasi ban
-    const push = Math.min(M.sport ? 5.0 : 3.2, 190 / Math.max(M.v, 1)) * Math.max(0, Math.min(1, (vmax - M.v) / 1.5));
+    const push = Math.min(M.car ? (M.sport ? 4.0 : 2.7) : M.sport ? 5.0 : 3.2, (M.car ? 75 : 190) / Math.max(M.v, 1)) * Math.max(0, Math.min(1, (vmax - M.v) / 1.5));
     a += M.thr * Math.min(push, mu * gA);
     if (brk > 0) a -= M.v > 0.3 ? brk * 0.9 * mu * gA : brk * 1.2;   // rem; hampir diam = mundur (kaki mendorong)
     if (thr < 0.05 && M.v > 1) a -= 0.5;                            // rem mesin
@@ -7565,7 +7707,7 @@ function stepMoto(dt) {
     if (brk > 0) a -= brk * 1.2;
   }
   const sg = Math.sign(M.v);
-  a -= sg * ((paved ? 0.012 : 0.05) * gA + 0.00095 * M.v * M.v);   // hambatan gulir + udara
+  a -= sg * ((paved ? 0.012 : 0.05) * gA + (M.car ? 0.0005 : 0.00095) * M.v * M.v);   // 36m: mobil: hambatan udara per massa lebih kecil   // hambatan gulir + udara
   const v0 = M.v;
   M.v += a * dt;
   if (brk < 0.05 && Math.sign(M.v) !== sg && sg !== 0 && thr < 0.05) M.v = 0;   // rem dan hambatan tidak membalik arah
@@ -7578,30 +7720,40 @@ function stepMoto(dt) {
   const av = Math.abs(M.v), yawMax = Math.min(av / M.WB * Math.tan(0.6), 0.75 * mu * gA / Math.max(av, 0.5), 1.4);
   M.yaw = -M.steer * yawMax * (M.v < 0 ? -1 : 1);                  // kanan = heading berkurang
   M.hd += M.yaw * dt;
-  const leanT = Math.max(-0.8, Math.min(0.8, Math.atan(-M.v * M.yaw / gA)));   // miring: tan = v omega / g'
+  const leanT = M.car ? Math.max(-0.045, Math.min(0.045, 0.012 * M.v * M.yaw))   // 36m: mobil: guling bodi kecil ke luar tikungan
+    : Math.max(-0.8, Math.min(0.8, Math.atan(-M.v * M.yaw / gA)));   // miring: tan = v omega / g'
   M.lean += (leanT - M.lean) * (1 - Math.exp(-dt / 0.18));
   // gerak dan tabrakan (collider sama dengan pejalan kaki, radius 0,45 m)
   const s0 = M.s, z0 = M.za, c2 = Math.cos(M.hd), s2 = Math.sin(M.hd);
   M.za = Math.min(CONFIG.L - 2, Math.max(2, M.za + M.v * c2 * dt));
   M.s = modS(M.s + M.v * s2 * dt);
   player.theta = M.s / R; player.za = M.za;
-  if (collide(0.45)) {
-    const ps = wrapS(player.theta * R - M.s), pz = player.za - M.za, len = Math.hypot(ps, pz);
+  let hit = false, ps = 0, pz = 0;
+  if (M.car) {                                                      // 36m: mobil: tiga titik di sumbu (depan, tengah, belakang), radius 0,95 m
+    for (const o of CAR36.probe) {
+      const a0 = modS(M.s + o * s2), b0 = M.za + o * c2;
+      player.theta = a0 / R; player.za = b0;
+      if (collide(0.95)) { const ds = wrapS(player.theta * R - a0), dz = player.za - b0; M.s = modS(M.s + ds); M.za += dz; ps += ds; pz += dz; hit = true; }
+    }
+    player.theta = M.s / R; player.za = M.za;
+  } else if (collide(0.45)) { hit = true; ps = wrapS(player.theta * R - M.s); pz = player.za - M.za; }
+  if (hit) {
+    const len = Math.hypot(ps, pz);
     if (len > 1e-5) {
       const into = -(ps * s2 + pz * c2) / len * (M.v < 0 ? -1 : 1);   // 1 = menabrak tepat dari depan
       if (into > 0.3) { if (Math.abs(M.v) > 3.5 && into > 0.6) motoCrash(Math.abs(M.v)); M.v *= 1 - into; }
     }
     M.s = modS(player.theta * R); M.za = player.za;
   }
-  if (inWater(M.s, M.za, 0.6)) {                                    // tidak bisa masuk sungai atau danau
-    M.s = s0; M.za = z0; if (Math.abs(M.v) > 1 && clock.sim - M.crashT > 2) { M.crashT = clock.sim; setLabText('Motor berhenti di tepi air.'); }
+  if (inWater(M.s, M.za, M.car ? 1.4 : 0.6)) {                     // tidak bisa masuk sungai atau danau
+    M.s = s0; M.za = z0; if (Math.abs(M.v) > 1 && clock.sim - M.crashT > 2) { M.crashT = clock.sim; setLabText(M.car ? 'Mobil berhenti di tepi air.' : 'Motor berhenti di tepi air.'); }
     M.v = 0;
   }
   if ((M.za <= 2 || M.za >= CONFIG.L - 2) && Math.abs(M.v) > 3.5) motoCrash(Math.abs(M.v));   // dinding end cap
   if (M.za <= 2 || M.za >= CONFIG.L - 2) M.v = 0;
   // tinggi, pitch lereng + angguk rem/gas, suspensi (pegas digerakkan percepatan naik-turun tanah)
   M.h = groundH(M.s, M.za);
-  const hf = groundH(modS(M.s + s2 * 0.67), M.za + c2 * 0.67), hb = groundH(modS(M.s - s2 * 0.67), M.za - c2 * 0.67);
+  const hx = M.car ? M.WB / 2 : 0.67, hf = groundH(modS(M.s + s2 * hx), M.za + c2 * hx), hb = groundH(modS(M.s - s2 * hx), M.za - c2 * hx);   // 36m: mobil: as roda
   const dive = M.acc < 0 ? -0.035 * Math.min(1, -M.acc / 8) : 0.012 * Math.min(1, M.acc / 4);
   M.pitch += (Math.atan2(hf - hb, M.WB) + dive - M.pitch) * (1 - Math.exp(-dt / 0.12));
   // 19c: kecepatan naik-turun tanah dihaluskan 0,08 s (tepi segitiga tanah 8 m tidak lagi jadi hentakan), pegas lebih teredam
@@ -7618,14 +7770,15 @@ function stepMoto(dt) {
   if (av < 0.3 && thr < 0.05) g = 0;
   else { g = Math.max(1, g); while (g < 6 && av > M.GEARS[g - 1] * 0.95) g++; while (g > 1 && av < M.GEARS[g - 2] * 0.7) g--; }
   M.gear = g;
-  const rpmT = g === 0 ? 1100 + 3800 * M.thr : Math.min(7800, 1800 + 6000 * av / M.GEARS[g - 1] * (0.85 + 0.15 * M.thr));
+  const rpmT = M.car ? (g === 0 ? 800 + 2600 * M.thr : Math.min(6400, 1300 + 4800 * av / M.GEARS[g - 1] * (0.85 + 0.15 * M.thr)))   // 36m: mesin 4 silinder
+    : g === 0 ? 1100 + 3800 * M.thr : Math.min(7800, 1800 + 6000 * av / M.GEARS[g - 1] * (0.85 + 0.15 * M.thr));
   M.rpm += (rpmT - M.rpm) * (1 - Math.exp(-dt / 0.09));
   // pemain = pengendara
   player.theta = M.s / R; player.za = M.za; player.h = M.h;
   player.vA = M.v * c2; player.vT = M.v * s2;
   player.distance += av * dt;
   player.heading = M.hd + M.look;
-  player.mode = 'naik motor';
+  player.mode = M.car ? 'mengemudi' : 'naik motor';
 }
 function motoCanRide() { return player.state === 'ground' && !player.deck && !ext.active && !TOUR.on && !ext.flight; }
 function motoMount() {                                             // naik: motor yang diparkir dekat, atau motor datang ke sebelah pemain
@@ -7647,6 +7800,7 @@ function motoMount() {                                             // naik: moto
 function motoPark() {                                              // motor diam di tempat dengan standar samping
   const M = MOTO;
   if (!M.on) return;
+  if (M.car) { carLeave(); return; }                                // 36m: mobil ditinggal di tempat (respawn, lift, tur, pindah)
   Object.assign(M, { on: false, parked: true, v: 0, yaw: 0, lean: 0, thr: 0, look: 0, sy: 0, svy: 0 });
   player.vA = player.vT = 0;
   if (player.mode === 'naik motor') player.mode = 'jalan';
@@ -7655,6 +7809,7 @@ function motoPark() {                                              // motor diam
 function motoDismount() {                                          // turun ke sisi kiri (sisi standar), bila terhalang ke kanan
   const M = MOTO;
   if (!M.on) return;
+  if (M.car) { carExit(); return; }                                 // 36m
   if (Math.abs(M.v) > 2.8) { setLabText('Pelankan dulu (di bawah 10 km/h) untuk turun.'); return; }
   const look = M.look;
   motoPark();
@@ -7674,7 +7829,7 @@ function toggleMoto() { if (MOTO.on) motoDismount(); else motoMount(); }
 function motoCrash(v) {
   const M = MOTO;
   M.v = 0; M.shake = Math.min(1, v / 12);
-  if (clock.sim - M.crashT > 1.5) { M.crashT = clock.sim; setLabText(t('Tabrakan pada {v} km/h. Motor berhenti.', { v: fmtInt(v * 3.6) })); motoThud(Math.min(1, v / 15)); }
+  if (clock.sim - M.crashT > 1.5) { M.crashT = clock.sim; setLabText(M.car ? t('Tabrakan pada {v} km/h. Mobil berhenti.', { v: fmtInt(v * 3.6) }) : t('Tabrakan pada {v} km/h. Motor berhenti.', { v: fmtInt(v * 3.6) })); motoThud(Math.min(1, v / 15)); }
 }
 function motoHorn() {
   if (!MOTO.on) return;
@@ -8069,7 +8224,7 @@ function availableAction() {
   if (player.state === 'tram') return tram.dwell > 0 ? { key: 'alight', label: t('Turun di {stop}', { stop: t(tramStopName()) }) } : { key: null, label: t('Di dalam trem · tunggu halte berikutnya') };
   if (player.state === 'float' && player.float.pos.z < -HALF_L + HUB.zaMin + 5 && Math.hypot(player.float.pos.x, player.float.pos.y) < 5.5) return { key: 'port', label: t('Masuk terowongan ke dermaga despun') };
   if (player.state !== 'ground') return null;
-  if (MOTO.on) return Math.abs(MOTO.v) < 2.8 ? { key: 'motooff', label: t('Turun dari motor') } : null;   // 19b
+  if (MOTO.on) return Math.abs(MOTO.v) < 2.8 ? { key: 'motooff', label: t(MOTO.car ? 'Keluar dari mobil' : 'Turun dari motor') } : null;   // 19b; 36m
   if (tram.dwell > 0 && nearDist(TRAM.s, tram.za) < 14) return { key: 'board', label: t('Naik trem (berikutnya: {stop})', { stop: t(TRAM.stops[tram.target].name) }) };
   if (nearDist(PLAQUE_POS.s, PLAQUE_POS.za) < 4) return { key: 'plaque', label: t('Baca plakat') };
   if (nearDist(FOUNT.plaque.s, FOUNT.plaque.za) < 3.5) return { key: 'fount', label: t('Baca plakat air mancur Coriolis') };
@@ -8078,6 +8233,7 @@ function availableAction() {
   if (player.deck) return { key: 'towerdown', label: t('Turun ke lobi menara') };
   if (nearDist(TERM.gate.s, TERM.gate.za) < 4 && player.za > TERM.za - TERM.d / 2) return { key: 'gate', label: t('Gerbang B1: lift ke hub, terowongan, lalu pilihan wahana (otomatis)') };
   if (MOTO.parked && !player.deck && nearDist(MOTO.s, MOTO.za) < 2.5) return { key: 'moto', label: t('Naik motor') };   // 19b
+  if (CAR36.ok && !player.deck && CAR36.nearest()) return { key: 'car', label: t('Kemudikan mobil') };   // 36m
   return null;
 }
 const plaqueEl = document.getElementById('plaque');
@@ -8104,6 +8260,7 @@ function doAction() {
   else if (a.key === 'skip') { player.lift.r = LIFT.topR; player.lift.v = 0; portBoard(); }   // kabin lift menunggu di atas
   else if (a.key === 'moto') motoMount();                           // 19b
   else if (a.key === 'motooff') motoDismount();
+  else if (a.key === 'car') carBoard();                             // 36m
 }
 function stepTramRider() {
   const [x, z] = TRAM_SEATS[player.seat || 0];
@@ -8585,6 +8742,7 @@ function headBob(dt) {
 // Posisi mata = titik di atas jok dalam kerangka motor penuh (ikut miring), + suspensi dan guncangan jalan.
 const _mb = new THREE.Matrix4(), _mF = new THREE.Vector3(), _mU = new THREE.Vector3(), _mR = new THREE.Vector3();
 function motoCamera() {
+  if (MOTO.car) { carCamera(); return; }                            // 36m
   // 19c: getaran jalan dikurangi (aspal 0,5 mm, tanah 2 mm, guling 0,03-0,1 derajat), diskalakan level gerak kepala (Mati = 0)
   const M = MOTO, lv = PHOTO.on ? 0 : BOB.level, rough = (M.surf === 'hard' || M.surf === 'wood' ? 0.0005 : 0.002) * Math.min(1, Math.abs(M.v) / 10) * lv;
   const d = player.distance, sh = M.shake, st = clock.sim;
@@ -8824,7 +8982,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyI') jumpToEclipse();                           // 17a
   if (e.code === 'KeyE') doAction();
   if (e.code === 'KeyM') toggleMap();
-  if (e.code === 'KeyV') toggleExterior();
+  if (e.code === 'KeyV') { if (MOTO.car) CAR36.chase = !CAR36.chase; else toggleExterior(); }   // 36m: di mobil V = kamera belakang
   if (ext.active && !ext.flight && extKey(e.code)) return;                          // kamera luar: tombol sendiri
   if (e.code === 'KeyC' && (MOTO.on || player.state === 'ground')) toggleMoto();       // 19b: naik / turun motor
   if (e.code === 'Digit1') teleport('cooper');
@@ -8981,6 +9139,9 @@ on('labShip', () => portBoard());
 on('labVeg', () => cycleVegQuality());
 on('labPost', () => cyclePost());
 on('labAdapt', () => toggleAdapt());                                // 17c
+on('labGrade', () => cycleGrade());                                 // 36b
+on('labTm', () => toggleTm());                                      // 36c
+on('labTaaH', () => toggleTaaH());                                  // 36h
 on('labSsr', () => toggleSsr());                                    // 22a
 on('labPreset', () => cyclePreset());
 on('labSound', () => toggleSound());
@@ -9095,6 +9256,8 @@ function updatePrompt() {
 function motoPrompt(a) {
   const M = MOTO, sa = Math.sin(M.hd) * Math.sign(M.v);
   const dir = Math.abs(M.v) < 0.5 ? '' : sa > 0.5 ? 'searah putaran' : sa < -0.5 ? 'melawan putaran' : 'sejajar sumbu';
+  if (M.car) return t('Mobil {v} km/h · gigi {g} · berat terasa {w} g{d} · {k}', { v: fmtInt(Math.abs(M.v) * 3.6), g: M.gear || 'N', w: fmtN(M.gFelt, 2),   // 36m
+    d: dir ? ` (${t(dir)})` : '', k: a && a.key === 'motooff' ? t('C atau E keluar · Space klakson · V kamera belakang') : t('Space klakson · V kamera belakang · pelankan untuk keluar') });
   return t('Motor {v} km/h · gigi {g} · berat terasa {w} g{d} · {k}', { v: fmtInt(Math.abs(M.v) * 3.6), g: M.gear || 'N', w: fmtN(M.gFelt, 2),
     d: dir ? ` (${t(dir)})` : '', k: a && a.key === 'motooff' ? t('C atau E turun · Space klakson') : t('Space klakson · pelankan untuk turun') });
 }
@@ -9155,7 +9318,7 @@ function updateStats(dt) {
   if (document.activeElement !== inHour) { inHour.value = clock.hour.toFixed(1); inHourV.textContent = fmtHour(clock.hour); }
   if (GTERASA.on) gFeltHud();                                         // 35c
   else hEl.g.textContent = player.state === 'air' ? t('{g} g (jatuh bebas)', { g: localG().toFixed(3) })
-    : MOTO.on && player.state === 'ground' ? t('{g} g (terasa di motor)', { g: MOTO.gFelt.toFixed(3) }) : localG().toFixed(3) + ' g';   // 19b
+    : MOTO.on && player.state === 'ground' ? (MOTO.car ? t('{g} g (terasa di mobil)', { g: MOTO.gFelt.toFixed(3) }) : t('{g} g (terasa di motor)', { g: MOTO.gFelt.toFixed(3) })) : localG().toFixed(3) + ' g';   // 19b
   stats.frames = 0; stats.time = 0;
 }
 
@@ -9612,6 +9775,7 @@ function updateLighting() {
   let amb = mixV(mixV([0.02, 0.025, 0.045], ambDay, day), [0.2, 0.14, 0.09], golden * 0.6 * (1 - 0.6 * ov));
   amb = mixV(amb, [0.16 * (0.15 + day), 0.17 * (0.15 + day), 0.19 * (0.15 + day)], 0.6 * ov);
   U.uL_AmbCol.value.set(amb[0], amb[1], amb[2]);
+  U.uL_AmbTint.value = TINT36.on ? 0.65 * day * (1 - 0.6 * ov) : 0;   // 36e: hanya siang (malam ambient bukan pantulan daratan)
   U.uL_CapI.value = 0.05 + 0.25 * day + 1.1 * golden * (1 - 0.35 * ov);
   U.uL_SunI.value = 0.12 * ECL.k;                                   // 17a: sinar Matahari lewat end cap padam saat gerhana
   RAYS.str = U.uL_Sunline.value * (0.7 + 0.9 * golden) * (1 - 0.6 * ov);   // tahap 11b: berkas paling jelas pagi dan senja
@@ -11688,7 +11852,29 @@ const LEAF_GRADE_GLSL = /* glsl */`
     return max(g, vec3(0.0));
   }
   #endif`;
+// 36j: goyang pohon berlapis. treeBend() = lengkung seluruh pohon (fase per pohon dari posisi instance, bobot kuadrat tinggi: pangkal
+// diam, puncak 0,08-0,45 m saat hembusan), dipakai sama di batang (patchLit, userData.treeBend) dan daun (LEAF_VS), juga di material
+// kedalaman keduanya, jadi daun tidak lepas dari cabang dan bayangan ikut. Getar daun lama (25g) tetap di atasnya, kini lebih lentur
+// di ujung cabang (jarak dari sumbu batang). Hanya sin / cos (aman M1). Impostor dan bake tidak ikut (#ifndef BAKE). ?lentur=0 = lama.
+const BEND36 = { on: T36.on('lentur') };
+const TREE_BEND_GLSL = /* glsl */`
+  vec3 treeBend(vec3 lp, vec3 ip, float flex) {
+    float hk = clamp(lp.y / 14.0, 0.0, 1.0); hk *= hk;
+    float ph = dot(ip, vec3(0.13, 0.07, 0.11)), a = (0.08 + 0.37 * uWind.z) * flex;
+    return vec3(sin(uTime * 0.83 + ph) + 0.35 * sin(uTime * 1.9 + ph * 1.7), 0.0, 0.6 * cos(uTime * 0.71 + ph * 1.3)) * (a * hk);
+  }`;
+const BARK_BEND_DVS = /* glsl */`
+  uniform float uFlexB;
+  ${TREE_BEND_GLSL}
+  void main() {
+    vec4 wp = modelMatrix * instanceMatrix * vec4(position + treeBend(position, vec3(instanceMatrix[3]), uFlexB), 1.0);
+    vec4 mvPosition = viewMatrix * wp;
+    gl_Position = projectionMatrix * mvPosition;
+  }`;
 const LEAF_VS = /* glsl */`
+  #ifdef TREE_BEND
+  ${TREE_BEND_GLSL}
+  #endif
   attribute vec3 aCn;
   attribute float aAo;
   #ifdef LEAF_FLEX
@@ -11703,9 +11889,20 @@ const LEAF_VS = /* glsl */`
     vec3 lp = position;
     vec3 ip = vec3(instanceMatrix[3]);
     float ph = dot(lp, vec3(1.3, 0.7, 1.1)) + dot(ip, vec3(0.1));
+    #if defined(TREE_BEND) && !defined(BAKE)
+    vec3 bend0 = lp;
+    #ifdef LEAF_FLEX
+    lp += treeBend(bend0, ip, aFlex.x);                               // 36j: ikut lengkung batang dan cabang
+    #else
+    lp += treeBend(bend0, ip, 1.0);
+    #endif
+    #endif
     #ifdef LEAF_FLEX
     {                                                               // 25g: goyang per jenis + getar cepat; hanya sin / cos, tanpa normalize / pow
       float hk = clamp(lp.y / 12.0, 0.0, 1.0);
+      #if defined(TREE_BEND) && !defined(BAKE)
+      hk *= 0.7 + 0.5 * clamp(length(bend0.xz) / 4.0, 0.0, 1.0);    // 36j: ujung cabang lebih lentur
+      #endif
       lp += vec3(sin(uTime * 1.7 + ph), 0.6 * sin(uTime * 2.3 + ph * 1.3), cos(uTime * 1.9 + ph)) * (0.05 + 0.2 * uWind.z) * hk * aFlex.x;
       if (aFlex.y > 0.0) lp += vec3(sin(uTime * 11.0 + ph * 3.7), 0.5 * sin(uTime * 13.0 + ph * 2.3), cos(uTime * 12.0 + ph * 3.1)) * 0.035 * aFlex.y * (0.4 + uWind.z) * hk;
     }
@@ -12069,7 +12266,7 @@ const TREES = { forestLod: 70, templates: [], list: [], lodD: 130, lastS: 1e9, l
     const gradeD = DAUN.lama ? {} : { LEAF_GRADE: '' }, gradeU = { uLeafG: LEAFG.u, uLeafSp: T.leafSp };
     T.bark = new THREE.InstancedMesh(T.barkGeo, new THREE.MeshBasicMaterial({ map: bTex, vertexColors: true }), n);
     T.leafGeo.setAttribute('aLeafC', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage));   // 12b-2
-    const flexD = POHON.lama ? {} : { LEAF_FLEX: '' };              // 25g: goyang per jenis (aFlex), ?pohon=lama = shader lama
+    const flexD = Object.assign(POHON.lama ? {} : { LEAF_FLEX: '' }, BEND36.on ? { TREE_BEND: '' } : {});   // 25g: goyang per jenis (aFlex), ?pohon=lama = shader lama; 36j
     if (!POHON.lama) { const F = TREE_SPECIES[T.kind].flex, nv = T.leafGeo.attributes.position.count, fa = new Float32Array(nv * 2);
       for (let k = 0; k < nv; k++) { fa[2 * k] = F[0]; fa[2 * k + 1] = F[1]; } T.leafGeo.setAttribute('aFlex', new THREE.Float32BufferAttribute(fa, 2)); }
     T.leaf = new THREE.InstancedMesh(T.leafGeo, vegMaterial({ vertex: LEAF_VS, fragment: LEAF_FS, uniforms: Object.assign({}, leafU, gradeU), defines: Object.assign({}, flexD, gradeD) }), n);
@@ -12105,7 +12302,12 @@ const TREES = { forestLod: 70, templates: [], list: [], lodD: 130, lastS: 1e9, l
     T.imp.count = mine.length; T.imp.instanceMatrix.needsUpdate = true;
     for (const m of [T.bark, T.leaf]) m.count = 0;
     for (const m of [T.bark, T.leaf, T.imp]) { m.frustumCulled = false; if (!IMPM.on || m !== T.imp) realGroup.add(m); }
-    T.bark.layers.enable(1);
+    if (BEND36.on) {                                                // 36j: batang ikut melengkung, bayangannya juga (material kedalaman sendiri, lapisan 2)
+      const fx = POHON.lama ? 1 : TREE_SPECIES[T.kind].flex[0];
+      T.bark.material.userData.treeBend = fx;
+      T.bark.userData.noShadow = true;                              // bayangan hanya lewat material kedalaman yang ikut melengkung (lapisan 2)
+      castAlpha(T.bark, vegMaterial({ vertex: BARK_BEND_DVS, fragment: 'void main() { gl_FragColor = vec4(0.0); }', depth: true, uniforms: { uFlexB: { value: fx } } }));
+    } else T.bark.layers.enable(1);
     T.leaf.userData.noLight = true; T.imp.userData.noLight = true;
   });
   if (IMPM.on) {                                                    // D5: satu InstancedMesh impostor untuk semua template (matriks dan warna daun digabung per template)
@@ -13118,6 +13320,7 @@ function carShape(t) {
 }
 // 26b: satu geometri per jenis, dibangun sekali saat muat (tanpa angka acak). ?mobil=lama: tidak dibangun
 const CARGEO = MOBIL.lama ? null : CAR_TYPES.map((T, t) => carShape(t));
+if (CARGEO) for (const g of CARGEO) g.setAttribute('aAO', AO36.on ? aoBake(g, { maxD: 0.45, k: 0.8 }) : new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(1), 1));   // 36f
 // 26c: material mobil detail dekat, dihitung per piksel (bukan per titik seperti CAR_VS). Satu program bersama untuk semua jenis:
 //   carNearMat({})                  mobil parkir (define CAR_PARKED): posisi dari instanceMatrix, warna cat aCarCol dan benih aCarSeed per instance
 //   carNearMat({ traffic: true })   mobil lalu lintas (define CAR_TRAFFIC): 26e, rangka dari atribut aCnP (titik s, za dan arah depan,
@@ -13215,6 +13418,7 @@ ${sm}    return g;
 }
 const CN_VS = /* glsl */`
   attribute float aMat, aCarType;
+  attribute float aAO; varying float vAO;                              // 36f: AO per titik dibakar saat muat
   attribute vec2 aUV2;
   attribute vec4 aWheel;
   attribute vec3 aCarCol;                                               // cat per mobil (linear)
@@ -13268,7 +13472,7 @@ ${TERRAIN_GLSL}${GROUND_FRAME_GLSL}  #endif
     vec3 s2 = max(vec3(dot(R3[0], R3[0]), dot(R3[1], R3[1]), dot(R3[2], R3[2])), vec3(1e-12));
     vec3 wn = R3 * (normal / s2);                                       // sama dengan patchLit (rotasi x skala, tanpa inverse())
     vWP = wp.xyz; vWN = wn * inversesqrt(max(dot(wn, wn), 1e-12)); vLP = pos; vLN = normal;
-    vUV = aUV2; vCol = aCarCol; vWh = aWheel;
+    vUV = aUV2; vCol = aCarCol; vWh = aWheel; vAO = aAO;
     vI0 = vec4(aMat, aCarSeed, aCarType, brake);
     vI1 = vec4((transpose(R3) * (cameraPosition - M[3].xyz)) / s2, spin);   // invers rotasi x skala: mata dalam koordinat lokal mobil
     #ifdef CAR_TRAFFIC
@@ -13287,6 +13491,7 @@ const CN_FS = /* glsl */`
   #ifdef CAR_TRAFFIC
   flat varying float vFade;
   #endif
+  varying float vAO;                                                    // 36f
   ${carTypeGLSL()}
   // 26d: masukan carSurf (m bahan CAR_MAT, ty jenis, q kualitas; lp / ln / vl titik, normal, arah ke mata di koordinat lokal mobil;
   // fw lebar piksel per sumbu lokal (m), dpx / dpy / dux / duy turunan layar posisi lokal dan aUV2, dari alur seragam main())
@@ -13548,7 +13753,7 @@ const CN_FS = /* glsl */`
     I.fw = abs(dpx) + abs(dpy); I.dpx = dpx; I.dpy = dpy; I.wh = vWh;
     I.cosV = clamp(dot(N, V), 0.0, 1.0); I.dist = sqrt(vd2);
     CarS s = carSurf(I);
-    float ao = 0.7 + 0.3 * smoothstep(0.12, 0.6, vLP.y);                                         // dekat tanah / dalam lengkung roda sedikit lebih gelap
+    float ao = (0.7 + 0.3 * smoothstep(0.12, 0.6, vLP.y)) * clamp(vAO, 0.3, 1.0);   // 36f: sela, lengkung roda, bawah spion                                         // dekat tanah / dalam lengkung roda sedikit lebih gelap
     vec3 Lt = (stationLight(vWP, N) + nightLight(vWP, N)) * ao;
     vec3 R = reflect(-V, N);
     float om = 1.0 - I.cosV, om2 = om * om, om5 = om2 * om2 * om;                                // Schlick tanpa pow()
@@ -13563,7 +13768,11 @@ const CN_FS = /* glsl */`
       col = col * (1.0 - Fc) + farEnv(vWP, R, cR, 1.0 - cR) * ao * Fc;
     }
     col += s.emis;
+    #ifdef CAR_TRAFFIC
+    gl_FragColor = vec4(clamp(col, 0.0, 64.0), 0.5);                  // 36g: topeng TAA (mobil lalu lintas bergerak)
+    #else
     gl_FragColor = vec4(clamp(col, 0.0, 64.0), 1.0);
+    #endif
     #include <colorspace_fragment>
     #include <fog_fragment>
   }`;
@@ -14425,10 +14634,109 @@ const lumMat = fsMat(/* glsl */`
     float outL = (uInit > 0.5 || !(prev > 0.0 && prev < 1e4)) ? L : prev + (L - prev) * (L > prev ? uKUp : uKDown);
     gl_FragColor = vec4(outL, L, 0.0, 1.0);
   }`, { tHdr: { value: null }, tPrev: { value: null }, uKUp: { value: 0.03 }, uKDown: { value: 0.01 }, uInit: { value: 1 } });
+// --- 36b / 36c: grading warna (LUT 3D dari parameter, dua LUT dicampur) dan pilihan kurva ACES / AgX ---
+// GRADE.mode: 'auto' (menurut jam, cuaca, gerhana), 'netral', 'hangat', 'film', 'bw', 'mati' (localStorage cooperStation.grade).
+// LUT dibangun ulang 2 irisan per frame (16 frame, sekitar 0,3 ms CPU per frame) bila sasaran berubah, lalu dicampur 1,2 s.
+const GRADE = (() => {
+  const N = 32, mk = () => { const tx = new THREE.Data3DTexture(new Uint8Array(N * N * N * 4), N, N, N);
+    tx.format = THREE.RGBAFormat; tx.type = THREE.UnsignedByteType; tx.minFilter = tx.magFilter = THREE.LinearFilter;
+    tx.wrapS = tx.wrapT = tx.wrapR = THREE.ClampToEdgeWrapping; tx.unpackAlignment = 1; tx.needsUpdate = true; return tx; };
+  const ls = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+  const tmQ = T36.get('tm');
+  const G = { on: T36.on('grade'), tmOn: T36.all, N, tex: [mk(), mk()], cur: 0, mix: 0, anim: false, build: null, bz: 0, buf: new Uint8Array(N * N * N * 4),
+    mode: ls('cooperStation.grade', 'auto'), tm: tmQ === 'agx' || tmQ === 'aces' ? tmQ : ls('cooperStation.tm', 'aces'),
+    shown: null, next: null, tgt: null, t: 0, modes: ['auto', 'netral', 'hangat', 'film', 'bw', 'mati'] };
+  if (!G.modes.includes(G.mode)) G.mode = 'auto';
+  if (!G.tmOn) G.tm = 'aces';
+  const P = (o) => Object.assign({}, POSTKIT.GRADE_NEUTRAL, o);
+  // Nuansa otomatis (halus; dari foto Bhakti bisa diatur lagi): siang sedikit hidup, pagi berkabut hangat pucat, senja oranye di sorot
+  // terang dan biru di bayangan, malam bayangan biru kehijauan, hujan / mendung pucat dan datar, gerhana dingin.
+  G.LOOK = {
+    siang: P({ sat: 1.04, con: 1.03 }),
+    pagi: P({ lift: [0.012, 0.009, 0.004], gain: [1.03, 1.0, 0.96], sat: 0.9, con: 0.96 }),
+    senja: P({ sat: 1.06, con: 1.04, sh: [-0.006, 0.0, 0.016], hi: [0.035, 0.014, -0.012] }),
+    malam: P({ sat: 0.9, con: 1.05, sh: [-0.004, 0.005, 0.018], hi: [0.012, 0.005, -0.006] }),
+    hujan: P({ gain: [0.98, 0.99, 1.02], sat: 0.8, con: 0.94 }),
+    gerhana: P({ sat: 0.86, sh: [0.0, 0.004, 0.016], hi: [-0.006, 0.0, 0.01] }),
+    netral: P({}),
+    hangat: P({ gain: [1.05, 1.01, 0.93], lift: [0.008, 0.004, 0.0], sat: 1.02 }),
+    film: P({ lift: [0.03, 0.03, 0.035], gain: [0.98, 0.97, 0.94], sat: 0.88, con: 1.08, sh: [-0.01, 0.006, 0.02], hi: [0.025, 0.012, -0.01] }),
+    bw: P({ sat: 0, con: 1.1 }),
+  };
+  G.U = { tLutA: { value: G.tex[0] }, tLutB: { value: G.tex[1] }, uLutMix: { value: 0 }, uLutOn: { value: 0 }, uLutN: { value: N }, uTm: { value: G.tm === 'agx' ? 1 : 0 } };
+  return G;
+})();
+function gradeTarget() {                                            // sasaran parameter saat ini
+  const G = GRADE, L = G.LOOK;
+  if (G.mode !== 'auto') return L[G.mode] || L.netral;
+  if (ext.active) return L.netral;                                  // kamera luar dan pesawat: angkasa tanpa nuansa
+  const h = clock.hour, day = sstep(5.5, 7.5, h) * (1 - sstep(17.5, 19.5, h));
+  const golden = Math.min(1, Math.exp(-(((h - 18.2) / 1.1) ** 2)) + 0.6 * Math.exp(-(((h - 6.6) / 0.9) ** 2)));
+  const ov = WEATHER.ov, mist = ATMO.mist || 0, wet = Math.min(1, Math.max(ov, RAIN.k || 0));
+  const o = G.tgt || (G.tgt = POSTKIT.gradeMix(L.netral, L.netral, 0));
+  POSTKIT.gradeMix(L.malam, L.siang, day, o);
+  POSTKIT.gradeMix(o, L.senja, golden * 0.8 * (1 - ov), o);
+  POSTKIT.gradeMix(o, L.pagi, mist * 0.8, o);
+  POSTKIT.gradeMix(o, L.hujan, wet * 0.8, o);
+  POSTKIT.gradeMix(o, L.gerhana, (1 - (ECL.k ?? 1)) * 0.5 * day, o);
+  return o;
+}
+function gradeStep() {                                              // tiap frame dari postBegin()
+  const G = GRADE, U = G.U;
+  if (!G.on || G.mode === 'mati') { U.uLutOn.value = 0; return; }
+  const now = performance.now(), dt = G.t ? Math.min(0.1, (now - G.t) / 1000) : 0; G.t = now;
+  const tg = gradeTarget();
+  if (!G.shown) {                                                   // pertama: bangun penuh sekali (saat muat)
+    POSTKIT.gradeLut(tg, G.N, G.tex[G.cur].image.data, 0, G.N); G.tex[G.cur].needsUpdate = true;
+    G.shown = POSTKIT.gradeMix(tg, tg, 0); U.uLutOn.value = 1; return;
+  }
+  U.uLutOn.value = 1;
+  if (!G.build && !G.anim && POSTKIT.gradeDiff(tg, G.shown) > 0.004) { G.build = POSTKIT.gradeMix(tg, tg, 0); G.bz = 0; }
+  if (G.build) {
+    const z1 = Math.min(G.N, G.bz + 2);
+    POSTKIT.gradeLut(G.build, G.N, G.buf, G.bz, z1); G.bz = z1;
+    if (z1 >= G.N) {
+      const nx = G.tex[1 - G.cur]; nx.image.data.set(G.buf); nx.needsUpdate = true;
+      G.next = G.build; G.build = null; G.anim = true; G.mix = 0;
+    }
+  }
+  if (G.anim) {
+    G.mix = Math.min(1, G.mix + dt / 1.2);
+    if (G.mix >= 1) { G.cur = 1 - G.cur; G.shown = G.next; G.anim = false; G.mix = 0; }
+  }
+  U.tLutA.value = G.tex[G.cur]; U.tLutB.value = G.tex[1 - G.cur]; U.uLutMix.value = G.mix;
+}
+function cycleGrade() {
+  const G = GRADE; G.mode = G.modes[(G.modes.indexOf(G.mode) + 1) % G.modes.length];
+  try { localStorage.setItem('cooperStation.grade', G.mode); } catch (e) { /* abaikan */ }
+  gradeLabel();
+}
+function toggleTm() {
+  const G = GRADE; G.tm = G.tm === 'agx' ? 'aces' : 'agx'; G.U.uTm.value = G.tm === 'agx' ? 1 : 0;
+  try { localStorage.setItem('cooperStation.tm', G.tm); } catch (e) { /* abaikan */ }
+  gradeLabel();
+}
+function gradeLabel() {
+  const names = { auto: 'otomatis', netral: 'netral', hangat: 'hangat', film: 'film', bw: 'hitam putih', mati: 'mati' };
+  uiLabel('labGrade', () => t('Warna: {s}', { s: t(names[GRADE.mode]) }) + (GRADE.on ? '' : t(' (mati: ?grade=0)')));
+  uiLabel('labTm', () => t('Kurva warna: {s}', { s: GRADE.tm === 'agx' ? 'AgX' : 'ACES' }));
+}
+gradeLabel();
+// 36a: kurva bersama komposit (compMat) dan salinan mode Mati (copyOutMat)
+const TONE_GLSL = /* glsl */`
+  vec3 aces(vec3 x) {                                              // ACES fitted (Stephen Hill)
+    const mat3 m1 = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
+    const mat3 m2 = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+    vec3 v = m1 * x; vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+    return clamp(m2 * (a / b), 0.0, 1.0);
+  }
+  vec3 toSRGB(vec3 c) { c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }   // max: pow negatif = NaN
+  ${POSTKIT.GRADE_GLSL}
+  vec3 tone(vec3 c) { return uTm > 0.5 ? agx(c) : aces(c); }`;
 // --- komposit: AO, bloom, exposure, ACES, sRGB, vignette, grain ---
 const compMat = fsMat(/* glsl */`
   uniform sampler2D tHdr, tBloom, tAO, tRay, tDepth; uniform float uExp, uBloom, uAO, uUseAO, uGtao, uAoView, uGrain, uVig, uTime, uUseRay; uniform vec2 uRayTexel; uniform mat4 uProjInv; varying vec2 vUv;
-  uniform float uDof, uFocus; uniform vec2 uTexelF;                // 12d: kedalaman bidang untuk mode foto
+  uniform float uDof, uFocus, uMaskOut; uniform vec2 uTexelF;               // 12d: kedalaman bidang untuk mode foto
   uniform sampler2D tAdapt; uniform float uAdOn, uAdKey, uAdPow, uAdMin, uAdMax;   // 17c: adaptasi mata
   uniform vec3 uWhite;                                             // V0: white balance
   uniform float uMist, uMistH, uR, uHalfL; uniform vec3 uMistCol; uniform mat4 uCamWorld;   // V4 C1: kabut pagi menempel tanah
@@ -14511,13 +14819,7 @@ const compMat = fsMat(/* glsl */`
     }
     return s / ws;
   }
-  vec3 aces(vec3 x) {                                              // ACES fitted (Stephen Hill)
-    const mat3 m1 = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
-    const mat3 m2 = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
-    vec3 v = m1 * x; vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
-    return clamp(m2 * (a / b), 0.0, 1.0);
-  }
-  vec3 toSRGB(vec3 c) { c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }   // max: pow negatif = NaN
+  ${TONE_GLSL}
   float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   void main() {
     vec3 c = texture2D(tHdr, vUv).rgb;
@@ -14548,12 +14850,13 @@ const compMat = fsMat(/* glsl */`
     }
     float mAd = 1.0;
     if (uAdOn > 0.5) mAd = clamp(pow(uAdKey / max(texture2D(tAdapt, vec2(0.5)).r, 1e-4), uAdPow), uAdMin, uAdMax);
-    c = aces(camPost(vUv, c * uExp * camMul(mAd) * uWhite));         // K: live view / foto = pengali kamera + derau ISO
+    c = tone(camPost(vUv, c * uExp * camMul(mAd) * uWhite));         // K: live view / foto = pengali kamera + derau ISO; 36c: ACES / AgX
     vec2 q = vUv - 0.5; c *= 1.0 - uVig * dot(q, q) * 2.2;
-    c = toSRGB(c);
+    c = lutApply(toSRGB(c));                                         // 36b: grading LUT (mati = tidak berubah)
     c += (h(vUv * 1000.0 + uTime) - 0.5) * uGrain;
-    gl_FragColor = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
-  }`, { tHdr: { value: null }, tBloom: { value: null }, tAO: { value: null }, uExp: { value: 1 }, uBloom: { value: 0.5 }, uAO: { value: 0.5 }, uUseAO: { value: 1 }, uGtao: { value: 1 }, uAoView: { value: 0 },
+    float ha = texture2D(tHdr, vUv).a;                                // 36g: a HDR 0,5 = objek bergerak (mobil, trem); 1 = diam
+    gl_FragColor = vec4(c, uMaskOut > 0.5 ? (ha > 0.05 && ha < 0.9 ? 0.0 : 1.0) : dot(c, vec3(0.299, 0.587, 0.114)));
+  }`, { uMaskOut: { value: 0 }, tHdr: { value: null }, tBloom: { value: null }, tAO: { value: null }, uExp: { value: 1 }, uBloom: { value: 0.5 }, uAO: { value: 0.5 }, uUseAO: { value: 1 }, uGtao: { value: 1 }, uAoView: { value: 0 },
   uGrain: { value: 0.01 }, uVig: { value: 0.2 }, uTime: { value: 0 },
   tRay: { value: null }, tDepth: { value: null }, uUseRay: { value: 0 }, uRayTexel: { value: new THREE.Vector2() }, uProjInv: { value: new THREE.Matrix4() },
   uDof: { value: 0 }, uFocus: { value: 20 }, uTexelF: { value: new THREE.Vector2() },
@@ -14562,7 +14865,8 @@ const compMat = fsMat(/* glsl */`
   tLamp: { value: null }, uUseLamp: { value: 0 },
   tBloomW: { value: null }, tBloomA: { value: null }, tDirt: { value: null }, uDirt: { value: 0 }, uDirtAsp: { value: 1 },
   uMist: { value: 0 }, uMistH: { value: ATMO.mistH }, uR: { value: CONFIG.R }, uHalfL: { value: HALF_L }, uMistCol: { value: new THREE.Vector3() }, uCamWorld: { value: new THREE.Matrix4() },
-  uCamE: { value: new THREE.Vector4(0, 1, 0, 0) }, uCamL: { value: new THREE.Vector4() }, uCamR: { value: new THREE.Vector4() }, uCamM: { value: new THREE.Vector4() }, uCamT: { value: new THREE.Vector2(1e-3, 1e-3) }, uCamPV: { value: new THREE.Matrix4() } });
+  uCamE: { value: new THREE.Vector4(0, 1, 0, 0) }, uCamL: { value: new THREE.Vector4() }, uCamR: { value: new THREE.Vector4() }, uCamM: { value: new THREE.Vector4() }, uCamT: { value: new THREE.Vector2(1e-3, 1e-3) }, uCamPV: { value: new THREE.Matrix4() },
+  ...GRADE.U });
 // 23a: salinan setengah resolusi untuk pantulan ruang layar frame berikutnya: rgb HDR (dibatasi, NaN jadi 0), a = jarak pandang -z
 const ssrCopyMat = fsMat(/* glsl */`
   uniform sampler2D tHdr, tDepth; uniform mat4 uProjInv; varying vec2 vUv;
@@ -14604,10 +14908,19 @@ const V5 = { off: new URLSearchParams(location.search).get('v5') === '0' };
 const TAA = { off: V5.off || new URLSearchParams(location.search).get('taa') === '0', act: false, valid: false, i: 0, jx: 0, jy: 0,
   hist: [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false })),
   cur: 0, prevVP: new THREE.Matrix4(), P: new THREE.Matrix4(), PI: new THREE.Matrix4(), ek: 0, prevRot: 0, rotM: new THREE.Matrix4() };
+// 36h: TAA juga di preset Tinggi (pilihan, mati bawaan; panel atau ?taa=1, disimpan). Riwayat 2 target HalfFloat seukuran layar
+// (sekitar 16 MB pada 1440p x dpr 1,5) dan satu pass resolve; program sudah dikompilasi saat muat, jadi menyalakan tidak tersendat.
+const TAAH = { on: (() => { const q = new URLSearchParams(location.search).get('taa'); if (q === '1') return true; try { return localStorage.getItem('cooperStation.taaTinggi') === '1'; } catch (e) { return false; } })() };
+function toggleTaaH() {
+  TAAH.on = !TAAH.on;
+  try { localStorage.setItem('cooperStation.taaTinggi', TAAH.on ? '1' : '0'); } catch (e) { /* abaikan */ }
+  taaHLabel();
+}
+function taaHLabel() { uiLabel('labTaaH', () => t('TAA di Tinggi: {s}', { s: t(TAAH.on ? 'nyala' : 'mati') }) + (PRESET.idx === 1 ? '' : t(' (hanya Tinggi)'))); }
 const LENS = { off: V5.off || new URLSearchParams(location.search).get('dirt') === '0', k: 0.08 };   // k relatif terhadap bloom (uBloom 0,083)
 const halton = POSTKIT.halton;
 LENS.tex = POSTKIT.lensDirt(THREE);
-const taaMat = fsMat(POSTKIT.TAA_FS, { tCur: { value: null }, tHist: { value: null }, tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
+const taaMat = fsMat((TAAM.on ? '#define TAA_MASK\n' : '') + (TAAU.on ? '#define TAA_UP\n' : '') + POSTKIT.TAA_FS, { uTexelH: { value: new THREE.Vector2(1, 1) }, tCur: { value: null }, tHist: { value: null }, tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
   uPrevVP: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() }, uValid: { value: 0 } });
 const taaOutMat = fsMat(/* glsl */`                                   // pass akhir: pertajam ringan (TAA sedikit melembutkan) + butiran
   uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uGrain, uTime, uSharp; varying vec2 vUv;
@@ -14623,12 +14936,13 @@ const taaOutMat = fsMat(/* glsl */`                                   // pass ak
 function taaBegin() {                                                // sebelum render scene: geser proyeksi bila TAA aktif
   // Kamera luar ikut TAA (garis miring jendela Skyway, jari-jari end cap, dan seam lambung tidak merayap); di pesawat (ext.flight) tetap FXAA
   // karena bagian pesawat dan dermaga bergerak di kerangka lain. Stasiun berputar di kamera luar: lihat uPrevVP di postEnd().
-  const act = !TAA.off && PRESET.idx === 0 && POST.mode === 0 && !ext.flight;
+  const act = !TAA.off && (PRESET.idx === 0 || (PRESET.idx === 1 && TAAH.on)) && POST.mode === 0 && !ext.flight;   // 36h
   const ek = ext.active ? 1 : 0;
   if (act !== TAA.act || ek !== TAA.ek) { TAA.act = act; TAA.ek = ek; TAA.valid = false; }
   TAA.P.copy(camera.projectionMatrix); TAA.PI.copy(camera.projectionMatrixInverse);
   if (!act) return;
   renderer.getDrawingBufferSize(_dbs);
+  if (TAAU.on && !XRC.on) { const rs = rScale(); _dbs.set(Math.max(4, Math.floor(_dbs.x * rs)), Math.max(4, Math.floor(_dbs.y * rs))); }   // 36i: geser sub-piksel gambar kecil
   TAA.i = (TAA.i + 1) % 8; TAA.jx = halton(TAA.i + 1, 2) - 0.5; TAA.jy = halton(TAA.i + 1, 3) - 0.5;
   const e = camera.projectionMatrix.elements;
   e[8] += 2 * TAA.jx / _dbs.x; e[9] += 2 * TAA.jy / _dbs.y;
@@ -14640,21 +14954,23 @@ function taaEnd() {                                                  // sesudah 
   TAA.prevVP.multiplyMatrices(TAA.P, camera.matrixWorldInverse);
   TAA.prevRot = scene.rotation.z;
 }
-const _dbs = new THREE.Vector2();
+const _dbs = new THREE.Vector2(), _taaF = new THREE.Vector3();
 function postBegin() {                                            // dipanggil sebelum render scene
+  gradeStep();                                                      // 36b
   LIGHT.uniforms.uL_SsrK.value.x = SSR.on && SSR.ready && POST.mode !== 2 && !ext.active ? 1 : 0;   // 23a: pakai salinan frame lalu
   renderer.getDrawingBufferSize(_dbs);
   if (XRC.on) _dbs.set(XRC.w, XRC.h);                              // VR4: efek layar seukuran satu mata
-  const w = Math.max(4, Math.floor(_dbs.x)), h = Math.max(4, Math.floor(_dbs.y));
-  if (w !== POST_R.w || h !== POST_R.h) {
-    POST_R.w = w; POST_R.h = h;
+  const rs = XRC.on ? 1 : rScale(), ow = Math.max(4, Math.floor(_dbs.x)), oh = Math.max(4, Math.floor(_dbs.y));   // 36i: keluaran (kanvas)
+  const w = Math.max(4, Math.floor(_dbs.x * rs)), h = Math.max(4, Math.floor(_dbs.y * rs));
+  if (w !== POST_R.w || h !== POST_R.h || ow !== POST_R.ow || oh !== POST_R.oh) {
+    POST_R.w = w; POST_R.h = h; POST_R.ow = ow; POST_R.oh = oh;
     POST_R.hdr.setSize(w, h); POST_R.ldr.setSize(w, h);
     for (const t of POST_R.ao) t.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1));
     POST_R.down.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
     POST_R.up.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
     POST_R.ray.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1));
     POST_R.lamp.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1));
-    for (const t of TAA.hist) t.setSize(w, h); TAA.valid = false;   // V5
+    for (const t of TAA.hist) t.setSize(TAAU.on ? ow : w, TAAU.on ? oh : h); TAA.valid = false;   // V5; 36i: riwayat seukuran kanvas
     POST_R.ssr.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); SSR.ready = false;   // 23a
   }
   renderer.setRenderTarget(POST_R.hdr);
@@ -14665,12 +14981,47 @@ function postBegin() {                                            // dipanggil s
   return true;
 }
 // mode Mati: salinan target HDR ke kanvas, linear -> sRGB lewat colorspace_fragment (fungsi yang sama dengan material saat menggambar ke kanvas)
-const copyOutMat = fsMat(/* glsl */`
+// 36a (?salin=lama = cara lama): mode Mati memakai eksposur, adaptasi mata, white balance, kurva, vignette, LUT, dan butiran yang
+// sama dengan komposit (dulu hanya ruang warna: gambar Rendah / Hemat tanpa eksposur 1,45 dan tanpa ACES, sorot terang terpotong)
+const SALIN = { on: T36.on('salin') && T36.get('salin') !== 'lama' };
+const copyOutMat = SALIN.on ? fsMat(/* glsl */`
+  uniform sampler2D tSrc, tAdapt; uniform float uExp, uAdOn, uAdKey, uAdPow, uAdMin, uAdMax, uVig, uGrain, uTime; uniform vec3 uWhite; varying vec2 vUv;
+  ${TONE_GLSL}
+  float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  void main() {
+    vec3 c = texture2D(tSrc, vUv).rgb;
+    c = vec3(c.r == c.r ? c.r : 0.0, c.g == c.g ? c.g : 0.0, c.b == c.b ? c.b : 0.0);   // NaN tidak menjadi titik
+    float mAd = 1.0;
+    if (uAdOn > 0.5) mAd = clamp(pow(uAdKey / max(texture2D(tAdapt, vec2(0.5)).r, 1e-4), uAdPow), uAdMin, uAdMax);
+    c = tone(c * uExp * mAd * uWhite);
+    vec2 q = vUv - 0.5; c *= 1.0 - uVig * dot(q, q) * 2.2;
+    c = lutApply(toSRGB(c));
+    c += (h(vUv * 1000.0 + uTime) - 0.5) * uGrain;
+    gl_FragColor = vec4(c, 1.0);
+  }`, { tSrc: { value: POST_R.hdr.texture }, tAdapt: { value: null }, uExp: { value: 1.45 }, uAdOn: { value: 0 }, uAdKey: { value: 0.16 }, uAdPow: { value: 0.6 },
+  uAdMin: { value: 0.45 }, uAdMax: { value: 2.2 }, uVig: compMat.uniforms.uVig, uGrain: { value: 0 }, uTime: { value: 0 }, uWhite: compMat.uniforms.uWhite, ...GRADE.U })
+  : fsMat(/* glsl */`
   uniform sampler2D tSrc; varying vec2 vUv;
   void main() { gl_FragColor = texture2D(tSrc, vUv);
     #include <colorspace_fragment>
   }`, { tSrc: { value: POST_R.hdr.texture } });
-function postCopy() { fsPass(copyOutMat, null); }
+function adaptPass() {                                               // 17c: adaptasi mata (baca target lama, tulis target baru); 36a: juga mode Mati
+  const R0 = POST_R, now = performance.now(), dt = ADAPT.t ? Math.min(0.1, (now - ADAPT.t) / 1000) : 0; ADAPT.t = now;
+  const L = lumMat.uniforms, a = R0.lum[ADAPT.cur], b = R0.lum[1 - ADAPT.cur];
+  L.tHdr.value = R0.hdr.texture; L.tPrev.value = a.texture; L.uInit.value = ADAPT.init ? 1 : 0;
+  L.uKUp.value = 1 - Math.exp(-dt * ADAPT.up); L.uKDown.value = 1 - Math.exp(-dt * ADAPT.down);
+  fsPass(lumMat, b); ADAPT.cur = 1 - ADAPT.cur; ADAPT.init = false;
+  return b.texture;
+}
+function postCopy() {
+  if (SALIN.on) {
+    const U = copyOutMat.uniforms;
+    if (ADAPT.on && !XRC.on) U.tAdapt.value = adaptPass();
+    U.uAdOn.value = ADAPT.on && !XRC.on && U.tAdapt.value ? 1 : 0; U.uAdKey.value = ADAPT.key; U.uAdPow.value = ADAPT.pow; U.uAdMin.value = ADAPT.min; U.uAdMax.value = ADAPT.max;
+    U.uExp.value = POST.exposure; U.uGrain.value = XRC.on ? 0 : POST.grain; U.uTime.value = clock.sim % 100;
+  }
+  fsPass(copyOutMat, null);
+}
 function postEnd() {
   // V3: AO juga di kokpit dan kamera belakang shuttle (ext.flight); kamera luar stasiun (V, ribuan m) tetap tanpa AO
   const R0 = POST_R, useAO = POST.mode === 0 && (!ext.active || ext.flight), gtao = !POST.ssao;
@@ -14721,14 +15072,7 @@ function postEnd() {
   }
   // 17c: adaptasi mata (baca target lama, tulis target baru)
   const C = compMat.uniforms;
-  if ((ADAPT.on || CAMKIT.on) && !CAMX.final) {                    // K: meter kamera memakai luminans yang sama
-    const now = performance.now(), dt = ADAPT.t ? Math.min(0.1, (now - ADAPT.t) / 1000) : 0; ADAPT.t = now;
-    const L = lumMat.uniforms, a = R0.lum[ADAPT.cur], b = R0.lum[1 - ADAPT.cur];
-    L.tHdr.value = R0.hdr.texture; L.tPrev.value = a.texture; L.uInit.value = ADAPT.init ? 1 : 0;
-    L.uKUp.value = 1 - Math.exp(-dt * ADAPT.up); L.uKDown.value = 1 - Math.exp(-dt * ADAPT.down);
-    fsPass(lumMat, b); ADAPT.cur = 1 - ADAPT.cur; ADAPT.init = false;
-    C.tAdapt.value = b.texture;
-  }
+  if ((ADAPT.on || CAMKIT.on) && !CAMX.final) C.tAdapt.value = adaptPass();   // K: meter kamera memakai luminans yang sama
   ATMO.gate = !ATMO.off && PRESET.idx <= 1 && !ext.active;                 // V4: Ultra / Tinggi di dalam stasiun (postEnd hanya jalan bila efek layar menyala)
   { // V4 C2: cahaya lampu di udara saat malam / lampu trem / motor menyala
     const LU = LIGHT.uniforms, night = LU.uL_Night.value > 0.01 || LU.uL_Tram.value.w > 0.01 || LU.uL_Head.value.w > 0.01;
@@ -14760,7 +15104,9 @@ function postEnd() {
   }
   if (TAA.act) {                                                     // V5: TAA menggantikan FXAA, butiran di pass akhir
     C.uGrain.value = 0;
+    C.uMaskOut.value = TAAM.on ? 1 : 0;                              // 36g: a LDR = topeng gerak, bukan luma
     fsPass(compMat, R0.ldr);
+    C.uMaskOut.value = 0;
     const U = taaMat.uniforms, hw = TAA.hist[TAA.cur], hr = TAA.hist[1 - TAA.cur];
     U.tCur.value = R0.ldr.texture; U.tHist.value = hr.texture; U.tDepth.value = R0.hdr.depthTexture;
     U.uProjInv.value.copy(camera.projectionMatrixInverse); U.uCamWorld.value.copy(camera.matrixWorld);
@@ -14768,9 +15114,15 @@ function postEnd() {
     // dalam stasiun rotasi 0 jadi matriks ini identitas
     U.uPrevVP.value.multiplyMatrices(TAA.prevVP, TAA.rotM.makeRotationZ(TAA.prevRot - scene.rotation.z));
     U.uTexel.value.set(1 / R0.w, 1 / R0.h); U.uValid.value = TAA.valid ? 1 : 0;
+    if (TAAU.on) U.uTexelH.value.set(1 / hw.width, 1 / hw.height);   // 36i
     fsPass(taaMat, hw); TAA.valid = true; TAA.cur = 1 - TAA.cur;
-    const O = taaOutMat.uniforms; O.tSrc.value = hw.texture; O.uTexel.value.set(1 / R0.w, 1 / R0.h); O.uGrain.value = CAMKIT.U.E[0] > 0.5 ? 0 : POST.grain; O.uTime.value = clock.sim % 100;
-    fsPass(taaOutMat, null);
+    const O = taaOutMat.uniforms; O.tSrc.value = hw.texture; O.uTexel.value.set(1 / hw.width, 1 / hw.height);   // 36i: texel riwayat O.uGrain.value = CAMKIT.U.E[0] > 0.5 ? 0 : POST.grain; O.uTime.value = clock.sim % 100;
+    // 36g: pertajam mengikuti gerak kamera (riwayat yang diproyeksi ulang lebih lembut saat menoleh): 0,22 diam, sampai 0,4 saat
+    // pandangan bergeser 12 piksel atau lebih per frame
+    const f = _taaF.set(0, 0, -1).applyQuaternion(camera.quaternion), ang = Math.acos(Math.min(1, Math.max(-1, f.dot(TAAM.fwd))));
+    TAAM.fwd.copy(f); TAAM.px = ang * R0.h / (2 * Math.tan(camera.fov * Math.PI / 360));
+    const shOld = O.uSharp.value; O.uSharp.value = TAAM.on ? TAAM.sharp + 0.18 * Math.min(1, TAAM.px / 12) : shOld;
+    fsPass(taaOutMat, null); O.uSharp.value = shOld;
     return;
   }
   fsPass(compMat, R0.ldr);
@@ -15180,6 +15532,7 @@ function applyPreset(i) {
   for (const f of PRESET_HOOKS) f(i);                                            // 12b-3: fitur yang didefinisikan belakangan (pejalan kaki)
   RAYS.n = [16, 10, 0, 0, 0][i]; toggleRays(); toggleRays();
   uiLabel('labPreset', () => t('Preset: {p}', { p: t(P.name) }) + (PRESET.auto ? t(' (otomatis)') : '') + ' (Q)');
+  taaHLabel();                                                                    // 36h
   try { localStorage.setItem('cooperStation.preset', JSON.stringify({ idx: i, auto: PRESET.auto })); } catch (e) { /* penyimpanan tidak tersedia */ }
 }
 function cyclePreset() { PRESET.auto = false; applyPreset((PRESET.idx + 1) % PRESETS.length); }
@@ -15218,6 +15571,42 @@ const FURN = { kinds: {}, lastS: 1e9, lastZ: 1e9, total: 0, sigMeta: [], glow: {
   const cyl = (r0, r1, h, y, seg = 10) => new THREE.CylinderGeometry(r0, r1, h, seg).translate(0, y, 0);
   const WOOD = [0.55, 0.38, 0.22], IRON = [0.2, 0.22, 0.24], CONC = [0.62, 0.61, 0.58];
   const GEO = {
+    // 36j: kisi besi pohon trotoar 1,4 m (bingkai, bilah dengan lubang batang 0,6 m) dan penyangga kayu dua tiang dengan tali karet
+    grate: mergeSimple([
+      ...[[0, -0.68], [0, 0.68]].map(([x, z]) => ({ geo: g(1.4, 0.035, 0.05, x, 0.017, z), color: [0.12, 0.12, 0.13] })),
+      ...[[-0.68, 0], [0.68, 0]].map(([x, z]) => ({ geo: g(0.05, 0.035, 1.4, x, 0.017, z), color: [0.12, 0.12, 0.13] })),
+      ...[-0.54, -0.42, -0.3, -0.18, -0.06, 0.06, 0.18, 0.3, 0.42, 0.54].flatMap((x) => { const hw = Math.abs(x) < 0.3 ? Math.sqrt(0.09 - x * x) : 0;
+        return hw > 0 ? [-1, 1].map((sg) => ({ geo: g(0.035, 0.025, 0.66 - hw, x, 0.014, sg * (hw + 0.66) / 2), color: [0.15, 0.15, 0.16] }))
+          : [{ geo: g(0.035, 0.025, 1.32, x, 0.014, 0), color: [0.15, 0.15, 0.16] }]; }),
+    ]),
+    stake: mergeSimple([
+      ...[-1, 1].map((sg) => ({ geo: g(0.06, 2.1, 0.06, 0, 1.0, 0).rotateZ(sg * 0.05).translate(sg * 0.58, 0, 0), color: [0.5, 0.4, 0.27] })),
+      ...[-1, 1].map((sg) => ({ geo: g(0.44, 0.04, 0.025, sg * 0.36, 1.55, 0), color: [0.1, 0.1, 0.1] })),
+      { geo: g(1.2, 0.05, 0.04, 0, 1.92, 0), color: [0.48, 0.38, 0.26] },
+    ]),
+    // 36l: tonggak beton (pusat) dan besi (menengah), papan arah jari tiga / dua lengan (tanpa tulisan), kios koran, gerobak kopi
+    bollardA: mergeSimple([{ geo: cyl(0.16, 0.18, 0.8, 0.4, 12), color: CONC }, { geo: cyl(0.17, 0.17, 0.05, 0.82, 12), color: [0.7, 0.69, 0.66] },
+      { geo: cyl(0.166, 0.176, 0.07, 0.62, 12), color: [0.82, 0.8, 0.72] }]),
+    bollardB: mergeSimple([{ geo: cyl(0.07, 0.085, 0.95, 0.475, 10), color: [0.1, 0.11, 0.12] }, { geo: cyl(0.095, 0.095, 0.04, 0.2, 10), color: [0.14, 0.15, 0.16] },
+      { geo: cyl(0.088, 0.088, 0.035, 0.78, 10), color: [0.14, 0.15, 0.16] }, { geo: new THREE.SphereGeometry(0.085, 10, 6).translate(0, 0.98, 0), color: [0.12, 0.13, 0.14] }]),
+    ...Object.fromEntries([['signA', [[0, 2.55], [Math.PI / 2, 2.3], [Math.PI, 2.05]]], ['signB', [[0.3, 2.5], [-Math.PI * 0.6, 2.22]]]].map(([nm, arms]) => [nm, mergeSimple([
+      { geo: cyl(0.05, 0.06, 2.9, 1.45, 8), color: [0.1, 0.22, 0.16] }, { geo: cyl(0.09, 0.09, 0.1, 0.05, 8), color: [0.1, 0.22, 0.16] },
+      { geo: new THREE.SphereGeometry(0.07, 8, 5).translate(0, 2.95, 0), color: [0.75, 0.62, 0.3] },
+      ...arms.flatMap(([a, y]) => [
+        { geo: g(0.88, 0.19, 0.03, 0.52, y, 0).rotateY(a), color: [0.1, 0.26, 0.18] },
+        { geo: new THREE.BoxGeometry(0.14, 0.14, 0.03).rotateZ(Math.PI / 4).translate(0.96, y, 0).rotateY(a), color: [0.1, 0.26, 0.18] },
+        { geo: g(0.66, 0.018, 0.034, 0.5, y + 0.035, 0).rotateY(a), color: [0.9, 0.88, 0.8] }, { geo: g(0.46, 0.018, 0.034, 0.4, y - 0.035, 0).rotateY(a), color: [0.9, 0.88, 0.8] }]),
+    ])])),
+    kioskA: mergeSimple([{ geo: g(2.2, 2.1, 1.4, 0, 1.05, 0), color: [0.12, 0.3, 0.2] }, { geo: g(2.6, 0.12, 1.9, 0, 2.2, 0.1), color: [0.08, 0.2, 0.14] },
+      { geo: g(1.8, 0.85, 0.02, 0, 1.35, 0.71), color: [0.05, 0.05, 0.06] }, { geo: g(2.0, 0.05, 0.35, 0, 0.92, 0.86), color: [0.45, 0.32, 0.2] },
+      { geo: new THREE.BoxGeometry(2.4, 0.04, 0.75).rotateX(0.38).translate(0, 1.96, 1.05), color: [0.72, 0.2, 0.15] },
+      ...[-0.8, -0.45, -0.1, 0.25, 0.6].map((x, i) => ({ geo: g(0.28, 0.38, 0.04, x, 0.55, 0.72), color: [[0.85, 0.75, 0.2], [0.8, 0.2, 0.2], [0.2, 0.4, 0.75], [0.9, 0.9, 0.88], [0.3, 0.6, 0.35]][i] })),
+      ...[-0.95, 0.95].map((x) => ({ geo: g(0.24, 0.12, 0.12, x, 0.1, 0.5), color: [0.2, 0.2, 0.2] }))]),
+    kioskB: mergeSimple([{ geo: g(1.8, 0.85, 0.9, 0, 0.6, 0), color: [0.88, 0.84, 0.74] }, { geo: g(1.9, 0.05, 1.0, 0, 1.05, 0), color: [0.45, 0.32, 0.2] },
+      ...[-1, 1].map((x) => ({ geo: cyl(0.24, 0.24, 0.08, 0, 14).rotateZ(Math.PI / 2).translate(x * 0.95, 0.24, 0), color: [0.08, 0.08, 0.09] })),
+      { geo: g(0.42, 0.42, 0.32, -0.45, 1.29, -0.15), color: [0.62, 0.63, 0.64] }, { geo: g(0.25, 0.3, 0.25, 0.4, 1.23, -0.2), color: [0.25, 0.2, 0.15] },
+      ...[-0.85, 0.85].map((x) => ({ geo: g(0.04, 1.2, 0.04, x, 1.68, -0.4), color: [0.2, 0.2, 0.2] })),
+      ...[0, 1, 2, 3, 4].map((i) => ({ geo: g(0.4, 0.06, 1.2, -0.8 + i * 0.4, 2.3, 0), color: i % 2 ? [0.92, 0.9, 0.85] : [0.6, 0.16, 0.12] }))]),
     bench: mergeSimple([                                          // bangku kayu 1,8 m berangka besi, menghadap +z
       ...[-0.16, 0, 0.16].map((z) => ({ geo: g(1.8, 0.05, 0.13, 0, 0.45, z), color: WOOD })),
       ...[0.62, 0.78].map((y) => ({ geo: g(1.8, 0.12, 0.04, 0, y, -0.27), color: WOOD })),
@@ -15394,8 +15783,10 @@ const FURN = { kinds: {}, lastS: 1e9, lastZ: 1e9, total: 0, sigMeta: [], glow: {
     return out;
   }
   if (REALISME.on) Object.assign(GEO, furn33());
-  const RANGE = { bench: 320, bin: 280, hydrant: 260, planter: 320, signal: 700, signalLamp: 700, cabinet: 260, mailbox: 240, zebra: 260 };
-  const COLL = { bench: [0.9, 0.3], bin: [0.3, 0.3], hydrant: [0.2, 0.2], planter: [0.65, 0.65], signal: [0.14, 0.14], cabinet: [0.45, 0.25], mailbox: [0.28, 0.25] };
+  const RANGE = { bench: 320, bin: 280, hydrant: 260, planter: 320, signal: 700, signalLamp: 700, cabinet: 260, mailbox: 240, zebra: 260, grate: 160, stake: 200,
+    bollardA: 180, bollardB: 180, signA: 220, signB: 220, kioskA: 260, kioskB: 240 };
+  const COLL = { bench: [0.9, 0.3], bin: [0.3, 0.3], hydrant: [0.2, 0.2], planter: [0.65, 0.65], signal: [0.14, 0.14], cabinet: [0.45, 0.25], mailbox: [0.28, 0.25],
+    bollardA: [0.18, 0.18], bollardB: [0.1, 0.1], signA: [0.1, 0.1], signB: [0.1, 0.1], kioskA: [1.1, 0.75], kioskB: [1.0, 0.55] };
   const list = {}; for (const k of Object.keys(GEO)) list[k] = [];
   // bebas tabrakan dengan kolider yang sudah ada (bangunan, pohon, perabot lain)
   const blocked = (s, za, r) => {
@@ -15529,6 +15920,49 @@ const FURN = { kinds: {}, lastS: 1e9, lastZ: 1e9, total: 0, sigMeta: [], glow: {
   }
   // 9) halte trem: tempat sampah di ujung peron, kotak panel di belakang halte
   for (const st of TRAM.stops) { add('bin', TRAM.s + 5.6, st.za + 5.2, -1, 0, { force: true, noCheck: true }); }
+  // 10) 36j: pohon trotoar: kisi besi di semua, penyangga kayu di sebagian (pohon lebih kecil, acak tetap per posisi)
+  if (BEND36.on) for (const [s, za, k] of STREET_TREES) {
+    const hv = Math.sin(s * 12.9898 + za * 78.233) * 43758.5453 - Math.floor(Math.sin(s * 12.9898 + za * 78.233) * 43758.5453);
+    add('grate', s, za, 0, 1, { noCheck: true, m: 1 });
+    if (k < 0.86 && hv < 0.6) add('stake', s, za, hv < 0.3 ? 1 : 0, hv < 0.3 ? 0 : 1, { noCheck: true, m: 1 });
+  }
+  // 11) 36l: tonggak di kedua ujung zebra simpang arteri pusat (beton) dan menengah (besi), papan arah di satu sudut, kios koran dan
+  // gerobak kopi di trotoar arteri pusat (tiap 135 m, sebagian). Pilihan dari indeks simpang / hash posisi, bukan angka acak kota.
+  if (KOTA36.on) {
+    const hq = (a, b) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
+    const e = ROAD.art / 2 + 0.45, zo = ROAD.art / 2 + 2.2;
+    for (let k = 1; k < 26; k++) {
+      if (k === 13) continue;
+      for (let m = 1; m <= 10; m++) {
+        const s = k * ART, za = m * ART_Z, cls = clsAt(s, za);
+        if (nearRing(za, 1) || bad(s, za, 6) || (cls !== 'pusat' && cls !== 'menengah')) continue;
+        const bk = cls === 'pusat' ? 'bollardA' : 'bollardB';
+        for (const sg of [-1, 1]) for (const ss of [-1, 1]) for (const d of [-1.9, 1.9]) {
+          add(bk, s + ss * e, za + sg * zo + d, 0, 1, { m: 1 });         // ujung zebra yang menyeberangi arteri keliling
+          add(bk, s + sg * zo + d, za + ss * e, 1, 0, { m: 1 });         // ujung zebra yang menyeberangi arteri melingkar
+        }
+        add((k + m) % 2 ? 'signA' : 'signB', s - ROAD.art / 2 - 1.0, za - ROAD.art / 2 - 4.2, 0, 1, { m: 1 });
+      }
+    }
+    const kiosk = (s, z, fs, fz, a, b) => {
+      if (clsAt(s, z) !== 'pusat' || onRoad(s, z) || onRoad(s + fs * 1.5, z + fz * 1.5) || onRoad(s - fz * 1.5, z + fs * 1.5) || onRoad(s + fz * 1.5, z - fs * 1.5)) return;
+      const hv = hq(a, b); if (hv < 0.4) add(hv < 0.22 ? 'kioskA' : 'kioskB', s, z, fs, fz);
+    };
+    for (let k = 1; k < 26; k++) {
+      if (k === 13) continue;
+      for (const side of [-1, 1]) for (let z = LAMP.z0 + 12 + (side > 0 ? 22 : 0); z < LAMP.z1; z += LAMP.spacing * 3) {
+        if (!inCity(z) || Math.abs(z - Math.round(z / ART_Z) * ART_Z) < 28) continue;
+        kiosk(k * ART + side * (ROAD.art / 2 + 2.4), z, -side, 0, k * 7 + side, z);
+      }
+    }
+    for (let m = 1; m <= 10; m++) {
+      const zr = m * ART_Z; if (nearRing(zr, 1)) continue;
+      for (const side of [-1, 1]) for (let s = 12 + (side > 0 ? 22 : 0); s < CIRC; s += LAMP.spacing * 3) {
+        if (Math.abs(wrapS(s - Math.round(s / ART) * ART)) < 28 || Math.abs(wrapS(s - SKY_S)) < 50) continue;
+        kiosk(s, zr + side * (ROAD.art / 2 + 2.4), 0, -side, s, m * 13 + side);
+      }
+    }
+  }
 
   // --- mesh + LOD ---
   // 12b-1: lampu menyala dipilih per instance (aState: 0 hijau, 1 kuning, 2 merah) dan per titik (aLamp dari tinggi muka lampu)
@@ -15548,11 +15982,13 @@ const FURN = { kinds: {}, lastS: 1e9, lastZ: 1e9, total: 0, sigMeta: [], glow: {
   }
   for (const [kind, geo] of Object.entries(GEO)) {
     const items = list[kind], n = items.length; if (!n) continue;
+    if (/^(cafeTable|cafeChair|bike|bikeRack)$/.test(kind)) aoColor(geo, { ground: 0, maxD: 0.35, k: 0.55 });   // 36f
     const sp33 = REALISME.on && SPEC33[kind];                         // 33b: bahan mengilap (Fresnel + pantulan lingkungan) dan warna per instance
     const mat = kind === 'signalLamp' ? signalLampMat : kind === 'zebra'
       ? new THREE.MeshBasicMaterial({ color: 0xd9d9d4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, depthWrite: false })   // V3 revisi: tanpa tulis kedalaman (offset membuat garis tercatat lebih dekat -> GTAO melihat lempeng tebal)
       : sp33 ? specMat(new THREE.MeshBasicMaterial({ vertexColors: true }), sp33[0], sp33[1], sp33[2], false, false, sp33[3])
       : new THREE.MeshBasicMaterial({ vertexColors: true });
+    if (kind !== 'zebra' && kind !== 'signalLamp') aoColor(geo, { ground: 0, maxD: 0.4, k: 0.55 });   // 36f
     const mesh = new THREE.InstancedMesh(geo, mat, n);
     const mats = new Float32Array(n * 16), m4 = new THREE.Matrix4(), rot = new THREE.Matrix4();
     const ps = new Float32Array(n), pz = new Float32Array(n);
@@ -15635,6 +16071,7 @@ const RAGAM_DET = { count: {} };
   const m4 = new THREE.Matrix4(), rot = new THREE.Matrix4(), tr = new THREE.Matrix4(), _cc = new THREE.Color();
   for (const [kind, geo] of Object.entries(GEO)) {
     const items = list[kind], n = items.length; RAGAM_DET.count[kind] = n; if (!n) continue;
+    if (kind !== 'awning' && kind !== 'blade') aoColor(geo, { maxD: 0.35, k: 0.6 });   // 36f: tangga darurat, AC (tanpa lantai)
     const tinted = kind === 'awning' || kind === 'blade';
     const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }), n);
     const mats = new Float32Array(n * 16), ps = new Float32Array(n), pz = new Float32Array(n);
@@ -15866,6 +16303,7 @@ if (!TEKS.lama) {
   const m4 = new THREE.Matrix4(), rot = new THREE.Matrix4(), _cc = new THREE.Color();
   for (const [kind, geo] of Object.entries(GEO)) {
     const items = list[kind], n = items.length; TERAS.count[kind] = n; if (!n) continue;
+    if (/^(table|umbrella|grill|swing|tramp|pergola|canopy)$/.test(kind)) aoColor(geo, { ground: 0, maxD: 0.5, k: 0.55 });   // 36f: yang tidak diregang
     const tinted = kind === 'umbrella';
     const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }), n);
     const mats = new Float32Array(n * 16), ps = new Float32Array(n), pz = new Float32Array(n), cols = tinted ? new Float32Array(n * 3) : null;
@@ -15878,6 +16316,115 @@ if (!TEKS.lama) {
     if (tinted) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
     scene.add(mesh);
     FURN.kinds['t32' + kind] = { mesh, mats, ps, pz, n, range: RANGE[kind], idx: tinted ? new Int32Array(n) : null, cols };
+  }
+}
+// 36k: ornamen rumah dekat pemain: daun jendela berkisi, kotak bunga, talang dan pipa turun, pintu garasi berpanel, kotak surat.
+// Posisi jendela mengikuti rumus BUILD_FS gaya 3 (bay 3,4 m, jendela 0,3-0,7 bay, lantai 2,9 m, ambang 0,32, atas 0,8; pintu di bay
+// tengah lantai dasar). Pilihan per rumah dari hash posisi rumah (bukan rnd(), urutan acak kota tidak bergeser). Tidak masuk pass
+// bayangan; dikirim dalam radius lewat FURN.kinds. Dormer, jendela bay, pagar, dan palet cat baru tidak dibuat: warna atap rumah
+// dipilih dari hash GPU (dormer tidak bisa disamakan), pagar sudah dihapus atas revisi foto (32k), palet baru mengubah rumah yang ada.
+if (ORN36.on && !TEKS.lama) {
+  const hh = (a, b, c) => { let x = Math.imul(a | 0, 0x27d4eb2d) ^ Math.imul(b | 0, 0x165667b1) ^ Math.imul(c | 0, 0x9e3779b1);
+    x = Math.imul(x ^ (x >>> 15), 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
+  const g = (sx, sy, sz, x, y, z) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z);
+  const cyl = (r0, h, n = 8) => new THREE.CylinderGeometry(r0, r0, h, n);
+  const WH = [1, 1, 1], LT = [0.86, 0.86, 0.86];
+  // semua menghadap +z (ke jalan); daun jendela dan kotak bunga untuk jendela nominal 1,36 m (diregang sx = lebar jendela / 1,36)
+  const shutter = (() => { const P = [];
+    for (const sx of [-1, 1]) { const x = sx * 1.0;
+      P.push({ geo: g(0.6, 1.5, 0.03, x, 0, 0.015), color: LT });
+      for (const y of [-0.72, 0, 0.72]) P.push({ geo: g(0.6, 0.06, 0.045, x, y, 0.025), color: WH });
+      for (const xx of [-0.27, 0.27]) P.push({ geo: g(0.06, 1.5, 0.045, x + xx, 0, 0.025), color: WH });
+      for (let k = 0; k < 10; k++) { const y = -0.66 + k * 0.135 + (k > 4 ? 0.06 : 0); P.push({ geo: new THREE.BoxGeometry(0.48, 0.012, 0.06).rotateX(0.6).translate(x, y, 0.03), color: WH }); }
+    }
+    return mergeSimple(P); })();
+  const fbox = (FC) => { const P = [{ geo: g(1.44, 0.2, 0.22, 0, 0.1, 0.11), color: [0.5, 0.36, 0.24] }, { geo: g(1.48, 0.03, 0.25, 0, 0.2, 0.115), color: [0.42, 0.3, 0.2] },
+    ...[-0.5, 0.5].map((x) => ({ geo: g(0.04, 0.1, 0.18, x, -0.04, 0.08), color: [0.12, 0.12, 0.13] }))];
+    for (let k = 0; k < 6; k++) P.push({ geo: new THREE.IcosahedronGeometry(0.15, 0).scale(1, 0.75, 0.85).translate(-0.6 + k * 0.24, 0.27 + 0.03 * (k % 2), 0.12), color: k % 2 ? [0.15, 0.3, 0.11] : [0.2, 0.37, 0.13] });
+    for (let k = 0; k < 9; k++) P.push({ geo: new THREE.OctahedronGeometry(0.045, 0).translate(-0.62 + k * 0.155, 0.36 + 0.04 * (k % 2), 0.13 + 0.06 * ((k % 3) - 1)), color: FC[k % FC.length] });
+    return mergeSimple(P); };
+  const gutter = mergeSimple([{ geo: g(1, 0.025, 0.13, 0, -0.11, 0), color: WH }, { geo: g(1, 0.12, 0.02, 0, -0.06, 0.065), color: WH }, { geo: g(1, 0.05, 0.02, 0, -0.085, -0.065), color: WH }]);
+  const pipe = mergeSimple([{ geo: cyl(0.04, 1).translate(0, 0.5, 0), color: WH }]);
+  const elbow = mergeSimple([{ geo: cyl(0.04, 1).rotateX(Math.PI / 2).translate(0, 0, 0.5), color: WH }]);
+  const garage = mergeSimple([{ geo: g(1, 1, 0.04, 0, 0.5, 0.02), color: WH }, ...[0.25, 0.5, 0.75].map((y) => ({ geo: g(0.97, 0.012, 0.01, 0, y, 0.043), color: [0.62, 0.62, 0.62] })),
+    { geo: g(0.12, 0.02, 0.03, 0, 0.06, 0.05), color: [0.15, 0.15, 0.15] }, { geo: g(1.02, 0.02, 0.05, 0, 1.0, 0.025), color: LT }]);
+  const mailbox = mergeSimple([{ geo: g(0.08, 1.05, 0.08, 0, 0.525, 0), color: [0.18, 0.15, 0.12] }, { geo: g(0.22, 0.2, 0.42, 0, 1.15, 0), color: WH },
+    { geo: cyl(0.11, 0.42, 10).rotateX(Math.PI / 2).translate(0, 1.25, 0), color: WH }, { geo: g(0.16, 0.12, 0.01, 0, 1.18, 0.215), color: [0.25, 0.25, 0.25] }]);
+  const GEO = { shutter, fboxA: fbox([[0.75, 0.08, 0.08], [0.9, 0.3, 0.45], [0.95, 0.92, 0.9]]), fboxB: fbox([[0.95, 0.78, 0.15], [0.55, 0.35, 0.75], [0.95, 0.95, 0.95]]),
+    gutter, pipe, elbow, garage, mailbox };
+  const RANGE = { shutter: 130, fboxA: 110, fboxB: 110, gutter: 160, pipe: 120, elbow: 100, garage: 150, mailbox: 90 };
+  const TINT = { shutter: 1, gutter: 1, pipe: 1, elbow: 1, garage: 1, mailbox: 1 };
+  const SH = ['#2e4a38', '#1f3047', '#5c2a22', '#2a2a2b', '#e6e2d6', '#4f6c7c', '#6d5b3c', '#7a8f6a'];
+  const GU = ['#e8e6e0', '#e8e6e0', '#7b7e81', '#5b4737', '#2c2d2f', '#a8683a'];
+  const GA = ['#ece9e2', '#ddd6c6', '#6b4a33', '#7d8287', '#2f3b33', '#9a7b55'];
+  const MB = ['#1d1d1f', '#2c4a6e', '#6e2420', '#e8e6df', '#3f5c3a'];
+  const list = {}; for (const k of Object.keys(GEO)) list[k] = [];
+  const near = new Map(), key = (o) => o.axis + '|' + o.e.toFixed(2) + '|' + o.dir;   // pohon halaman dan garasi per baris (kotak surat tidak menimpa)
+  const bag = (o) => { const k = key(o); let L = near.get(k); if (!L) near.set(k, L = []); return L; };
+  for (const T of TERAS_T) bag(T).push([T.u - 1.4, T.u + 1.4, T.v - 1.4, T.v + 1.4]);
+  for (const G of TERAS_G) bag(G).push([G.u - G.w / 2 - 0.3, G.u + G.w / 2 + 0.3, -1, G.set + G.dd]);
+  const pick = (A, x) => A[Math.min(A.length - 1, Math.floor(x * A.length))];
+  for (const H of TERAS_H) {
+    const W = (u, v) => H.axis === 'z' ? [u, H.e + H.dir * v] : [H.e + H.dir * v, u];
+    const ang = Math.atan2(H.axis === 'z' ? 0 : -H.dir, H.axis === 'z' ? -H.dir : 0);
+    const a0 = Math.round(H.u * 8), b0 = Math.round(H.e * 8) * 3 + H.dir, k = (n) => hh(a0, b0, n);
+    const add = (kind, u, v, y, a, sx, sy, sz, col) => { const [cs, cz] = W(u, v); list[kind].push([cs, cz, y, a, sx, sy, sz, col]); };
+    const row = H.kind === 'row', h = H.h || 6, nB = Math.max(1, Math.floor(H.w / 3.4 + 0.5)), bay = H.w / nB, ww = 0.4 * bay, db = Math.floor(nB / 2);
+    const nF = h >= 2.82 ? Math.floor((h - 2.82) / 2.9) + 1 : 0, vw = H.set - 0.004;
+    // daun jendela dan kotak bunga di muka depan
+    const shut = k(1) < (row ? 0.25 : 0.45), shC = pick(SH, k(2));
+    const fb = k(3) < (row ? 0.3 : 0.4), fbUp = k(4) < 0.5, fbK = k(5) < 0.5 ? 'fboxA' : 'fboxB';
+    for (let fi = 0; fi < nF; fi++) for (let i = 0; i < nB; i++) {
+      if (fi === 0 && i === db) continue;                               // pintu
+      const u = H.u + (i + 0.5) * bay - H.w / 2;
+      if (shut) add('shutter', u, vw, fi * 2.9 + 1.624, ang, ww / 1.36, 1, 1, shC);
+      if (fb && (fi === 0 || fbUp)) add(fbK, u, vw, fi * 2.9 + 0.62, ang, ww / 1.36, 1, 1, null);
+    }
+    // talang di tepi atap (rumus partsGeo: pelana o 0,06 / ye 0,959; pelana-z o 0,05 / ye 0,97; perisai o 0,03 / ye 0,985) dan pipa turun depan
+    if (k(6) < 0.9) {
+      const hip = H.tp === 'hip', gz = !hip && H.axis === 's';
+      const ov = (hip ? 0.03 : gz ? 0.05 : 0.06) * H.dd, yg = h * (hip ? 0.985 : gz ? 0.97 : 0.9592) - 0.01, L = (hip ? 1.06 : gz ? 1.04 : 1.06) * H.w, gc = pick(GU, k(7));
+      add('gutter', H.u, H.set - ov - 0.04, yg, ang, L, 1, 1, gc);
+      add('gutter', H.u, H.set + H.dd + ov + 0.04, yg, ang + Math.PI, L, 1, 1, gc);
+      if (hip && !row) for (const sd of [-1, 1]) { const [p0, q0] = W(0, 0), [p1, q1] = W(sd, 0);   // +z lokal keluar dari rumah
+        add('gutter', H.u + sd * (0.53 * H.w + 0.04), H.set + H.dd / 2, yg, Math.atan2(p1 - p0, q1 - q0), 1.06 * H.dd, 1, 1, gc); }
+      const sides = row ? [-1] : H.w > 10 ? [-1, 1] : [k(8) < 0.5 ? -1 : 1];
+      for (const sd of sides) {
+        const u = H.u + sd * (H.w / 2 - (row ? 0.12 : 0.22)), yt = yg - 0.14;
+        add('pipe', u, H.set - 0.06, 0, ang, 1, yt + 0.04, 1, gc);
+        add('elbow', u, H.set - 0.06, yt, ang, 1, 1, Math.max(0.05, ov - 0.02), gc);
+      }
+    }
+    // kotak surat di tepi jalan (rumah tunggal dan besar), tidak di pohon halaman atau jalur garasi
+    if (!row && k(9) < 0.6) {
+      const du = H.u + (db + 0.5) * bay - H.w / 2, u = du + (k(10) < 0.5 ? -1.1 : 1.1), v = 0.55;
+      const [cs, cz] = W(u, v), Lb = near.get(key(H)) || [];
+      if (!Lb.some(([u0, u1, v0, v1]) => u > u0 && u < u1 && v > v0 && v < v1) && !inWater(cs, cz, 1) && !inRiver(cs, cz, 1))
+        add('mailbox', u, v, groundH(cs, cz), ang + (k(11) - 0.5) * 0.2, 1, 1, 1, pick(MB, k(12)));
+    }
+  }
+  for (const G of TERAS_G) {                                          // pintu garasi berpanel (BUILD_FS gaya 9: lebar min(W - 1, 3), tinggi 2,3)
+    if (G.w < 5 || (G.h || 0) < 2.8) continue;
+    const W = (u, v) => G.axis === 'z' ? [u, G.e + G.dir * v] : [G.e + G.dir * v, u];
+    const ang = Math.atan2(G.axis === 'z' ? 0 : -G.dir, G.axis === 'z' ? -G.dir : 0);
+    const [cs, cz] = W(G.u, G.set - 0.004);
+    list.garage.push([cs, cz, 0, ang, Math.min(G.w - 1, 3) + 0.06, 2.32, 1, pick(GA, hh(Math.round(G.u * 8), Math.round(G.e * 8) * 3 + G.dir, 21))]);
+  }
+  const m4 = new THREE.Matrix4(), rot = new THREE.Matrix4(), _cc = new THREE.Color();
+  for (const [kind, geo] of Object.entries(GEO)) {
+    const items = list[kind], n = items.length; ORN36.count[kind] = n; if (!n) continue;
+    const tinted = !!TINT[kind];
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }), n);
+    const mats = new Float32Array(n * 16), ps = new Float32Array(n), pz = new Float32Array(n), cols = tinted ? new Float32Array(n * 3) : null;
+    items.forEach(([cs, cz, y, a, sx, sy, sz, col], i) => {
+      surfaceMatrix(m4, cs / R, cz, y); m4.multiply(rot.makeRotationY(a)).scale(_v1.set(sx, sy, sz));
+      m4.toArray(mats, i * 16); ps[i] = modS(cs); pz[i] = cz;
+      if (tinted) { _cc.set(col); cols[i * 3] = _cc.r; cols[i * 3 + 1] = _cc.g; cols[i * 3 + 2] = _cc.b; }
+    });
+    mesh.count = 0; mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.userData.noShadow = true;
+    if (tinted) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    scene.add(mesh);
+    FURN.kinds['o36' + kind] = { mesh, mats, ps, pz, n, range: RANGE[kind], idx: tinted ? new Int32Array(n) : null, cols };
   }
 }
 // 22d: mobil parkir di kedua tepi jalan lokal sel pusat dan menengah (jalan lokal tanpa lalu lintas). Statis, berkolider, generator
@@ -17245,6 +17792,7 @@ const VIBE = { cafeSeats: [], bulbMat: null, cafeBulbMat: null, kites: [] };
   const RANGE = { cafeTable: 260, cafeChair: 220, cafePole: 260, bulbPole: 350, bulb: 450, cafeBulb: 350, bike: 200, bikeRack: 200 };
   for (const [kind, geo] of Object.entries(GEO)) {
     const items = list[kind], n = items.length; if (!n) continue;
+    if (/^(cafeTable|cafeChair|bike|bikeRack)$/.test(kind)) aoColor(geo, { ground: 0, maxD: 0.35, k: 0.55 });   // 36f
     const glow = kind === 'bulb' || kind === 'cafeBulb';
     const mesh = new THREE.InstancedMesh(geo, glow ? (kind === 'bulb' ? VIBE.bulbMat : VIBE.cafeBulbMat) : new THREE.MeshBasicMaterial({ vertexColors: true, side: kind.startsWith('umb') ? THREE.DoubleSide : THREE.FrontSide }), n);
     const mats = new Float32Array(n * 16), m4 = new THREE.Matrix4(), rot = new THREE.Matrix4(), ps = new Float32Array(n), pz = new Float32Array(n);
@@ -19658,7 +20206,7 @@ function motoBuildGLB(b64) {
   MOTO.body = swap(MOTO.body, groups.body, extra.body); MOTO.front = swap(MOTO.front, groups.front, extra.front); MOTO.stand = swap(MOTO.stand, groups.stand);
   MOTO.riderF = swap(MOTO.riderF, [], R_.riderF); MOTO.rider = swap(MOTO.rider, [], R_.rider); MOTO.shadow = swap(MOTO.shadow, [], R_.shadow);
   MOTO.shadow.traverse((o) => { if (o.isMesh) o.layers.set(1); });
-  for (const g of [MOTO.riderF, MOTO.rider, MOTO.body, MOTO.front]) g.traverse((o) => { if (o.isMesh && !o.userData.noLight) { patchLit(o.material); if (!o.material.transparent) o.layers.enable(1); } });
+  for (const g of [MOTO.riderF, MOTO.rider, MOTO.body, MOTO.front]) g.traverse((o) => { if (o.isMesh && !o.userData.noLight) { if (TAAM.on) o.material.userData.taaMove = true; patchLit(o.material); if (!o.material.transparent) o.layers.enable(1); } });
   MOTO_V.axle.fromArray(M.axle); MOTO_V.axis.fromArray(M.axis).normalize();
   MOTO_V.lamp.fromArray(M.lamp).z += 0.04; MOTO_V.lampDir.set(0, -0.05, 1).normalize(); MOTO_V.eye.fromArray(M.eye);
   MOTO.WB = M.wheelFront[2] - M.wheelRear[2]; MOTO_V.parkLean = -0.1;
@@ -19675,6 +20223,7 @@ function motoMatrix(m, lean, pitch) {                               // kerangka 
 }
 // tiap frame: posisi dan kemudi model, bagian yang terlihat, lampu (depan, belakang, rem), dasbor, sorot lampu di shader
 function motoVisual() {
+  if (MOTO.car) { MOTO.mesh.visible = false; carVisual(); return; }   // 36m: motor disimpan selama mengemudi
   const M = MOTO, U = LIGHT.uniforms, show = (M.on || M.parked) && !ext.active;
   M.mesh.visible = show;
   if (!show) { U.uL_Head.value.w = 0; return; }
@@ -19771,12 +20320,12 @@ function motoAudio(t, inside) {
     A.wf = ctx.createBiquadFilter(); A.wf.type = 'bandpass'; A.wf.frequency.value = 600; A.wf.Q.value = 0.5;
     A.wg = ctx.createGain(); A.wg.gain.value = 0; src.connect(A.wf).connect(A.wg).connect(AUDIO.sfx); src.start();
   }
-  const M = MOTO, A = AUDIO.moto, on = M.on && player.state === 'ground' && inside ? 1 : 0, cyc = Math.max(3, M.rpm / 120);
+  const M = MOTO, A = AUDIO.moto, on = M.on && player.state === 'ground' && inside ? 1 : 0, cyc = Math.max(3, M.rpm / (M.car ? 60 : 120));   // 36m: mobil 4 silinder (dua letupan per putaran)
   A.o2.frequency.setTargetAtTime(cyc, t, 0.03); A.o1.frequency.setTargetAtTime(cyc * 2, t, 0.03);
   A.o3.frequency.setTargetAtTime(cyc * 4.02, t, 0.03); A.lfo.frequency.setTargetAtTime(cyc, t, 0.03);
-  A.lp.frequency.setTargetAtTime(170 + M.rpm * 0.085 + 450 * M.thr, t, 0.05);
-  A.bus.gain.setTargetAtTime(on * (0.05 + 0.075 * M.thr) * Math.min(1, M.rpm / 900), t, 0.08);
-  A.wg.gain.setTargetAtTime(on * 0.07 * Math.min(1, (M.v / 42) ** 2), t, 0.2); A.wf.frequency.setTargetAtTime(450 + 30 * Math.abs(M.v), t, 0.3);
+  A.lp.frequency.setTargetAtTime(M.car ? 120 + M.rpm * 0.05 + 280 * M.thr : 170 + M.rpm * 0.085 + 450 * M.thr, t, 0.05);   // 36m: kabin meredam
+  A.bus.gain.setTargetAtTime(on * (M.car ? 0.035 + 0.05 * M.thr : 0.05 + 0.075 * M.thr) * Math.min(1, M.rpm / 900), t, 0.08);
+  A.wg.gain.setTargetAtTime(on * (M.car ? 0.03 : 0.07) * Math.min(1, (M.v / 42) ** 2), t, 0.2); A.wf.frequency.setTargetAtTime(450 + 30 * Math.abs(M.v), t, 0.3);
 }
 function motoStartSound() {                                         // starter elektrik, lalu mesin hidup (rpm naik dari 300)
   if (!motoAudioReady()) return;
@@ -19804,7 +20353,7 @@ function motoThud(k) {                                              // benturan:
   ng.gain.setValueAtTime(0.08 * k, t); ng.gain.exponentialRampToValueAtTime(0.0005, t + 0.25); n.connect(nf).connect(ng).connect(AUDIO.sfx); n.start(t, Math.random(), 0.3);
 }
 // --- panel: tab Gerak (motor, tingkat gerak kepala), tombol sentuh Motor
-function motoLabel() { uiLabel('labMoto', () => `<kbd>C</kbd>${t(MOTO.on ? 'Turun dari motor' : 'Naik motor')}`, true); }
+function motoLabel() { uiLabel('labMoto', () => `<kbd>C</kbd>${t(MOTO.car ? 'Keluar dari mobil' : MOTO.on ? 'Turun dari motor' : 'Naik motor')}`, true); }
 function bobLabel() { uiLabel('labBob', () => t('Gerak kepala: {x}', { x: t(BOB_LEVELS.find((x) => x[0] === BOB.level)[1]) })); }
 function cycleBob() {
   const i = BOB_LEVELS.findIndex((x) => x[0] === BOB.level);
@@ -19816,6 +20365,187 @@ on('labMoto', () => toggleMoto());
 on('labBob', () => cycleBob());
 on('btnMoto', () => toggleMoto());
 motoLabel(); bobLabel();
+
+// --- 36m: mengemudikan mobil parkir dari dalam (?mobil=0 = mati; ?mobil=lama juga mati karena tanpa bentuk mobil detail) -----------
+// E di dekat mobil parkir (dalam 2,8 m, menghadap mobilnya) = kemudikan. Fisika: stepMoto dengan MOTO.car (parameter mobil, tanpa miring,
+// guling bodi kecil ke luar tikungan, tabrakan tiga titik di sumbu mobil). Mobil di slot parkirnya disembunyikan (pz jauh di kind cat,
+// kaca, roda, lampu) dan kolidernya dimatikan; saat keluar mobil ditaruh di tempat berhenti (matriks, ps / pz, kolider baru) dan bisa
+// dikemudikan lagi. Model: CARGEO[t] + CAR_NEAR.mat (1 instance, warna dan benih mobil asli), kabin kotak sederhana (material dasar +
+// patchLit, program sama dengan pengendara motor), setir berputar, dasbor motor (kanvas sama). Pengemudi di kanan (lalu lintas lajur
+// kiri). V = kamera belakang. Motor pemain (posisi, parkir) disimpan dan dikembalikan saat keluar. Spion dalam hanya kotak gelap.
+if (CAR36.on && CAR_NEAR.mat && CARGEO) {
+  const C = CAR36;
+  C.kinds = Object.keys(FURN.kinds).filter((k) => /^r2[24]car/.test(k)).map((k) => FURN.kinds[k]);
+  C.paint = C.kinds.filter((K) => K.carNear);
+  C.GEARS = [9, 15, 22, 29, 36, 43];                                   // batas atas gigi 1-6 (m/s)
+  const G = C.group = new THREE.Group(); G.matrixAutoUpdate = false; G.visible = false; scene.add(G);
+  const mt = C.mat = { floor: motoMat(0x1a1b1d), dash: motoMat(0x24262a), dark: motoMat(0x161719), door: motoMat(0x3a3c40), trim: motoMat(0x2c2e31),
+    pillar: motoMat(0x5e5d5a), liner: motoMat(0x9a968e), seat: motoMat(0x2e3034), screen: motoEmit(0x0a1824) };
+  if (TAAM.on) for (const m of Object.values(mt)) if (!m.userData.emit) m.userData.taaMove = true;   // 36g: ikut kamera, riwayat TAA dikurangi
+  const quiet = (g) => { g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.userData.noShadow = true; } }); return g; };
+  C.types = CAR_TYPES.map((T, t) => {
+    if (t === 6) return null;                                           // bus tidak dikemudikan
+    const src = CARGEO[t], geo = new THREE.BufferGeometry();
+    for (const k of Object.keys(src.attributes)) geo.setAttribute(k, src.attributes[k]);
+    geo.setIndex(src.index); geo.userData = src.userData;
+    geo.setAttribute('aCarCol', new THREE.InstancedBufferAttribute(new Float32Array(3), 3));
+    geo.setAttribute('aCarSeed', new THREE.InstancedBufferAttribute(new Float32Array(1), 1));
+    const body = new THREE.InstancedMesh(geo, CAR_NEAR.mat, 1);
+    body.setMatrixAt(0, new THREE.Matrix4()); body.frustumCulled = false; body.layers.enable(1); body.userData.noLight = true;
+    const wx = T.wx, bt = T.bt, ct = T.ct, c0 = T.c0, c1 = T.c1, hw = 0.8 * wx, dx = -0.37 * wx, cz = (c0 + c1) / 2, cl = c1 - c0;
+    const eyeY = Math.min(ct - 0.25, bt + 0.27 + 0.25 * Math.max(0, ct - bt - 0.52)), eyeZ = c1 - 1.15, topZ = c1 - 1.1 * (ct - bt);
+    const L = [];
+    mkBox(L, mt.floor, 2 * hw, 0.04, cl + 0.5, 0, 0.3, cz + 0.15);                         // lantai
+    mkBox(L, mt.dash, 2 * hw, 0.3, 0.5, 0, bt - 0.1, c1 - 0.2);                            // dasbor
+    mkBox(L, mt.dark, 0.46, 0.09, 0.2, dx, bt + 0.09, c1 - 0.36);                          // tudung instrumen
+    mkBox(L, mt.dash, 0.28, 0.32, 0.85, 0, 0.47, c1 - 0.85);                               // konsol tengah
+    mkBox(L, mt.screen, 0.22, 0.13, 0.015, 0, bt - 0.04, c1 - 0.455);                      // layar tengah (menyala redup)
+    for (const sx of [-1, 1]) {
+      const x = sx * 0.37 * wx;
+      mkBox(L, mt.door, 0.05, bt - 0.32, cl + 0.15, sx * hw, (bt + 0.32) / 2, cz);          // panel pintu sampai ambang jendela
+      mkBox(L, mt.trim, 0.09, 0.05, 0.55, sx * (hw - 0.05), bt - 0.2, eyeZ + 0.1);          // sandaran lengan
+      mkRod(L, mt.pillar, 0.045, 0.04, [sx * hw, bt + 0.02, c1 - 0.02], [sx * (hw - 0.1), ct - 0.07, topZ], 8);   // pilar A
+      if (c1 - 1.45 > c0 + 0.3) mkBox(L, mt.pillar, 0.08, ct - bt, 0.12, sx * (hw - 0.04), (bt + ct) / 2, c1 - 1.45);   // pilar B
+      mkBox(L, mt.pillar, 0.08, ct - bt, 0.2, sx * (hw - 0.04), (bt + ct) / 2, c0 + 0.1);   // pilar C
+      mkBox(L, mt.liner, 0.4, 0.02, 0.17, x, ct - 0.1, topZ - 0.12);                       // pelindung matahari
+      mkBox(L, mt.seat, 0.5, 0.14, 0.5, x, 0.5, eyeZ + 0.12);                              // jok
+      mkBox(L, mt.seat, 0.5, 0.62, 0.12, x, 0.86, eyeZ - 0.2, -0.18);                       // sandaran
+      mkBox(L, mt.seat, 0.26, 0.18, 0.1, x, eyeY + 0.08, eyeZ - 0.3);                       // sandaran kepala
+    }
+    mkBox(L, mt.liner, 2 * hw, 0.03, cl - 0.05, 0, ct - 0.06, cz);                         // plafon
+    mkBox(L, mt.liner, 2 * hw, 0.07, 0.1, 0, ct - 0.09, topZ);                             // rangka atas kaca depan
+    if (cl > 1.9) mkBox(L, mt.seat, 2 * hw - 0.1, 0.45, 0.5, 0, 0.62, c0 + 0.45);          // jok belakang
+    mkRod(L, mt.trim, 0.012, 0.012, [0, ct - 0.08, topZ - 0.04], [0, ct - 0.15, topZ - 0.06], 6);   // tangkai spion
+    mkBox(L, MOTO_MT.black, 0.25, 0.07, 0.035, 0, ct - 0.18, topZ - 0.07);                // spion dalam (kotak gelap)
+    const cabin = quiet(mkMerge(L));
+    G.add(body, cabin);
+    const dialM = new THREE.Matrix4().makeTranslation(dx, bt - 0.03, c1 - 0.475).multiply(new THREE.Matrix4().makeRotationX(0.3));
+    return { body, cabin, dialM, eye: new THREE.Vector3(dx, eyeY, eyeZ), wheel: new THREE.Vector3(dx, bt - 0.14, c1 - 0.72),
+      lamp: new THREE.Vector3(0, 0.75, T.h), WB: T.af + T.ar, hl: Math.max(0.4, T.h - 0.95), chaseY: ct + 0.6, chaseD: 5.2 + T.h };
+  });
+  const WL = [];                                                       // setir menghadap pengemudi (bidang XY), tiang ke depan (+z)
+  WL.push([new THREE.TorusGeometry(0.18, 0.022, 8, 28), MOTO_MT.black]);
+  mkBox(WL, MOTO_MT.black, 0.3, 0.035, 0.025, 0, 0, 0);
+  mkBox(WL, MOTO_MT.black, 0.035, 0.15, 0.025, 0, -0.085, 0);
+  mkBox(WL, mt.trim, 0.1, 0.08, 0.05, 0, 0, 0.01);
+  mkRod(WL, mt.dark, 0.03, 0.035, [0, 0, 0.03], [0, 0, 0.36], 8);
+  C.wheel = quiet(mkMerge(WL)); C.wheel.matrixAutoUpdate = false; G.add(C.wheel);
+  const cv = MOTO_V.dashG.canvas, asp = cv.height / cv.width, dw = asp > 0.8 ? 0.17 : 0.26;
+  C.dial = new THREE.Mesh(new THREE.PlaneGeometry(dw, dw * asp).rotateY(Math.PI), MOTO_V.dash);
+  C.dial.userData.noLight = C.dial.userData.noShadow = true; C.dial.matrixAutoUpdate = false; C.dial.frustumCulled = false; G.add(C.dial);
+  C.T = C.types[0]; C.t = 0; C.dial.matrix.copy(C.T.dialM);
+  // mobil parkir terdekat (cache 0,15 s): dalam 2,8 m dan tidak di belakang pemain (sudut ke mobil < 60 derajat dari arah pandang)
+  C.seen = -1e9; C.near = null;
+  C.nearest = () => {
+    const now = performance.now(); if (now - C.seen < 150) return C.near;
+    C.seen = now; C.near = null;
+    const s = player.theta * R, za = player.za, fs = Math.sin(player.heading), fz = Math.cos(player.heading);
+    let best = 7.84;
+    for (const K of C.paint) for (let i = 0; i < K.n; i++) {
+      const ds = wrapS(K.ps[i] - s), dz = K.pz[i] - za, d2 = ds * ds + dz * dz;
+      if (d2 >= best || (d2 > 1 && ds * fs + dz * fz < 0.5 * Math.sqrt(d2)) || !C.types[K.carNear.ty[i]]) continue;
+      best = d2; C.near = { K, i };
+    }
+    return C.near;
+  };
+  C.ok = true;
+}
+function carBoard() {
+  const C = CAR36, M = MOTO;
+  if (!C.ok || M.on || !motoCanRide()) return;
+  const c = C.nearest(); if (!c) return;
+  const K = c.K, i = c.i, t = K.carNear.ty[i], TT = C.types[t]; if (!TT) return;
+  const s0 = K.ps[i], z0 = K.pz[i], o = i * 16, th = s0 / R;
+  const fx = K.mats[o + 8], fy = K.mats[o + 9], fz = K.mats[o + 10], hd = Math.atan2(-fx * Math.sin(th) + fy * Math.cos(th), fz);   // arah depan di bidang (s, za)
+  C.bike = { s: M.s, za: M.za, h: M.h, hd: M.hd, parked: M.parked, WB: M.WB, vMax: M.vMax, vSport: M.vSport, vRev: M.vRev, GEARS: M.GEARS };
+  C.slot = [];
+  for (const Q of C.kinds) for (let j = 0; j < Q.n; j++) if (Q.ps[j] === s0 && Q.pz[j] === z0) { C.slot.push([Q, j]); Q.pz[j] = -1e6; Q.grid = null; }   // sembunyikan di slot parkir
+  for (const it of COL.items) if (it[2] > 0 && Math.abs(it[0] - s0) < 0.01 && Math.abs(it[1] - z0) < 0.01) { it[2] = -100; it[3] = -100; }   // kolider mobil mati
+  FURN.lastS = FURN.lastZ = 1e9; C.near = null; C.seen = -1e9;
+  const ga = TT.body.geometry.attributes;
+  ga.aCarCol.array.set(K.cols.subarray(i * 3, i * 3 + 3)); ga.aCarCol.needsUpdate = true;
+  ga.aCarSeed.array[0] = K.carNear.sd[i]; ga.aCarSeed.needsUpdate = true;
+  C.types.forEach((X) => { if (X) X.body.visible = X.cabin.visible = X === TT; });
+  C.t = t; C.T = TT; C.dial.matrix.copy(TT.dialM); C.probe = [TT.hl, 0, -TT.hl];
+  Object.assign(M, { car: true, WB: TT.WB, vMax: 16.7, vSport: 33.4, vRev: 4.2, GEARS: C.GEARS, s: s0, za: z0, hd });
+  Object.assign(M, { on: true, parked: false, v: 0, yaw: 0, steer: 0, lean: 0, look: 0, lookIdle: 0, thr: 0, rpm: 300, gear: 0, sy: 0, svy: 0, shake: 0, surfT: 0 });
+  M.h = M.hPrev = groundH(M.s, M.za); M.vh = M.vhS = 0; M.pitch = 0;
+  player.theta = M.s / R; player.za = M.za; player.h = M.h; player.vA = player.vT = 0;
+  player.heading = M.hd; player.pitch = -5 * DEG; player.mode = 'mengemudi'; input.auto = false;
+  C.active = true; C.chase = false; C.group.visible = true;
+  motoStartSound();
+  if (!C.hint) { C.hint = true; setLabText('Mengemudi: W gas, S rem / mundur, A/D setir, Shift sport, Space klakson, V kamera belakang, C atau E keluar (di bawah 10 km/h). Mobil diparkir di tempat Anda keluar.'); }
+  else setLabText('Mengemudikan mobil.');
+  motoLabel();
+}
+function carLeave() {                                                // mobil ditinggal di tempat (dipanggil motoPark), motor dikembalikan
+  const C = CAR36, M = MOTO, T = CAR_TYPES[C.t];
+  const s = modS(M.s), za = M.za, m4 = surfaceMatrix(_mq, s / R, za, groundH(s, za)).multiply(_mq2.makeRotationY(M.hd));
+  for (const [Q, j] of C.slot) { m4.toArray(Q.mats, j * 16); Q.ps[j] = s; Q.pz[j] = za; Q.grid = null; }
+  const hl = T.h + 0.05, hw = 0.95 * T.wx, sa = Math.abs(Math.sin(M.hd)), ca = Math.abs(Math.cos(M.hd));
+  if (C.slot.length) addCollider(s, za, sa * hl + ca * hw, ca * hl + sa * hw);
+  FURN.lastS = FURN.lastZ = 1e9; C.near = null; C.seen = -1e9;
+  C.slot = []; C.active = false; C.chase = false; C.group.visible = false;
+  const B = C.bike;
+  Object.assign(M, { car: false, on: false, v: 0, yaw: 0, steer: 0, lean: 0, thr: 0, look: 0, sy: 0, svy: 0, shake: 0,
+    WB: B.WB, vMax: B.vMax, vSport: B.vSport, vRev: B.vRev, GEARS: B.GEARS, s: B.s, za: B.za, h: B.h, hd: B.hd, parked: B.parked });
+  player.vA = player.vT = 0;
+  if (player.mode === 'mengemudi') player.mode = 'jalan';
+  motoLabel();
+}
+function carExit() {                                                 // keluar lewat pintu pengemudi (kanan); bila terhalang lewat kiri
+  const M = MOTO, C = CAR36;
+  if (Math.abs(M.v) > 2.8) { setLabText('Pelankan dulu (di bawah 10 km/h) untuk keluar.'); return; }
+  const look = M.look, hd = M.hd, s = M.s, za = M.za, off = 0.95 * CAR_TYPES[C.t].wx + 0.55, ez = C.T.eye.z;
+  carLeave();
+  const ca = Math.cos(hd), sa = Math.sin(hd);
+  for (const side of [-1, 1]) {                                     // lokal +x mobil (kiri) = arah (cos, -sin) di bidang (s, za)
+    const ps = modS(s + side * ca * off + sa * ez), pz = za - side * sa * off + ca * ez;
+    player.theta = ps / R; player.za = pz;
+    collide(0.35);
+    if (!inWater(player.theta * R, player.za, 0.3) && Math.abs(wrapS(player.theta * R - ps)) + Math.abs(player.za - pz) < 0.3) break;
+  }
+  player.h = groundH(player.theta * R, player.za);
+  player.heading = hd + look; player.pitch = 0;
+  setLabText('Keluar dari mobil. E di dekat mobil = kemudikan lagi.');
+}
+function carCamera() {                                               // mata pengemudi di kabin, atau kamera belakang (V)
+  const C = CAR36, M = MOTO, TT = C.T, lv = PHOTO.on ? 0 : BOB.level;
+  const rough = (M.surf === 'hard' || M.surf === 'wood' ? 0.0004 : 0.0016) * Math.min(1, Math.abs(M.v) / 10) * lv, d = player.distance, sh = M.shake, st = clock.sim;
+  const bump = rough * (0.5 * Math.sin(d * 1.3) + 0.3 * Math.sin(d * 3.1 + 1.3) + 0.2 * Math.sin(d * 6.7 + 2.1));
+  const jr = sh * 0.04 * Math.sin(st * 37.0), jp = sh * 0.03 * Math.sin(st * 29.0 + 1.0);
+  motoMatrix(_mb, M.lean + jr, M.pitch + jp);
+  _mb.extractBasis(_mR, _mU, _mF); _mR.negate();                 // lokal +x = kiri mobil
+  const lk = M.look, cl = Math.cos(lk), sl = Math.sin(lk), p = C.chase ? player.pitch - 0.1 : player.pitch, cp = Math.cos(p), sp = Math.sin(p);
+  _flat.copy(_mF).multiplyScalar(cl).addScaledVector(_mR, -sl);
+  _fwd.copy(_flat).multiplyScalar(cp).addScaledVector(_mU, sp);
+  _camUp.copy(_flat).multiplyScalar(-sp).addScaledVector(_mU, cp);
+  _right.crossVectors(_fwd, _camUp);
+  motoMatrix(_mb, M.lean, M.pitch);
+  if (C.chase) { _eye.set(0, TT.chaseY, 0).applyMatrix4(_mb).addScaledVector(_fwd, -TT.chaseD); return; }
+  const E = TT.eye;
+  _eye.set(E.x, E.y + 0.5 * lv * M.sy + bump, E.z).applyMatrix4(_mb);
+}
+const _carHD = new THREE.Vector3(0, -0.06, 1).normalize();
+function carVisual() {                                               // tiap frame: bodi + kabin ikut mobil, setir, dasbor, lampu depan
+  const C = CAR36, M = MOTO, TT = C.T, U = LIGHT.uniforms, night = BUILD_U.uNight.value, G = C.group;
+  G.visible = !ext.active;
+  motoMatrix(G.matrix, M.lean, M.pitch);
+  G.matrix.multiply(_mq.makeTranslation(0, 0.5 * (PHOTO.on ? 0 : BOB.level) * M.sy, 0));
+  G.matrixWorldNeedsUpdate = true;
+  const W = TT.wheel;
+  C.wheel.matrix.makeTranslation(W.x, W.y, W.z).multiply(_mq.makeRotationX(0.35)).multiply(_mq2.makeRotationZ(M.steer * 2.4));   // kanan = searah jarum jam
+  C.wheel.matrixWorldNeedsUpdate = true; C.dial.matrixWorldNeedsUpdate = true;
+  MOTO_V.dash.color.setScalar(0.45 + 0.55 * (1 - night));
+  if (clock.sim - MOTO_V.dashT > 0.1) { MOTO_V.dashT = clock.sim; drawDash(); }
+  U.uL_Head.value.w = night;
+  if (night > 0) {
+    _mv.copy(TT.lamp).applyMatrix4(G.matrix); U.uL_Head.value.set(_mv.x, _mv.y, _mv.z, night);
+    U.uL_HeadDir.value.copy(_carHD).transformDirection(G.matrix);
+    const h2 = M.hd - M.steer * 0.2;
+    U.uL_HeadG.value.set(M.s, M.za, Math.cos(h2), Math.sin(h2));
+  }
+}
 
 // 20b: grup kecil (lapangan baseball 173 mesh, kabin lift, hub, lobi menara lift) digabung per material, lalu semua grup kecil
 // (juga rumah Cooper dan trem) memakai frustum culling. Terukur sebelumnya: 784 dari 1.114 draw call per frame di spawn.
@@ -21088,10 +21818,66 @@ function warmFrame() {
   Object.assign(ADAPT, A); SSR.ready = ssr;
   TAA.act = T.act; TAA.valid = T.valid; TAA.cur = T.cur; TAA.i = T.i; TAA.jx = T.jx; TAA.jy = T.jy; TAA.prevVP.copy(T.prev);
 }
+// 36d: peta cahaya sekitar (?baked=0 = mati). Peta tinggi penghalang (gedung tanah dari houseList, tajuk dari TREES.list) di
+// grid silinder terbuka, lalu satu pass GPU: tiap sel melihat 12 arah x 12 jarak (4-166 m), keterlihatan langit berbobot kosinus
+// per irisan = 1 / (1 + tan^2) dari sudut penghalang tertinggi; tajuk pohon tembus 50%, di bawah tajuk x 0,6.
+// Resolusi: 1024 x 1280 sel (6,1 x 6,25 m, RGBA8 5,2 MB); Rendah / Hemat / ponsel 512 x 640 (1,3 MB). Hasil identik tiap muat.
+const BAKED = { on: T36.on('baked'), k: 0.85, bounce: 1, tex: null, ms: 0, n: [0, 0] };
+if (BAKED.on) {
+  try {
+    const t0 = performance.now(), low = MOBILE || PRESET.idx >= 3;
+    const NS = low ? 512 : 1024, NZ = low ? 640 : 1280, cs = CIRC / NS, cz = CONFIG.L / NZ, H = new Float32Array(NS * NZ * 4);
+    const fill = (s, za, hs, hz, h, ch) => {
+      const z0 = Math.max(0, Math.floor((za - hz) / cz)), z1 = Math.min(NZ - 1, Math.floor((za + hz) / cz));
+      const s0 = Math.floor((s - hs) / cs), s1 = Math.floor((s + hs) / cs);
+      for (let j = z0; j <= z1; j++) for (let i = s0; i <= s1; i++) { const k = ((j * NS + ((i % NS) + NS) % NS) * 4) + ch; if (h > H[k]) H[k] = h; }
+    };
+    for (const [s, za, w, d, h] of houseList) if (h > 0.5) fill(modS(s), za, w / 2, d / 2, h, 0);
+    for (const t of TREES.list) { const T = TREES.templates[t.tpl]; if (!T) continue; const r = T.crownR * t.sc * 0.8; fill(t.s, t.za, r, r, T.height * t.sc, 1); }
+    const hT = new THREE.DataTexture(H, NS, NZ, THREE.RGBAFormat, THREE.FloatType);
+    hT.minFilter = hT.magFilter = THREE.NearestFilter; hT.wrapS = THREE.RepeatWrapping; hT.wrapT = THREE.ClampToEdgeWrapping; hT.generateMipmaps = false; hT.needsUpdate = true;
+    const rt = new THREE.WebGLRenderTarget(NS, NZ, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping });
+    rt.texture.wrapS = THREE.RepeatWrapping;
+    const bm = new THREE.ShaderMaterial({ vertexShader: FS_VS, depthTest: false, depthWrite: false,
+      uniforms: { tH: { value: hT }, uM: { value: new THREE.Vector2(NS * cs, NZ * cz) } },
+      fragmentShader: /* glsl */`
+      uniform sampler2D tH; uniform vec2 uM; varying vec2 vUv;
+      float slice(float tb, float tt) { float cb = 1.0 / (1.0 + tb * tb), m = max(tb, tt), ct = 1.0 / (1.0 + m * m); return cb - 0.5 * max(cb - ct, 0.0); }
+      void main() {
+        vec2 own = textureLod(tH, vUv, 0.0).rg;
+        float base = own.r, h0 = base + 1.0, h1 = base + 20.0, v0 = 0.0, v1 = 0.0, hs = 0.0;
+        for (int k = 0; k < 12; k++) {
+          float a = 6.2831853 * (float(k) + 0.5) / 12.0;
+          vec2 dir = vec2(cos(a), sin(a)) / uM;
+          float b0 = 0.0, t0 = 0.0, b1 = 0.0, t1 = 0.0;
+          for (int j = 0; j < 12; j++) {
+            float d = 4.0 * pow(float(j) + 1.0, 1.5);
+            vec2 uv = vUv + dir * d;
+            if (uv.y < 0.0 || uv.y > 1.0) continue;
+            vec2 o = textureLod(tH, uv, 0.0).rg;
+            b0 = max(b0, (o.r - h0) / d); t0 = max(t0, (o.g - h0) / d);
+            b1 = max(b1, (o.r - h1) / d); t1 = max(t1, (o.g - h1) / d);
+            if (d < 90.0) hs = max(hs, o.r);
+          }
+          v0 += slice(b0, t0); v1 += slice(b1, t1);
+        }
+        v0 /= 12.0; v1 /= 12.0;
+        if (own.g > h0 + 1.0) v0 *= 0.6;                               // di bawah tajuk
+        gl_FragColor = vec4(v0, v1, min(max(hs, base), 255.0) / 255.0, min(base, 255.0) / 255.0);
+      }` });
+    fsQuad.material = bm; renderer.setRenderTarget(rt); renderer.render(fsScene, fsCam); renderer.setRenderTarget(null);
+    bm.dispose(); hT.dispose();
+    BAKED.tex = rt.texture; BAKED.rt = rt; BAKED.n = [NS, NZ];
+    const U = LIGHT.uniforms; U.uL_AmbMap.value = rt.texture; U.uL_AmbK.value.set(BAKED.k, 1 / (NS * cs), 1 / (NZ * cz), BAKED.bounce);
+    BAKED.ms = Math.round(performance.now() - t0);
+  } catch (e) { console.warn('36d: peta cahaya sekitar gagal', e); LIGHT.uniforms.uL_AmbK.value.x = 0; }
+}
 await bootStep(0.96, 'Menyiapkan shader...');
 exteriorGroup.visible = true;                      // X1: program lambung dan utilitas luar ikut dikompilasi (tombol V tanpa tersendat)
+if (CAR36.group) CAR36.group.visible = true;       // 36m: kabin, setir, dasbor dan bodi mobil pemain ikut dikompilasi
 try { await warmShaders(0.96, 0.985, 'Menyiapkan shader...'); } catch (e) { /* lanjut tanpa pra-kompilasi */ }
 exteriorGroup.visible = ext.active;
+if (CAR36.group) CAR36.group.visible = CAR36.active;
 await bootStep(0.985, 'Pemanasan GPU...');
 warmFrame();
 // P4 -> A3-Q: dulu varian kanvas (mode Mati) dikompilasi di latar belakang 1,5 s setelah preset / P berganti (warmNext). Di GTX 1060
@@ -21145,7 +21931,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { T35, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
