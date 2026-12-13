@@ -1084,6 +1084,20 @@ const T36 = (() => { const q = new URLSearchParams(location.search), all = q.get
 // 35a: kurangi tersendat. LANCAR.on (?lancar=0 = cara lama): grid sel untuk perabot dekat (updateFurniture), histeresis resolusi dinamis.
 // Pencatat frame panjang (?prof=1 atau ?tersendat=1): tiap frame > 33 ms dicatat dengan waktu tiap blok pembaruan (lfMark) dan
 // jeda di luar frame (GC, sinkron GPU, tab lain). Ringkasan: window.__station.tersendat() dan console tiap 10 s.
+// Tahap 37 (docs/cooper-station/rencana-tahap-37-transportasi-cepat.md): ?t37=0 = semua fitur 37 mati (sama dengan sebelum 37);
+// saklar per bagian: ?skyex=0 (Ekspres Skyway), ?lingkar=0 (Lingkar Nol-G), ?arkaca=0 (label kaca AR), ?horizon=tetap (kamera tidak
+// miring di Lingkar), ?melayang=0 (sabuk tidak bisa dilepas), ?tremekspres=0 (trem jalan tanpa perjalanan ekspres).
+const T37 = (() => { const q = new URLSearchParams(location.search), all = q.get('t37') !== '0';
+  return { all, q, on: (k) => all && q.get(k) !== '0', get: (k) => all ? q.get(k) : null }; })();
+// 37a: data jaringan rel. SX = Ekspres Skyway (rel lurus sejajar sumbu, 12 m di atas jendela Skyway, s = SKY_S + ds), LK = Lingkar Nol-G
+// (rel keliling di kaki end cap B, jari-jari r, za tetap). Isi waktu jalan (kereta, kapsul, perjalanan pemain) diisi modul 37 (stepRail37).
+// player.state 'rail' = di jaringan rel (lift kaca, peron, kursi kereta / kapsul, melayang di kapsul); RAIL37.ride = perjalanan aktif.
+const RAIL37 = { ready: false, ride: null, gf: 1, view: 0, panel: null, stamp: { sx: false, half: false, zero: false },
+  SX: { on: T37.on('skyex'), ds: 11, hb: 12, fl: 12.45, a: 1.5, vmax: 100, dwell: 22, dwellMid: 30, z0: 325, z1: 7675, carL: 25, gap: 1, cars: 3,
+    st: [{ za: 375, name: 'Skyway A' }, { za: 3875, name: 'Skyway Tengah' }, { za: 7625, name: 'Skyway B' }] },
+  LK: { on: T37.on('lingkar'), r: 985, za: 7994, a: 2.0, dwell: 20, carL: 8, gap: 0.8,
+    st: [{ ds: 25, name: 'Cap B Barat' }, { ds: 30, sky: true, name: 'Cap B Skyway' }] },
+  ar: T37.on('arkaca'), tilt: T37.get('horizon') !== 'tetap', float: T37.on('melayang'), tremEx: T37.on('tremekspres') };
 const LANCAR = { on: T35.on('lancar'), dynT: -1e9 };
 const TINT36 = { on: T36.on('rona') };
 const ORN36 = { on: T36.on('ornamen'), count: {} };                // 36k: ornamen rumah (?ornamen=0 = mati)
@@ -7910,7 +7924,7 @@ function stepAir(dt) {
 }
 
 function enterLift() {
-  if (player.state === 'pod' || player.state === 'ship') return;
+  if (player.state === 'pod' || player.state === 'ship' || player.state === 'rail') return;   // 37a: di kereta L tidak berlaku
   if (player.state === 'float') { player.lift.r = LIFT.topR; player.lift.dir = -1; player.lift.v = 0; player.state = 'lift'; return; }
   if (player.state === 'lift') return;
   if (MOTO.on) motoPark();                                          // 19b
@@ -8013,6 +8027,7 @@ function physicsStep(dt) {
   stepTram(dt);
   if (player.state === 'tram') stepTramRider();
   stepPort(dt);
+  if (RAIL37.ready) stepRail37(dt);                                 // 37a: kereta Ekspres, kapsul Lingkar, perjalanan pemain
   const cabinStill = player.state !== 'lift';
   if (cabinStill) cabinFrame();
   for (const b of balls) if (!b.done) {
@@ -8090,7 +8105,7 @@ function throwLaunch(pOut, vOut) {                                 // titik lepa
   upAt(player.theta, _up); tanAt(player.theta, _t);
   vOut.copy(_a).multiplyScalar(Math.cos(player.heading)).addScaledVector(_t, Math.sin(player.heading)).multiplyScalar(Math.cos(el) * lab.speed);
   vOut.addScaledVector(_up, Math.sin(el) * lab.speed);
-  if (player.state === 'ground') { vOut.addScaledVector(_t, player.vT); vOut.z += player.vA; }
+  if (player.state === 'ground' || player.state === 'rail') { vOut.addScaledVector(_t, player.vT); vOut.z += player.vA; }   // 37g: bola ikut kecepatan kereta / kapsul
 }
 function throwBall() {
   if (player.state === 'float' || player.state === 'lift') { ballFromAxis('throw'); return; }
@@ -8222,10 +8237,12 @@ function nearDist(s, za) { return Math.hypot(wrapS(player.theta * R - s), player
 function availableAction() {
   if (PORT.trip && (player.state === 'lift' || player.state === 'float' || player.state === 'pod')) return { key: 'skip', label: t('Langsung ke pilihan wahana') };
   if (player.state === 'tram') return tram.dwell > 0 ? { key: 'alight', label: t('Turun di {stop}', { stop: t(tramStopName()) }) } : { key: null, label: t('Di dalam trem · tunggu halte berikutnya') };
+  if (player.state === 'rail') return RAIL37.ready ? railAction() : null;   // 37a
   if (player.state === 'float' && player.float.pos.z < -HALF_L + HUB.zaMin + 5 && Math.hypot(player.float.pos.x, player.float.pos.y) < 5.5) return { key: 'port', label: t('Masuk terowongan ke dermaga despun') };
   if (player.state !== 'ground') return null;
   if (MOTO.on) return Math.abs(MOTO.v) < 2.8 ? { key: 'motooff', label: t(MOTO.car ? 'Keluar dari mobil' : 'Turun dari motor') } : null;   // 19b; 36m
   if (tram.dwell > 0 && nearDist(TRAM.s, tram.za) < 14) return { key: 'board', label: t('Naik trem (berikutnya: {stop})', { stop: t(TRAM.stops[tram.target].name) }) };
+  if (RAIL37.ready) { const r = railNear(); if (r) return r; }   // 37a: layar stasiun Ekspres / Lingkar
   if (nearDist(PLAQUE_POS.s, PLAQUE_POS.za) < 4) return { key: 'plaque', label: t('Baca plakat') };
   if (nearDist(FOUNT.plaque.s, FOUNT.plaque.za) < 3.5) return { key: 'fount', label: t('Baca plakat air mancur Coriolis') };
   if (nearDist(LIFT.theta * R, LIFT.za) < 8) return { key: 'lift', label: t('Naik lift ke sumbu') };
@@ -8261,6 +8278,7 @@ function doAction() {
   else if (a.key === 'moto') motoMount();                           // 19b
   else if (a.key === 'motooff') motoDismount();
   else if (a.key === 'car') carBoard();                             // 36m
+  else if (a.key.startsWith('r37')) railDo(a.key);                  // 37a
 }
 function stepTramRider() {
   const [x, z] = TRAM_SEATS[player.seat || 0];
@@ -8780,7 +8798,8 @@ function updateCamera() {
     const F = player.float;
     lookBasis(F.up, F.tan);
     _eye.copy(F.pos);
-  } else if (MOTO.on && player.state === 'ground') motoCamera();   // 19b
+  } else if (player.state === 'rail' && RAIL37.ready) railCamera(dt);   // 37e / 37g: kursi, kamera luar, lantai kaca, melayang
+  else if (MOTO.on && player.state === 'ground') motoCamera();   // 19b
   else {
     upAt(player.theta, _up); tanAt(player.theta, _t);
     lookBasis(_up, _t, BOB.pitch);
@@ -8960,6 +8979,7 @@ window.addEventListener('keydown', (e) => {
   if (!mapEl.hidden && (e.code === 'Escape' || e.code === 'Equal' || e.code === 'NumpadAdd' || e.code === 'Minus' || e.code === 'NumpadSubtract')) {   // 13d: kendali peta
     if (e.code === 'Escape') toggleMap(); else mapZoomAt(e.code === 'Equal' || e.code === 'NumpadAdd' ? 1.6 : 1 / 1.6); e.preventDefault(); return;
   }
+  if (RAIL37.panel && !RAIL37.panel.hidden && railKey(e)) { e.preventDefault(); return; }   // 37e: layar sentuh stasiun (1-4, E, Esc)
   keys.add(e.code);
   if (!AUDIO.started) startAudio();                                  // audio butuh interaksi pengguna
   if (e.repeat) return;
@@ -8982,7 +9002,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyI') jumpToEclipse();                           // 17a
   if (e.code === 'KeyE') doAction();
   if (e.code === 'KeyM') toggleMap();
-  if (e.code === 'KeyV') { if (MOTO.car) CAR36.chase = !CAR36.chase; else toggleExterior(); }   // 36m: di mobil V = kamera belakang
+  if (e.code === 'KeyV') { if (player.state === 'rail') railView(); else if (MOTO.car) CAR36.chase = !CAR36.chase; else toggleExterior(); }   // 37e: di kereta V = kursi / luar / lantai kaca   // 36m: di mobil V = kamera belakang
   if (ext.active && !ext.flight && extKey(e.code)) return;                          // kamera luar: tombol sendiri
   if (e.code === 'KeyC' && (MOTO.on || player.state === 'ground')) toggleMoto();       // 19b: naik / turun motor
   if (e.code === 'Digit1') teleport('cooper');
@@ -9217,6 +9237,7 @@ function cycleOrbitSpeed() { clock.orbitScale = ORBIT_SPEEDS[(ORBIT_SPEEDS.index
 const GTERASA = { on: T35.on('gterasa') };
 function gFeltNow() {
   if (player.state === 'float' || player.state === 'air') return 0;
+  if (player.state === 'rail') return RAIL37.gf;                    // 37g: berat terasa di kursi (Lingkar: (omega r - v)^2 / r)
   if (MOTO.on && player.state === 'ground') return MOTO.gFelt;
   const r = Math.max(1, R - player.h), vT = player.state === 'ground' ? player.vT : 0;
   return (OMEGA * r + vT) ** 2 / r / CONFIG.g;
@@ -9247,6 +9268,7 @@ function updatePrompt() {
   } else if (player.state === 'float') {
     t = `Hub nol-g · ${localG().toFixed(4)} g · WASD, Space naik, C turun · B lempar bola, G lepas bola · L turun dengan lift${a && a.key === 'port' ? ' · E terowongan ke dermaga' : ' · pintu dermaga di ujung hub (sumbu)'}`;
   }
+  if (player.state === 'rail' && RAIL37.ready) t = railPrompt(a);  // 37e
   if (MOTO.on && player.state === 'ground') t = motoPrompt(a);      // 19b
   if (ext.flight || player.state === 'pod') t = portPrompt();
   else if (ext.active) t = `Kamera luar · seret / WASD putar · Ctrl + seret / seret kanan geser · klik ganda kembali · scroll / + - zoom · C orbit otomatis (${ext.auto ? 'nyala' : 'mati'}) · 1 2 3 4 5 fokus (5 = dermaga) · V kembali`;
@@ -9295,7 +9317,7 @@ function updateStats(dt) {
   hEl.res.textContent = `${size.x}x${size.y}`;
   const dist = player.state === 'float' ? null : districtAt(player.theta * R, player.za);   // 16b: distrik
   hEl.zone.textContent = player.state === 'float' ? t('Hub sumbu') : zone.name === 'Kota' ? `${dist ? dist.name : t('Kota')} · ${t(cityClass(cityDensity(player.theta * R, player.za)))}` : dist ? `${t(dist.name)} · ${t(zone.name)}` : t(zone.name);
-  if (window.__stationReady && dist !== HUD_DIST.cur && ['ground', 'air', 'tram'].includes(player.state)) {
+  if (window.__stationReady && dist !== HUD_DIST.cur && ['ground', 'air', 'tram', 'rail'].includes(player.state)) {
     HUD_DIST.cur = dist; if (dist) setLabText(t('Distrik {n}', { n: t(dist.name) }));
   }
   hEl.theta.textContent = (player.theta / DEG).toFixed(1) + '°';
@@ -9723,7 +9745,7 @@ function sunShadowNear() {
 const _ssp = new THREE.Vector3();
 function sunShadowPass() {
   const U = LIGHT.uniforms;
-  if (!SHADOW.enabled || !SUNSH.on || ext.active || U.uL_Sunline.value < 0.15 || !['ground', 'air', 'tram', 'tour'].includes(player.state)) { U.uL_SunShOn.value = 0; U.uL_SunShNOn.value = 0; return; }
+  if (!SHADOW.enabled || !SUNSH.on || ext.active || U.uL_Sunline.value < 0.15 || !['ground', 'air', 'tram', 'tour', 'rail'].includes(player.state)) { U.uL_SunShOn.value = 0; U.uL_SunShNOn.value = 0; return; }
   const tx = 2 * SUNSH.ext / SUNSH.size;
   const sS = Math.round(player.theta * R / tx) * tx, zS = Math.round(player.za / tx) * tx, th = sS / R;
   groundPoint(th, zS, 0, _ssp);
@@ -15411,7 +15433,7 @@ function updateAudio(dt) {
   AUDIO.hum.gain.setTargetAtTime(k * ((player.state === 'float' ? 0.02 : 0) + (za < 150 || za > 7850 || (za > UTIL.za0 && za < UTIL.za1) ? 0.012 : 0)), t, tc);
   AUDIO.sfx.gain.setTargetAtTime(k, t, 0.2);
   if (SUARA3D.on && AUDIO.sfxVerb) {                                   // 35f: gema mengikuti ruang
-    const encl = za < 150 || za > 7850 || (za > UTIL.za0 && za < UTIL.za1) || player.state === 'lift' || player.state === 'tram';
+    const encl = za < 150 || za > 7850 || (za > UTIL.za0 && za < UTIL.za1) || player.state === 'lift' || player.state === 'tram' || player.state === 'rail';
     const room = encl ? 0.32 : Math.max(0.03 + 0.2 * city, 0.12 * (FOREST.k || 0));
     const slap = !encl && city > 0.25 ? 0.3 * Math.min(1, (city - 0.25) / 0.5) : 0;
     SUARA3D.room = room; SUARA3D.slap = slap;
@@ -19460,7 +19482,7 @@ RAIN.vlat = 2 * OMEGA * RAIN.vt0 * RAIN.vt0 / CONFIG.g;              // sekitar 
   realGroup.add(RAIN.mesh); RAIN.U = U;
 }
 function rainSheltered() {
-  if (player.state === 'tram' || player.state === 'lift' || player.state === 'float' || player.state === 'pod' || player.state === 'ship') return true;
+  if (player.state === 'tram' || player.state === 'rail' || player.state === 'lift' || player.state === 'float' || player.state === 'pod' || player.state === 'ship') return true;
   const s = player.theta * R, za = player.za;
   return Math.abs(wrapS(s - TERM.s)) < TERM.w / 2 && Math.abs(za - TERM.za) < TERM.d / 2;   // di dalam terminal
 }
@@ -20547,6 +20569,111 @@ function carVisual() {                                               // tiap fra
   }
 }
 
+// >>> T37
+/* =====================================================================
+   TAHAP 37: TRANSPORTASI MASSAL CEPAT (rencana: docs/cooper-station/rencana-tahap-37-transportasi-cepat.md)
+   Dua jalur rel maglev di kerangka berputar (scene tidak diputar): Ekspres Skyway (RAIL37.lines.sx, rel lurus sejajar sumbu
+   12 m di atas jendela Skyway, Coriolis nol, berat tetap) dan Lingkar Nol-G (lines.lk, rel keliling di kaki end cap B,
+   kapsul selalu melawan putaran; di 97,6 m/s = omega r kapsul diam terhadap bintang dan berat terasa nol).
+   Kereta dan kapsul berjalan terus sebagai latar (stepRail37 dari physicsStep), dinaiki lewat layar stasiun (E di kaki lift kaca).
+   Perjalanan pemain (RAIL37.ride, player.state 'rail'): up (lift naik) -> wait (peron, kendaraan dipanggil) -> board (pintu
+   terbuka, E naik) -> ride -> arrive (E turun) -> down (lift turun) -> ground. V kamera, tahan Shift = waktu 5x.
+   Antarmuka jalur L: L.V (kendaraan), L.step(dt), L.visual(), L.call(i), L.go(ride), L.arrived(ride), L.foot(i),
+   L.liftPose / L.platPose / L.seatPose (mata, atas, tangen, sumbu kursi), L.options(i) (pilihan di layar stasiun).
+   Bahan dasar + patchLit (dipasang traverse 20b di bawah modul ini); lampu pemandu = ShaderMaterial aditif (aU = meter lintasan).
+   ===================================================================== */
+const R37 = RAIL37;
+R37.lines = {};
+R37.P = { ok: false, eye: new THREE.Vector3(), up: new THREE.Vector3(), tan: new THREE.Vector3(), zax: new THREE.Vector3(), acc: 0, G: 9.81, along: 'z' };
+const R37_TLIFT = 7;                                                  // detik lift kaca naik / turun
+const _r37a = new THREE.Vector3(), _r37b = new THREE.Vector3(), _r37c = new THREE.Vector3(), _r37d = new THREE.Vector3(), _r37m = new THREE.Matrix4();
+function r37Trip(D, a, v) { return D >= v * v / a ? D / v + v / a : 2 * Math.sqrt(D / a); }   // waktu tempuh profil trapesium (s)
+function r37Eta(d, u, a, v) {                                         // sisa waktu dari kecepatan u dengan sisa jarak d
+  if (d <= 0.05) return 0;
+  if (d <= u * u / (2 * a) + 0.05) return u / a;
+  const dA = (v * v - u * u) / (2 * a);
+  if (dA + v * v / (2 * a) <= d) return (v - u) / a + (d - dA - v * v / (2 * a)) / v + v / a;
+  const vp = Math.sqrt((2 * a * d + u * u) / 2); return (vp - u) / a + vp / a;
+}
+// bahan bersama jalur dan stasiun (diam, tidak ikut topeng TAA); kendaraan punya bahan sendiri (taaMove)
+const R37M = {
+  conc: motoMat(0xc2beb5, [0.85, 0.02, 0]), steel: motoMat(0x8c939c, [0.35, 0.35, 1]), dark: motoMat(0x2b2f35, [0.5, 0.05, 0]),
+  yellow: motoMat(0xd9b42c, [0.6, 0.03, 0]), paint: motoMat(0xe3e6e9, [0.3, 0.04, 0]),
+  glass: specMat(new THREE.MeshBasicMaterial({ color: 0xd2e6ee, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }), 0.04, 0.05, 0, true),
+  glow: motoEmit(0x3fc6ff), lamp: motoEmit(0xfff0d0), screen: motoEmit(0x123048),
+};
+// lampu pemandu: garis cahaya di rel; menyala di depan kendaraan, berdenyut berurutan ke arah gerak, padam di belakang
+const R37_GUIDE = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+  uniforms: { uZ: { value: 0 }, uDir: { value: 1 }, uV: { value: 0 }, uT: { value: 0 }, uI: { value: 1 }, uLen: { value: 1e9 } },
+  vertexShader: /* glsl */`
+    attribute float aU; varying float vU;
+    void main() { vU = aU; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform float uZ, uDir, uV, uT, uI, uLen; varying float vU;
+    void main() {
+      float d = (vU - uZ) * uDir;                                        // + = di depan kendaraan (m)
+      if (uLen < 1e8) d = mod(d + 0.5 * uLen, uLen) - 0.5 * uLen;          // lintasan keliling
+      float dash = step(0.45, fract(vU / 5.0));
+      float ahead = smoothstep(-25.0, 0.0, d) * (1.0 - smoothstep(80.0 + 5.0 * uV, 160.0 + 6.0 * uV, d));
+      float wave = 0.5 + 0.5 * sin(vU * uDir * 0.3 - uT * 11.0);
+      float k = 0.06 * dash + ahead * dash * (0.3 + 0.7 * wave) * clamp(0.2 + uV / 25.0, 0.0, 1.0);
+      gl_FragColor = vec4(vec3(0.3, 0.8, 1.0) * k * uI * 2.2, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+// geometri garis pemandu dari kotak-kotak (aU = fungsi posisi), satu mesh
+function r37GuideGeo(boxes, uOf) {
+  const gs = boxes.map((g) => g.toNonIndexed()), n = gs.reduce((a, g) => a + g.attributes.position.count, 0);
+  const pos = new Float32Array(n * 3), au = new Float32Array(n);
+  let k = 0; for (const g of gs) { pos.set(g.attributes.position.array, k * 3); k += g.attributes.position.count; }
+  for (let i = 0; i < n; i++) au[i] = uOf(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aU', new THREE.BufferAttribute(au, 1));
+  return geo;
+}
+// basis kamera dari (atas, tangen, sumbu) yang boleh dimiringkan (lookBasis memakai sumbu dunia _a)
+function r37Look(up, tan, zax, dPitch = 0) {
+  _flat.copy(zax).multiplyScalar(Math.cos(player.heading)).addScaledVector(tan, Math.sin(player.heading));
+  const p = player.pitch + dPitch, cp = Math.cos(p), sp = Math.sin(p);
+  _fwd.copy(_flat).multiplyScalar(cp).addScaledVector(up, sp);
+  _camUp.copy(_flat).multiplyScalar(-sp).addScaledVector(up, cp);
+  _right.crossVectors(_fwd, _camUp);
+}
+function r37Clean() {                                                 // perjalanan selesai / terputus (teleport, R, muat simpanan)
+  R37.ride = null; R37.view = 0; R37.fl = null; R37.P.ok = false;
+  for (const L of Object.values(R37.lines)) { if (L.V) { L.V.hold = false; L.V.amb = true; } if (L.liftY) L.liftY.fill(0); }
+  player.vA = player.vT = 0;
+  if (R37.hud) R37.hud.hidden = true;
+  if (R37.arEl) R37.arEl.hidden = true;
+}
+// papan nama stasiun: satu kanvas atlas (5 baris) untuk semua stasiun, satu bahan
+R37.signRows = ['Skyway A', 'Skyway Tengah', 'Skyway B', 'Cap B Barat', 'Cap B Skyway'];
+R37M.sign = (() => {
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 5 * 96;
+  const g = cv.getContext('2d');
+  R37.signRows.forEach((name, r) => {
+    const y = r * 96; g.fillStyle = '#0d2a33'; g.fillRect(0, y, 1024, 96); g.fillStyle = '#1f9fa0'; g.fillRect(0, y + 84, 1024, 12);
+    g.fillStyle = '#eef6f7'; g.font = 'bold 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t(name), 512, y + 44);
+  });
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+  return motoEmit(0xc8d0d4, { map: tx });
+})();
+function r37SignBox(L, row, w, h, x, y, z, ry = 0) {                 // kotak papan dengan uv baris atlas `row`
+  const g = new THREE.BoxGeometry(w, h, 0.1), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (row + 1) / 5 + uv.getY(i) / 5);
+  L.push([g.rotateY(ry).translate(x, y, z), R37M.sign]);
+}
+// 37a: kerangka saja (perjalanan diisi 37e)
+function stepRail37(dt) { if (player.state === 'rail' && !R37.ride) player.state = 'ground'; for (const L of Object.values(R37.lines)) { if (L.step) L.step(dt); if (L.visual) L.visual(); } }
+function railCamera() { upAt(player.theta, _up); tanAt(player.theta, _t); lookBasis(_up, _t); groundPoint(player.theta, player.za, player.h + CONFIG.eye, _eye); }
+function railAction() { return null; }
+function railNear() { return null; }
+function railDo() {}
+function railPrompt(a) { return a ? a.label : ''; }
+function railKey() { return false; }
+function railView() {}
+RAIL37.ready = !!(R37.lines.sx || R37.lines.lk);
+// <<< T37
 // 20b: grup kecil (lapangan baseball 173 mesh, kabin lift, hub, lobi menara lift) digabung per material, lalu semua grup kecil
 // (juga rumah Cooper dan trem) memakai frustum culling. Terukur sebelumnya: 784 dari 1.114 draw call per frame di spawn.
 for (const G of [BALLPARK_G, cabin, hub, liftTower]) mergeByMaterial(G);
@@ -20823,7 +20950,7 @@ CAMKIT.init({
   afProbe: true,                                                     // autofocus dari kedalaman (camAfProbe)
 });
 function camAllowed() {
-  return !ext.active && !MOTO.on && !TOUR.on && ['ground', 'air', 'lift', 'float', 'tram', 'pod'].includes(player.state);
+  return !ext.active && !MOTO.on && !TOUR.on && ['ground', 'air', 'lift', 'float', 'tram', 'pod', 'rail'].includes(player.state);
 }
 function camUniforms(W, H) {
   const C = compMat.uniforms, U = CAMKIT.U;
@@ -21933,6 +22060,7 @@ PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
 window.__station = { T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
+Object.assign(window.__station, { R37: RAIL37, stepRail37, railDo, railNear });
 /* =====================================================================
    VR4 (docs/app/rencana-vr.md): Copper Corn Station di headset lewat shared/vr.js (backend three, jalur render calon B).
    Rig = pose kamera lama dengan pitch 0 dan tanpa gerak kepala, diputar balik sebesar yaw kepala: di dalam stasiun "atas" =
