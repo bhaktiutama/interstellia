@@ -1970,7 +1970,7 @@ const MATK_GLSL = /* glsl */`
 function patchLit(mat) {
   if (mat.userData.lit) return;
   mat.userData.lit = true;
-  const cabin = !!mat.userData.cabin, room = cabin && !!mat.userData.room, sp = mat.userData.spec, glass = sp && sp.glass ? (sp.glass === 3 ? 3 : sp.glass === 2 ? 2 : 1) : 0, noTram = !!mat.userData.noTramLight, ssr = !!(sp && sp.ssr), noDet = !!(sp && sp.noDetail), klas = REALISME.on && sp && !glass && !noDet && sp.klas > 0 ? (sp.klas | 0) : 0;   // 33g: klas material (0 = tanpa; kunci cache ikut membedakan); 26a: noDet = tanpa matDetail (kunci cache program ikut membedakan); 20a: trem tidak disinari cahayanya sendiri
+  const cabin = !!mat.userData.cabin, room = cabin && !!mat.userData.room, farSh = room || !!mat.userData.farSh, sp = mat.userData.spec, glass = sp && sp.glass ? (sp.glass === 3 ? 3 : sp.glass === 2 ? 2 : 1) : 0, noTram = !!mat.userData.noTramLight, ssr = !!(sp && sp.ssr), noDet = !!(sp && sp.noDetail), klas = REALISME.on && sp && !glass && !noDet && sp.klas > 0 ? (sp.klas | 0) : 0;   // 33g: klas material (0 = tanpa; kunci cache ikut membedakan); 26a: noDet = tanpa matDetail (kunci cache program ikut membedakan); 20a: trem tidak disinari cahayanya sendiri
   const mvA = !!mat.userData.taaMove && !mat.transparent;            // 36g: objek bergerak menulis a = 0,5 (topeng TAA)
   const bendF = mat.userData.treeBend;                               // 36j: batang pohon ikut lengkung angin (TREE_BEND_GLSL)
   mat.onBeforeCompile = (sh) => {
@@ -1995,12 +1995,12 @@ function patchLit(mat) {
         vec3 wn = mat3(modelMatrix) * ln; vLitNormal = wn * inversesqrt(max(dot(wn, wn), 1e-12));   // normal nol tetap nol (tanpa NaN)
         ${klas ? KLAS_VS : ''}
       }`);
-    sh.fragmentShader = (noTram ? '#define NO_TRAM_LIGHT\n' : '') + (room ? '#define ROOM_LIT\n' : '') + 'varying vec3 vLitWorld;\nvarying vec3 vLitNormal;\n' + LIGHT_GLSL + (klas ? MATK_GLSL : '') +
+    sh.fragmentShader = (noTram ? '#define NO_TRAM_LIGHT\n' : '') + (farSh ? '#define ROOM_LIT\n' : '')   /* 41b: farSh = bayangan peta jauh saja (benda bergerak, tanpa butir noise peta dekat) */ + 'varying vec3 vLitWorld;\nvarying vec3 vLitNormal;\n' + LIGHT_GLSL + (klas ? MATK_GLSL : '') +
       sh.fragmentShader.replace('#include <opaque_fragment>', 'float nl2 = dot(vLitNormal, vLitNormal); vec3 litN = nl2 > 1e-8 ? vLitNormal * inversesqrt(nl2) : vec3(-vLitWorld.xy, 0.0) * inversesqrt(max(dot(vLitWorld.xy, vLitWorld.xy), 1e-6));   // tanpa normal: pakai arah atas lokal (ke sumbu)\n' + (sp ? 'vec2 mdD = vec2(0.0);\n' : '') + (sp && !glass && !noDet ? (room ? 'vec3 nD = litN; mdD = matDetail(vLitWorld, nD, ' : 'mdD = matDetail(vLitWorld, litN, ') + 'smoothstep(0.1, 0.3, uSpec.x), 0.0012 * length(vLitWorld - cameraPosition)); outgoingLight *= 1.0 - 0.12 * mdD.y;   // V1: detail material (kaca, air, krom tanpa detail); 39a: ruang dalam tanpa tonjolan normal (dinding menghadap keliling berbintik)\n' : '') + (klas ? 'outgoingLight *= matDetailK(uMatK, vLitLoc, vLitWorld, litN, diffuseColor.rgb);   // 33g: klas material\n' : '') + 'vec3 litL = stationLight(vLitWorld, litN) + nightLight(vLitWorld, litN); outgoingLight *= litL;\n' + (cabin ? 'outgoingLight += diffuseColor.rgb * uCabin;\n' : '') + (sp ? SPEC_GLSL(glass, ssr, room && !glass) : '') + '#include <opaque_fragment>');
     if (cabin) sh.fragmentShader = 'uniform vec3 uCabin;\n' + sh.fragmentShader;
     if (sp) sh.fragmentShader = 'uniform vec3 uSpec;\n' + sh.fragmentShader;
   };
-  mat.customProgramCacheKey = () => (mvA ? 'Mv' : '') + (bendF != null ? 'Bend' : '') + 'stationLit' + (cabin ? (room ? 'Room' : 'Cabin') : '') + (sp ? (glass === 3 ? 'WinT' : glass === 2 ? 'Win' : glass ? 'Glass' : 'Spec') : '') + (ssr ? 'Ssr' : '') + (noDet ? 'NoDet' : '') + (klas ? 'K' : '') + (noTram ? 'NoTram' : '');
+  mat.customProgramCacheKey = () => (mvA ? 'Mv' : '') + (bendF != null ? 'Bend' : '') + 'stationLit' + (cabin ? (room ? 'Room' : 'Cabin') : '') + (farSh && !room ? 'FarSh' : '') + (sp ? (glass === 3 ? 'WinT' : glass === 2 ? 'Win' : glass ? 'Glass' : 'Spec') : '') + (ssr ? 'Ssr' : '') + (noDet ? 'NoDet' : '') + (klas ? 'K' : '') + (noTram ? 'NoTram' : '');
   mat.needsUpdate = true;
 }
 
@@ -21316,6 +21316,13 @@ if (R37.lines.sx) {
   TM.wall = motoMat(0xd9d7d1, [0.7, 0.03, 0]); TM.ceil = motoMat(0xeeeeea, [0.8, 0.02, 0]); TM.carpet = motoMat(0x343a44, [0.9, 0.02, 0]);
   TM.bellow = motoMat(0x17191d, [0.8, 0.02, 0]); TM.alu = motoMat(0xb9bec4, [0.3, 0.5, 1]); TM.wind = motoMat(0x10161d, [0.08, 0.6, 0]);
   TM.shell = motoMat(0x2a2d33, [0.4, 0.15, 0]); TM.cover = motoMat(0xe8e6df, [0.8, 0.02, 0]);
+  TM.gwIn = motoMat(0x6a6e74, [0.8, 0.02, 0]);                         // 41a: dinding dalam lorong sambung
+  // 41b: kaca jendela samping dan kaca ujung berwarna gelap seperti kereta sungguhan (dulu kaca hampir bening, dari luar badan
+  // terlihat seperti pelat bawah dan tiang saja); bahan dalam dicahayai lampu kabin malam dan memakai bayangan peta jauh (tanpa
+  // butir noise yang berkedip di benda bergerak), bahan luar juga peta jauh.
+  TM.glz = specMat(new THREE.MeshBasicMaterial({ color: 0x24323c, transparent: true, opacity: 0.36, depthWrite: false, side: THREE.DoubleSide }), 0.04, 0.05, 0, true);
+  for (const k of ['wall', 'ceil', 'carpet', 'floor', 'seat', 'shell', 'cover', 'gwIn', 'alu']) { TM[k].userData.cabin = true; TM[k].userData.room = true; }
+  for (const k of ['paint', 'stripe', 'dark', 'bellow', 'wind']) TM[k].userData.farSh = true;
   if (TAAM.on) for (const m of Object.values(TM)) m.userData.taaMove = true;
   L.carZ = [-(CL + S.gap), 0, CL + S.gap];
   const TG = L.TG = new THREE.Group(); TG.matrixAutoUpdate = false; scene.add(TG);
@@ -21327,12 +21334,20 @@ if (R37.lines.sx) {
   const STR = [[1.495, 1.06], [1.497, 1.18]], ILOW = r37Inset(LOW.slice(2), 0.07).map(([x, y]) => [x, Math.max(0.32, y)]), IROOF = r37Inset(ROOF, 0.07);
   const run = (a, b, side, door) => {                                  // dinding lurus z a..b (door: daun pintu ke dl, disembunyikan saat terbuka)
     const sc = [{ z: a }, { z: b }], T = door ? dl : list;
-    r37Loft(T, TM.paint, LOW, sc, side); r37Loft(T, M.vglass, WIN, sc, side); r37Loft(T, TM.stripe, STR, sc, side); r37Loft(T, TM.wall, ILOW, sc, side, true);
+    r37Loft(T, TM.paint, LOW, sc, side); r37Loft(T, TM.glz, WIN, sc, side); r37Loft(T, TM.stripe, STR, sc, side); r37Loft(T, TM.wall, ILOW, sc, side, true);
+    // 41b: dinding bertebal: ambang jendela (pelapis dalam ke kulit luar) dan kepala jendela (kaca ke plafon), dulu celah 7 cm terbuka
+    T.push([new THREE.BoxGeometry(0.085, 0.04, b - a).translate(side * 1.4425, 1.2, (a + b) / 2), TM.wall]);
+    T.push([new THREE.BoxGeometry(0.09, 0.05, b - a).translate(side * 1.375, 2.39, (a + b) / 2), TM.ceil]);
     r37Loft(list, TM.paint, ROOF, sc, side); r37Loft(list, M.vglass, SKY, sc, side); r37Loft(list, TM.ceil, IROOF, sc, side, true);
     if (door) for (const e of [-1, 1]) T.push([new THREE.BoxGeometry(0.05, 2.0, 0.05).translate(side * 1.475, 1.4, (a + b) / 2 + e * 0.78), TM.dark]);   // tepi daun pintu
   };
   const FULL = [...LOW, ...WIN.slice(1), ...ROOF.slice(1), ...SKY.slice(1)], IFULL = [[1.38, 0.32], ...ILOW.slice(1), [1.41, 1.2], [1.38, 2.4], ...IROOF.slice(1)];
-  const pillar = (side, z) => list.push([new THREE.BoxGeometry(0.035, 1.22, 0.11).rotateZ(side * 0.066).translate(side * 1.462, 1.8, z), TM.dark]);
+  // 41b: tiang jendela = pilar dinding (warna pelapis dalam) dari kaca ke dalam, menyambung ambang dan kepala jendela, dengan muka
+  // gelap tepat di balik kaca (dari luar terbaca sebagai bingkai jendela); dulu batang tipis 3,5 cm yang mengambang
+  const pillar = (side, z) => {
+    list.push([new THREE.BoxGeometry(0.07, 1.2, 0.26).rotateZ(side * 0.066).translate(side * 1.393, 1.8, z), TM.wall]);
+    list.push([new THREE.BoxGeometry(0.018, 1.2, 0.34).rotateZ(side * 0.066).translate(side * 1.437, 1.8, z), TM.dark]);
+  };
   const xRoof = (x) => { for (let i = 0; i < IROOF.length - 1; i++) { const [x0, y0] = IROOF[i], [x1, y1] = IROOF[i + 1]; if (x <= x0 && x >= x1) return y0 + (y1 - y0) * (x0 - x) / (x0 - x1); } return IROOF[IROOF.length - 1][1]; };
   const gwL = [[], []];                                                 // 40c: daun pintu antargerbong per sambungan (0: gerbong 1-2, 1: gerbong 2-3)
   L.carZ.forEach((zc, k) => {
@@ -21395,7 +21410,7 @@ if (R37.lines.sx) {
         const rake = (x, y) => [x * sE, y, -e * rk * Math.max(0, y - yS)];
         const sc = [{ z: ze }, { z: zF, fn: rake }];
         for (const sd of [-1, 1]) {
-          r37Loft(list, TM.paint, LOW, sc, sd); r37Loft(list, M.vglass, WIN, sc, sd); r37Loft(list, TM.paint, ROOF, sc, sd); r37Loft(list, M.vglass, SKY, sc, sd);
+          r37Loft(list, TM.paint, LOW, sc, sd); r37Loft(list, TM.glz, WIN, sc, sd); r37Loft(list, TM.paint, ROOF, sc, sd); r37Loft(list, M.vglass, SKY, sc, sd);
           r37Loft(list, TM.stripe, STR, sc, sd); r37Loft(list, TM.wall, ILOW, sc, sd, true); r37Loft(list, TM.ceil, IROOF, sc, sd, true);
         }
         r37Cap(list, TM.paint, LOW.map(([x, y]) => [x * sE, y]), zF, e);                                 // muka depan tegak
@@ -21403,7 +21418,7 @@ if (R37.lines.sx) {
         sh.moveTo(UP[0][0], UP[0][1]); for (const p of UP.slice(1)) sh.lineTo(p[0], p[1]); for (let q = UP.length - 1; q >= 0; q--) sh.lineTo(-UP[q][0], UP[q][1]);
         const gg = new THREE.ShapeGeometry(sh), gp = gg.attributes.position;
         for (let q = 0; q < gp.count; q++) gp.setZ(q, zF - e * rk * (gp.getY(q) - yS));
-        gg.computeVertexNormals(); list.push([gg, M.vglass]);                                            // kaca panorama ujung (dua muka)
+        gg.computeVertexNormals(); list.push([gg, TM.glz]);                                              // kaca panorama ujung (dua muka; 41b: berwarna gelap)
         for (const sx of [-1, 1]) mkRod(list, TM.dark, 0.035, 0.035, [sx * 1.4, yS, zF], [sx * 1.33, 2.4, zF - e * rk * 1.2], 6);   // tiang kaca ujung
         mkBox(list, TM.dark, 2.8, 0.06, 0.08, 0, yS, zF);                                               // ambang kaca
         mkBox(list, TM.paint, 2 * W - 0.1, 0.3, Ln, 0, 0.15, (ze + zF) / 2);                            // dasar badan ujung
@@ -21425,11 +21440,18 @@ if (R37.lines.sx) {
         mkBox(list, TM.dark, 1.14, 0.07, 0.09, 0, 2.355, ze - e * 0.04);                                // kusen atas
         mkBox(list, M.led, 0.36, 0.05, 0.01, 0, 2.47, ze - e * 0.075);                                 // papan nomor gerbong di atas pintu
         if (e > 0) {
-          for (let b = 0; b < 5; b++) mkBox(list, b % 2 ? TM.dark : TM.bellow, 1.5 - (b % 2) * 0.08, 2.4, S.gap / 5 + 0.02, 0, 1.5, ze + (b + 0.5) * S.gap / 5);   // bellow berlipat
+          // 41a (masukan pemilik: pintu terbuka tapi tetap ada tembok hitam): lipatan bellow kini cincin berongga (dua sisi + atas),
+          // dulu kotak padat selebar 1,5 m yang menutup lorong sehingga muka ujung kotak berikutnya terlihat sebagai tembok hitam.
+          for (let b = 0; b < 5; b++) {
+            const bm = b % 2 ? TM.dark : TM.bellow, ow = 0.75 - (b % 2) * 0.04, zz = ze + (b + 0.5) * S.gap / 5, dz = S.gap / 5 + 0.02;
+            for (const sx of [-1, 1]) mkBox(list, bm, ow - 0.54, 2.4, dz, sx * (0.54 + ow) / 2, 1.5, zz);
+            mkBox(list, bm, 2 * ow, 0.34, dz, 0, 2.53, zz);
+          }
           const gz = ze + S.gap / 2, gl = S.gap + 0.16;
           mkBox(list, TM.floor, 1.0, 0.02, gl, 0, 0.31, gz); mkBox(list, TM.dark, 0.9, 0.006, S.gap - 0.1, 0, 0.323, gz);   // pelat lantai sambung
-          for (const sx of [-1, 1]) mkBox(list, TM.bellow, 0.03, 2.0, gl, sx * 0.515, 1.32, gz);       // dinding karet dalam
-          mkBox(list, TM.bellow, 1.06, 0.03, gl, 0, 2.335, gz);                                         // plafon sambung
+          for (const sx of [-1, 1]) mkBox(list, TM.gwIn, 0.03, 2.0, gl, sx * 0.515, 1.32, gz);         // dinding dalam lorong sambung (abu-abu, dulu karet hitam)
+          mkBox(list, TM.gwIn, 1.06, 0.03, gl, 0, 2.335, gz);                                           // plafon sambung
+          mkBox(list, M.lamp, 0.3, 0.012, gl - 0.3, 0, 2.316, gz);                                      // lampu garis plafon lorong sambung
           for (let b = 1; b < 5; b++) { const zz = ze + b * S.gap / 5; for (const sx of [-1, 1]) mkBox(list, TM.dark, 0.05, 2.0, 0.03, sx * 0.49, 1.32, zz); mkBox(list, TM.dark, 1.0, 0.05, 0.03, 0, 2.3, zz); }
         }
         const gd = gwL[k + (e > 0 ? 0 : -1)], zd = ze - e * 0.115;                                    // daun pintu geser di sisi kabin
@@ -21836,22 +21858,32 @@ function r37AR() {
     if (o.el.hidden) o.el.hidden = false;
   }
 }
-// dengung motor linear: dua osilator + saring lolos rendah ke AUDIO.master, nada dan keras mengikuti kecepatan dan dorongan
+// 41c (masukan pemilik: suara mendengung jelek): suara kereta modern tanpa gigi gergaji. Tiga lapis ke AUDIO.master:
+// (1) desis angin dari derau putih AUDIO.white lewat saring lolos rendah yang terbuka dengan kecepatan (bunyi utama, halus);
+// (2) dengung listrik inverter yang lembut: dua sinus berjarak kwint, nadanya naik dengan kecepatan dan lebih terdengar saat
+//     menambah atau mengurangi laju (seperti kereta listrik modern), lewat saring pita agar tidak tajam;
+// (3) gemuruh rendah sinus 38-58 Hz yang lebih terasa daripada terdengar. Keras semua lapis nol saat berhenti.
 function r37Sound(r) {
-  if (!AUDIO.ctx || !AUDIO.master) return;
+  if (!AUDIO.ctx || !AUDIO.master || !AUDIO.white) return;
   let k = 0, f = 0, ac = 0;
   if (r && (r.ph === 'ride' || r.ph === 'arrive')) { const L = r.L, vm = L.id === 'sx' ? L.S.vmax : L.K.vmax; f = L.speed() / vm; ac = Math.min(1, Math.abs(R37.P.acc) / 2); k = f > 0.002 ? 1 : 0; }
   const S = R37.snd || (k ? (() => {
-    const c = AUDIO.ctx, o1 = c.createOscillator(), o2 = c.createOscillator(), fl = c.createBiquadFilter(), g = c.createGain();
-    o1.type = 'sawtooth'; o2.type = 'sine'; fl.type = 'lowpass'; fl.Q.value = 2; g.gain.value = 0;
-    o1.connect(fl); o2.connect(fl); fl.connect(g).connect(AUDIO.master); o1.start(); o2.start();
-    return (R37.snd = { o1, o2, fl, g });
+    const c = AUDIO.ctx, n = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain();
+    n.buffer = AUDIO.white; n.loop = true; nf.type = 'lowpass'; nf.Q.value = 0.5; ng.gain.value = 0;
+    n.connect(nf).connect(ng).connect(AUDIO.master); n.start();
+    const w1 = c.createOscillator(), w2 = c.createOscillator(), wf = c.createBiquadFilter(), wg = c.createGain();
+    w1.type = 'sine'; w2.type = 'sine'; wf.type = 'bandpass'; wf.Q.value = 0.7; wg.gain.value = 0;
+    w1.connect(wf); w2.connect(wf); wf.connect(wg).connect(AUDIO.master); w1.start(); w2.start();
+    const lo = c.createOscillator(), lg = c.createGain(); lo.type = 'sine'; lg.gain.value = 0; lo.connect(lg).connect(AUDIO.master); lo.start();
+    return (R37.snd = { nf, ng, w1, w2, wf, wg, lo, lg });
   })() : null);
   if (!S) return;
-  const c = AUDIO.ctx.currentTime, fq = 48 + 150 * f + 40 * ac;
-  S.o1.frequency.setTargetAtTime(fq, c, 0.15); S.o2.frequency.setTargetAtTime(fq * 2.01, c, 0.15);
-  S.fl.frequency.setTargetAtTime(220 + 900 * f + 500 * ac, c, 0.2);
-  S.g.gain.setTargetAtTime(k * (0.01 + 0.022 * f + 0.02 * ac), c, 0.25);
+  const c = AUDIO.ctx.currentTime, wq = 220 + 900 * f + 200 * ac;
+  S.nf.frequency.setTargetAtTime(300 + 2500 * f, c, 0.3);
+  S.ng.gain.setTargetAtTime(k * (0.004 + 0.05 * Math.pow(f, 1.5)), c, 0.3);
+  S.w1.frequency.setTargetAtTime(wq, c, 0.2); S.w2.frequency.setTargetAtTime(wq * 1.498, c, 0.2); S.wf.frequency.setTargetAtTime(wq * 1.2, c, 0.2);
+  S.wg.gain.setTargetAtTime(k * (0.002 + 0.006 * ac + 0.003 * f), c, 0.3);
+  S.lo.frequency.setTargetAtTime(38 + 20 * f, c, 0.3); S.lg.gain.setTargetAtTime(k * (0.006 + 0.01 * f), c, 0.3);
 }
 // --- 37f: Lingkar Nol-G, rel keliling dan dua stasiun (?lingkar=0 = tidak ada) ---------------------------------------------------
 // Rel cincin di kaki end cap B: jari-jari 985 m (14,8 m di atas tanah), za 7993,4..7994,6, 6 m di depan kaca cap dan di depan pita

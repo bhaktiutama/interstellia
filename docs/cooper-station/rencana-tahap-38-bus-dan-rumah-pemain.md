@@ -250,3 +250,24 @@ Masukan pemilik: YouTube error tidak bisa diputar, lift menembus lantai tiap nai
 | Panel surya rumah tapak menempel di atap (dulu miring di rangka atap datar) | Atap datar kini tertutup atap limas |
 | Bangku, tempat sampah, dan lampu plaza di depan apartemen tetap | Itu perabot plaza kota, bukan milik apartemen |
 | Lantai lain apartemen tidak punya lampu jendela malam seperti gedung kota (sama seperti sebelumnya) | Jendela digambar di tekstur biasa, tanpa program shader baru |
+
+## Tahap 41: masukan Skytrain 14 Desember 2026
+
+Masukan pemilik (3 tangkapan layar): pintu antargerbong membuka tetapi tetap ada tembok hitam; bentuk gerbong tipis, kurang riil, bayangan berkedip (mantul-mantul); dinding gerbong tipis dan tidak menyambung rangka; suara kereta mendengung jelek, tidak seperti kereta masa depan; minta luar dan dalam kereta dibuat seperti kereta sungguhan.
+
+| Langkah | Penyebab | Perbaikan | Hasil |
+| --- | --- | --- | --- |
+| 41a tembok hitam | Lipatan bellow antargerbong berupa kotak padat selebar 1,5 m yang menutup lorong; muka ujungnya terlihat sebagai tembok hitam di balik pintu yang terbuka | Lipatan kini cincin berongga (dua sisi dan atas), lorong sambung berdinding dan berplafon abu-abu (`TM.gwIn`, dulu karet hitam) dengan lampu garis di plafon | Selesai |
+| 41b dinding tipis | Kaca jendela hampir bening (opacity 0,16), sehingga dari luar badan hanya terlihat pelat bawah dan tiang tipis 3,5 cm; celah terbuka 7 cm di ambang jendela (pelapis dalam ke kulit luar) dan di kepala jendela (kaca ke plafon) | Kaca samping dan kaca panorama ujung gelap berwarna (`TM.glz`, opacity 0,36) seperti kaca kereta sungguhan; ambang jendela dan kepala jendela menutup celah; tiang jendela jadi pilar dinding (lebar 26 cm, warna pelapis dalam) dengan bingkai gelap di balik kaca | Selesai |
+| 41b bayangan | Bahan kereta memakai peta bayangan dekat yang ber-noise per piksel; kereta bergerak tidak mendapat penghalusan TAA sehingga noise terlihat berkedip | Bahan dalam kereta memakai cahaya kabin malam dan bayangan peta jauh saja (`userData.room`), bahan luar memakai bayangan peta jauh saja (penanda baru `userData.farSh` di `patchLit`) | Selesai |
+| 41c suara | `r37Sound` memakai osilator gigi gergaji 48-240 Hz (dengung) | Tiga lapis tanpa gigi gergaji: desis angin dari derau putih lewat saring lolos rendah yang terbuka dengan kecepatan (bunyi utama), dengung listrik inverter lembut (dua sinus berjarak kwint, naik dengan kecepatan, lebih terdengar saat percepatan), gemuruh rendah 38-58 Hz. Berlaku juga untuk kapsul Lingkar Nol-G | Selesai |
+
+### Perubahan di luar permintaan (tahap 41, dicatat jujur)
+
+| Perubahan | Alasan |
+| --- | --- |
+| Penanda baru `userData.farSh` di `patchLit` (bayangan peta jauh saja untuk bahan non-ruangan), menambah satu varian program shader saat muat | Dibutuhkan untuk bayangan luar kereta yang tidak berkedip; tidak ada program baru saat tombol |
+| Kaca samping dan kaca panorama ujung Skytrain lebih gelap (dari luar dan dari dalam); kaca atap (skylight) dan pintu kaca antargerbong tetap bening | Bagian dari "seperti kereta sungguhan" dan "tidak tipis" |
+| Lampu garis di plafon lorong sambung antargerbong | Lorong sambung kini terbuka dan terang seperti di kereta sungguhan |
+| Dalam gerbong Skytrain kini memakai cahaya kabin malam (lampu kabin menyala di malam hari) | Ikut perubahan bahan dalam ke mode ruangan untuk bayangan yang tenang |
+| Suara kapsul Lingkar Nol-G ikut berubah | Satu fungsi suara dipakai bersama Skytrain dan kapsul |
