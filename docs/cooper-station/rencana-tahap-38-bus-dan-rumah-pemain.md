@@ -225,3 +225,23 @@ Masukan pemilik: lantai apartemen hitam berkedip, bayangan silinder masih terlih
 | Suara radio TV memudar dengan jarak | Bagian dari permintaan suara TV, berlaku juga untuk radio |
 | Kolider baru: pot lobi, pot balkon lantai 7, kotak surat dan pagar tanaman rumah tapak | Benda baru tidak boleh ditembus |
 | Lampu kanopi, lampu dinding dan lampu taman memakai bahan lampu lift (selalu menyala, juga siang) | Tidak ikut saklar lampu dalam rumah |
+
+## Tahap 40: masukan 14 Desember 2026 (kedua)
+
+Masukan pemilik: YouTube error tidak bisa diputar, lift menembus lantai tiap naik, Skytrain berhenti terlalu lama di stasiun tengah, antargerbong Skytrain tidak ada pintu (berjalan menembus dinding), jalan ke stasiun Skytrain hanya setapak berumput, dan pertanyaan apakah rumah dan apartemen bisa menyatu dengan gedung kota.
+
+| Langkah | Isi | Hasil |
+| --- | --- | --- |
+| 40a YouTube | Error 153 = embed tanpa Referer (halaman dibuka dari file://). TV kini memutar lewat halaman pembungkus `shared/yt.html` (embed youtube-nocookie dengan origin sah, meneruskan perintah volume / putar dari halaman induk, hanya id 11 karakter dan perintah tertentu). Dari http / https memakai salinan di repo; dari file:// memakai salinan di `https://interstellia.netlify.app/shared/yt.html` (berlaku setelah cabang ini masuk main dan situs diperbarui). Panel link menulis catatannya saat dibuka dari berkas lokal | Selesai |
+| 40b lift | Pelat lantai 1-6 dan plafon lobi diberi lubang di ruang luncur lift (x -9,9..-7,35, z 2,45..5,35); dulu kabin menembus pelat tiap lantai | Selesai |
+| 40c Skytrain | Berhenti di stasiun tengah 8 detik (`dwellMid`, dulu 30); dinding ujung dalam gerbong berbukaan 1,0 x 2,0 m di lorong dengan kusen, lorong sambung berlantai dan berdinding karet di dalam bellow, dan pintu kaca geser (`L.gwDoor`, satu per sambungan) yang terbuka sendiri saat pemain berdiri dalam 2,3 m | Selesai |
+| 40d stasiun Skytrain | Pelataran beton di kaki lift dan sepanjang aula (menelan jalan setapak), lahan parkir aspal 2 x 19 petak dengan garis, penahan roda, kerb, tonggak, lampu jalan, rambu P, rak sepeda, sekitar 60% petak terisi mobil (`PARKED`), jalan masuk aspal 6 m ke jalan silang terdekat (jembatan Skyway / jalan cincin) dengan lampu dan garis tengah. `STA40`, saklar `?parkir=0` | Selesai |
+| 40e rumah menyatu | Pertanyaan pemilik; dijawab dengan pilihan, menunggu keputusan | Menunggu |
+
+### Perubahan di luar permintaan (tahap 40, dicatat jujur)
+
+| Perubahan | Alasan |
+| --- | --- |
+| Pohon promenade di pelataran, lahan parkir, dan jalan masuk stasiun Ekspres tidak ditanam (sekitar 2-3 pohon per stasiun plus sepanjang jalan masuk) | Tempatnya dipakai jalan keras dan parkir |
+| Mobil parkir bertambah sekitar 70 (di lahan parkir stasiun) | Bagian dari "ada parkiran" |
+| Kolider baru: tiang lampu, rambu P, rak sepeda di stasiun | Benda baru tidak boleh ditembus |

@@ -1236,6 +1236,7 @@ Object.assign(I18N.en, {                                            // tahap 38:
   "Matikan pancuran": "Turn off the shower",
   "Air keran jatuh lurus: 20 cm hanya bergeser sekitar 3 mm karena Coriolis.": "Tap water falls straight: over 20 cm the Coriolis shift is only about 3 mm.",
   "Byur. Air siraman berputar searah putaran stasiun? Tidak: arah pusaran ditentukan bentuk kloset, bukan Coriolis.": "Whoosh. Does the flush swirl with the station spin? No: the bowl shape sets the swirl, not Coriolis.",
+  "Halaman dibuka dari berkas lokal: video diputar lewat situs Interstellia (perlu internet).": "Page opened from a local file: the video plays through the Interstellia site (needs internet).",
 });
 translateDom(document.body);
 {                                                                  // tombol bahasa (layar mulai dan tab Lainnya)
@@ -1284,7 +1285,7 @@ const T37 = (() => { const q = new URLSearchParams(location.search), all = q.get
 // (rel keliling di kaki end cap B, jari-jari r, za tetap). Isi waktu jalan (kereta, kapsul, perjalanan pemain) diisi modul 37 (stepRail37).
 // player.state 'rail' = di jaringan rel (lift kaca, peron, kursi kereta / kapsul, melayang di kapsul); RAIL37.ride = perjalanan aktif.
 const RAIL37 = { ready: false, ride: null, gf: 1, view: 0, panel: null, stamp: { sx: false, half: false, zero: false },
-  SX: { on: T37.on('skyex'), ds: 11, hb: 12, fl: 12.45, a: 1.5, vmax: 100, dwell: 22, dwellMid: 30, z0: 325, z1: 7675, carL: 25, gap: 1, cars: 3,
+  SX: { on: T37.on('skyex'), ds: 11, hb: 12, fl: 12.45, a: 1.5, vmax: 100, dwell: 22, dwellMid: 8, z0: 325, z1: 7675, carL: 25, gap: 1, cars: 3,
     st: [{ za: 375, name: 'Skyway A' }, { za: 3875, name: 'Skyway Tengah' }, { za: 7625, name: 'Skyway B' }] },
   LK: { on: T37.on('lingkar'), r: 985, za: 7994, a: 2.0, dwell: 20, carL: 8, gap: 0.8,
     st: [{ ds: 25, name: 'Cap B Barat' }, { ds: 30, sky: true, name: 'Cap B Skyway' }] },
@@ -4665,6 +4666,39 @@ for (const z of RINGS_Z) { lband(z, ROAD.ring + 4, PAL.ringEdge); lband(z, ROAD.
 const SKY_ROADS = []; for (let m = 1; m <= 10; m++) if (!nearRing(m * ART_Z, 1)) SKY_ROADS.push(m * ART_Z);
 const onSkyRoad = (s, za, m = 0) => Math.abs(wrapS(s - SKY_S)) < 45 + m && SKY_ROADS.some((z) => Math.abs(za - z) < ROAD.art / 2 + m);
 for (const zc of SKY_ROADS) lrect(SKY_S - 45, zc - ROAD.art / 2, SKY_S + 45, zc + ROAD.art / 2, PAL.art);
+// 40d (masukan pemilik: jalan ke stasiun Skytrain hanya setapak kecil berumput, kurang layak untuk stasiun): pelataran keras dan
+// lahan parkir di kaki lift tiap stasiun Ekspres Skyway, sisi +s promenade (u = s - SKY_S). Pelataran beton u 17..28 sepanjang aula
+// (menelan jalan setapak u 22..26) dan u 17..45 di sekitar kaki lift; lahan parkir aspal u 28..45 di sisi jalan silang terdekat
+// (dua baris petak 2,6 x 5 m tegak lurus, lorong 6 m di u 33..39); jalan masuk aspal 6 m (u 33..39) dari lahan parkir ke jalan
+// silang itu (jembatan Skyway atau jalan cincin). Tanah dicat di kanvas tanah (rumput 3D tidak tumbuh di warna bukan hijau),
+// pohon promenade di area ini tidak ditanam (tree()), mobil parkir masuk PARKED, benda 3D (kerb, garis petak, lampu, rambu,
+// tonggak) dibangun di blok 40d setelah stasiun Ekspres. ?parkir=0 = tanpa (sama dengan sebelum 40).
+const STA40 = { on: RAIL37.SX.on && T38.on('parkir'), list: [], slots: [], PAVE: '#aaa79f' };
+if (STA40.on) {
+  const roads = [...SKY_ROADS.map((z) => [z, ROAD.art / 2]), ...RINGS_Z.map((z) => [z, ROAD.ring / 2 + 2])];
+  let sd = 40404; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  for (const q of RAIL37.SX.st) {
+    let best = null; for (const [z, hw] of roads) { const d = Math.abs(z - q.za); if (!best || d < best.d) best = { d, z, hw }; }
+    const dir = best.z < q.za ? -1 : 1;
+    const lot = dir < 0 ? [q.za - 40, q.za + 12] : [q.za + 48, q.za + 100];
+    const drv = dir < 0 ? [best.z + best.hw, lot[0]] : [lot[1], best.z - best.hw];
+    const plaza = [[17, q.za - 46, 28, q.za + 46], [28, dir < 0 ? q.za + 12 : q.za + 18, 45, dir < 0 ? q.za + 46 : q.za + 48]];
+    const P = { za: q.za, dir, lot, drv, plaza, stalls: [] };
+    for (const [a, b, c, d] of plaza) lrect(SKY_S + a, b, SKY_S + c, d, STA40.PAVE);
+    lrect(SKY_S + 28, lot[0], SKY_S + 45, lot[1], PAL.art);
+    lrect(SKY_S + 33, drv[0], SKY_S + 39, drv[1], PAL.art);
+    for (const [u, a] of [[30.5, Math.PI / 2], [41.5, -Math.PI / 2]]) for (let z = lot[0] + 0.6 + 1.3; z + 1.3 <= lot[1] - 0.6 + 1e-6; z += 2.6) {
+      P.stalls.push([u, z]);
+      if (r() < 0.6) STA40.slots.push([modS(SKY_S + u), z, a + (r() < 0.3 ? Math.PI : 0) + (r() - 0.5) * 0.05, Math.floor(r() * 10), false, r()]);   // [5] = angka jenis bodi, carPick di PARKED (CAR_TYPES belum ada di sini)
+    }
+    STA40.list.push(P);
+  }
+}
+STA40.has = (s, za, m = 0) => {                                   // titik di pelataran, lahan parkir, atau jalan masuk (+ margin m)
+  if (!STA40.on) return false;
+  const u = wrapS(s - SKY_S), In = (a, b, c, d) => u > a - m && u < c + m && za > b - m && za < d + m;
+  return STA40.list.some((P) => In(28, P.lot[0], 45, P.lot[1]) || In(33, P.drv[0], 39, P.drv[1]) || P.plaza.some((q) => In(...q)));
+};
 // Dek jembatan dan akuaduk: ruas 5 m yang masing-masing menyinggung silinder (lengkung 30 m = 0,11 m, jadi tidak ada celah)
 const SKYX = { riverZ: riverZ(SKY_S), flow: null };
 {
@@ -6799,6 +6833,7 @@ function tree(s, za, k, street = false) {
   if (inWater(s, za, 3) || inRiver(s, za, 3)) return;
   if (inReal(s, za, 3)) return;                                   // area uji memakai pohon prosedural sendiri
   if (inBallpark(s, za, 1)) return;
+  if (STA40.has(s, za, 3)) return;                                // 40d: pelataran dan lahan parkir stasiun Ekspres
   if (inPipeRoute(s, za, 3.5)) return;                           // 23i: jalur pipa pompa sungai
   if (Math.abs(wrapS(s - SKY_S)) < WIN.width / 2 + 10) return;   // 23j: tidak di atas jendela Skyway dan jalur bangku di tepinya (dulu barisan penahan angin melintang di atas kaca)
   if (ROAD_DETOURS.some((D) => D.pts.some(([ps, pz]) => Math.hypot(wrapS(s - ps), za - pz) < D.width / 2 + 3))) return;   // 23j: busur jalan danau
@@ -16778,6 +16813,7 @@ if (PARKED.on) {
       Lt.cars = k; PARKED.moved += k;
     }
   }
+  if (STA40.on) for (const it of STA40.slots) items.push([it[0], it[1], it[2], it[3], it[4], carPick(it[5])]);   // 40d: mobil di lahan parkir stasiun Ekspres (generator sendiri)
   const n = items.length, mats = new Float32Array(n * 16), ps = new Float32Array(n), pz = new Float32Array(n), cols = new Float32Array(n * 3);
   const m4 = new THREE.Matrix4(), rot = new THREE.Matrix4(), cc = new THREE.Color();
   items.forEach(([s, za, a, ci, alongZ, t], i) => {
@@ -20954,10 +20990,11 @@ function r37Inset(prof, d) {
   });
 }
 // tutup datar sebentuk penampang (setengah profil dicerminkan), di bidang z, menghadap +z (dir 1) atau -z (dir -1)
-function r37Cap(L, m, prof, z, dir = 1) {
+function r37Cap(L, m, prof, z, dir = 1, hole = null) {                 // hole [x0, x1, y0, y1]: bukaan pintu (40c)
   const sh = new THREE.Shape(); sh.moveTo(prof[0][0], prof[0][1]);
   for (let i = 1; i < prof.length; i++) sh.lineTo(prof[i][0], prof[i][1]);
   for (let i = prof.length - 1; i >= 0; i--) sh.lineTo(-prof[i][0], prof[i][1]);
+  if (hole) { const [a, b, c, d] = hole, h = new THREE.Path(); h.moveTo(a, c); h.lineTo(a, d); h.lineTo(b, d); h.lineTo(b, c); h.lineTo(a, c); sh.holes.push(h); }
   const g = new THREE.ShapeGeometry(sh); if (dir < 0) g.rotateY(Math.PI); L.push([g.translate(0, 0, z), m]);
 }
 // atap lengkung (elips) melintang x a..b, puncak `rise` di atas yb, disapu z0..z1; rusuk lengkung dari batang pendek
@@ -21202,6 +21239,68 @@ if (R37.lines.sx) {
   L.foot = (i) => ({ s: S.s0 + L.liftX + 2.4, za: S.st[i].za + L.liftDz });
   L.kiosk = (i) => ({ s: S.s0 + L.liftX + 2.4, za: S.st[i].za + L.liftDz - 1.2 });
 }
+// 40d: benda 3D pelataran dan lahan parkir stasiun Ekspres (rencana dan cat tanah di STA40, mobil di PARKED). Satu grup per stasiun
+// di kerangka permukaan s = SKY_S + 31 (x = u - 31, z = za - za stasiun), digabung per bahan; tiap titik sudut lalu diturunkan
+// mengikuti lengkung silinder (x^2 / 2R) dan tinggi tanah, agar kerb 14 m dari pusat grup tetap menempel di tanah.
+if (STA40.on && R37.lines.sx) {
+  const M = R37M, blue = motoMat(0x1f5aa8, [0.4, 0.04, 0]), U0 = 31;
+  for (const P of STA40.list) {
+    const sc = SKY_S + U0, h0 = groundH(sc, P.za), list = [], X = (u) => u - U0, Z = (za) => za - P.za;
+    const run = (m, w, h, u, y, za0, za1) => {                          // kotak panjang sepanjang za, dipotong per 20 m
+      const n = Math.max(1, Math.ceil((za1 - za0) / 20)), L = (za1 - za0) / n;
+      for (let i = 0; i < n; i++) mkBox(list, m, w, h, L + 0.01, X(u), y, Z(za0 + (i + 0.5) * L));
+    };
+    const [l0, l1] = P.lot, [d0, d1] = P.drv, gapA = P.dir < 0 ? l0 : l1;   // sisi lahan parkir tempat jalan masuk
+    // kerb beton 15 cm: batas pelataran / lahan parkir, tepi luar, ujung lahan (bercelah 6 m untuk jalan masuk), kedua sisi jalan masuk
+    run(M.conc, 0.2, 0.15, 28, 0.075, l0, l1); run(M.conc, 0.2, 0.15, 45, 0.075, l0, l1);
+    const endA = P.dir < 0 ? l1 : l0;                                    // ujung ke arah pelataran kaki lift: kerb penuh
+    mkBox(list, M.conc, 17, 0.15, 0.2, X(36.5), 0.075, Z(endA));
+    for (const [a, b] of [[28, 33], [39, 45]]) mkBox(list, M.conc, b - a, 0.15, 0.2, X((a + b) / 2), 0.075, Z(gapA));
+    for (const u of [33, 39]) run(M.conc, 0.2, 0.15, u, 0.075, d0, d1);
+    // garis petak putih, penahan roda beton, garis tengah putus-putus dan zebra pejalan kaki di lorong
+    for (const [u, sg] of [[30.5, -1], [41.5, 1]]) {
+      const zs = P.stalls.filter((q) => q[0] === u).map((q) => q[1]);
+      for (const z of zs) { mkBox(list, M.paint, 4.8, 0.012, 0.1, X(u), 0.006, Z(z - 1.3)); mkBox(list, M.conc, 0.16, 0.12, 1.5, X(u + sg * 1.9), 0.06, Z(z)); }
+      if (zs.length) mkBox(list, M.paint, 4.8, 0.012, 0.1, X(u), 0.006, Z(zs[zs.length - 1] + 1.3));
+    }
+    for (let z = d0 + 2; z < d1 - 2; z += 6) mkBox(list, M.paint, 0.12, 0.012, 3, X(36), 0.006, Z(z + 1.5));
+    const zc = (l0 + l1) / 2;
+    for (let k = 0; k < 7; k++) mkBox(list, M.paint, 0.5, 0.012, 3, X(33.7 + k * 0.9), 0.006, Z(zc));   // zebra melintang lorong
+    // tonggak pemisah pejalan kaki di sisi pelataran (u 27,6), lampu jalan, rambu P, rak sepeda di dekat kaki lift
+    for (let z = l0 + 1.5; z < l1 - 1; z += 3) if (Math.abs(z - zc) > 2.2) { mkRod(list, M.dark, 0.07, 0.06, [X(27.6), 0, Z(z)], [X(27.6), 0.9, Z(z)], 8); mkBox(list, M.lamp, 0.1, 0.03, 0.1, X(27.6), 0.86, Z(z)); }
+    for (const u of [28.35, 44.65]) for (let z = l0 + 6; z < l1 - 3; z += 16) {
+      const ux = u < 36 ? 1 : -1;
+      mkRod(list, M.steel, 0.09, 0.06, [X(u), 0, Z(z)], [X(u), 6.5, Z(z)], 8); mkRod(list, M.steel, 0.04, 0.04, [X(u), 6.4, Z(z)], [X(u + ux * 1.4), 6.6, Z(z)], 6);
+      mkBox(list, M.dark, 0.7, 0.12, 0.32, X(u + ux * 1.6), 6.6, Z(z)); mkBox(list, M.lamp, 0.6, 0.02, 0.24, X(u + ux * 1.6), 6.53, Z(z));
+      addCollider(SKY_S + u, z, 0.15, 0.15);
+    }
+    for (let z = d0 + 10; z < d1 - 5; z += 30) for (const u of [32.6, 39.4]) {        // lampu di sepanjang jalan masuk
+      const ux = u < 36 ? 1 : -1;
+      mkRod(list, M.steel, 0.08, 0.05, [X(u), 0, Z(z)], [X(u), 6, Z(z)], 8); mkBox(list, M.dark, 0.6, 0.1, 0.28, X(u + ux * 0.4), 6.05, Z(z)); mkBox(list, M.lamp, 0.5, 0.02, 0.2, X(u + ux * 0.4), 5.99, Z(z));
+      addCollider(SKY_S + u, z, 0.12, 0.12);
+    }
+    const zp = gapA + (P.dir < 0 ? 2 : -2);                // rambu P di mulut jalan masuk
+    mkRod(list, M.steel, 0.04, 0.04, [X(40), 0, Z(zp)], [X(40), 2.6, Z(zp)], 6);
+    mkBox(list, blue, 0.7, 0.7, 0.04, X(40), 2.6, Z(zp));
+    for (const [w, h, x, y] of [[0.09, 0.46, -0.12, 2.6], [0.24, 0.08, 0.0, 2.79], [0.24, 0.08, 0.0, 2.6], [0.08, 0.27, 0.1, 2.695]]) {
+      for (const e of [-1, 1]) mkBox(list, M.paint, w, h, 0.01, X(40) + x, y, Z(zp) + e * 0.026);
+    }
+    addCollider(SKY_S + 40, zp, 0.1, 0.1);
+    const zr = P.za + 42;                                // rak sepeda: lengkung baja dekat kaki lift
+    for (let k = 0; k < 6; k++) { const z = zr - 3 + k * 1.0; mkRod(list, M.steel, 0.025, 0.025, [X(30.5), 0, Z(z)], [X(30.5), 0.8, Z(z)], 6); mkRod(list, M.steel, 0.025, 0.025, [X(31.3), 0, Z(z)], [X(31.3), 0.8, Z(z)], 6); mkRod(list, M.steel, 0.025, 0.025, [X(30.5), 0.8, Z(z)], [X(31.3), 0.8, Z(z)], 6); }
+    addCollider(SKY_S + 30.9, zr - 0.5, 0.5, 3.1);
+    const G = mkMerge(list);
+    G.traverse((o) => {
+      if (!o.isMesh) return;
+      const pa = o.geometry.attributes.position;
+      for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), z = pa.getZ(i); pa.setY(i, pa.getY(i) + x * x / (2 * R) + groundH(sc + x, P.za + z) - h0); }
+      pa.needsUpdate = true; o.geometry.computeBoundingSphere();
+    });
+    G.matrixAutoUpdate = false; surfaceMatrix(G.matrix, sc / R, P.za, h0); scene.add(G);
+    enableCull(G, 60);
+    P.G = G;
+  }
+}
 // --- 37d: kereta Ekspres (3 gerbong 25 m, maglev) dan kabinnya -----------------------------------------------------------------
 // Kerangka lokal kereta: x = tangen, y = atas (0 = dasar badan, 12,15 m; lantai 0,3 = 12,45 m), z = sumbu (pusat kereta di V.z).
 // Melayang 7 cm di atas balok (pod magnet mengapit balok tanpa roda), pendar biru di celah bawah. Tiap gerbong punya lounge berlantai
@@ -21235,6 +21334,7 @@ if (R37.lines.sx) {
   const FULL = [...LOW, ...WIN.slice(1), ...ROOF.slice(1), ...SKY.slice(1)], IFULL = [[1.38, 0.32], ...ILOW.slice(1), [1.41, 1.2], [1.38, 2.4], ...IROOF.slice(1)];
   const pillar = (side, z) => list.push([new THREE.BoxGeometry(0.035, 1.22, 0.11).rotateZ(side * 0.066).translate(side * 1.462, 1.8, z), TM.dark]);
   const xRoof = (x) => { for (let i = 0; i < IROOF.length - 1; i++) { const [x0, y0] = IROOF[i], [x1, y1] = IROOF[i + 1]; if (x <= x0 && x >= x1) return y0 + (y1 - y0) * (x0 - x) / (x0 - x1); } return IROOF[IROOF.length - 1][1]; };
+  const gwL = [[], []];                                                 // 40c: daun pintu antargerbong per sambungan (0: gerbong 1-2, 1: gerbong 2-3)
   L.carZ.forEach((zc, k) => {
     for (const sg of [-1, 1]) {
       mkBox(list, TM.paint, 2 * W - 0.1, 0.3, h2 - 3, 0, 0.15, zc + sg * (3 + (h2 - 3) / 2));          // dasar badan
@@ -21315,14 +21415,36 @@ if (R37.lines.sx) {
         for (const sx of [-1, 1]) mkBox(list, M.lamp, 0.5, 0.07, 0.02, sx * 0.85, 0.72, zF + e * 0.012);   // lampu depan garis
         mkBox(list, TM.dark, 2.4, 0.14, 0.03, 0, 0.26, zF + e * 0.012);                                 // bumper gelap
       } else {
-        r37Cap(list, TM.wall, IFULL, ze - e * 0.07, -e);                                              // dinding ujung dalam (sebentuk penampang)
-        r37Cap(list, TM.paint, FULL, ze - e * 0.01, e);                                                 // muka ujung luar (lorong ditutup bellow)
-        if (e > 0) for (let b = 0; b < 5; b++) mkBox(list, b % 2 ? TM.dark : TM.bellow, 1.5 - (b % 2) * 0.08, 2.4, S.gap / 5 + 0.02, 0, 1.5, ze + (b + 0.5) * S.gap / 5);   // bellow berlipat
+        // 40c (masukan pemilik: antargerbong tidak ada pintu, berjalan menembus tembok): dinding ujung kini berbukaan pintu
+        // 1,0 x 2,0 m tepat di lorong, kusen gelap, lorong sambung (gangway) berlantai dan berdinding karet di dalam bellow,
+        // dan daun pintu kaca geser (L.gwDoor, satu kelompok per sambungan) yang terbuka sendiri saat pemain mendekat.
+        const HO = [-0.5, 0.5, 0.32, 2.32];
+        r37Cap(list, TM.wall, IFULL, ze - e * 0.07, -e, HO);                                          // dinding ujung dalam (sebentuk penampang)
+        r37Cap(list, TM.paint, FULL, ze - e * 0.01, e, HO);                                             // muka ujung luar (lorong ditutup bellow)
+        for (const sx of [-1, 1]) mkBox(list, TM.dark, 0.07, 2.04, 0.09, sx * 0.535, 1.32, ze - e * 0.04);   // kusen samping
+        mkBox(list, TM.dark, 1.14, 0.07, 0.09, 0, 2.355, ze - e * 0.04);                                // kusen atas
+        mkBox(list, M.led, 0.36, 0.05, 0.01, 0, 2.47, ze - e * 0.075);                                 // papan nomor gerbong di atas pintu
+        if (e > 0) {
+          for (let b = 0; b < 5; b++) mkBox(list, b % 2 ? TM.dark : TM.bellow, 1.5 - (b % 2) * 0.08, 2.4, S.gap / 5 + 0.02, 0, 1.5, ze + (b + 0.5) * S.gap / 5);   // bellow berlipat
+          const gz = ze + S.gap / 2, gl = S.gap + 0.16;
+          mkBox(list, TM.floor, 1.0, 0.02, gl, 0, 0.31, gz); mkBox(list, TM.dark, 0.9, 0.006, S.gap - 0.1, 0, 0.323, gz);   // pelat lantai sambung
+          for (const sx of [-1, 1]) mkBox(list, TM.bellow, 0.03, 2.0, gl, sx * 0.515, 1.32, gz);       // dinding karet dalam
+          mkBox(list, TM.bellow, 1.06, 0.03, gl, 0, 2.335, gz);                                         // plafon sambung
+          for (let b = 1; b < 5; b++) { const zz = ze + b * S.gap / 5; for (const sx of [-1, 1]) mkBox(list, TM.dark, 0.05, 2.0, 0.03, sx * 0.49, 1.32, zz); mkBox(list, TM.dark, 1.0, 0.05, 0.03, 0, 2.3, zz); }
+        }
+        const gd = gwL[k + (e > 0 ? 0 : -1)], zd = ze - e * 0.115;                                    // daun pintu geser di sisi kabin
+        gd.push([new THREE.BoxGeometry(0.9, 1.88, 0.012).translate(0, 1.3, zd), M.vglass]);
+        for (const sx of [-1, 1]) gd.push([new THREE.BoxGeometry(0.05, 1.98, 0.035).translate(sx * 0.475, 1.31, zd), TM.dark]);
+        for (const y of [0.33, 2.29]) gd.push([new THREE.BoxGeometry(1.0, 0.05, 0.035).translate(0, y, zd), TM.dark]);
+        gd.push([new THREE.BoxGeometry(0.62, 0.12, 0.016).translate(0, 1.0, zd), TM.dark]);              // pita pengaman setinggi pinggang
+        gd.push([new THREE.BoxGeometry(0.03, 0.34, 0.05).translate(-0.4, 1.1, zd - e * 0.03), M.steel]);   // pegangan
       }
     }
   });
   const body = mkMerge(list); TG.add(body);
   L.doors = mkMerge(dl); TG.add(L.doors);
+  L.gwZ = [L.carZ[0] + h2 + S.gap / 2, L.carZ[1] + h2 + S.gap / 2]; L.gwO = [0, 0];
+  L.gwDoor = gwL.map((g) => { const D = mkMerge(g); TG.add(D); return D; });
   // kursi putar (dudukan, sandaran, sandaran kepala bersarung, sandaran tangan): beberapa InstancedMesh, 48 kursi
   L.seatPos = [];
   for (const zc of L.carZ) for (const sg of [-1, 1]) for (const rz of [4.6, 7.6, 9.6, 11.4]) for (const sx of [-1, 1]) L.seatPos.push([sx * 0.82, zc + sg * rz]);
@@ -21366,6 +21488,12 @@ if (R37.lines.sx) {
   L.visual = () => {
     L.mat(TG.matrix); TG.matrixWorldNeedsUpdate = true;
     L.doors.visible = V.doors < 0.5;
+    const wk = R37.ride && R37.ride.L === L && R37.wk.st ? R37.wk : null;   // 40c: pintu antargerbong terbuka bila pemain berdiri dekat
+    L.gwZ.forEach((gz, j) => {
+      const want = wk && Math.abs(wk.z - gz) < 2.3 && Math.abs(wk.x) < 1.2 ? 1 : 0, o = L.gwO[j];
+      L.gwO[j] = want > o ? Math.min(1, o + 0.07) : Math.max(0, o - 0.035);
+      const k = L.gwO[j] * L.gwO[j] * (3 - 2 * L.gwO[j]); L.gwDoor[j].position.x = k * 0.88;
+    });
     S.st.forEach((q, i) => {
       const here = Math.abs(V.z - q.za) < 45, open = here && V.u === 0 && V.doors >= 0.5;
       L.stDoor[i].visible = !open;
@@ -22995,7 +23123,9 @@ if (HOME38.on && HOME38.lots.some((L) => L.b)) {
     const E = [], I = [], G = new THREE.Group();
     const LV = [4.0, 7.1, 10.2, 13.3, 16.4, 19.5, 22.6, 25.7], F7 = 19.5;
     // pelat lantai (pita putih), balkon tiap lantai (+x), parapet dan rumah mesin di atap
-    for (const Y of LV) { B(E, HM.panel, -10.1, 10.1, Y - 0.3, Y, -6.6, 6.6, 2); if (Y < 25) { B(E, HM.panel, 10.1, 12.05, Y - 0.25, Y - 0.05, -6.6, 6.6, 2); B(E, HM.frame, 11.95, 12.05, Y - 0.05, Y + 1.05, -6.6, 6.6, 0); } }
+    // 40a: pelat lantai berlubang di ruang luncur lift (x -9,9..-7,35, z 2,45..5,35), dulu kabin menembus pelat tiap lantai
+    const slab = (y0, y1) => { B(E, HM.panel, -10.1, 10.1, y0, y1, -6.6, 2.45, 2); B(E, HM.panel, -10.1, 10.1, y0, y1, 5.35, 6.6, 2); B(E, HM.panel, -10.1, -9.9, y0, y1, 2.45, 5.35, 2); B(E, HM.panel, -7.35, 10.1, y0, y1, 2.45, 5.35, 2); };
+    for (const Y of LV) { if (Y < 25) slab(Y - 0.3, Y); else B(E, HM.panel, -10.1, 10.1, Y - 0.3, Y, -6.6, 6.6, 2); if (Y < 25) { B(E, HM.panel, 10.1, 12.05, Y - 0.25, Y - 0.05, -6.6, 6.6, 2); B(E, HM.frame, 11.95, 12.05, Y - 0.05, Y + 1.05, -6.6, 6.6, 0); } }
     for (const Y of LV.slice(0, -1)) { B(E, HM.glass, 11.98, 12.02, Y - 0.05, Y + 1.0, -6.55, 6.55, 0); for (const sz of [-1, 1]) B(E, HM.glass, 10.1, 11.98, Y - 0.05, Y + 1.0, sz * 6.58 - 0.02, sz * 6.58 + 0.02, 0); }
     B(E, HM.panel, -10.1, 10.1, 25.7, 26.6, -6.6, -6.4, 2); B(E, HM.panel, -10.1, 10.1, 25.7, 26.6, 6.4, 6.6, 2); B(E, HM.panel, -10.1, -9.9, 25.7, 26.6, -6.4, 6.4, 2); B(E, HM.panel, 9.9, 10.1, 25.7, 26.6, -6.4, 6.4, 2);
     B(E, HM.clad, -9.6, -4.4, 25.7, 28.0, -3.2, 3.2, 2.4); B(E, HM.frame, 1, 6, 25.7, 26.5, -2.5, 2.5, 0);
@@ -23018,7 +23148,7 @@ if (HOME38.on && HOME38.lots.some((L) => L.b)) {
     B(E, HM.clad, -10.15, -9.95, 0.15, 3.7, -6.65, 6.65, 2.4); B(E, HM.clad, -10.15, 2, 0.15, 3.7, 6.45, 6.65, 2.4);
     B(E, HM.frame, -10.15, 2.1, 3.7, 3.72, -7.6, -6.5, 0); B(E, HM.panel, -7.5, -2.5, 3.4, 3.7, -7.6, -6.5, 1);   // kanopi pintu lobi
     // bagian dalam lobi
-    B(I, HM.terr, -9.95, 1.95, 0.13, 0.155, -6.45, 6.45, 1.2); B(I, HM.ceil, -9.95, 1.95, 3.68, 3.7, -6.45, 6.45, 0);   // 39a: teraso 5 mm di atas alas batu (dulu sejajar: z-fighting)
+    B(I, HM.terr, -9.95, 1.95, 0.13, 0.155, -6.45, 6.45, 1.2); B(I, HM.ceil, -9.95, 1.95, 3.68, 3.7, -6.45, 2.45, 0); B(I, HM.ceil, -9.95, 1.95, 3.68, 3.7, 5.35, 6.45, 0); B(I, HM.ceil, -7.35, 1.95, 3.68, 3.7, 2.45, 5.35, 0);   // 39a: teraso 5 mm di atas alas batu (dulu sejajar: z-fighting)
     B(I, HM.wall, -9.95, -9.85, 0.15, 3.68, -6.45, 6.45); B(I, HM.wall, -9.95, 1.95, 0.15, 3.68, 6.35, 6.45); B(I, HM.wall, 1.85, 1.95, 0.15, 3.68, -6.45, 6.45);
     // ruang luncur lift (x -9,8..-7,4, z 2,6..5,2) di lobi dan lantai 7: pintu di x -7,4, z 3,35..4,45
     for (const fy of [0.15, F7 + 0.02]) {
@@ -23749,6 +23879,7 @@ if (HOME38.ready) {
 if (HOME38.ready) {
   const YT = HOME38.yt = { H: null, on: false, vid: null, fr: null, vol: -1, show: false, rayN: 0, block: false, k: 1 };
   try { YT.vid = localStorage.getItem('cooperStation.yt') || null; } catch (e) { /* abaikan */ }
+  YT.SITE = 'https://interstellia.netlify.app/shared/yt.html';          // 40a: pembungkus untuk halaman yang dibuka dari file://
   YT.parse = (s) => {
     s = (s || '').trim();
     const m = s.match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/);
@@ -23767,7 +23898,7 @@ if (HOME38.ready) {
   const pIn = pn.querySelector('input'), [pGo, pNo] = pn.querySelectorAll('button');
   const pText = () => {
     pn.querySelector('b').textContent = t('YouTube di TV'); pGo.textContent = t('Putar'); pNo.textContent = t('Tutup');
-    pIn.placeholder = t('Tempel link YouTube'); pn.querySelector('small').textContent = t('Enter = putar. Video tampil di layar TV saat kamu melihatnya; suaranya memudar bila menjauh.');
+    pIn.placeholder = t('Tempel link YouTube'); pn.querySelector('small').textContent = t('Enter = putar. Video tampil di layar TV saat kamu melihatnya; suaranya memudar bila menjauh.') + (location.protocol === 'file:' ? ' ' + t('Halaman dibuka dari berkas lokal: video diputar lewat situs Interstellia (perlu internet).') : '');
   };
   YT.panel = (show) => {
     pn.hidden = !show; if (!show) { pIn.blur(); return; }
@@ -23788,8 +23919,9 @@ if (HOME38.ready) {
     YT.vol = -1;
     if (!YT.vid) return;
     const fr = document.createElement('iframe');
-    const org = location.protocol === 'file:' ? '' : '&origin=' + encodeURIComponent(location.origin);
-    fr.src = 'https://www.youtube-nocookie.com/embed/' + YT.vid + '?autoplay=1&enablejsapi=1&playsinline=1&controls=0&rel=0&iv_load_policy=3&disablekb=1' + org;
+    // 40a: lewat halaman pembungkus shared/yt.html (YouTube Error 153 = embed tanpa Referer). Dari http / https memakai salinan
+    // di repo; dari file:// (tanpa Referer) memakai salinan di situs proyek, sebab embed langsung dari berkas lokal selalu ditolak.
+    fr.src = (location.protocol === 'file:' ? YT.SITE : '../../shared/yt.html') + '?v=' + YT.vid;
     fr.allow = 'autoplay; encrypted-media; picture-in-picture'; fr.referrerPolicy = 'strict-origin-when-cross-origin';
     fr.style.cssText = 'width:100%;height:100%;border:0;display:block;pointer-events:none';
     fr.addEventListener('load', () => { YT.vol = -1; });
@@ -25491,7 +25623,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { STA40, T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, b38Dwelling, HOME38, home38Frame, homeDo, homeAction });
 Object.assign(window.__station, { R37: RAIL37, stepRail37, railDo, railNear, railAction, r37Choose: typeof r37Choose === 'function' ? r37Choose : null });
