@@ -24021,7 +24021,7 @@ if (HOME38.ready) {
     num: mat(0xffffff, [0.5, 0.05], { map: numTex }), solar: mat(0xffffff, [0.12, 0.35, 1], { map: solTex }), leafX: mat(0x4f7344, [0.75, 0.03]), planter: mat(0x55585c, [0.7, 0.05]),
   };
   const put = (L, fn, x, z, y, rot = 0, ...a) => { const T = []; fn(T, ...a); for (const [g, m] of T) { if (rot) g.rotateY(rot); g.translate(x, y, z); L.push([g, m]); } };
-  const ico = (L, m, x, y, z, s) => { const g = new THREE.IcosahedronGeometry(s, 0); g.translate(x, y, z); L.push([g, m]); };
+  const ico = (L, m, x, y, z, s, d = 0) => { const g = new THREE.IcosahedronGeometry(s, d); g.translate(x, y, z); L.push([g, m]); };
   const quad = (L, m, w, h, z, u0, u1) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let k = 0; k < 4; k++) uv.setX(k, u0 + uv.getX(k) * (u1 - u0)); g.translate(0, 0, z); L.push([g, m]); };
   // ---------- benda (menghadap +z, asal di dinding / lantai) ----------
   const art = (L, idx, w, h) => { BX(L, FM.black, -w / 2 - 0.025, w / 2 + 0.025, -h / 2 - 0.025, h / 2 + 0.025, 0, 0.03); quad(L, DM.art, w, h, 0.031, idx / 4, (idx + 1) / 4); };
@@ -24045,7 +24045,7 @@ if (HOME38.ready) {
   const plinthZ = (L, z, side, x0, x1, y) => BX(L, FM.white, x0, x1, y, y + 0.08, side > 0 ? z : z - 0.012, side > 0 ? z + 0.012 : z);
   // luar
   const planter = (L, w, d, h, n) => { BX(L, DM.planter, -w / 2, w / 2, 0, h, -d / 2, d / 2); BX(L, HM.pave, -w / 2 + 0.04, w / 2 - 0.04, h - 0.02, h - 0.005, -d / 2 + 0.04, d / 2 - 0.04);
-    for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * w / n; ico(L, DM.leafX, x, h + 0.16, 0, Math.min(0.26, w / n * 0.62)); ico(L, DM.leafX, x + w / n * 0.2, h + 0.3, 0.04, Math.min(0.18, w / n * 0.42)); } };
+    for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * w / n; ico(L, DM.leafX, x, h + 0.16, 0, Math.min(0.26, w / n * 0.62), 1); ico(L, DM.leafX, x + w / n * 0.2, h + 0.3, 0.04, Math.min(0.18, w / n * 0.42), 1); } };
   const condenser = (L) => { BX(L, HM.panel, -0.5, 0.5, 0, 0.75, -0.2, 0.2); CY(L, HM.frame, 0.12, 0.2, 0.1, 0.65, 0.27, 0.27, 18); for (const sx of [-0.4, 0.4]) BX(L, HM.frame, sx - 0.03, sx + 0.03, -0.12, 0, -0.18, 0.18);
     const g = new THREE.CylinderGeometry(0.26, 0.26, 0.012, 18); g.rotateX(Math.PI / 2); g.translate(-0.12, 0.38, 0.206); L.push([g, HM.frame]); };
   const wallLamp = (L) => { BX(L, HM.frame, -0.07, 0.07, -0.18, 0.18, 0, 0.1); BX(L, HM.liftLamp, -0.05, 0.05, -0.175, -0.17, 0.02, 0.09); BX(L, HM.liftLamp, -0.05, 0.05, 0.17, 0.175, 0.02, 0.09); };
