@@ -266,7 +266,7 @@ Masukan pemilik (3 tangkapan layar): pintu antargerbong membuka tetapi tetap ada
 
 | Perubahan | Alasan |
 | --- | --- |
-| Penanda baru `userData.farSh` di `patchLit` (bayangan peta jauh saja untuk bahan non-ruangan), menambah satu varian program shader saat muat | Dibutuhkan untuk bayangan luar kereta yang tidak berkedip; tidak ada program baru saat tombol |
+| Penanda baru `userData.farSh` di `patchLit` (bayangan peta jauh saja untuk bahan non-ruangan), menambah 3 program shader saat muat (179 ke 182 di uji rumah) | Dibutuhkan untuk bayangan luar kereta yang tidak berkedip; tidak ada program baru saat tombol |
 | Kaca samping dan kaca panorama ujung Skytrain lebih gelap (dari luar dan dari dalam); kaca atap (skylight) dan pintu kaca antargerbong tetap bening | Bagian dari "seperti kereta sungguhan" dan "tidak tipis" |
 | Lampu garis di plafon lorong sambung antargerbong | Lorong sambung kini terbuka dan terang seperti di kereta sungguhan |
 | Dalam gerbong Skytrain kini memakai cahaya kabin malam (lampu kabin menyala di malam hari) | Ikut perubahan bahan dalam ke mode ruangan untuk bayangan yang tenang |
