@@ -1219,6 +1219,23 @@ Object.assign(I18N.en, {                                            // tahap 38:
   "Rumah": "Home",
   "Di rumah pun, air yang dituang dari 30 cm bergeser sekitar 5 mm melawan arah putaran stasiun.": "Even at home, water poured from 30 cm lands about 5 mm against the station spin.",
   "Apartemen lantai 7 di New York (lift di lobi) dan rumah tapak bergarasi di Galileo, keduanya di peta M. Di dalam: E di depan perabot untuk duduk, berbaring, tidur sampai pagi, menyalakan TV (E lagi = ganti saluran), memasak, makan, membuka tirai, dan saklar lampu dekat pintu. Bergerak = berdiri lagi": "A 7th-floor apartment in New York (lift in the lobby) and a house with a garage in Galileo, both on map M. Inside: E at furniture to sit, lie down, sleep until morning, turn on the TV (E again = next channel), cook, eat, open the curtains, and the light switch by the door. Move to stand up again",
+  "YouTube": "YouTube",
+  "Video dari link tersimpan": "Video from saved link",
+  "Tempel link YouTube": "Paste a YouTube link",
+  "YouTube di TV": "YouTube on the TV",
+  "Putar": "Play",
+  "Tutup": "Close",
+  "Enter = putar. Video tampil di layar TV saat kamu melihatnya; suaranya memudar bila menjauh.": "Enter = play. The video shows on the TV screen while you look at it; its sound fades as you walk away.",
+  "Link YouTube tidak dikenali.": "YouTube link not recognised.",
+  "Rebahan di sofa": "Lie on the sofa",
+  "Rebahan di sofa. E = TV, gerak (W A S D) untuk bangun.": "Lying on the sofa. E = TV, move (W A S D) to get up.",
+  "Buka keran": "Turn on the tap",
+  "Tutup keran": "Turn off the tap",
+  "Siram toilet": "Flush the toilet",
+  "Nyalakan pancuran": "Turn on the shower",
+  "Matikan pancuran": "Turn off the shower",
+  "Air keran jatuh lurus: 20 cm hanya bergeser sekitar 3 mm karena Coriolis.": "Tap water falls straight: over 20 cm the Coriolis shift is only about 3 mm.",
+  "Byur. Air siraman berputar searah putaran stasiun? Tidak: arah pusaran ditentukan bentuk kloset, bukan Coriolis.": "Whoosh. Does the flush swirl with the station spin? No: the bowl shape sets the swirl, not Coriolis.",
 });
 translateDom(document.body);
 {                                                                  // tombol bahasa (layar mulai dan tab Lainnya)
@@ -1739,7 +1756,7 @@ const LIGHT_GLSL = /* glsl */`
     float rr = length(p.xy);
     vec3 up = rr > 1.0 ? vec3(-p.xy / rr, 0.0) : vec3(0.0, 0.0, 1.0);
     float kn = 0.0;
-    #ifndef SUNSH_CHEAP                                               // vegetasi (dicahayai per verteks, gl_FragCoord tidak ada): peta jauh saja
+    #if !defined(SUNSH_CHEAP) && !defined(ROOM_LIT)                   // vegetasi (dicahayai per verteks, gl_FragCoord tidak ada): peta jauh saja; 39a: ruang dalam rumah juga (tanpa butir noise peta dekat)
     if (uL_SunShNOn > 0.5) {
       vec2 cn = (uL_SunShNMat * vec4(shUnrollP(p, uL_SunShNTh), 1.0)).xy * 0.5 + 0.5;
       kn = smoothstep(0.03, 0.2, min(min(cn.x, 1.0 - cn.x), min(cn.y, 1.0 - cn.y)));
@@ -1747,7 +1764,7 @@ const LIGHT_GLSL = /* glsl */`
     #endif
     float v = 1.0, rf = 0.0;
     if (kn < 0.999) v = sunShMap(uL_SunSh, uL_SunShMat, uL_SunShTh, uL_SunShK, -1.0, p, n, up, rf);
-    #ifndef SUNSH_CHEAP
+    #if !defined(SUNSH_CHEAP) && !defined(ROOM_LIT)
     if (kn > 0.001) {
       uvec2 iq = uvec2(gl_FragCoord.xy); uint hn = iq.x * 1597334677u ^ iq.y * 3812015801u; hn = (hn ^ (hn >> 15u)) * 2246822519u; hn ^= hn >> 13u;
       float ig = float(hn) * (1.0 / 4294967295.0);                   // noise putih per piksel (IGN berpola arsir tanpa TAA)
@@ -1869,7 +1886,7 @@ const CABIN_LIGHT = { uCabin: { value: new THREE.Color(0, 0, 0) } };   // 15a: l
 // redup (plester x cahaya setempat x 0,35), bukan seluruh silinder, dan alpha paling tinggi 0,35, jadi luar tetap jelas.
 // Sisi penonton dari arah kamera terhadap normal, bukan gl_FrontFacing: lintasan BackSide three.js (transparan DoubleSide)
 // membalik urutan muka, sehingga gl_FrontFacing true juga dari dalam (dulu: cosV 0, Fresnel 1, kaca pejal memantulkan silinder).
-const SPEC_GLSL = (glass, ssr) => `{
+const SPEC_GLSL = (glass, ssr, room) => `{
   float rS = clamp(uSpec.x * (1.0 + 0.45 * mdD.x) + 0.15 * mdD.y, 0.02, 1.0);   // V1: kekasaran bervariasi (mdD = 0: sama dengan uSpec.x)
   vec3 Vv = cameraPosition - vLitWorld; Vv *= inversesqrt(max(dot(Vv, Vv), 1e-8));
   ${glass >= 2 ? 'bool inS = dot(litN, Vv) < 0.0; vec3 nS = inS ? -litN : litN;' : 'vec3 nS = litN;'}
@@ -1877,7 +1894,7 @@ const SPEC_GLSL = (glass, ssr) => `{
   float Fr = uSpec.y + (1.0 - uSpec.y) * om * om * om * om * om * (1.0 - 0.7 * rS);
   vec3 envS;
   ${glass >= 2 ? 'if (inS) envS = vec3(0.89, 0.85, 0.74) * (stationLight(vLitWorld, nS) + nightLight(vLitWorld, nS)) * 0.35; else' : ''}
-  { vec3 RdS = reflect(-Vv, nS); envS = farEnv(vLitWorld, RdS, rS, 1.0 - rS);${ssr ? ' envS = ssrRefl(vLitWorld, RdS, envS);' : ''} }   // 23a: ssr = air (kolam air mancur)
+  ${room ? 'envS = litL * vec3(0.86, 0.84, 0.8) * 0.6 + uCabin * 0.6;   // 39a: ruang dalam rumah memantulkan ruangan (bukan daratan silinder di luar)' : `{ vec3 RdS = reflect(-Vv, nS); envS = farEnv(vLitWorld, RdS, rS, 1.0 - rS);${ssr ? ' envS = ssrRefl(vLitWorld, RdS, envS);' : ''} }   // 23a: ssr = air (kolam air mancur)`}
   float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
   vec3 tintS = mix(vec3(1.0), diffuseColor.rgb / max(mx, 1e-3), uSpec.z);
   float kS = mix(Fr, 0.5 + 0.5 * Fr, uSpec.z);
@@ -1952,7 +1969,7 @@ const MATK_GLSL = /* glsl */`
 function patchLit(mat) {
   if (mat.userData.lit) return;
   mat.userData.lit = true;
-  const cabin = !!mat.userData.cabin, sp = mat.userData.spec, glass = sp && sp.glass ? (sp.glass === 3 ? 3 : sp.glass === 2 ? 2 : 1) : 0, noTram = !!mat.userData.noTramLight, ssr = !!(sp && sp.ssr), noDet = !!(sp && sp.noDetail), klas = REALISME.on && sp && !glass && !noDet && sp.klas > 0 ? (sp.klas | 0) : 0;   // 33g: klas material (0 = tanpa; kunci cache ikut membedakan); 26a: noDet = tanpa matDetail (kunci cache program ikut membedakan); 20a: trem tidak disinari cahayanya sendiri
+  const cabin = !!mat.userData.cabin, room = cabin && !!mat.userData.room, sp = mat.userData.spec, glass = sp && sp.glass ? (sp.glass === 3 ? 3 : sp.glass === 2 ? 2 : 1) : 0, noTram = !!mat.userData.noTramLight, ssr = !!(sp && sp.ssr), noDet = !!(sp && sp.noDetail), klas = REALISME.on && sp && !glass && !noDet && sp.klas > 0 ? (sp.klas | 0) : 0;   // 33g: klas material (0 = tanpa; kunci cache ikut membedakan); 26a: noDet = tanpa matDetail (kunci cache program ikut membedakan); 20a: trem tidak disinari cahayanya sendiri
   const mvA = !!mat.userData.taaMove && !mat.transparent;            // 36g: objek bergerak menulis a = 0,5 (topeng TAA)
   const bendF = mat.userData.treeBend;                               // 36j: batang pohon ikut lengkung angin (TREE_BEND_GLSL)
   mat.onBeforeCompile = (sh) => {
@@ -1977,12 +1994,12 @@ function patchLit(mat) {
         vec3 wn = mat3(modelMatrix) * ln; vLitNormal = wn * inversesqrt(max(dot(wn, wn), 1e-12));   // normal nol tetap nol (tanpa NaN)
         ${klas ? KLAS_VS : ''}
       }`);
-    sh.fragmentShader = (noTram ? '#define NO_TRAM_LIGHT\n' : '') + 'varying vec3 vLitWorld;\nvarying vec3 vLitNormal;\n' + LIGHT_GLSL + (klas ? MATK_GLSL : '') +
-      sh.fragmentShader.replace('#include <opaque_fragment>', 'float nl2 = dot(vLitNormal, vLitNormal); vec3 litN = nl2 > 1e-8 ? vLitNormal * inversesqrt(nl2) : vec3(-vLitWorld.xy, 0.0) * inversesqrt(max(dot(vLitWorld.xy, vLitWorld.xy), 1e-6));   // tanpa normal: pakai arah atas lokal (ke sumbu)\n' + (sp ? 'vec2 mdD = vec2(0.0);\n' : '') + (sp && !glass && !noDet ? 'mdD = matDetail(vLitWorld, litN, smoothstep(0.1, 0.3, uSpec.x), 0.0012 * length(vLitWorld - cameraPosition)); outgoingLight *= 1.0 - 0.12 * mdD.y;   // V1: detail material (kaca, air, krom tanpa detail)\n' : '') + (klas ? 'outgoingLight *= matDetailK(uMatK, vLitLoc, vLitWorld, litN, diffuseColor.rgb);   // 33g: klas material\n' : '') + 'outgoingLight *= stationLight(vLitWorld, litN) + nightLight(vLitWorld, litN);\n' + (cabin ? 'outgoingLight += diffuseColor.rgb * uCabin;\n' : '') + (sp ? SPEC_GLSL(glass, ssr) : '') + '#include <opaque_fragment>');
+    sh.fragmentShader = (noTram ? '#define NO_TRAM_LIGHT\n' : '') + (room ? '#define ROOM_LIT\n' : '') + 'varying vec3 vLitWorld;\nvarying vec3 vLitNormal;\n' + LIGHT_GLSL + (klas ? MATK_GLSL : '') +
+      sh.fragmentShader.replace('#include <opaque_fragment>', 'float nl2 = dot(vLitNormal, vLitNormal); vec3 litN = nl2 > 1e-8 ? vLitNormal * inversesqrt(nl2) : vec3(-vLitWorld.xy, 0.0) * inversesqrt(max(dot(vLitWorld.xy, vLitWorld.xy), 1e-6));   // tanpa normal: pakai arah atas lokal (ke sumbu)\n' + (sp ? 'vec2 mdD = vec2(0.0);\n' : '') + (sp && !glass && !noDet ? (room ? 'vec3 nD = litN; mdD = matDetail(vLitWorld, nD, ' : 'mdD = matDetail(vLitWorld, litN, ') + 'smoothstep(0.1, 0.3, uSpec.x), 0.0012 * length(vLitWorld - cameraPosition)); outgoingLight *= 1.0 - 0.12 * mdD.y;   // V1: detail material (kaca, air, krom tanpa detail); 39a: ruang dalam tanpa tonjolan normal (dinding menghadap keliling berbintik)\n' : '') + (klas ? 'outgoingLight *= matDetailK(uMatK, vLitLoc, vLitWorld, litN, diffuseColor.rgb);   // 33g: klas material\n' : '') + 'vec3 litL = stationLight(vLitWorld, litN) + nightLight(vLitWorld, litN); outgoingLight *= litL;\n' + (cabin ? 'outgoingLight += diffuseColor.rgb * uCabin;\n' : '') + (sp ? SPEC_GLSL(glass, ssr, room && !glass) : '') + '#include <opaque_fragment>');
     if (cabin) sh.fragmentShader = 'uniform vec3 uCabin;\n' + sh.fragmentShader;
     if (sp) sh.fragmentShader = 'uniform vec3 uSpec;\n' + sh.fragmentShader;
   };
-  mat.customProgramCacheKey = () => (mvA ? 'Mv' : '') + (bendF != null ? 'Bend' : '') + 'stationLit' + (cabin ? 'Cabin' : '') + (sp ? (glass === 3 ? 'WinT' : glass === 2 ? 'Win' : glass ? 'Glass' : 'Spec') : '') + (ssr ? 'Ssr' : '') + (noDet ? 'NoDet' : '') + (klas ? 'K' : '') + (noTram ? 'NoTram' : '');
+  mat.customProgramCacheKey = () => (mvA ? 'Mv' : '') + (bendF != null ? 'Bend' : '') + 'stationLit' + (cabin ? (room ? 'Room' : 'Cabin') : '') + (sp ? (glass === 3 ? 'WinT' : glass === 2 ? 'Win' : glass ? 'Glass' : 'Spec') : '') + (ssr ? 'Ssr' : '') + (noDet ? 'NoDet' : '') + (klas ? 'K' : '') + (noTram ? 'NoTram' : '');
   mat.needsUpdate = true;
 }
 
@@ -22924,7 +22941,7 @@ if (HOME38.on && HOME38.lots.some((L) => L.b)) {
     steel: mat(0xa9afb6, [0.25, 0.5, 1]), lampOn: motoEmit(0xfff3dc), lampOff: mat(0xd8d6d0), liftLamp: motoEmit(0xfff3dc),   // 38j: lampu lift terpisah (tetap menyala saat lampu rumah mati)
   };
   for (const k of ['floor', 'wall', 'ceil', 'tile', 'terr', 'door', 'steel', 'lampOff']) {
-    const m = HM[k]; m.userData.cabin = true; patchLit(m);
+    const m = HM[k]; m.userData.cabin = true; m.userData.room = true; patchLit(m);   // 39a: room = pantulan ruangan, bayangan peta jauh
     const ob = m.onBeforeCompile; m.onBeforeCompile = (sh, rr) => { ob(sh, rr); sh.uniforms.uCabin = HOME38.lampU; };
   }
   // kotak dari batas lokal; tile = [u, v] meter per petak tekstur (0 = uv 0..1)
@@ -22983,7 +23000,7 @@ if (HOME38.on && HOME38.lots.some((L) => L.b)) {
     B(E, HM.panel, -10.1, 10.1, 25.7, 26.6, -6.6, -6.4, 2); B(E, HM.panel, -10.1, 10.1, 25.7, 26.6, 6.4, 6.6, 2); B(E, HM.panel, -10.1, -9.9, 25.7, 26.6, -6.4, 6.4, 2); B(E, HM.panel, 9.9, 10.1, 25.7, 26.6, -6.4, 6.4, 2);
     B(E, HM.clad, -9.6, -4.4, 25.7, 28.0, -3.2, 3.2, 2.4); B(E, HM.frame, 1, 6, 25.7, 26.5, -2.5, 2.5, 0);
     // inti tangga dan lift berlapis batu (lantai 2 ke atas), lantai lain kaca gelap, lantai 7 kaca bening
-    B(E, HM.clad, -10.15, -5.2, 3.7, 25.7, -6.65, 6.65, 2.4);
+    B(E, HM.clad, -10.15, -5.2, 3.7, 25.68, -6.65, 6.65, 2.4);   // 39a: puncak di bawah pelat atap (dulu sejajar)
     for (let k = 0; k < 7; k++) {
       const Y = LV[k], y1 = LV[k + 1] - 0.3;
       if (Y === F7) continue;
@@ -23001,7 +23018,7 @@ if (HOME38.on && HOME38.lots.some((L) => L.b)) {
     B(E, HM.clad, -10.15, -9.95, 0.15, 3.7, -6.65, 6.65, 2.4); B(E, HM.clad, -10.15, 2, 0.15, 3.7, 6.45, 6.65, 2.4);
     B(E, HM.frame, -10.15, 2.1, 3.7, 3.72, -7.6, -6.5, 0); B(E, HM.panel, -7.5, -2.5, 3.4, 3.7, -7.6, -6.5, 1);   // kanopi pintu lobi
     // bagian dalam lobi
-    B(I, HM.terr, -9.95, 1.95, 0.13, 0.15, -6.45, 6.45, 1.2); B(I, HM.ceil, -9.95, 1.95, 3.68, 3.7, -6.45, 6.45, 0);
+    B(I, HM.terr, -9.95, 1.95, 0.13, 0.155, -6.45, 6.45, 1.2); B(I, HM.ceil, -9.95, 1.95, 3.68, 3.7, -6.45, 6.45, 0);   // 39a: teraso 5 mm di atas alas batu (dulu sejajar: z-fighting)
     B(I, HM.wall, -9.95, -9.85, 0.15, 3.68, -6.45, 6.45); B(I, HM.wall, -9.95, 1.95, 0.15, 3.68, 6.35, 6.45); B(I, HM.wall, 1.85, 1.95, 0.15, 3.68, -6.45, 6.45);
     // ruang luncur lift (x -9,8..-7,4, z 2,6..5,2) di lobi dan lantai 7: pintu di x -7,4, z 3,35..4,45
     for (const fy of [0.15, F7 + 0.02]) {
@@ -23251,7 +23268,7 @@ function homeDo(key) {
 HOME38.furnCol = {};
 if (HOME38.ready) {
   const { B, addM, mat, HM, r } = HOME38.kit;
-  const cab = (m) => { m.userData.cabin = true; patchLit(m); const ob = m.onBeforeCompile; m.onBeforeCompile = (sh, rr) => { ob(sh, rr); sh.uniforms.uCabin = HOME38.lampU; }; return m; };
+  const cab = (m) => { m.userData.cabin = true; m.userData.room = true; patchLit(m); const ob = m.onBeforeCompile; m.onBeforeCompile = (sh, rr) => { ob(sh, rr); sh.uniforms.uCabin = HOME38.lampU; }; return m; };
   const tvCv = document.createElement('canvas'); tvCv.width = 256; tvCv.height = 144;
   { const g = tvCv.getContext('2d'); g.fillStyle = '#050607'; g.fillRect(0, 0, 256, 144); }
   const tvTex = new THREE.CanvasTexture(tvCv); tvTex.colorSpace = THREE.SRGBColorSpace;
@@ -23320,9 +23337,18 @@ if (HOME38.ready) {
     BX(L, FM.white, -len / 2, cookX - 0.45, 1.45, 2.15, -0.31, 0.04); BX(L, FM.white, cookX + 0.45, len / 2, 1.45, 2.15, -0.31, 0.04);
     BX(L, HM.steel, cookX - 0.45, cookX + 0.45, 1.55, 1.7, -0.31, 0.2); BX(L, HM.steel, cookX - 0.16, cookX + 0.16, 1.7, 2.15, -0.31, -0.05);   // tudung asap
     BX(L, FM.glossy, cookX - 0.3, cookX + 0.3, 0.9, 0.905, -0.22, 0.2); for (const [dx, dz, q] of [[-0.14, -0.1, 0.09], [0.14, -0.1, 0.07], [-0.14, 0.1, 0.07], [0.14, 0.1, 0.09]]) CY(L, FM.black, cookX + dx, dz, 0.905, 0.907, q, q, 16);
-    BX(L, HM.steel, sinkX - 0.32, sinkX + 0.32, 0.885, 0.902, -0.18, 0.18); CY(L, HM.steel, sinkX, -0.24, 0.9, 1.2, 0.015, 0.018, 8); BX(L, HM.steel, sinkX - 0.015, sinkX + 0.015, 1.18, 1.2, -0.24, -0.05);
+    BX(L, HM.steel, sinkX - 0.32, sinkX + 0.32, 0.885, 0.906, -0.18, 0.18); CY(L, HM.steel, sinkX, -0.24, 0.9, 1.2, 0.015, 0.018, 8); BX(L, HM.steel, sinkX - 0.015, sinkX + 0.015, 1.18, 1.2, -0.24, -0.05);
   };
-  const fridge = (L) => { RB(L, FM.white, -0.35, 0.35, 0.02, 1.98, -0.33, 0.33, 0.03); BX(L, FM.black, -0.35, 0.35, 1.2, 1.21, 0.33, 0.335); for (const [y0, y1] of [[0.3, 1.1], [1.3, 1.7]]) BX(L, HM.steel, 0.27, 0.29, y0, y1, 0.335, 0.36); };
+  const fridge = (L) => {                                                 // 39b: badan berongga (pintu bawah = H.fridge, berengsel), freezer atas tetap
+    for (const sx of [-1, 1]) BX(L, FM.white, sx > 0 ? 0.32 : -0.35, sx > 0 ? 0.35 : -0.32, 0.02, 1.98, -0.33, 0.31);
+    BX(L, FM.white, -0.35, 0.35, 1.94, 1.98, -0.33, 0.31); BX(L, FM.white, -0.35, 0.35, 0.02, 0.1, -0.33, 0.31); BX(L, FM.white, -0.35, 0.35, 0.1, 1.94, -0.33, -0.3);
+    BX(L, FM.white, -0.32, 0.32, 1.18, 1.21, -0.3, 0.31); BX(L, HM.liftLamp, -0.3, 0.3, 0.12, 1.16, -0.3, -0.295);   // sekat freezer, dinding belakang bercahaya
+    BX(L, HM.liftLamp, -0.06, 0.06, 1.14, 1.175, -0.1, 0.1);                                                      // lampu dalam
+    for (const y of [0.42, 0.78]) BX(L, HM.clear, -0.32, 0.32, y, y + 0.01, -0.29, 0.26);                        // rak kaca
+    CY(L, FM.ceramic, -0.2, 0.05, 0.43, 0.68, 0.04, 0.04, 10); CY(L, FM.leaf, -0.1, 0.05, 0.43, 0.66, 0.035, 0.035, 10); BX(L, FM.box, 0.05, 0.27, 0.43, 0.55, -0.2, 0.0);
+    BX(L, FM.book3, -0.25, 0.0, 0.79, 0.86, -0.15, 0.05); CY(L, FM.fabric2, 0.15, -0.05, 0.79, 0.88, 0.07, 0.06, 12); BX(L, FM.leaf, -0.28, 0.28, 0.11, 0.3, -0.25, 0.2);
+    BX(L, FM.white, -0.35, 0.35, 1.21, 1.98, 0.31, 0.33); BX(L, FM.black, -0.35, 0.35, 1.2, 1.21, 0.31, 0.335); BX(L, HM.steel, 0.27, 0.29, 1.3, 1.7, 0.335, 0.36);
+  };
   const island = (L, w = 2.4, d = 0.9) => { BX(L, FM.black, -w / 2 + 0.05, w / 2 - 0.05, 0, 0.1, -d / 2 + 0.05, d / 2 - 0.3); BX(L, FM.walnut, -w / 2 + 0.05, w / 2 - 0.05, 0.1, 0.9, -d / 2 + 0.05, d / 2 - 0.3); RB(L, FM.stone, -w / 2, w / 2, 0.9, 0.94, -d / 2, d / 2, 0.03);
     CY(L, FM.pot, -w / 2 + 0.35, 0, 0.94, 1.0, 0.16, 0.12, 14); for (const dx of [-0.05, 0.05]) { const g = new THREE.IcosahedronGeometry(0.06, 0); g.translate(-w / 2 + 0.35 + dx, 1.02, 0.02); L.push([g, FM.leaf]); } };
   const bed = (L, w = 1.6, l = 2.1) => {
@@ -23379,6 +23405,7 @@ if (HOME38.ready) {
       put(F, rug, 4.7, -3.5, y, 0, 3.2, 2.4);
       put(F, sofa, 6.42, -3.5, y, -Math.PI / 2, 2.6, 0.95); col(c1, 6.42, -3.5, 1.3, 0.48, -Math.PI / 2);
       for (const iz of [-0.75, 0, 0.75]) { const [sx, sz] = tr(6.42, -3.5, iz, 0.12, -Math.PI / 2); spots.push({ kind: 'sofa', lvi: 1, x: sx, z: sz, hd: -Math.PI / 2, y }); }
+      { const [sx, sz] = tr(6.42, -3.5, -1.25, 0.12, -Math.PI / 2), [cx, cz] = tr(6.42, -3.5, 0, 0.12, -Math.PI / 2); spots.push({ kind: 'sofaLie', lvi: 1, x: sx, z: sz, hd: -Math.PI / 2, y, cx, cz }); }
       put(F, coffee, 4.6, -3.5, y, Math.PI / 2); col(c1, 4.6, -3.5, 0.55, 0.3, Math.PI / 2);
       put(F, sofa, 4.4, -5.62, y, 0, 0.9, 0.85, FM.fabric2); col(c1, 4.4, -5.62, 0.45, 0.43); spots.push({ kind: 'sofa', lvi: 1, x: 4.4, z: -5.5, hd: 0, y });
       put(F, lampF, 6.95, -5.45, y); col(c1, 6.95, -5.45, 0.16, 0.16);
@@ -23386,7 +23413,7 @@ if (HOME38.ready) {
       for (const [px, pz, h] of [[9.45, -5.95, 1.4], [2.45, -6.0, 0.8], [9.45, 5.95, 1.2], [9.45, 1.55, 0.9]]) { put(F, plant, px, pz, y, 0, h); col(c1, px, pz, 0.21, 0.21); }
       // dapur di dinding x -1 (deret 3,9 m + kulkas), pulau dengan 3 kursi bar, meja makan 4 kursi
       put(F, kitchen, -0.63, 3.55, y, Math.PI / 2, 3.9, 1.15, -1.05); col(c1, -0.63, 3.55, 1.95, 0.33, Math.PI / 2);
-      put(F, fridge, -0.6, 5.88, y, Math.PI / 2); col(c1, -0.6, 5.88, 0.35, 0.34, Math.PI / 2);
+      put(F, fridge, -0.6, 5.88, y, Math.PI / 2); H.fridgeAt = [-0.6, 5.88, y, Math.PI / 2]; col(c1, -0.6, 5.88, 0.35, 0.34, Math.PI / 2);
       spots.push({ kind: 'cook', lvi: 1, x: -0.05, z: 4.6, hd: -Math.PI / 2, y }, { kind: 'fridge', lvi: 1, x: -0.05, z: 5.88, hd: -Math.PI / 2, y });
       put(F, island, 1.5, 3.9, y, Math.PI / 2, 2.4, 0.9); col(c1, 1.5, 3.9, 1.2, 0.45, Math.PI / 2);
       for (const iz of [-0.7, 0, 0.7]) { put(F, stool, 2.22, 3.9 + iz, y); spots.push({ kind: 'stool', lvi: 1, x: 2.22, z: 3.9 + iz, hd: -Math.PI / 2, y: y + 0.25 }); }
@@ -23404,7 +23431,8 @@ if (HOME38.ready) {
       // kamar mandi (x -5..-1, z 1,5..6,45)
       put(F, vanity, -1.33, 2.6, y, -Math.PI / 2, 1.0); col(c1, -1.33, 2.6, 0.5, 0.27, -Math.PI / 2);
       put(F, toilet, -1.36, 4.25, y, -Math.PI / 2); col(c1, -1.36, 4.25, 0.2, 0.3, -Math.PI / 2);
-      put(F, shower, -4.94, 6.4, y, Math.PI / 2, 1.4, 1.34, 0.6); c1.push([-4.94, -3.6, 4.95, 5.05], [-3.65, -3.55, 5.8, 6.4]);
+      put(F, shower, -4.94, 6.4, y, Math.PI / 2, 1.4, 1.34, 0.6);
+      spots.push({ kind: 'sink', lvi: 1, x: -1.9, z: 2.6, hd: Math.PI / 2, y, wx: -1.33, wz: 2.6, wr: -Math.PI / 2 }, { kind: 'toilet', lvi: 1, x: -1.95, z: 4.25, hd: Math.PI / 2, y }, { kind: 'shower', lvi: 1, x: -3.95, z: 5.5, hd: Math.PI / 2, y, sx: -4.64, sz: 5.7 }); c1.push([-4.94, -3.6, 4.95, 5.05], [-3.65, -3.55, 5.8, 6.4]);
       // balkon: dua kursi dan meja bundar
       put(F, rtable, 11.35, -2.9, y, 0, 0.3, 0.55); col(c1, 11.35, -2.9, 0.3, 0.3);
       for (const pz of [-3.6, -2.2]) { put(F, chair, 10.75, pz, y, Math.PI / 2); spots.push({ kind: 'chair', lvi: 1, x: 10.75, z: pz, hd: Math.PI / 2, y }); }
@@ -23423,13 +23451,14 @@ if (HOME38.ready) {
       put(F, rug, 0.5, -3.7, y, 0, 3.0, 2.4);
       put(F, sofa, -1.3, -3.7, y, Math.PI / 2, 2.6, 0.95); col(c0, -1.3, -3.7, 1.3, 0.48, Math.PI / 2);
       for (const iz of [-0.75, 0, 0.75]) { const [sx, sz] = tr(-1.3, -3.7, iz, 0.12, Math.PI / 2); spots.push({ kind: 'sofa', lvi: 0, x: sx, z: sz, hd: Math.PI / 2, y }); }
+      { const [sx, sz] = tr(-1.3, -3.7, 1.25, 0.12, Math.PI / 2), [cx, cz] = tr(-1.3, -3.7, 0, 0.12, Math.PI / 2); spots.push({ kind: 'sofaLie', lvi: 0, x: sx, z: sz, hd: Math.PI / 2, y, cx, cz }); }
       put(F, coffee, 0.45, -3.7, y, Math.PI / 2); col(c0, 0.45, -3.7, 0.55, 0.3, Math.PI / 2);
       put(F, lampF, -1.3, -5.18, y); col(c0, -1.3, -5.18, 0.16, 0.16);
       put(F, bookshelf, -6.7, -4.6, y, Math.PI / 2, 1.2, 1.9, 0.35); col(c0, -6.7, -4.6, 0.6, 0.18, Math.PI / 2);
       for (const [px, pz, h] of [[-6.4, 5.0, 1.3], [-6.4, -3.7, 0.8], [2.4, -5.0, 1.0]]) { put(F, plant, px, pz, y, 0, h); col(c0, px, pz, 0.21, 0.21); }
       // dapur di dinding x 3 (z 0,9..4,6) + kulkas, pulau dengan kursi bar, meja makan
       put(F, kitchen, 2.63, 2.75, y, -Math.PI / 2, 3.7, -0.95, 0.95); col(c0, 2.63, 2.75, 1.85, 0.33, -Math.PI / 2);
-      put(F, fridge, 2.6, 4.98, y, -Math.PI / 2); col(c0, 2.6, 4.98, 0.35, 0.34, -Math.PI / 2);
+      put(F, fridge, 2.6, 4.98, y, -Math.PI / 2); H.fridgeAt = [2.6, 4.98, y, -Math.PI / 2]; col(c0, 2.6, 4.98, 0.35, 0.34, -Math.PI / 2);
       spots.push({ kind: 'cook', lvi: 0, x: 2.05, z: 3.7, hd: Math.PI / 2, y }, { kind: 'fridge', lvi: 0, x: 2.05, z: 4.98, hd: Math.PI / 2, y });
       put(F, island, 1.2, 2.75, y, -Math.PI / 2, 2.4, 0.9); col(c0, 1.2, 2.75, 1.2, 0.45, -Math.PI / 2);
       for (const iz of [-0.7, 0, 0.7]) { put(F, stool, 0.48, 2.75 + iz, y); spots.push({ kind: 'stool', lvi: 0, x: 0.48, z: 2.75 + iz, hd: Math.PI / 2, y: y + 0.25 }); }
@@ -23444,7 +23473,8 @@ if (HOME38.ready) {
       // kamar mandi (x 3..7, z -5,5..-2)
       put(F, vanity, 3.33, -3.6, y, Math.PI / 2, 1.0); col(c0, 3.33, -3.6, 0.5, 0.27, Math.PI / 2);
       put(F, toilet, 6.55, -2.9, y, -Math.PI / 2); col(c0, 6.55, -2.9, 0.2, 0.3, -Math.PI / 2);
-      put(F, shower, 6.86, -5.36, y, -Math.PI / 2, 1.3, 1.46, 0.55); c0.push([5.4, 6.86, -4.11, -4.01], [5.35, 5.45, -5.36, -4.81]);
+      put(F, shower, 6.86, -5.36, y, -Math.PI / 2, 1.3, 1.46, 0.55);
+      spots.push({ kind: 'sink', lvi: 0, x: 3.9, z: -3.6, hd: -Math.PI / 2, y, wx: 3.33, wz: -3.6, wr: Math.PI / 2 }, { kind: 'toilet', lvi: 0, x: 5.95, z: -2.9, hd: -Math.PI / 2, y }, { kind: 'shower', lvi: 0, x: 5.85, z: -4.5, hd: -Math.PI / 2, y, sx: 6.56, sz: -4.71 }); c0.push([5.4, 6.86, -4.11, -4.01], [5.35, 5.45, -5.36, -4.81]);
       // garasi: rak di dinding x 13
       put(F, shelfG, 12.6, -2.0, H.lv[0].y, -Math.PI / 2, 2.4); col(c0, 12.6, -2.0, 1.2, 0.24, -Math.PI / 2);
       // teras belakang (di luar): meja bundar dan dua kursi
@@ -23500,7 +23530,7 @@ if (HOME38.ready) {
   document.body.appendChild(sl); HOME38.sleepEl = sl;
 }
 // ---------- TV ----------
-const TV_CH = ['Kabar Stasiun', 'Kamera luar', 'Radio Copper'];
+const TV_CH = ['Kabar Stasiun', 'Kamera luar', 'Radio Copper', 'YouTube'];   // 39d: saluran 4 YouTube (lapisan iframe, HOME38.yt)
 function tvDraw(H, T) {
   const cv = HOME38.tvCv, g = cv.getContext('2d'), W = 256, Hh = 144;
   if (H.tvCh === 1) {                                                // Kabar Stasiun
@@ -23520,6 +23550,11 @@ function tvDraw(H, T) {
     g.fillStyle = '#13263a'; g.fillRect(0, 118, W, 26); g.fillStyle = '#f2c14e'; g.fillRect(0, 118, 6, 26);
     g.save(); g.beginPath(); g.rect(8, 118, W - 8, 26); g.clip(); g.fillStyle = '#fff'; g.font = '500 12px system-ui,sans-serif';
     const tw = g.measureText(txt).width + 60, off = (T * 40) % tw; g.fillText(txt, W - off, 135); g.fillText(txt, W - off + tw, 135); g.restore();
+  } else if (H.tvCh === 4) {                                         // 39d: YouTube (video tampil di lapisan iframe; kanvas = layar tunggu)
+    g.fillStyle = '#0b0b0d'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#e8463c'; g.fillRect(108, 52, 40, 28);
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(123, 59); g.lineTo(136, 66); g.lineTo(123, 73); g.closePath(); g.fill();
+    g.fillStyle = '#c9ccd2'; g.font = '500 11px system-ui,sans-serif'; g.textAlign = 'center';
+    g.fillText(HOME38.yt && HOME38.yt.vid ? t('Video dari link tersimpan') : t('Tempel link YouTube'), 128, 100); g.textAlign = 'left';
   } else if (H.tvCh === 3) {                                         // Radio Copper: batang spektrum
     g.fillStyle = '#120d1c'; g.fillRect(0, 0, W, Hh);
     g.fillStyle = '#e8dcff'; g.font = '600 12px system-ui,sans-serif'; g.fillText(t('Radio Copper'), 8, 18);
@@ -23533,7 +23568,8 @@ function tvSet(H, ch) {
   const was = H.tvCh; H.tvCh = ch;
   if (ch === 3 && was !== 3) { HOME38.musicPrev = AUDIO.music; if (!AUDIO.ctx) startAudio(); setMusic('song'); }
   if (ch !== 3 && was === 3 && HOME38.musicPrev !== undefined) { setMusic(HOME38.musicPrev); HOME38.musicPrev = undefined; }
-  if (H.tv) H.tv.visible = ch === 1 || ch === 3 || ch === 0;
+  if (H.tv) H.tv.visible = ch !== 2;
+  if (HOME38.yt) HOME38.yt.set(H, ch === 4);                         // 39d
   if (H.tv2) H.tv2.visible = ch === 2;
   if (ch === 0) { const g = HOME38.tvCv.getContext('2d'); g.fillStyle = '#050607'; g.fillRect(0, 0, 256, 144); HOME38.tvTex.needsUpdate = true; }
   else tvDraw(H, performance.now() / 1000);
@@ -23547,12 +23583,16 @@ const _v38 = new THREE.Vector3();
 function homePose(kind, P, H, C) {
   HOME38.pose = { kind, P, H, lvi: C.lvi };
   player.heading = P.hd; player.pitch = kind === 'lie' ? 1.15 : -0.08;
-  setLabText(kind === 'lie' ? 'Berbaring. E untuk tidur sampai pagi, gerak (W A S D) untuk bangun.' : 'Duduk. Gerak (W A S D) untuk berdiri.');
+  if (kind === 'sofaLie') {                                          // 39a: rebahan di sofa, kepala di lengan sofa, pandangan ke TV agak menyusuri badan
+    let d = Math.atan2(P.cx - P.x, P.cz - P.z) - P.hd; d = Math.atan2(Math.sin(d), Math.cos(d));
+    player.heading = P.hd + d * 0.35; player.pitch = -0.12;
+  }
+  setLabText(kind === 'lie' ? 'Berbaring. E untuk tidur sampai pagi, gerak (W A S D) untuk bangun.' : kind === 'sofaLie' ? 'Rebahan di sofa. E = TV, gerak (W A S D) untuk bangun.' : 'Duduk. Gerak (W A S D) untuk berdiri.');
 }
 function homeStand() {
   const Q = HOME38.pose; HOME38.pose = null; if (!Q || !HOME38.cur) return;
   const H = Q.H, C = HOME38.cur, P = Q.P, fx = Math.sin(P.hd), fz = Math.cos(P.hd);
-  const cand = P.kind === 'bed' ? [[-fz * 1.3, fx * 1.3], [fz * 1.3, -fx * 1.3], [fx * 1.6, fz * 1.6]] : P.kind === 'sofa' ? [[fx * 0.8, fz * 0.8]] : [[0, 0]];
+  const cand = P.kind === 'bed' ? [[-fz * 1.3, fx * 1.3], [fz * 1.3, -fx * 1.3], [fx * 1.6, fz * 1.6]] : P.kind === 'sofa' || P.kind === 'sofaLie' ? [[fx * 0.8, fz * 0.8]] : [[0, 0]];
   const W = homeWalls(H, C.lvi);
   for (const [ox, oz] of cand) {
     const x = P.x + ox, z = P.z + oz, [px, pz] = homePush(x, z, 0.3, W);
@@ -23576,6 +23616,7 @@ HOME38.tick = (dt) => {
       else {
         const P = Q.P; let x = P.x, z = P.z, eye = 1.15 + (P.y - C.y);
         if (Q.kind === 'lie') { x -= Math.sin(P.hd) * 0.62; z -= Math.cos(P.hd) * 0.62; eye = 0.8; }
+        else if (Q.kind === 'sofaLie') eye = 0.84;
         homeSet(Q.H, C.y, x, z); player.h += eye - CONFIG.eye; player.vA = player.vT = 0;
       }
     }
@@ -23598,7 +23639,7 @@ HOME38.tick = (dt) => {
       if ((H.tvCh === 1 || H.tvCh === 3) && H.tvT > (H.tvCh === 3 ? 0.1 : 0.5)) { H.tvT = 0; tvDraw(H, performance.now() / 1000); }
       if (H.tvCh === 2 && (HOME38.tvFrame = (HOME38.tvFrame || 0) + 1) % 4 === 0) tvCamFrame(H);
     }
-    if (H.tvCh === 3 && !near) tvSet(H, 0);                          // radio mati saat rumah ditinggal
+    if ((H.tvCh === 3 || H.tvCh === 4) && !near) tvSet(H, 0);        // radio dan YouTube mati saat rumah ditinggal
   }
 };
 // suara desis saat memasak (derau pita sempit, WebAudio)
@@ -23618,7 +23659,7 @@ HOME38.acts.push((H, C) => {
   const Q = HOME38.pose, [x, z] = homeLocal(H, C.y);
   if (Q) {
     if (Q.kind === 'lie') return HOME38.sleep ? { key: null, label: t('Tidur...') } : { key: 'h38sleep', label: t('Tidur sampai pagi') };
-    if (Q.P.kind === 'sofa' && H.tv) return { key: 'h38tv', label: t(H.tvCh === 0 ? 'Nyalakan TV' : H.tvCh === 3 ? 'Matikan TV' : 'TV: {c}', { c: t(TV_CH[H.tvCh]) }) };
+    if ((Q.P.kind === 'sofa' || Q.P.kind === 'sofaLie') && H.tv) return { key: 'h38tv', label: t(H.tvCh === 0 ? 'Nyalakan TV' : H.tvCh === 4 ? 'Matikan TV' : 'TV: {c}', { c: t(TV_CH[H.tvCh]) }) };
     if (Q.P.kind === 'chair' && H.foodName && Math.hypot(Q.P.x - (H.id === 'apt' ? 6.2 : -4.4), Q.P.z - (H.id === 'apt' ? 3 : 2.6)) < 1.3) return { key: 'h38eat', label: t('Makan {f}', { f: t(H.foodName) }) };
     return { key: null, label: t('Gerak (W A S D) untuk berdiri') };
   }
@@ -23627,12 +23668,16 @@ HOME38.acts.push((H, C) => {
   if (best) {
     if (best.kind === 'cook') return H.cook ? { key: null, label: t('Memasak {f}... {s} s', { f: t(H.cook.name), s: Math.ceil(H.cook.t) }) } : { key: 'h38cook', label: t('Masak {f}', { f: t(HOME38.recipes[HOME38.recipeI][0]) }) };
     if (best.kind === 'fridge') return { key: 'h38fridge', label: t('Ambil air dingin') };
+    if (best.kind === 'sink') return { key: 'h38sink', label: t(H.tap > 0 ? 'Tutup keran' : 'Buka keran') };        // 39c: kamar mandi
+    if (best.kind === 'toilet') return { key: 'h38flush', label: t('Siram toilet') };
+    if (best.kind === 'shower') return { key: 'h38shower', label: t(H.showerOn ? 'Matikan pancuran' : 'Nyalakan pancuran') };
+    if (best.kind === 'sofaLie') { HOME38.spotNear = best; return { key: 'h38sofaLie', label: t('Rebahan di sofa') }; }
     HOME38.spotNear = best;
     return { key: best.kind === 'bed' ? 'h38lie' : 'h38sit', label: t(best.kind === 'bed' ? 'Berbaring' : 'Duduk') };
   }
   if (H.tv && H.tv.parent) {                                         // berdiri di depan TV (dalam 3,5 m, di sisi layar)
     const tvp = H.id === 'apt' ? [2.28, -3.5, 1] : [2.72, -3.7, -1];
-    if ((H.id !== 'apt' || C.lvi === 1) && Math.abs(z - tvp[1]) < 1.6 && (x - tvp[0]) * tvp[2] > 0.3 && (x - tvp[0]) * tvp[2] < 3.5) return { key: 'h38tv', label: t(H.tvCh === 0 ? 'Nyalakan TV' : H.tvCh === 3 ? 'Matikan TV' : 'TV: {c}', { c: t(TV_CH[H.tvCh]) }) };
+    if ((H.id !== 'apt' || C.lvi === 1) && Math.abs(z - tvp[1]) < 1.6 && (x - tvp[0]) * tvp[2] > 0.3 && (x - tvp[0]) * tvp[2] < 3.5) return { key: 'h38tv', label: t(H.tvCh === 0 ? 'Nyalakan TV' : H.tvCh === 4 ? 'Matikan TV' : 'TV: {c}', { c: t(TV_CH[H.tvCh]) }) };
   }
   for (const [sx, sz, lvi] of H.switches || []) if (lvi === C.lvi && Math.hypot(x - sx, z - sz) < 1.1) return { key: 'h38lamp', label: t(H.lamp === false ? 'Nyalakan lampu' : 'Matikan lampu') };
   if (H.curtains) for (const c of H.curtains) {                       // dekat jendela bertirai
@@ -23645,10 +23690,12 @@ HOME38.acts.push((H, C) => {
 HOME38.doAct = (key, H, C) => {
   if (key === 'h38sit' || key === 'h38lie') { const P = HOME38.spotNear; if (P && C) homePose(key === 'h38lie' ? 'lie' : 'sit', P, H, C); return true; }
   if (key === 'h38sleep') { homeSleep(); return true; }
-  if (key === 'h38tv') { tvSet(H, (H.tvCh + 1) % 4); if (H.tvCh) setLabText(t('TV: {c}', { c: t(TV_CH[H.tvCh - 1]) })); return true; }
+  if (key === 'h38sofaLie') { const P = HOME38.spotNear; if (P && C) homePose('sofaLie', P, H, C); return true; }
+  if (HOME38.doAct2 && HOME38.doAct2(key, H, C)) return true;       // 39b / 39c: kulkas, kamar mandi
+  if (key === 'h38tv') { tvSet(H, (H.tvCh + 1) % 5); if (H.tvCh) setLabText(t('TV: {c}', { c: t(TV_CH[H.tvCh - 1]) })); return true; }
   if (key === 'h38cook') { const [n, s] = HOME38.recipes[HOME38.recipeI]; HOME38.recipeI = (HOME38.recipeI + 1) % HOME38.recipes.length; H.cook = { name: n, t: s }; H.pan.visible = true; H.food.visible = false; H.foodName = null; cookSfx(true); setLabText(t('Memasak {f}... {s} s', { f: t(n), s })); return true; }
   if (key === 'h38eat') { setLabText(t('Enak! {f} habis.', { f: t(H.foodName) })); H.foodName = null; H.food.visible = false; return true; }
-  if (key === 'h38fridge') { setLabText('Air dingin dituang dari 30 cm jatuh bergeser sekitar 5 mm melawan arah putaran stasiun (Coriolis).'); return true; }
+  if (key === 'h38fridge') { if (HOME38.fridgeOpen) HOME38.fridgeOpen(H); setLabText('Air dingin dituang dari 30 cm jatuh bergeser sekitar 5 mm melawan arah putaran stasiun (Coriolis).'); return true; }
   if (key === 'h38curt') { H.curtOpen = !H.curtOpen; return true; }
   if (key === 'h38lamp') { H.lamp = H.lamp === false; return true; }
   return false;
@@ -23690,6 +23737,371 @@ if (HOME38.ready) {
   }
   const at = MAP_MARKS.findIndex((m) => m.fis); MAP_MARKS.splice(at < 0 ? MAP_MARKS.length : at, 0, ...marks);
   PASPOR_LIST.push({ id: 'rumah', name: 'Pulang ke rumah', fact: 'Di rumah pun, air yang dituang dari 30 cm bergeser sekitar 5 mm melawan arah putaran stasiun.', ok: () => !!HOME38.cur && HOME38.cur.lvi === (HOME38.cur.H.id === 'apt' ? 1 : 0) });
+}
+// ===== 39d: YouTube di TV rumah pemain =====
+// Video tidak digambar oleh WebGL: iframe YouTube (youtube-nocookie) ditaruh di lapisan DOM tepat di atas kanvas dan dipetakan ke
+// empat sudut layar TV dengan transform matrix3d (homografi dari sudut yang diproyeksikan kamera), jadi tidak ada program shader
+// baru dan tidak ada tekstur video di GPU. Lapisan hanya tampil saat pemain di lantai dan rumah yang sama, di sisi depan layar,
+// dan garis pandang ke layar tidak terhalang dinding (raycast ke dinding dalam tiap 8 frame). Volume (setVolume lewat postMessage,
+// enablejsapi) memudar dengan jarak dan turun bila terhalang dinding; radio (saluran 3) memakai faktor yang sama pada lagu tema.
+// Link ditempel di panel kecil (Enter = putar), disimpan di localStorage 'cooperStation.yt'. Catatan: dari file:// YouTube bisa
+// menolak memutar (tanpa Referer); lewat server lokal atau situs berjalan.
+if (HOME38.ready) {
+  const YT = HOME38.yt = { H: null, on: false, vid: null, fr: null, vol: -1, show: false, rayN: 0, block: false, k: 1 };
+  try { YT.vid = localStorage.getItem('cooperStation.yt') || null; } catch (e) { /* abaikan */ }
+  YT.parse = (s) => {
+    s = (s || '').trim();
+    const m = s.match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/);
+    if (m) return m[1];
+    return /^[A-Za-z0-9_-]{11}$/.test(s) ? s : null;
+  };
+  // lapisan video (di atas kanvas, di bawah HUD: urutan DOM tepat setelah kanvas, tanpa z-index)
+  const box = document.createElement('div'); box.id = 'yt39';
+  box.style.cssText = 'position:fixed;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;pointer-events:none;display:none;background:#000;overflow:hidden;backface-visibility:hidden';
+  canvas.insertAdjacentElement('afterend', box);
+  // panel link
+  const pn = document.createElement('div'); pn.id = 'yt39p'; pn.className = 'ui-box'; pn.hidden = true;
+  pn.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:7;padding:10px 12px;width:min(440px,90vw);font-size:13px;line-height:1.4';
+  pn.innerHTML = '<b></b><div style="display:flex;gap:6px;margin:6px 0"><input type="text" spellcheck="false" style="flex:1;min-width:0;padding:5px 7px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font:inherit"><button type="button" class="go"></button><button type="button"></button></div><small style="opacity:.75"></small>';
+  document.body.appendChild(pn);
+  const pIn = pn.querySelector('input'), [pGo, pNo] = pn.querySelectorAll('button');
+  const pText = () => {
+    pn.querySelector('b').textContent = t('YouTube di TV'); pGo.textContent = t('Putar'); pNo.textContent = t('Tutup');
+    pIn.placeholder = t('Tempel link YouTube'); pn.querySelector('small').textContent = t('Enter = putar. Video tampil di layar TV saat kamu melihatnya; suaranya memudar bila menjauh.');
+  };
+  YT.panel = (show) => {
+    pn.hidden = !show; if (!show) { pIn.blur(); return; }
+    pText(); pIn.value = YT.vid ? 'https://youtu.be/' + YT.vid : '';
+    if (document.pointerLockElement) document.exitPointerLock();
+    setTimeout(() => { pIn.focus(); pIn.select(); }, 30);
+  };
+  const play = () => {
+    const id = YT.parse(pIn.value);
+    if (!id) { setLabText(t('Link YouTube tidak dikenali.')); return; }
+    YT.vid = id; try { localStorage.setItem('cooperStation.yt', id); } catch (e) { /* abaikan */ }
+    YT.panel(false); if (YT.H && YT.on) { YT.load(); tvDraw(YT.H, 0); }
+  };
+  pGo.addEventListener('click', play); pNo.addEventListener('click', () => YT.panel(false));
+  pIn.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); play(); } if (e.key === 'Escape') { e.preventDefault(); YT.panel(false); } });
+  YT.load = () => {
+    if (YT.fr) { YT.fr.remove(); YT.fr = null; }
+    YT.vol = -1;
+    if (!YT.vid) return;
+    const fr = document.createElement('iframe');
+    const org = location.protocol === 'file:' ? '' : '&origin=' + encodeURIComponent(location.origin);
+    fr.src = 'https://www.youtube-nocookie.com/embed/' + YT.vid + '?autoplay=1&enablejsapi=1&playsinline=1&controls=0&rel=0&iv_load_policy=3&disablekb=1' + org;
+    fr.allow = 'autoplay; encrypted-media; picture-in-picture'; fr.referrerPolicy = 'strict-origin-when-cross-origin';
+    fr.style.cssText = 'width:100%;height:100%;border:0;display:block;pointer-events:none';
+    fr.addEventListener('load', () => { YT.vol = -1; });
+    box.appendChild(fr); YT.fr = fr;
+  };
+  YT.cmd = (func, args = []) => { if (YT.fr && YT.fr.contentWindow) YT.fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*'); };
+  // dipanggil tvSet: saluran 4 menyala / mati
+  YT.set = (H, on) => {
+    YT.radioK = -1;
+    if (on && !YT.on) { YT.on = true; YT.H = H; YT.load(); YT.panel(true); }   // video tersimpan langsung diputar; panel untuk ganti link (Esc / Tutup)
+    else if (!on && YT.on && YT.H === H) { YT.on = false; YT.H = null; if (YT.fr) { YT.fr.remove(); YT.fr = null; } box.style.display = 'none'; YT.show = false; YT.panel(false); }
+  };
+  // homografi: persegi w x h ke empat titik layar (kiri atas, kanan atas, kanan bawah, kiri bawah), matrix3d kolom-mayor
+  const homo = (w, h, p) => {
+    const [x0, y0] = p[0], [x1, y1] = p[1], [x2, y2] = p[2], [x3, y3] = p[3];
+    const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+    const den = dx1 * dy2 - dx2 * dy1; if (Math.abs(den) < 1e-9) return null;
+    const g = (dx3 * dy2 - dx2 * dy3) / den, hh = (dx1 * dy3 - dx3 * dy1) / den;
+    const a = x1 - x0 + g * x1, b = x3 - x0 + hh * x3, d = y1 - y0 + g * y1, e = y3 - y0 + hh * y3;
+    return `matrix3d(${a / w},${d / w},0,${g / w},${b / h},${e / h},0,${hh / h},0,0,1,0,${x0},${y0},0,1)`;
+  };
+  const _c = [0, 1, 2, 3].map(() => new THREE.Vector3()), _n = new THREE.Vector3(), _o = new THREE.Vector3(), _cm = new THREE.Vector3(), _vw = new THREE.Vector3();
+  const ray = new THREE.Raycaster();
+  // sudut layar TV (koordinat dunia): kotak tipis H.tv; muka depan ke arah tvp[2] (apartemen +x, rumah tapak -x)
+  YT.corners = (H) => {
+    const g = H.tv.geometry; if (!g.boundingBox) g.computeBoundingBox();
+    const bb = g.boundingBox, f = H.id === 'apt' ? 1 : -1, x = f > 0 ? bb.max.x : bb.min.x;
+    const zs = f > 0 ? [bb.max.z, bb.min.z] : [bb.min.z, bb.max.z];      // kiri dan kanan dilihat dari depan
+    _c[0].set(x, bb.max.y, zs[0]); _c[1].set(x, bb.max.y, zs[1]); _c[2].set(x, bb.min.y, zs[1]); _c[3].set(x, bb.min.y, zs[0]);
+    H.tv.updateWorldMatrix(true, false); for (const v of _c) H.tv.localToWorld(v);
+    _n.set(f, 0, 0).transformDirection(H.tv.matrixWorld);
+    _o.copy(_c[0]).add(_c[2]).multiplyScalar(0.5);
+    return _c;
+  };
+  // faktor suara TV (0..1): jarak dari layar, terhalang dinding = 0,3; dipakai radio dan YouTube
+  YT.gain = (H) => {
+    const C = HOME38.cur; if (!C || C.H !== H || (H.id === 'apt' && C.lvi !== 1)) return 0;
+    YT.corners(H); camera.getWorldPosition(_cm);
+    const d = _cm.distanceTo(_o), k = Math.max(0.06, Math.min(1, 1 - (d - 2.5) / 9));
+    return k * (YT.block ? 0.3 : 1);
+  };
+  YT.frame = (dt) => {
+    // radio (saluran 3): lagu tema ikut memudar
+    for (const H of HOME38.list) if (H.tvCh === 3 && AUDIO.songGain && AUDIO.music === 'song') {
+      if ((YT.rayN = (YT.rayN + 1) % 8) === 0) YT.block = YT.blocked(H);
+      const k = YT.gain(H); if (Math.abs(k - (YT.radioK ?? -1)) > 0.03) { YT.radioK = k; AUDIO.songGain.gain.setTargetAtTime(0.7 * k, AUDIO.ctx.currentTime, 0.25); }
+    }
+    if (!YT.on || !YT.H || !YT.H.tv) { if (YT.show) { box.style.display = 'none'; YT.show = false; } return; }
+    const H = YT.H, C = HOME38.cur;
+    let vis = !!(C && C.H === H && (H.id !== 'apt' || C.lvi === 1) && !HOME38.sleep && YT.fr);
+    if (vis) {
+      const P = YT.corners(H); camera.getWorldPosition(_cm);
+      if (_vw.copy(_cm).sub(_o).dot(_n) < 0.05) vis = false;           // di belakang layar
+      if ((YT.rayN = (YT.rayN + 1) % 8) === 0) YT.block = YT.blocked(H);
+      if (YT.block) vis = false;
+      if (vis) {
+        const r = canvas.getBoundingClientRect(), pts = [];
+        for (const v of P) {
+          _vw.copy(v).applyMatrix4(camera.matrixWorldInverse); if (_vw.z > -camera.near) { vis = false; break; }
+          _vw.copy(v).project(camera); pts.push([r.left + (_vw.x * 0.5 + 0.5) * r.width, r.top + (0.5 - _vw.y * 0.5) * r.height]);
+        }
+        const m = vis ? homo(1280, 720, pts) : null;
+        if (m) box.style.transform = m; else vis = false;
+      }
+    }
+    if (vis !== YT.show) { box.style.display = vis ? 'block' : 'none'; YT.show = vis; }
+    const k = YT.gain(H), v = Math.round(100 * k);
+    if (YT.fr && Math.abs(v - YT.vol) > 2) { YT.vol = v; YT.cmd('setVolume', [v]); if (v > 0) YT.cmd('playVideo'); }
+  };
+  // garis pandang kamera ke tengah layar terhalang dinding dalam rumah?
+  YT.blocked = (H) => {
+    YT.corners(H); camera.getWorldPosition(_cm);
+    const dir = _vw.copy(_o).sub(_cm), L = dir.length(); if (L < 0.3) return false;
+    ray.set(_cm, dir.multiplyScalar(1 / L)); ray.near = 0.05; ray.far = L - 0.15;
+    const hit = ray.intersectObjects(H.inner || [], false);
+    return hit.length > 0;
+  };
+  const tk = HOME38.tick; HOME38.tick = (dt) => { tk(dt); YT.frame(dt); };
+}
+// ===== 39b / 39c: uap masak, pintu kulkas berengsel dengan lampu dalam, kamar mandi (keran, pancuran, siram toilet) =====
+// Uap dan air = THREE.Points dengan satu bahan titik (tekstur bulat lembut, warna per titik dengan alfa): satu program, tergambar
+// saat muat dan pada dua frame pertama (HOME38.warm) lalu disembunyikan, jadi tidak ada program baru saat tombol (aturan P1).
+// Pintu kulkas = grup terpisah berporos di engsel (dibuat setelah shadowProxy: tidak ikut peta bayangan). Suara = derau WebAudio
+// (buffer HOME38.noiseBuf, sama dengan desis masak), berhenti saat rumah ditinggal.
+if (HOME38.ready) {
+  const { BX, CY } = HOME38.kit2, FM = HOME38.FM, HM = HOME38.M;
+  const dot = document.createElement('canvas'); dot.width = dot.height = 32;
+  { const g = dot.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); }
+  const dotTex = new THREE.CanvasTexture(dot);
+  const ptMat = (size) => new THREE.PointsMaterial({ size, map: dotTex, vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true });
+  const STEAM_M = ptMat(0.16), WATER_M = ptMat(0.03);
+  // kumpulan titik: n titik, warna RGBA per titik; pos/age di CPU (beberapa lusin titik, murah)
+  const cloud = (G, n, m) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 4).fill(1), 4).setUsage(THREE.DynamicDrawUsage));
+    const p = new THREE.Points(g, m); p.frustumCulled = false; p.userData.noShadow = true; p.renderOrder = 2; G.add(p);
+    return { p, n, age: new Float32Array(n).map(() => Math.random()), seed: new Float32Array(n * 2).map(() => Math.random()) };
+  };
+  const N = HOME38.fx = { warmHid: false };
+  for (const H of HOME38.list) {
+    const ck = H.spots.find((p) => p.kind === 'cook'), y0 = ck.y;
+    const cx = (H.id === 'apt' ? -0.63 : 2.63) + (H.id === 'apt' ? 0.12 : -0.12), cz = H.id === 'apt' ? 4.6 : 3.7;
+    H.steam = Object.assign(cloud(H.G, 28, STEAM_M), { x: cx, z: cz, y: y0 + 1.03 });
+    const sk = H.spots.find((p) => p.kind === 'sink'), sh = H.spots.find((p) => p.kind === 'shower');
+    // pancuran wastafel: ujung keran 0,06 m di depan tiang (lokal z -0,06), jatuh dari 1,1 ke 0,9 m di atas lantai
+    H.tapW = Object.assign(cloud(H.G, 18, WATER_M), { x: sk.wx - 0.06 * Math.sin(sk.wr), z: sk.wz - 0.06 * Math.cos(sk.wr), y0: sk.y + 1.09, y1: sk.y + 0.9 });
+    H.showerW = Object.assign(cloud(H.G, 90, WATER_M), { x: sh.sx, z: sh.sz, y0: sh.y + 1.86, y1: sh.y + 0.04 });
+    H.tap = 0; H.showerOn = false;
+    // pintu kulkas bawah (lokal engsel: x 0..0,7, z 0..0,03 di depan badan z 0,31), rak pintu dan botol di sisi dalam
+    if (H.fridgeAt) {
+      const [fx, fz, fy, rot] = H.fridgeAt, L = [];
+      BX(L, FM.white, 0, 0.7, 0.02, 1.2, 0, 0.03); BX(L, HOME38.M.steel, 0.62, 0.64, 0.3, 1.1, 0.03, 0.055);
+      BX(L, FM.white, 0.05, 0.65, 0.12, 1.15, -0.012, 0); for (const y of [0.32, 0.72]) { BX(L, FM.white, 0.06, 0.64, y, y + 0.02, -0.09, 0); BX(L, HM.clear, 0.06, 0.64, y + 0.02, y + 0.09, -0.092, -0.088); }
+      for (const [x, y, h, m] of [[0.15, 0.34, 0.24, FM.leaf], [0.25, 0.34, 0.2, FM.ceramic], [0.42, 0.74, 0.16, FM.fabric2], [0.52, 0.74, 0.18, FM.book1]]) CY(L, m, x, -0.045, y, y + h, 0.032, 0.035, 8);
+      const D = mkMerge(L), Gd = new THREE.Group(); Gd.add(D);
+      const c = Math.cos(rot), s = Math.sin(rot);
+      Gd.position.set(fx + (-0.35) * c + 0.31 * s, fy, fz - (-0.35) * s + 0.31 * c); Gd.rotation.y = rot; H.G.add(Gd);
+      H.fridge = { G: Gd, rot, k: 0, t: 0 };
+    }
+  }
+  // suara derau (filter, gain); bentuk = fungsi opsional untuk otomasi filter
+  const noise = (type, f, q, gain, shape) => {
+    const A = AUDIO; if (!A.ctx || !A.master) return null;
+    if (!HOME38.noiseBuf) { const b = A.ctx.createBuffer(1, A.ctx.sampleRate, A.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; HOME38.noiseBuf = b; }
+    const s = A.ctx.createBufferSource(); s.buffer = HOME38.noiseBuf; s.loop = true;
+    const fl = A.ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    const g = A.ctx.createGain(); g.gain.value = 0;
+    s.connect(fl); fl.connect(g); g.connect(A.master); s.start();
+    if (shape) shape(fl, g, A.ctx.currentTime); else g.gain.setTargetAtTime(gain, A.ctx.currentTime, 0.15);
+    return { s, g, stop(tc = 0.2) { const A2 = AUDIO; g.gain.setTargetAtTime(0, A2.ctx.currentTime, tc); setTimeout(() => { try { s.stop(); } catch (e) { /* sudah berhenti */ } }, 1500); } };
+  };
+  HOME38.fridgeOpen = (H) => { if (H.fridge) H.fridge.t = 4; };
+  HOME38.doAct2 = (key, H) => {
+    if (key === 'h38sink') {
+      if (H.tap > 0) { H.tap = 0; if (H.tapS) { H.tapS.stop(); H.tapS = null; } }
+      else { H.tap = 8; if (!H.tapS) H.tapS = noise('bandpass', 1700, 0.6, 0.05); setLabText(t('Air keran jatuh lurus: 20 cm hanya bergeser sekitar 3 mm karena Coriolis.')); }
+      return true;
+    }
+    if (key === 'h38shower') {
+      H.showerOn = !H.showerOn;
+      if (H.showerOn) { if (!H.showerS) H.showerS = noise('lowpass', 2600, 0.4, 0.07); } else if (H.showerS) { H.showerS.stop(0.3); H.showerS = null; }
+      return true;
+    }
+    if (key === 'h38flush') {
+      if (H.flushT > 0) return true;
+      H.flushT = 4;
+      const z = noise('lowpass', 500, 0.8, 0, (fl, g, t0) => {
+        g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.09, t0 + 0.25); g.gain.setValueAtTime(0.09, t0 + 1.6); g.gain.linearRampToValueAtTime(0.03, t0 + 2.6); g.gain.linearRampToValueAtTime(0, t0 + 3.8);
+        fl.frequency.setValueAtTime(500, t0); fl.frequency.linearRampToValueAtTime(1900, t0 + 0.5); fl.frequency.linearRampToValueAtTime(700, t0 + 2.4); fl.frequency.linearRampToValueAtTime(350, t0 + 3.8);
+      });
+      if (z) setTimeout(() => { try { z.s.stop(); } catch (e) { /* sudah */ } }, 4200);
+      setLabText(t('Byur. Air siraman berputar searah putaran stasiun? Tidak: arah pusaran ditentukan bentuk kloset, bukan Coriolis.'));
+      return true;
+    }
+    return false;
+  };
+  const stepCloud = (C, dt, f) => {
+    const P = C.p.geometry.attributes.position.array, Cl = C.p.geometry.attributes.color.array;
+    for (let i = 0; i < C.n; i++) f(i, P, Cl, C);
+    C.p.geometry.attributes.position.needsUpdate = true; C.p.geometry.attributes.color.needsUpdate = true;
+  };
+  const tk = HOME38.tick;
+  HOME38.tick = (dt) => {
+    tk(dt);
+    if (!N.warmHid && !HOME38.warm) { N.warmHid = true; for (const H of HOME38.list) { H.steam.p.visible = false; H.tapW.p.visible = false; H.showerW.p.visible = false; } }
+    if (!N.warmHid) return;
+    const lamp = 0.55 + 0.45 * Math.min(1, HOME38.lampK || 0);
+    for (const H of HOME38.list) {
+      const here = H.dist < 25;
+      // uap: saat memasak, naik 0,5 m dalam 2 s, melebar dan memudar
+      const S = H.steam, sOn = !!H.cook && here; S.p.visible = sOn;
+      if (sOn) stepCloud(S, dt, (i, P, Cl, C) => {
+        let a = C.age[i] += dt / 2.0; if (a >= 1) { a = C.age[i] = a - 1; C.seed[i * 2] = Math.random(); C.seed[i * 2 + 1] = Math.random(); }
+        const sp = 0.04 + 0.18 * a, an = C.seed[i * 2] * 6.283 + a * 1.5;
+        P[i * 3] = C.x + Math.cos(an) * sp * C.seed[i * 2 + 1]; P[i * 3 + 1] = C.y + 0.55 * a + 0.04 * Math.sin(a * 9 + i); P[i * 3 + 2] = C.z + Math.sin(an) * sp * C.seed[i * 2 + 1];
+        const al = 0.32 * Math.sin(Math.PI * Math.min(1, a * 1.3)) * lamp; Cl[i * 4] = Cl[i * 4 + 1] = Cl[i * 4 + 2] = 0.92 * lamp; Cl[i * 4 + 3] = al;
+      });
+      // keran wastafel: mati sendiri setelah 8 s
+      if (H.tap > 0) { H.tap -= dt; if (H.tap <= 0 || !here) { H.tap = 0; if (H.tapS) { H.tapS.stop(); H.tapS = null; } } }
+      const T = H.tapW; T.p.visible = H.tap > 0;
+      if (T.p.visible) stepCloud(T, dt, (i, P, Cl, C) => {
+        const a = C.age[i] = (C.age[i] + dt / 0.22) % 1;
+        P[i * 3] = C.x + (C.seed[i * 2] - 0.5) * 0.008; P[i * 3 + 1] = C.y0 + (C.y1 - C.y0) * a * a; P[i * 3 + 2] = C.z + (C.seed[i * 2 + 1] - 0.5) * 0.008;
+        Cl[i * 4] = 0.78 * lamp; Cl[i * 4 + 1] = 0.88 * lamp; Cl[i * 4 + 2] = 0.95 * lamp; Cl[i * 4 + 3] = 0.65;
+      });
+      // pancuran: tetes dari kepala pancuran (jari-jari 0,11 m) melebar sedikit saat jatuh
+      if (H.showerOn && !here) { H.showerOn = false; if (H.showerS) { H.showerS.stop(); H.showerS = null; } }
+      const W = H.showerW; W.p.visible = H.showerOn;
+      if (W.p.visible) stepCloud(W, dt, (i, P, Cl, C) => {
+        let a = C.age[i] += dt / 0.62; if (a >= 1) { a = C.age[i] = a - 1; C.seed[i * 2] = Math.random(); C.seed[i * 2 + 1] = Math.random(); }
+        const an = C.seed[i * 2] * 6.283, rr = 0.11 * Math.sqrt(C.seed[i * 2 + 1]) * (1 + 0.6 * a);
+        P[i * 3] = C.x + Math.cos(an) * rr; P[i * 3 + 1] = C.y0 + (C.y1 - C.y0) * a * a; P[i * 3 + 2] = C.z + Math.sin(an) * rr;
+        Cl[i * 4] = 0.8 * lamp; Cl[i * 4 + 1] = 0.9 * lamp; Cl[i * 4 + 2] = 0.97 * lamp; Cl[i * 4 + 3] = 0.55;
+      });
+      if (H.flushT > 0) H.flushT -= dt;
+      // pintu kulkas: buka 0,6 s, terbuka selama t, tutup
+      const F = H.fridge;
+      if (F) {
+        if (F.t > 0) F.t -= dt;
+        const want = F.t > 0 ? 1 : 0;
+        if (F.k !== want) { F.k = want > F.k ? Math.min(1, F.k + dt / 0.6) : Math.max(0, F.k - dt / 0.8); F.G.rotation.y = F.rot - 1.75 * sstep(0, 1, F.k); }
+      }
+    }
+  };
+}
+// ===== 39e: detail dan realisme rumah pemain (dalam dan luar) =====
+// Dalam: lukisan abstrak berbingkai (satu atlas kanvas), plint dinding, AC split, lampu sorot plafon, handuk, keset, tisu toilet,
+// perlengkapan wastafel, ketel dan talenan, selimut di sofa, remote, vas bunga. Luar apartemen: papan nomor di kanopi, lampu kanopi,
+// pot tanaman di pintu lobi dan di balkon, unit AC di atap. Luar rumah tapak: nomor rumah, lampu dinding, kotak surat, pagar tanaman,
+// talang air, panel surya, lampu taman. Semua digabung per bahan ke satu subgrup per rumah (H.det) dengan satu proksi bayangan.
+if (HOME38.ready) {
+  const { B, addM, mat, HM } = HOME38.kit, { RB, CY, BX } = HOME38.kit2, FM = HOME38.FM;
+  const cab = (m) => { m.userData.cabin = true; m.userData.room = true; patchLit(m); const ob = m.onBeforeCompile; m.onBeforeCompile = (sh, rr) => { ob(sh, rr); sh.uniforms.uCabin = HOME38.lampU; }; return m; };
+  const cv = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  // atlas 4 lukisan abstrak (tiap petak 256 x 256): bidang warna, lingkaran biru, pita lanskap, busur geometris
+  const artTex = cv(1024, 256, (g) => {
+    const P = (i, fn) => { g.save(); g.translate(i * 256, 0); g.beginPath(); g.rect(0, 0, 256, 256); g.clip(); fn(); g.restore(); };
+    P(0, () => { g.fillStyle = '#efe6d6'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#c4703f'; g.fillRect(24, 30, 120, 150); g.fillStyle = '#d9a441'; g.fillRect(118, 92, 112, 130); g.fillStyle = '#3d3a36'; g.fillRect(40, 196, 70, 10); g.fillStyle = 'rgba(120,60,30,0.35)'; g.fillRect(150, 40, 60, 36); });
+    P(1, () => { g.fillStyle = '#e4dccb'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#2f5d86'; g.beginPath(); g.arc(128, 112, 70, 0, Math.PI * 2); g.fill(); g.fillStyle = '#9bb7c9'; g.beginPath(); g.arc(150, 98, 30, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#1e1e1e'; g.lineWidth = 4; g.beginPath(); g.moveTo(30, 214); g.lineTo(226, 214); g.stroke(); });
+    P(2, () => { const c = ['#c9d2cc', '#9fb3a5', '#6f8b78', '#4c6656', '#d8cfbb']; for (let i = 0; i < 5; i++) { g.fillStyle = c[i]; g.fillRect(0, i * 52 - 4, 256, 60); } g.fillStyle = 'rgba(255,248,230,0.8)'; g.beginPath(); g.arc(190, 40, 18, 0, Math.PI * 2); g.fill(); });
+    P(3, () => { g.fillStyle = '#f2efe8'; g.fillRect(0, 0, 256, 256); g.lineWidth = 16; for (const [cl, rr] of [['#262626', 150], ['#d1a23a', 110], ['#a5532f', 70]]) { g.strokeStyle = cl; g.beginPath(); g.arc(0, 256, rr, -Math.PI / 2, 0); g.stroke(); } g.fillStyle = '#262626'; g.fillRect(180, 30, 40, 40); });
+  });
+  // pelat nomor: petak kiri "38" (apartemen), kanan "12" (rumah tapak)
+  const numTex = cv(512, 128, (g) => { g.fillStyle = '#26282b'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#eceae4'; g.font = 'bold 92px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('38', 128, 68); g.fillText('12', 384, 68); });
+  const solTex = cv(128, 128, (g) => { g.fillStyle = '#16213a'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#5d6f8f'; g.lineWidth = 2; for (let i = 0; i <= 6; i++) { g.beginPath(); g.moveTo(i * 128 / 6, 0); g.lineTo(i * 128 / 6, 128); g.stroke(); } for (let j = 0; j <= 10; j++) { g.beginPath(); g.moveTo(0, j * 12.8); g.lineTo(128, j * 12.8); g.stroke(); } g.strokeStyle = '#b9c0c8'; g.lineWidth = 4; g.strokeRect(1, 1, 126, 126); });
+  const DM = HOME38.DM = {
+    art: cab(mat(0xffffff, [0.85, 0.02], { map: artTex })), towel: cab(mat(0xd9d3c7, [0.95, 0.01])), towel2: cab(mat(0x6f8b78, [0.95, 0.01])),
+    num: mat(0xffffff, [0.5, 0.05], { map: numTex }), solar: mat(0xffffff, [0.12, 0.35, 1], { map: solTex }), leafX: mat(0x4f7344, [0.75, 0.03]), planter: mat(0x55585c, [0.7, 0.05]),
+  };
+  const put = (L, fn, x, z, y, rot = 0, ...a) => { const T = []; fn(T, ...a); for (const [g, m] of T) { if (rot) g.rotateY(rot); g.translate(x, y, z); L.push([g, m]); } };
+  const ico = (L, m, x, y, z, s) => { const g = new THREE.IcosahedronGeometry(s, 0); g.translate(x, y, z); L.push([g, m]); };
+  const quad = (L, m, w, h, z, u0, u1) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let k = 0; k < 4; k++) uv.setX(k, u0 + uv.getX(k) * (u1 - u0)); g.translate(0, 0, z); L.push([g, m]); };
+  // ---------- benda (menghadap +z, asal di dinding / lantai) ----------
+  const art = (L, idx, w, h) => { BX(L, FM.black, -w / 2 - 0.025, w / 2 + 0.025, -h / 2 - 0.025, h / 2 + 0.025, 0, 0.03); quad(L, DM.art, w, h, 0.031, idx / 4, (idx + 1) / 4); };
+  const ac = (L) => { RB(L, FM.white, -0.45, 0.45, 0, 0.3, 0, 0.22, 0.05); BX(L, FM.black, -0.38, 0.38, 0.03, 0.05, 0.12, 0.222); BX(L, FM.black, 0.3, 0.33, 0.22, 0.235, 0.22, 0.223); };
+  const downl = (L, hc) => { CY(L, FM.black, 0, 0, hc - 0.012, hc, 0.07, 0.07, 14); CY(L, HM.lampOn, 0, 0, hc - 0.014, hc - 0.012, 0.052, 0.052, 14); };
+  const towelBar = (L, w, m) => { BX(L, HM.steel, -w / 2, w / 2, 1.18, 1.2, 0.06, 0.075); for (const sx of [-1, 1]) BX(L, HM.steel, sx * w / 2 - 0.01, sx * w / 2 + 0.01, 1.17, 1.2, 0, 0.075);
+    RB(L, m, -w / 2 + 0.06, w / 2 - 0.06, 0.62, 1.21, 0.075, 0.095, 0.02); RB(L, m, -w / 2 + 0.06, w / 2 - 0.06, 0.82, 1.21, 0.04, 0.06, 0.02); };
+  const tp = (L) => { BX(L, HM.steel, -0.07, -0.06, 0, 0.12, 0, 0.12); const g = new THREE.CylinderGeometry(0.055, 0.055, 0.1, 14); g.rotateZ(Math.PI / 2); g.translate(0, 0.06, 0.07); L.push([g, FM.ceramic]); };
+  const bathMat = (L, w, d) => RB(L, DM.towel2, -w / 2, w / 2, 0.012, 0.024, -d / 2, d / 2, 0.04);
+  const toiletries = (L) => { CY(L, FM.white, 0.36, -0.16, 0.85, 1.03, 0.032, 0.032, 10); CY(L, FM.black, 0.36, -0.16, 1.03, 1.06, 0.012, 0.012, 6); CY(L, FM.book3, 0.43, -0.15, 0.85, 0.99, 0.028, 0.03, 10);
+    RB(L, FM.ceramic, -0.44, -0.3, 0.85, 0.865, -0.2, -0.1, 0.02); BX(L, FM.fabric2, -0.41, -0.33, 0.865, 0.89, -0.18, -0.12); CY(L, FM.glossy, -0.36, 0.12, 0.85, 0.95, 0.035, 0.03, 10); };
+  const kitAcc = (L, kx, bx, jx) => {
+    CY(L, FM.black, kx, -0.08, 0.9, 0.915, 0.09, 0.09, 14); CY(L, HM.steel, kx, -0.08, 0.915, 1.1, 0.075, 0.085, 14); CY(L, FM.black, kx, -0.08, 1.1, 1.12, 0.03, 0.03, 8); BX(L, FM.black, kx - 0.012, kx + 0.012, 0.95, 1.12, -0.18, -0.15);
+    RB(L, FM.oak, bx - 0.22, bx + 0.22, 0.9, 0.92, -0.12, 0.16, 0.03);
+    CY(L, FM.ceramic, jx, -0.18, 0.9, 1.04, 0.06, 0.055, 12); for (const [dx, dz] of [[-0.02, 0], [0.02, 0.01], [0, -0.02]]) CY(L, FM.walnut, jx + dx, -0.18 + dz, 1.0, 1.2, 0.008, 0.008, 5);
+  };
+  const throwB = (L, x0, x1, d) => { RB(L, FM.blanket, x0, x1, 0.55, 0.6, -0.1, d / 2 + 0.01, 0.04); RB(L, FM.blanket, x0, x1, 0.18, 0.6, d / 2 + 0.01, d / 2 + 0.035, 0.02); };
+  const remote = (L) => { RB(L, FM.black, 0.12, 0.17, 0.4, 0.418, 0.02, 0.2, 0.015); };
+  const vase = (L) => { CY(L, FM.ceramic, 0, 0, 0.76, 0.98, 0.05, 0.065, 12); for (const [dx, dz, h] of [[0, 0, 1.28], [0.06, 0.03, 1.2], [-0.05, 0.04, 1.16], [0.02, -0.06, 1.23]]) { CY(L, FM.leaf, dx, dz, 0.96, h, 0.005, 0.005, 4); ico(L, FM.book1, dx, h + 0.02, dz, 0.035); } };
+  const plinthX = (L, x, side, z0, z1, y) => BX(L, FM.white, side > 0 ? x : x - 0.012, side > 0 ? x + 0.012 : x, y, y + 0.08, z0, z1);   // plint di muka dinding x, menonjol ke arah side
+  const plinthZ = (L, z, side, x0, x1, y) => BX(L, FM.white, x0, x1, y, y + 0.08, side > 0 ? z : z - 0.012, side > 0 ? z + 0.012 : z);
+  // luar
+  const planter = (L, w, d, h, n) => { BX(L, DM.planter, -w / 2, w / 2, 0, h, -d / 2, d / 2); BX(L, HM.pave, -w / 2 + 0.04, w / 2 - 0.04, h - 0.02, h - 0.005, -d / 2 + 0.04, d / 2 - 0.04);
+    for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * w / n; ico(L, DM.leafX, x, h + 0.16, 0, Math.min(0.26, w / n * 0.62)); ico(L, DM.leafX, x + w / n * 0.2, h + 0.3, 0.04, Math.min(0.18, w / n * 0.42)); } };
+  const condenser = (L) => { BX(L, HM.panel, -0.5, 0.5, 0, 0.75, -0.2, 0.2); CY(L, HM.frame, 0.12, 0.2, 0.1, 0.65, 0.27, 0.27, 18); for (const sx of [-0.4, 0.4]) BX(L, HM.frame, sx - 0.03, sx + 0.03, -0.12, 0, -0.18, 0.18);
+    const g = new THREE.CylinderGeometry(0.26, 0.26, 0.012, 18); g.rotateX(Math.PI / 2); g.translate(-0.12, 0.38, 0.206); L.push([g, HM.frame]); };
+  const wallLamp = (L) => { BX(L, HM.frame, -0.07, 0.07, -0.18, 0.18, 0, 0.1); BX(L, HM.liftLamp, -0.05, 0.05, -0.175, -0.17, 0.02, 0.09); BX(L, HM.liftLamp, -0.05, 0.05, 0.17, 0.175, 0.02, 0.09); };
+  const bollard = (L) => { CY(L, HM.frame, 0, 0, 0, 0.62, 0.06, 0.06, 12); CY(L, HM.liftLamp, 0, 0, 0.62, 0.7, 0.055, 0.055, 12); CY(L, HM.frame, 0, 0, 0.7, 0.74, 0.07, 0.07, 12); };
+  const mailbox = (L) => { BX(L, HM.frame, -0.03, 0.03, 0, 0.9, -0.03, 0.03); RB(L, HM.roofEdge, -0.18, 0.18, 0.9, 1.22, -0.14, 0.14, 0.03); BX(L, HM.steel, -0.12, 0.12, 1.12, 1.135, 0.14, 0.145); };
+  const plaque = (L, idx) => { BX(L, HM.frame, -0.23, 0.23, -0.08, 0.08, 0, 0.015); quad(L, DM.num, 0.4, 0.11, 0.016, idx / 2, (idx + 1) / 2); };
+  const gcol = (H, x0, x1, z0, z1) => addCollider(H.s + (x0 + x1) / 2, H.za + (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2);
+  const P = Math.PI;
+  for (const H of HOME38.list) {
+    const D = [];
+    if (H.id === 'apt') {
+      const y = H.lv[1].y, hc = 22.28 - y, c1 = HOME38.furnCol.apt1;
+      // lukisan: dinding TV (sisi jendela), kepala ranjang, atas lemari sepatu
+      put(D, art, 2.06, -5.35, y + 1.5, P / 2, 0, 0.55, 0.75); put(D, art, -5.0, -3.6, y + 1.62, P / 2, 1, 1.3, 0.6); put(D, art, -4.15, 1.44, y + 1.6, P, 2, 0.8, 0.5);
+      put(D, ac, 2.06, -1.4, y + 2.3, P / 2); put(D, ac, 0.3, -0.56, y + 2.3, P);
+      for (const [x, z] of [[-0.25, 2.2], [-0.25, 3.5], [-0.25, 4.8], [-3.0, 0.5], [-1.8, 0.5], [8.5, -1.2]]) put(D, downl, x, z, y, 0, hc);
+      // plint: dinding TV dua sisi, kamar tidur, lorong masuk
+      plinthX(D, 2.06, 1, -6.4, -0.44, y); plinthX(D, 1.94, -1, -6.4, -0.56, y); plinthX(D, -5.0, 1, -6.4, -0.56, y);
+      plinthZ(D, -0.56, -1, -5.0, -2.5, y); plinthZ(D, -0.56, -1, -1.5, 1.94, y); plinthZ(D, -0.44, 1, -5.0, -2.5, y); plinthZ(D, -0.44, 1, -1.5, 2.06, y);
+      plinthX(D, -5.0, 1, -0.44, 0, y); plinthX(D, -5.0, 1, 1.0, 1.44, y);
+      // kamar mandi
+      put(D, towelBar, -4.3, 1.56, y, 0, 0.6, DM.towel); put(D, tp, -1.06, 4.75, y + 0.62, -P / 2); put(D, bathMat, -3.05, 5.65, y, 0, 0.7, 0.5); put(D, toiletries, -1.33, 2.6, y, -P / 2);
+      // dapur, ruang tamu, makan (posisi dan putaran sama dengan perabot 38i)
+      put(D, kitAcc, -0.63, 3.55, y, P / 2, -0.1, 0.45, -1.6); put(D, throwB, 6.42, -3.5, y, -P / 2, 0.5, 1.02, 0.95); put(D, remote, 4.6, -3.5, y, P / 2); put(D, vase, 6.2, 3.0, y);
+      // luar: papan nomor dan lampu di kanopi lobi, pot tanaman di pintu lobi
+      put(D, plaque, -5.0, -7.6, 3.55, P, 0);
+      for (const x of [-6.6, -5.0, -3.4]) CY(D, HM.liftLamp, x, -7.05, 3.385, 3.4, 0.07, 0.07, 14);
+      for (const x of [-8.0, -2.0]) { put(D, planter, x, -7.15, 0, 0, 1.2, 0.5, 0.5, 3); gcol(H, x - 0.6, x + 0.6, -7.4, -6.9); }
+      // pot tanaman memanjang di balkon (berselang sisi), balkon lantai 7 di sisi tanpa kursi
+      [4.0, 7.1, 10.2, 13.3, 16.4, 19.5].forEach((Y, k) => { const z = (k % 2 || Y === 19.5) ? 4.0 : -4.0; put(D, planter, 11.72, z, Y - 0.05, P / 2, 3.0, 0.32, 0.38, 4); });
+      H.lv[1].walls.push([11.5, 11.95, 2.5, 5.5]);
+      // atap: tiga unit AC luar
+      for (const x of [-3.0, -1.6, -0.2]) put(D, condenser, x, 4.2, 25.7, P);
+    } else {
+      const y = H.lv[0].y + 0.02, hc = 3.18 - y, c0 = HOME38.furnCol.tapak0;
+      put(D, art, -6.875, 4.4, y + 1.55, P / 2, 2, 0.6, 0.8); put(D, art, 3.06, 3.3, y + 1.62, P / 2, 3, 1.3, 0.6); put(D, art, 2.94, -4.95, y + 1.75, -P / 2, 1, 0.5, 0.65);
+      put(D, ac, 2.94, -2.55, y + 2.3, -P / 2); put(D, ac, 6.1, 0.86, y + 2.3, 0);
+      for (const [x, z] of [[2.3, 1.3], [2.3, 2.75], [2.3, 4.2], [-2.5, -4.6], [5.0, -1.2]]) put(D, downl, x, z, y, 0, hc);
+      plinthZ(D, -5.375, 1, -6.875, -3.0, y); plinthZ(D, -5.375, 1, -2.0, 2.94, y); plinthZ(D, 5.375, -1, 1.6, 2.94, y); plinthZ(D, 5.375, -1, 3.06, 6.875, y);
+      plinthX(D, -6.875, 1, -5.375, 5.375, y); plinthX(D, 2.94, -1, -5.375, -2.0, y); plinthX(D, 2.94, -1, 0.8, 5.375, y); plinthX(D, 3.06, 1, 0.86, 5.375, y);
+      plinthZ(D, 0.86, 1, 3.06, 4.2, y); plinthZ(D, 0.86, 1, 5.2, 6.875, y); plinthX(D, 6.875, -1, 0.86, 5.375, y);
+      put(D, towelBar, 5.6, -2.06, y, P, 0.6, DM.towel); put(D, tp, 6.25, -2.06, y + 0.62, P); put(D, bathMat, 4.95, -3.15, y, 0, 0.7, 0.5); put(D, toiletries, 3.33, -3.6, y, P / 2);
+      put(D, kitAcc, 2.63, 2.75, y, -P / 2, 0.05, 0.35, 1.6); put(D, throwB, -1.3, -3.7, y, P / 2, -1.02, -0.5, 0.95); put(D, remote, 0.45, -3.7, y, P / 2); put(D, vase, -4.4, 2.6, y);
+      // luar: nomor rumah di dinding kayu, lampu di samping pintu dan di atas garasi, kotak surat, pagar tanaman, talang, lampu taman
+      put(D, plaque, -4.85, -5.7, 1.65, P, 1); put(D, wallLamp, -3.55, -5.625, 2.05, P); put(D, wallLamp, 10.0, -5.625, 2.68, P);
+      put(D, mailbox, -0.9, -6.35, 0, P); gcol(H, -1.1, -0.7, -6.55, -6.15);
+      put(D, planter, -5.85, -6.1, 0, 0, 2.5, 0.5, 0.55, 4); gcol(H, -7.1, -4.6, -6.35, -5.85);
+      for (const z of [-6.3, 6.3]) BX(D, HM.roofEdge, -7.74, -7.66, 0, 3.45, z - 0.04, z + 0.04);
+      for (const [x, z] of [[-7.2, 9.2], [4.6, 9.2]]) put(D, bollard, x, z, 0.12);
+      // atap: 2 x 5 panel surya miring 12 derajat di rangka
+      const S = []; B(S, DM.solar, -0.5, 0.5, -0.02, 0.02, -0.82, 0.82, 0); for (const g of S) { g[0].rotateX(-0.21); }
+      for (let i = 0; i < 5; i++) for (const z of [-2.6, 0.6]) { const x = -5.6 + i * 1.08; for (const [g, m] of S) D.push([g.clone().translate(x, 3.89, z), m]);
+        for (const dz of [-0.6, 0.6]) BX(D, HM.frame, x - 0.03, x + 0.03, 3.65, 3.87 + dz * 0.21, z + dz - 0.03, z + dz + 0.03); }
+    }
+    const G = new THREE.Group(); H.G.add(G); H.det = addM(G, D); shadowProxy(G); enableCull(G, 120);
+  }
 }
 BUS38.ready = BUS38.on && BUS.buses.length > 0 && !!TRAFFIC.aSim;
 // <<< T38

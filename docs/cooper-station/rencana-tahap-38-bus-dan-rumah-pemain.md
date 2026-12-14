@@ -202,3 +202,26 @@ Semua langkah 38a sampai 38m dikerjakan di cabang `claude/project-thread-0i6c84`
 | Penjaga ketinggian saat masuk lewat pintu lobi | Mencegah masuk lobi dari lantai atas |
 | Info tombol Lanjutkan menulis "Di rumah" bila tersimpan di dalam rumah | Bagian dari 38l |
 | Perbaikan skrip perakit blok (ekspor ganda) | Alat kerja, bukan fitur |
+
+## Tahap 39: masukan 14 Desember 2026
+
+Masukan pemilik: lantai apartemen hitam berkedip, bayangan silinder masih terlihat di dalam lift, tambah detail dan realisme dalam dan luar, YouTube di TV, kerjakan yang belum dilakukan.
+
+| Langkah | Isi | Hasil |
+| --- | --- | --- |
+| 39a lantai dan lift | Lantai teraso lobi sejajar alas batu (y 0,15, 153 m2) dan puncak inti lift sejajar pelat atap (z-fighting) dipisah. Bahan dalam rumah diberi `userData.room`: pantulan memakai cahaya ruangan (bukan langit / daratan silinder `farEnv`), hanya peta bayangan matahari jauh (tanpa peta dekat yang berbintik), normal cahaya tanpa tonjolan `matDetail` (dinding baja yang hampir sejajar sinar tidak lagi berganti terang gelap per piksel) | Dinding baja lift dan lantai kayu tidak lagi memantulkan daratan silinder |
+| 39b kulkas dan masak | Kulkas berongga dengan rak, isi, lampu dalam, pintu berengsel yang terbuka 4 s saat E; uap partikel di atas panci saat masak | Selesai |
+| 39c kamar mandi | Keran (8 s, suara, partikel air, fakta Coriolis 3 mm), siram toilet (4 s, pusaran oleh bentuk kloset, bukan Coriolis), pancuran nyala / mati | Selesai di kedua rumah |
+| 39d TV | Saluran 4 YouTube: iframe youtube-nocookie di atas kanvas, dipetakan ke 4 sudut layar TV; panel tempel link (disimpan); disembunyikan saat di belakang layar, terhalang dinding, atau beda lantai; volume memudar dengan jarak (0,06 di 11,5 m) dan turun 70 % di balik dinding; radio ikut memudar. Rebahan di sofa | Selesai; dari file:// YouTube bisa menolak memutar, lewat server lokal berjalan |
+| 39e detail | Dalam: lukisan abstrak, AC split, plint, lampu sorot plafon, handuk, keset, tisu toilet, perlengkapan wastafel, ketel / talenan / wadah sendok, selimut di sofa, remote, vas bunga. Luar apartemen: nomor gedung dan lampu kanopi, pot tanaman di pintu lobi dan di 6 balkon, 3 unit AC luar di atap. Luar rumah tapak: nomor rumah, lampu dinding pintu dan garasi, kotak surat, pagar tanaman depan, talang air, 10 panel surya di atap, 2 lampu taman | Satu subgrup per rumah (`H.det`), digabung per bahan (23 dan 24 mesh), satu proksi bayangan |
+
+### Perubahan di luar permintaan (tahap 39, dicatat jujur)
+
+| Perubahan | Alasan |
+| --- | --- |
+| Baris cahaya di `patchLit` disusun ulang (`litL`) untuk semua bahan berlampu | Dibutuhkan pantulan ruangan; hasil bahan selain ruangan sama |
+| Lantai lobi naik 5 mm, puncak inti lift turun 2 cm, wastafel dapur naik 4 mm | Menghilangkan z-fighting |
+| Kulkas dibangun ulang (dulu kotak tertutup) | Pintu bergerak butuh badan berongga |
+| Suara radio TV memudar dengan jarak | Bagian dari permintaan suara TV, berlaku juga untuk radio |
+| Kolider baru: pot lobi, pot balkon lantai 7, kotak surat dan pagar tanaman rumah tapak | Benda baru tidak boleh ditembus |
+| Lampu kanopi, lampu dinding dan lampu taman memakai bahan lampu lift (selalu menyala, juga siang) | Tidak ikut saklar lampu dalam rumah |

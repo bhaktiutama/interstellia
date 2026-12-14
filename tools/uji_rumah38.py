@@ -4,6 +4,8 @@ saluran, berdiri dengan bergerak, masak sampai makanan tersaji, makan, kulkas, t
 07.00), masuk rumah tapak dan pintu garasi, simpan / lanjutkan di dalam unit (posisi, lampu, tirai, makanan), cap paspor, tanpa
 program shader baru, tanpa error.
 Simulasi dipercepat: physicsStep dan home38Frame dilangkahkan manual (STEP), tidak menunggu waktu nyata.
+Tahap 39: rebahan di sofa, saluran 4 YouTube (panel tautan, overlay), uap masak, pintu kulkas, keran, pancuran, siram toilet,
+detail rumah (H.det).
 Pakai: python tools/uji_rumah38.py   (butuh: pip install playwright && playwright install chromium; CHROMIUM / THREE_LOCAL opsional)"""
 import asyncio, os, pathlib
 from playwright.async_api import async_playwright
@@ -21,7 +23,8 @@ ALAT = r"""
 UNIT = r"""
 (() => { const S = __station, H38 = S.HOME38, A = H38.list.find((h) => h.id === 'apt'), U = __r38, o = {};
   U.put(A, 1, 5.7, -3.2); o.duduk = U.go() === 'h38sit' && H38.pose && H38.pose.kind === 'sit';
-  const ch = []; for (let i = 0; i < 4; i++) { U.go(); U.st(0.3); ch.push(A.tvCh + (A.tv2.visible ? 'k' : '')); } o.tv = ch.join(',');
+  const ch = []; for (let i = 0; i < 5; i++) { U.go(); U.st(0.3); ch.push(A.tvCh + (A.tv2.visible ? 'k' : '') + (i === 3 && document.getElementById('yt39p') && !document.getElementById('yt39p').hidden ? 'p' : '')); } o.tv = ch.join(',');
+  { const pn = document.getElementById('yt39p'); if (pn) pn.hidden = true; }
   U.st(0.5, ['KeyW']); o.berdiri = !H38.pose;
   U.put(A, 1, -0.1, 4.5); o.masak = U.go() === 'h38cook' && !!A.cook; U.st(26); o.tersaji = !!A.foodName && A.food.visible;
   U.put(A, 1, 5.75, 1.9); U.go(); o.makan = U.go() === 'h38eat' && !A.foodName; U.st(0.5, ['KeyS']);
@@ -41,6 +44,20 @@ JALUR = r"""
   H38.cur = null; S.teleport('h38tapak'); U.st(0.2); U.st(3, ['KeyW']); o.tapak = U.cur();
   const gk0 = T.gK; let k = null; for (const [x, z] of [[8, -2], [7.6, -1.0], [9, -3]]) { U.put(T, 0, x, z); k = U.act(); if (k === 'h38gar') break; }
   if (k === 'h38gar') { S.homeDo('h38gar'); U.st(5); } o.garasi = [k, gk0, +T.gK.toFixed(2)];
+  return o; })()
+"""
+UJI39 = r"""
+(() => { const S = __station, H38 = S.HOME38, A = H38.list.find((h) => h.id === 'apt'), T = H38.list.find((h) => h.id === 'tapak'), U = __r38, o = {};
+  o.detail = !!(A.det && A.det.length > 5 && T.det && T.det.length > 5);
+  U.put(A, 1, 5.6, -4.75); o.rebahan = U.go() === 'h38sofaLie' && H38.pose && H38.pose.kind === 'sofaLie'; U.st(0.5, ['KeyW']); o.bangunSofa = !H38.pose;
+  U.put(A, 1, -0.05, 4.6); U.go(); U.st(1); o.uap = !!(A.steam && A.steam.p.visible); U.st(26);
+  U.put(A, 1, -0.05, 5.88); U.go(); U.st(1); o.pintuKulkas = !!(A.fridge && A.fridge.k > 0.5); U.st(6); o.kulkasTutup = !!(A.fridge && A.fridge.k < 0.05);
+  U.put(A, 1, -1.9, 2.6); o.keran = U.go() === 'h38sink' && A.tap > 0 && !!(A.tapW && A.tapW.p.visible);
+  U.put(A, 1, -1.95, 4.25); o.siram = U.go() === 'h38flush' && A.flushT > 0;
+  U.put(A, 1, -3.95, 5.5); o.pancuran = U.go() === 'h38shower' && A.showerOn && !!(A.showerW && A.showerW.p.visible); U.go(); o.pancuranMati = !A.showerOn;
+  U.put(T, 0, 3.9, -3.6); o.tapakKeran = U.act() === 'h38sink';
+  U.put(T, 0, 5.85, -4.5); o.tapakPancuran = U.act() === 'h38shower';
+  H38.cur = null; S.teleport('cooper'); U.st(0.3);
   return o; })()
 """
 SIMPAN = r"""
@@ -87,7 +104,9 @@ async def main():
         u = await pg.evaluate(UNIT)
         for k in ['duduk', 'berdiri', 'masak', 'tersaji', 'makan', 'kulkas', 'tirai', 'lampu', 'lampuNyala', 'berbaring', 'pagi', 'bangun']:
             hasil[f"unit: {k}" + (f" (jam {u['tidur']})" if k == 'pagi' else '')] = bool(u.get(k))
-        hasil[f"unit: TV 1 -> 2 (kamera luar) -> 3 -> mati ({u['tv']})"] = u['tv'] == '1,2k,3,0'
+        hasil[f"unit: TV 1 -> 2 (kamera luar) -> 3 -> 4 YouTube dengan panel tautan -> mati ({u['tv']})"] = u['tv'] == '1,2k,3,4p,0'
+        b39 = await pg.evaluate(UJI39)
+        for k, v in b39.items(): hasil[f"tahap 39: {k}"] = bool(v)
         s = await pg.evaluate(SIMPAN)
         for k, v in s.items(): hasil[f"simpan / lanjutkan: {k}"] = bool(v)
         n1 = await pg.evaluate('__station.renderer.info.programs.length')
