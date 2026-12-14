@@ -23033,9 +23033,11 @@ if (HOME38.on && HOME38.lots.some((L) => L.b)) {
       g.fillStyle = 'rgba(50,30,15,0.55)'; for (let i = 0; i <= 8; i++) g.fillRect(0, i * H / 8 - 1, W, 1);
     }),
     plaster: tex(64, 64, (g, W, H) => { g.fillStyle = '#ecebe6'; g.fillRect(0, 0, W, H); for (let k = 0; k < 160; k++) { g.fillStyle = `rgba(150,140,125,${r() * 0.05})`; g.fillRect(r() * W, r() * H, 2, 2); } }),
-    stone: tex(256, 256, (g, W, H) => {                               // panel batu abu-abu 1,2 x 0,6 m (petak 2,4 m)
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const v = 70 + r() * 14; g.fillStyle = `rgb(${v},${v + 1},${v + 3})`; g.fillRect(j * W / 2 + 1, i * H / 4 + 1, W / 2 - 2, H / 4 - 2); }
-      for (let k = 0; k < 500; k++) { g.fillStyle = `rgba(255,255,255,${r() * 0.05})`; g.fillRect(r() * W, r() * H, 2, 2); }
+    stone: tex(256, 256, (g, W, H) => {                               // panel beton pracetak 1,2 x 0,6 m (petak 2,4 m)
+      // 40e: warna terang seperti gedung kota sekitar (dulu batu abu-abu gelap 70-84); jumlah angka acak tetap sama
+      g.fillStyle = '#9d978c'; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const v = 188 + r() * 12; g.fillStyle = `rgb(${v},${v - 5 | 0},${v - 13 | 0})`; g.fillRect(j * W / 2 + 1, i * H / 4 + 1, W / 2 - 2, H / 4 - 2); }
+      for (let k = 0; k < 500; k++) { g.fillStyle = `rgba(90,80,65,${r() * 0.06})`; g.fillRect(r() * W, r() * H, 2, 2); }
     }),
     tile: tex(128, 128, (g, W, H) => {                                // keramik 30 x 60 cm (petak 1,2 m)
       g.fillStyle = '#a9aaa6'; g.fillRect(0, 0, W, H);
@@ -23046,12 +23048,23 @@ if (HOME38.on && HOME38.lots.some((L) => L.b)) {
       for (let k = 0; k < 700; k++) { const v = 120 + r() * 120; g.fillStyle = `rgba(${v},${v * 0.95 | 0},${v * 0.9 | 0},0.5)`; g.fillRect(r() * W, r() * H, 1 + r() * 2, 1 + r() * 2); }
       g.fillStyle = 'rgba(90,85,78,0.5)'; g.fillRect(0, 0, W, 1); g.fillRect(0, 0, 1, H); g.fillRect(0, H / 2, W, 1); g.fillRect(W / 2, 0, 1, H);
     }),
-    win: tex(128, 256, (g, W, H) => {                                 // kaca gelap lantai lain: bayangan tirai dan lampu ruang samar, kusen tipis
-      const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#26323a'); gr.addColorStop(1, '#1a2228'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      g.fillStyle = 'rgba(190,180,160,0.10)'; g.fillRect(4, 10, W * (0.25 + r() * 0.3), H - 20);
-      g.fillStyle = '#30353a'; g.fillRect(0, 0, 3, H); g.fillRect(W - 3, 0, 3, H);
+    win: tex(128, 256, (g, W, H) => {                                 // 40e: dinding lantai lain = dinding plester terang dengan jendela berlubang (petak 3 m x tinggi lantai),
+      // seperti deretan apartemen kota (gaya 2); dulu kaca gelap menerus. Satu angka acak (lebar tirai) tetap dipakai.
+      g.fillStyle = '#d1cabc'; g.fillRect(0, 0, W, H);
+      for (let k = 0; k < 220; k++) { const a = (k * 0.618) % 1, b = (k * 0.381 + 0.13) % 1; g.fillStyle = `rgba(120,108,90,${0.03 + 0.04 * ((k * 7) % 5) / 5})`; g.fillRect(a * W, b * H, 2, 2); }
+      const x0 = W * 0.2, x1 = W * 0.8, y0 = H * 0.15, y1 = H * 0.68;   // ambang 0,9 m, kepala 2,4 m pada pita 2,8 m
+      g.fillStyle = '#b7af9f'; g.fillRect(x0 - 3, y1, x1 - x0 + 6, 5);   // ambang jendela
+      const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, '#3b4a55'); gr.addColorStop(1, '#25313a'); g.fillStyle = gr; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+      g.fillStyle = 'rgba(200,190,170,0.22)'; g.fillRect(x0 + 3, y0 + 3, (x1 - x0) * (0.25 + r() * 0.3), y1 - y0 - 6);   // tirai
+      g.fillStyle = '#e9e6df'; g.fillRect(x0, y0, x1 - x0, 3); g.fillRect(x0, y1 - 3, x1 - x0, 3); g.fillRect(x0, y0, 3, y1 - y0); g.fillRect(x1 - 3, y0, 3, y1 - y0); g.fillRect((x0 + x1) / 2 - 1.5, y0, 3, y1 - y0);   // kusen putih
     }),
-    render: tex(64, 64, (g, W, H) => { g.fillStyle = '#e8e4dc'; g.fillRect(0, 0, W, H); for (let k = 0; k < 220; k++) { g.fillStyle = `rgba(120,110,95,${r() * 0.07})`; g.fillRect(r() * W, r() * H, 2, 2); } }),
+    roofT: tex(128, 128, (g, W, H) => {                               // 40e: genteng tanah liat, petak 1,2 x 1,0 m (5 baris 0,2 m, sambungan tiap 0,3 m), tanpa angka acak
+      g.fillStyle = '#a5614a'; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 5; i++) for (let j = -1; j < 4; j++) { const h = Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1, v = 0.88 + 0.22 * h;
+        g.fillStyle = `rgb(${165 * v | 0},${97 * v | 0},${74 * v | 0})`; g.fillRect(j * 32 + (i % 2) * 16 + 1, i * H / 5, 30, H / 5 - 4); }
+      g.fillStyle = 'rgba(60,28,18,0.55)'; for (let i = 0; i < 5; i++) g.fillRect(0, (i + 1) * H / 5 - 4, W, 4);
+    }),
+    render: tex(64, 64, (g, W, H) => { g.fillStyle = '#ece2cd';   /* 40e: krem seperti rumah sekitar (dulu #e8e4dc) */ g.fillRect(0, 0, W, H); for (let k = 0; k < 220; k++) { g.fillStyle = `rgba(120,110,95,${r() * 0.07})`; g.fillRect(r() * W, r() * H, 2, 2); } }),
     cedar: tex(128, 128, (g, W, H) => {                               // papan kayu cedar vertikal (petak 1,2 m)
       for (let i = 0; i < 8; i++) { const v = 128 + r() * 34; g.fillStyle = `rgb(${v},${v * 0.66 | 0},${v * 0.42 | 0})`; g.fillRect(i * W / 8, 0, W / 8 - 2, H); g.fillStyle = 'rgba(40,22,10,0.7)'; g.fillRect((i + 1) * W / 8 - 2, 0, 2, H); }
     }),
@@ -23061,7 +23074,8 @@ if (HOME38.on && HOME38.lots.some((L) => L.b)) {
   const HM = HOME38.M = {
     panel: mat(0xe8e5de, [0.75, 0.03, 0, 0, false, 2]), clad: mat(0xffffff, [0.5, 0.04], { map: T.stone }), frame: mat(0x2b2e33, [0.35, 0.3, 1]),
     win: mat(0xffffff, [0.06, 0.06, 0, 2], { map: T.win }), render: mat(0xffffff, [0.8, 0.03], { map: T.render }), cedar: mat(0xffffff, [0.6, 0.03, 0, 0, false, 1], { map: T.cedar }),
-    garage: mat(0xffffff, [0.4, 0.2, 1], { map: T.garage }), roofEdge: mat(0x33363a, [0.5, 0.05]), pave: mat(0xa9a49a, [0.85, 0.02]),
+    garage: mat(0xffffff, [0.4, 0.2, 1], { map: T.garage }), roofEdge: mat(0xd6d1c6, [0.5, 0.05]), pave: mat(0xa9a49a, [0.85, 0.02]),   // 40e: lis atap terang (dulu 0x33363a)
+    frameO: mat(0x9a9da1, [0.35, 0.3, 1]), roof: mat(0xffffff, [0.5, 0.04], { map: T.roofT }),   // 40e: kusen dan pagar luar abu-abu muda, genteng rumah tapak
     glass: R37M.vglass, clear: R37M.glass, frost: mat(0xdfe6e8, [0.2, 0.04], { transparent: true, opacity: 0.85 }),
     // bagian dalam: dicahayai lampu rumah (uniform HOME38.lampU, program kunci 'Cabin' yang sama dengan kabin trem)
     floor: mat(0xffffff, [0.45, 0.04, 0, 0, false, 1], { map: T.wood }), wall: mat(0xffffff, null, { map: T.plaster }), ceil: mat(0xf4f3ef),
@@ -23103,8 +23117,8 @@ if (HOME38.on && HOME38.lots.some((L) => L.b)) {
     }
     if (x1 > x) B(L, m, x, x1, y0, y1, z - t / 2, z + t / 2, tile);
   };
-  const mullX = (L, x, z0, z1, y0, y1, step) => { for (let z = z0; z <= z1 + 1e-6; z += (z1 - z0) / Math.max(1, Math.round((z1 - z0) / step))) B(L, HM.frame, x - 0.04, x + 0.04, y0, y1, z - 0.03, z + 0.03, 0); };
-  const mullZ = (L, z, x0, x1, y0, y1, step) => { for (let x = x0; x <= x1 + 1e-6; x += (x1 - x0) / Math.max(1, Math.round((x1 - x0) / step))) B(L, HM.frame, x - 0.03, x + 0.03, y0, y1, z - 0.04, z + 0.04, 0); };
+  const mullX = (L, x, z0, z1, y0, y1, step) => { for (let z = z0; z <= z1 + 1e-6; z += (z1 - z0) / Math.max(1, Math.round((z1 - z0) / step))) B(L, HM.frameO, x - 0.04, x + 0.04, y0, y1, z - 0.03, z + 0.03, 0); };
+  const mullZ = (L, z, x0, x1, y0, y1, step) => { for (let x = x0; x <= x1 + 1e-6; x += (x1 - x0) / Math.max(1, Math.round((x1 - x0) / step))) B(L, HM.frameO, x - 0.03, x + 0.03, y0, y1, z - 0.04, z + 0.04, 0); };
   const addM = (G, list) => { const g = mkMerge(list), ms = [...g.children]; for (const m of ms) G.add(m); return ms; };   // meshes langsung di grup (shadowProxy)
   const leaf = (P, m, x0, x1, y0, y1, z0, z1) => { const L = []; B(L, m, x0, x1, y0, y1, z0, z1, 0); const D = mkMerge(L); P.add(D); return D; };
   const place = (H, G) => { G.matrixAutoUpdate = false; surfaceMatrix(G.matrix, H.s / R, H.za, 0); scene.add(G); return G; };
@@ -23125,28 +23139,28 @@ if (HOME38.on && HOME38.lots.some((L) => L.b)) {
     // pelat lantai (pita putih), balkon tiap lantai (+x), parapet dan rumah mesin di atap
     // 40a: pelat lantai berlubang di ruang luncur lift (x -9,9..-7,35, z 2,45..5,35), dulu kabin menembus pelat tiap lantai
     const slab = (y0, y1) => { B(E, HM.panel, -10.1, 10.1, y0, y1, -6.6, 2.45, 2); B(E, HM.panel, -10.1, 10.1, y0, y1, 5.35, 6.6, 2); B(E, HM.panel, -10.1, -9.9, y0, y1, 2.45, 5.35, 2); B(E, HM.panel, -7.35, 10.1, y0, y1, 2.45, 5.35, 2); };
-    for (const Y of LV) { if (Y < 25) slab(Y - 0.3, Y); else B(E, HM.panel, -10.1, 10.1, Y - 0.3, Y, -6.6, 6.6, 2); if (Y < 25) { B(E, HM.panel, 10.1, 12.05, Y - 0.25, Y - 0.05, -6.6, 6.6, 2); B(E, HM.frame, 11.95, 12.05, Y - 0.05, Y + 1.05, -6.6, 6.6, 0); } }
+    for (const Y of LV) { if (Y < 25) slab(Y - 0.3, Y); else B(E, HM.panel, -10.1, 10.1, Y - 0.3, Y, -6.6, 6.6, 2); if (Y < 25) { B(E, HM.panel, 10.1, 12.05, Y - 0.25, Y - 0.05, -6.6, 6.6, 2); B(E, HM.frameO, 11.95, 12.05, Y - 0.05, Y + 1.05, -6.6, 6.6, 0); } }
     for (const Y of LV.slice(0, -1)) { B(E, HM.glass, 11.98, 12.02, Y - 0.05, Y + 1.0, -6.55, 6.55, 0); for (const sz of [-1, 1]) B(E, HM.glass, 10.1, 11.98, Y - 0.05, Y + 1.0, sz * 6.58 - 0.02, sz * 6.58 + 0.02, 0); }
     B(E, HM.panel, -10.1, 10.1, 25.7, 26.6, -6.6, -6.4, 2); B(E, HM.panel, -10.1, 10.1, 25.7, 26.6, 6.4, 6.6, 2); B(E, HM.panel, -10.1, -9.9, 25.7, 26.6, -6.4, 6.4, 2); B(E, HM.panel, 9.9, 10.1, 25.7, 26.6, -6.4, 6.4, 2);
-    B(E, HM.clad, -9.6, -4.4, 25.7, 28.0, -3.2, 3.2, 2.4); B(E, HM.frame, 1, 6, 25.7, 26.5, -2.5, 2.5, 0);
+    B(E, HM.clad, -9.6, -4.4, 25.7, 28.0, -3.2, 3.2, 2.4); B(E, HM.frameO, 1, 6, 25.7, 26.5, -2.5, 2.5, 0);
     // inti tangga dan lift berlapis batu (lantai 2 ke atas), lantai lain kaca gelap, lantai 7 kaca bening
     B(E, HM.clad, -10.15, -5.2, 3.7, 25.68, -6.65, 6.65, 2.4);   // 39a: puncak di bawah pelat atap (dulu sejajar)
     for (let k = 0; k < 7; k++) {
       const Y = LV[k], y1 = LV[k + 1] - 0.3;
       if (Y === F7) continue;
-      B(E, HM.win, -5.2, 10, Y, y1, -6.55, -6.45, [1.5, y1 - Y]); B(E, HM.win, -5.2, 10, Y, y1, 6.45, 6.55, [1.5, y1 - Y]); B(E, HM.win, 9.95, 10.05, Y, y1, -6.5, 6.5, [1.5, y1 - Y]);
+      B(E, HM.win, -5.2, 10, Y, y1, -6.55, -6.45, [15.2 / 5, y1 - Y]); B(E, HM.win, -5.2, 10, Y, y1, 6.45, 6.55, [15.2 / 5, y1 - Y]); B(E, HM.win, 9.95, 10.05, Y, y1, -6.5, 6.5, [13 / 4, y1 - Y]);   // 40e: jendela per 3 m (dulu pita kaca petak 1,5 m)
     }
     const y7 = LV[6] - 0.3;
     B(E, HM.glass, -5.2, -1, F7, y7, -6.52, -6.48, 0); B(E, HM.glass, -1, 10, F7, y7, -6.52, -6.48, 0); B(E, HM.frost, -5.2, -1, F7, y7, 6.47, 6.53, 0); B(E, HM.glass, -1, 10, F7, y7, 6.48, 6.52, 0);
-    B(E, HM.glass, 9.98, 10.02, F7, y7, -6.5, -1, 0); B(E, HM.glass, 9.98, 10.02, F7, y7, 1, 6.5, 0); B(E, HM.frame, 9.94, 10.06, F7 + 2.3, F7 + 2.4, -1, 1, 0);
+    B(E, HM.glass, 9.98, 10.02, F7, y7, -6.5, -1, 0); B(E, HM.glass, 9.98, 10.02, F7, y7, 1, 6.5, 0); B(E, HM.frameO, 9.94, 10.06, F7 + 2.3, F7 + 2.4, -1, 1, 0);
     mullZ(E, -6.5, -5.2, 10, F7, y7, 2.55); mullZ(E, 6.5, -1, 10, F7, y7, 2.75); mullX(E, 10, -6.5, -1, F7, y7, 2.75); mullX(E, 10, 1, 6.5, F7, y7, 2.75);
     // lantai dasar: lobi kaca di x -10..2 (pintu x -6..-4), blok tertutup x 2..10
     B(E, HM.clad, -10.1, 10.1, 0, 0.15, -6.6, 6.6, 2.4);
-    B(E, HM.glass, -9.9, -6.1, 0.15, 3.7, -6.52, -6.48, 0); B(E, HM.glass, -3.9, 1.9, 0.15, 3.7, -6.52, -6.48, 0); B(E, HM.frame, -6.1, -3.9, 2.45, 3.7, -6.55, -6.45, 0);
+    B(E, HM.glass, -9.9, -6.1, 0.15, 3.7, -6.52, -6.48, 0); B(E, HM.glass, -3.9, 1.9, 0.15, 3.7, -6.52, -6.48, 0); B(E, HM.frameO, -6.1, -3.9, 2.45, 3.7, -6.55, -6.45, 0);
     mullZ(E, -6.5, -10, -6.05, 0.15, 3.7, 2); mullZ(E, -6.5, -3.95, 2, 0.15, 3.7, 2);
-    B(E, HM.win, 2, 10, 0.15, 3.7, -6.55, -6.45, [1.5, 3.55]); B(E, HM.win, 2, 10, 0.15, 3.7, 6.45, 6.55, [1.5, 3.55]); B(E, HM.win, 9.95, 10.05, 0.15, 3.7, -6.5, 6.5, [1.5, 3.55]);
+    B(E, HM.win, 2, 10, 0.15, 3.7, -6.55, -6.45, [8 / 3, 3.55]); B(E, HM.win, 2, 10, 0.15, 3.7, 6.45, 6.55, [8 / 3, 3.55]); B(E, HM.win, 9.95, 10.05, 0.15, 3.7, -6.5, 6.5, [13 / 4, 3.55]);
     B(E, HM.clad, -10.15, -9.95, 0.15, 3.7, -6.65, 6.65, 2.4); B(E, HM.clad, -10.15, 2, 0.15, 3.7, 6.45, 6.65, 2.4);
-    B(E, HM.frame, -10.15, 2.1, 3.7, 3.72, -7.6, -6.5, 0); B(E, HM.panel, -7.5, -2.5, 3.4, 3.7, -7.6, -6.5, 1);   // kanopi pintu lobi
+    B(E, HM.frameO, -10.15, 2.1, 3.7, 3.72, -7.6, -6.5, 0); B(E, HM.panel, -7.5, -2.5, 3.4, 3.7, -7.6, -6.5, 1);   // kanopi pintu lobi
     // bagian dalam lobi
     B(I, HM.terr, -9.95, 1.95, 0.13, 0.155, -6.45, 6.45, 1.2); B(I, HM.ceil, -9.95, 1.95, 3.68, 3.7, -6.45, 2.45, 0); B(I, HM.ceil, -9.95, 1.95, 3.68, 3.7, 5.35, 6.45, 0); B(I, HM.ceil, -7.35, 1.95, 3.68, 3.7, 2.45, 5.35, 0);   // 39a: teraso 5 mm di atas alas batu (dulu sejajar: z-fighting)
     B(I, HM.wall, -9.95, -9.85, 0.15, 3.68, -6.45, 6.45); B(I, HM.wall, -9.95, 1.95, 0.15, 3.68, 6.35, 6.45); B(I, HM.wall, 1.85, 1.95, 0.15, 3.68, -6.45, 6.45);
@@ -23224,8 +23238,26 @@ if (HOME38.on && HOME38.lots.some((L) => L.b)) {
     mullZ(E, -5.5, -1.4, 2.6, 0.7, 2.7, 2); mullZ(E, 5.5, -6.4, 1.6, Y, 2.75, 2); mullX(E, -7, -3.5, 3.5, 0.9, 2.7, 1.75);
     // garasi
     wallZ(E, HM.render, -5.5, 0.25, 7, 13, Y, 2.9, [[7.6, 12.4, Y, 2.5]], 1); wallX(E, HM.render, 13, 0.25, -5.5, 0.5, Y, 2.9, [], 1); wallZ(E, HM.render, 0.5, 0.25, 7, 13, Y, 2.9, [], 1);
-    // atap datar menjorok, lis gelap, plafon teras
+    // atap datar menjorok (kini di bawah atap limas 40e), lis terang, plafon teras
     B(E, HM.panel, -7.8, 7.5, YT, YT + 0.35, -6.4, 6.4, 2); B(E, HM.roofEdge, -7.85, 7.55, YT + 0.25, YT + 0.45, -6.45, 6.45, 0);
+    // 40e: atap limas genteng di atas pelat atap (rumah sekitar beratap pelana / limas), kemiringan 20 derajat, bubungan searah x.
+    // Plafon dalam tetap di YT; atap hanya menutup dari luar. Bidang tunggal, normal ke luar (rata per bidang).
+    { const x0 = -7.95, x1 = 7.65, z0 = -6.55, z1 = 6.55, y0 = YT + 0.45, dz = (z1 - z0) / 2, zc = (z0 + z1) / 2, tn = Math.tan(20 * DEG), yr = y0 + dz * tn, ka = 1 / Math.cos(20 * DEG);
+      const pos = [], nrm = [], uv = [];
+      const face = (pts, uvf) => {   // pts: titik [x, y, z] berurutan berlawanan jarum jam dilihat dari luar; segitiga kipas
+        const a = new THREE.Vector3(...pts[0]), b = new THREE.Vector3(...pts[1]), c = new THREE.Vector3(...pts[2]), n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+        for (let i = 1; i < pts.length - 1; i++) for (const P of [pts[0], pts[i], pts[i + 1]]) { pos.push(...P); nrm.push(n.x, n.y, n.z); uv.push(...uvf(P)); }
+      };
+      const xa = x0 + dz, xb = x1 - dz;
+      face([[x0, y0, z0], [xa, yr, zc], [xb, yr, zc], [x1, y0, z0]], (P) => [P[0] / 1.2, (P[2] - z0) * ka]);   // depan (-z)
+      face([[x1, y0, z1], [xb, yr, zc], [xa, yr, zc], [x0, y0, z1]], (P) => [-P[0] / 1.2, (z1 - P[2]) * ka]);  // belakang (+z)
+      face([[x0, y0, z1], [xa, yr, zc], [x0, y0, z0]], (P) => [-P[2] / 1.2, (P[0] - x0) * ka]);                // limas kiri (-x)
+      face([[x1, y0, z0], [xb, yr, zc], [x1, y0, z1]], (P) => [P[2] / 1.2, (x1 - P[0]) * ka]);                 // limas kanan (+x)
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      E.push([g, HM.roof]);
+      B(E, HM.roofEdge, xa, xb, yr - 0.02, yr + 0.1, zc - 0.12, zc + 0.12, 0);   // bubungan
+      H.roofY = (x, z) => y0 + Math.max(0, Math.min(dz - Math.abs(z - zc), dz - (x < xa ? xa - x : x > xb ? x - xb : 0))) * tn;   // tinggi atap (untuk panel surya)
+      H.roofTn = tn; }
     B(E, HM.panel, 7, 13.6, 2.9, 3.2, -6.4, 1.0, 2); B(E, HM.roofEdge, 7, 13.65, 3.1, 3.3, -6.45, 1.05, 0);
     B(E, HM.frame, -7.6, -7.45, 0, YT, 6.05, 6.2, 0); B(E, HM.frame, 7.15, 7.3, 0, YT, 6.05, 6.2, 0);
     // dalam: lantai kayu, plafon, sekat sayap kanan (x 3), kamar mandi (z -2), kamar tidur (z 0,8)
@@ -24202,10 +24234,10 @@ if (HOME38.ready) {
       put(D, towelBar, -4.3, 1.56, y, 0, 0.6, DM.towel); put(D, tp, -1.06, 4.75, y + 0.62, -P / 2); put(D, bathMat, -3.05, 5.65, y, 0, 0.7, 0.5); put(D, toiletries, -1.33, 2.6, y, -P / 2);
       // dapur, ruang tamu, makan (posisi dan putaran sama dengan perabot 38i)
       put(D, kitAcc, -0.63, 3.55, y, P / 2, -0.1, 0.45, -1.6); put(D, throwB, 6.42, -3.5, y, -P / 2, 0.5, 1.02, 0.95); put(D, remote, 4.6, -3.5, y, P / 2); put(D, vase, 6.2, 3.0, y);
-      // luar: papan nomor dan lampu di kanopi lobi, pot tanaman di pintu lobi
+      // luar: papan nomor dan lampu di kanopi lobi
       put(D, plaque, -5.0, -7.6, 3.55, P, 0);
       for (const x of [-6.6, -5.0, -3.4]) CY(D, HM.liftLamp, x, -7.05, 3.385, 3.4, 0.07, 0.07, 14);
-      for (const x of [-8.0, -2.0]) { put(D, planter, x, -7.15, 0, 0, 1.2, 0.5, 0.5, 3); gcol(H, x - 0.6, x + 0.6, -7.4, -6.9); }
+      // 40e: dua pot tanaman di pintu lobi dihapus (lebih menyatu dengan deretan gedung kota)
       // pot tanaman memanjang di balkon (berselang sisi), balkon lantai 7 di sisi tanpa kursi
       [4.0, 7.1, 10.2, 13.3, 16.4, 19.5].forEach((Y, k) => { const z = (k % 2 || Y === 19.5) ? 4.0 : -4.0; put(D, planter, 11.72, z, Y - 0.05, P / 2, 3.0, 0.32, 0.38, 4); });
       H.lv[1].walls.push([11.5, 11.95, 2.5, 5.5]);
@@ -24227,10 +24259,10 @@ if (HOME38.ready) {
       put(D, planter, -5.85, -6.1, 0, 0, 2.5, 0.5, 0.55, 4); gcol(H, -7.1, -4.6, -6.35, -5.85);
       for (const z of [-6.3, 6.3]) BX(D, HM.roofEdge, -7.74, -7.66, 0, 3.45, z - 0.04, z + 0.04);
       for (const [x, z] of [[-7.2, 9.2], [4.6, 9.2]]) put(D, bollard, x, z, 0.12);
-      // atap: 2 x 5 panel surya miring 12 derajat di rangka
-      const S = []; B(S, DM.solar, -0.5, 0.5, -0.02, 0.02, -0.82, 0.82, 0); for (const g of S) { g[0].rotateX(-0.21); }
-      for (let i = 0; i < 5; i++) for (const z of [-2.6, 0.6]) { const x = -5.6 + i * 1.08; for (const [g, m] of S) D.push([g.clone().translate(x, 3.89, z), m]);
-        for (const dz of [-0.6, 0.6]) BX(D, HM.frame, x - 0.03, x + 0.03, 3.65, 3.87 + dz * 0.21, z + dz - 0.03, z + dz + 0.03); }
+      // atap: 2 x 5 panel surya. 40e: menempel sejajar bidang belakang atap limas (+z), 10 cm di atas genteng (dulu miring 12 derajat di rangka atap datar)
+      const S = [], ta = Math.atan(H.roofTn); B(S, DM.solar, -0.5, 0.5, -0.02, 0.02, -0.82, 0.82, 0); for (const g of S) { g[0].rotateX(ta); }
+      for (let i = 0; i < 5; i++) for (const z of [2.95, 4.75]) { const x = -1.6 + i * 1.08; for (const [g, m] of S) D.push([g.clone().translate(x, H.roofY(x, z) + 0.12, z), m]);
+        for (const dz of [-0.55, 0.55]) BX(D, HM.frame, x - 0.03, x + 0.03, H.roofY(x, z + dz) - 0.02, H.roofY(x, z + dz) + 0.1, z + dz - 0.03, z + dz + 0.03); }
     }
     const G = new THREE.Group(); H.G.add(G); H.det = addM(G, D); shadowProxy(G); enableCull(G, 120);
   }

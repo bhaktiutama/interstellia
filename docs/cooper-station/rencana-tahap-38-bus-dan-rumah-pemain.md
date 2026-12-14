@@ -236,7 +236,7 @@ Masukan pemilik: YouTube error tidak bisa diputar, lift menembus lantai tiap nai
 | 40b lift | Pelat lantai 1-6 dan plafon lobi diberi lubang di ruang luncur lift (x -9,9..-7,35, z 2,45..5,35); dulu kabin menembus pelat tiap lantai | Selesai |
 | 40c Skytrain | Berhenti di stasiun tengah 8 detik (`dwellMid`, dulu 30); dinding ujung dalam gerbong berbukaan 1,0 x 2,0 m di lorong dengan kusen, lorong sambung berlantai dan berdinding karet di dalam bellow, dan pintu kaca geser (`L.gwDoor`, satu per sambungan) yang terbuka sendiri saat pemain berdiri dalam 2,3 m | Selesai |
 | 40d stasiun Skytrain | Pelataran beton di kaki lift dan sepanjang aula (menelan jalan setapak), lahan parkir aspal 2 x 19 petak dengan garis, penahan roda, kerb, tonggak, lampu jalan, rambu P, rak sepeda, sekitar 60% petak terisi mobil (`PARKED`), jalan masuk aspal 6 m ke jalan silang terdekat (jembatan Skyway / jalan cincin) dengan lampu dan garis tengah. `STA40`, saklar `?parkir=0` | Selesai |
-| 40e rumah menyatu | Pertanyaan pemilik; dijawab dengan pilihan, menunggu keputusan | Menunggu |
+| 40e rumah menyatu | Pemilik memilih A (kulit luar disamakan dengan gedung sekitar, isi dalam dan posisi tetap). Apartemen: dinding lantai lain jadi plester terang `#d1cabc` dengan jendela berlubang per 3 m (tekstur `T.win`, dulu kaca gelap menerus), inti tangga dan lift beton pracetak terang (`T.stone`, dulu batu abu-abu gelap), kusen dan pagar luar abu-abu muda (`HM.frameO`), dua pot tanaman di pintu lobi dihapus. Rumah tapak: dinding krem `#ece2cd`, atap limas genteng 20 derajat di atas pelat atap (`HM.roof`, tekstur `T.roofT`, `H.roofY`), lis atap terang, panel surya pindah menempel di sisi belakang atap | Selesai |
 
 ### Perubahan di luar permintaan (tahap 40, dicatat jujur)
 
@@ -245,3 +245,8 @@ Masukan pemilik: YouTube error tidak bisa diputar, lift menembus lantai tiap nai
 | Pohon promenade di pelataran, lahan parkir, dan jalan masuk stasiun Ekspres tidak ditanam (sekitar 2-3 pohon per stasiun plus sepanjang jalan masuk) | Tempatnya dipakai jalan keras dan parkir |
 | Mobil parkir bertambah sekitar 70 (di lahan parkir stasiun) | Bagian dari "ada parkiran" |
 | Kolider baru: tiang lampu, rambu P, rak sepeda di stasiun | Benda baru tidak boleh ditembus |
+| Kusen jendela lantai 7 apartemen, lobi, dan jendela rumah tapak jadi abu-abu muda (juga terlihat dari dalam) | Kusen termasuk kulit luar; satu bahan untuk luar dan dalam |
+| Talang dan atap kotak surat rumah tapak ikut terang | Memakai bahan lis atap yang sama |
+| Panel surya rumah tapak menempel di atap (dulu miring di rangka atap datar) | Atap datar kini tertutup atap limas |
+| Bangku, tempat sampah, dan lampu plaza di depan apartemen tetap | Itu perabot plaza kota, bukan milik apartemen |
+| Lantai lain apartemen tidak punya lampu jendela malam seperti gedung kota (sama seperti sebelumnya) | Jendela digambar di tekstur biasa, tanpa program shader baru |
