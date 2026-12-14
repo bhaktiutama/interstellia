@@ -258,7 +258,7 @@ Masukan pemilik (3 tangkapan layar): pintu antargerbong membuka tetapi tetap ada
 | Langkah | Penyebab | Perbaikan | Hasil |
 | --- | --- | --- | --- |
 | 41a tembok hitam | Lipatan bellow antargerbong berupa kotak padat selebar 1,5 m yang menutup lorong; muka ujungnya terlihat sebagai tembok hitam di balik pintu yang terbuka | Lipatan kini cincin berongga (dua sisi dan atas), lorong sambung berdinding dan berplafon abu-abu (`TM.gwIn`, dulu karet hitam) dengan lampu garis di plafon | Selesai |
-| 41b dinding tipis | Kaca jendela hampir bening (opacity 0,16), sehingga dari luar badan hanya terlihat pelat bawah dan tiang tipis 3,5 cm; celah terbuka 7 cm di ambang jendela (pelapis dalam ke kulit luar) dan di kepala jendela (kaca ke plafon) | Kaca samping dan kaca panorama ujung gelap berwarna (`TM.glz`, opacity 0,36) seperti kaca kereta sungguhan; ambang jendela dan kepala jendela menutup celah; tiang jendela jadi pilar dinding (lebar 26 cm, warna pelapis dalam) dengan bingkai gelap di balik kaca | Selesai |
+| 41b dinding tipis | Kaca jendela hampir bening (opacity 0,16), sehingga dari luar badan hanya terlihat pelat bawah dan tiang tipis 3,5 cm; celah terbuka 7 cm di ambang jendela (pelapis dalam ke kulit luar) dan di kepala jendela (kaca ke plafon) | Kaca samping dan kaca panorama ujung sedikit gelap (`TM.glz`, kini `viewGlass` opacity 0,2, lihat 41d); ambang jendela dan kepala jendela menutup celah; tiang jendela jadi pilar dinding (lebar 26 cm, warna pelapis dalam) dengan bingkai gelap di balik kaca | Selesai |
 | 41b bayangan | Bahan kereta memakai peta bayangan dekat yang ber-noise per piksel; kereta bergerak tidak mendapat penghalusan TAA sehingga noise terlihat berkedip | Bahan dalam kereta memakai cahaya kabin malam dan bayangan peta jauh saja (`userData.room`), bahan luar memakai bayangan peta jauh saja (penanda baru `userData.farSh` di `patchLit`) | Selesai |
 | 41c suara | `r37Sound` memakai osilator gigi gergaji 48-240 Hz (dengung) | Tiga lapis tanpa gigi gergaji: desis angin dari derau putih lewat saring lolos rendah yang terbuka dengan kecepatan (bunyi utama), dengung listrik inverter lembut (dua sinus berjarak kwint, naik dengan kecepatan, lebih terdengar saat percepatan), gemuruh rendah 38-58 Hz. Berlaku juga untuk kapsul Lingkar Nol-G | Selesai |
 
@@ -267,7 +267,18 @@ Masukan pemilik (3 tangkapan layar): pintu antargerbong membuka tetapi tetap ada
 | Perubahan | Alasan |
 | --- | --- |
 | Penanda baru `userData.farSh` di `patchLit` (bayangan peta jauh saja untuk bahan non-ruangan), menambah 3 program shader saat muat (179 ke 182 di uji rumah) | Dibutuhkan untuk bayangan luar kereta yang tidak berkedip; tidak ada program baru saat tombol |
-| Kaca samping dan kaca panorama ujung Skytrain lebih gelap (dari luar dan dari dalam); kaca atap (skylight) dan pintu kaca antargerbong tetap bening | Bagian dari "seperti kereta sungguhan" dan "tidak tipis" |
+| Kaca samping dan kaca panorama ujung Skytrain sedikit lebih gelap (opacity 0,2, dulu 0,16); kaca atap (skylight) dan pintu kaca antargerbong tetap bening | Bagian dari "seperti kereta sungguhan" dan "tidak tipis" |
 | Lampu garis di plafon lorong sambung antargerbong | Lorong sambung kini terbuka dan terang seperti di kereta sungguhan |
 | Dalam gerbong Skytrain kini memakai cahaya kabin malam (lampu kabin menyala di malam hari) | Ikut perubahan bahan dalam ke mode ruangan untuk bayangan yang tenang |
 | Suara kapsul Lingkar Nol-G ikut berubah | Satu fungsi suara dipakai bersama Skytrain dan kapsul |
+
+### 41d: kaca Skytrain kembali tertutup bayangan silinder (masukan pemilik, 14 Desember 2026)
+
+Masukan: kaca balik lagi tidak bisa melihat keluar karena bayangan silinder; masalah kaca berulang walau sudah pernah dibetulkan. Pemilik: jangan ubah kaca gedung yang sudah benar, ubah hanya kaca kereta.
+
+| Hal | Isi |
+| --- | --- |
+| Penyebab | Kaca jendela baru tahap 41b (`TM.glz`) dibuat dengan `specMat(..., true)` (glass = 1). Jalur ini memantulkan `farEnv` (daratan seberang silinder) dari dalam dan menaikkan alfa oleh Fresnel. Terukur dari dalam gerbong: alfa 0,983 (98% pekat) dan cahaya pantulan 0,29 siang. Penyebab yang sama pernah terjadi di kaca rumah Cooper (21b) dan kaca trem (29e); tahap 37 sudah memakai kaca dasar tanpa pantulan (`R37M.vglass`), dan 41b keliru kembali ke specMat |
+| Perbaikan | `TM.glz = viewGlass(0x2c3a44, 0.2)`: bahan dasar transparan tanpa pantulan. Terukur: alfa 0,20 (luar 80% terlihat), pantulan 0,005 siang dan 0 malam |
+| Pencegah | Fungsi `viewGlass()` (penanda `userData.viewGlass`) dan penjaga di `specMat`: bahan viewGlass yang diberi glass bukan 2 ditolak dengan error konsol. Uji baru `tools/uji_kaca_dalam.py`: kaca Skytrain wajib viewGlass, tidak ada mesh transparan glass = 1 di kelompok yang bisa dimasuki pemain (jalur RAIL37, bus 38, rumah 38), dan render kaca dari dalam gerbong (tegak lurus dan miring 80 derajat, siang dan malam) alfa <= 0,4 serta pantulan <= 0,08. Uji ini sudah dicoba dengan kaca lama: gagal (alfa 0,983) |
+| Yang tidak diubah | Kaca gedung, stasiun, lift, bus, rumah pemain, trem, mobil: bahan dan nilainya sama persis seperti sebelum tahap 41 (`R37M.vglass` tetap). Uji hanya membaca, tidak mengubah kaca lain |

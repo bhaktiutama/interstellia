@@ -1903,7 +1903,19 @@ const SPEC_GLSL = (glass, ssr, room) => `{
   ${glass === 3 ? 'diffuseColor.a = inS ? max(diffuseColor.a, min(mix(diffuseColor.a, 1.0, Fr), 0.3)) : max(diffuseColor.a, min(mix(diffuseColor.a, 1.0, Fr), 0.6));' : glass === 2 ? 'diffuseColor.a = inS ? max(diffuseColor.a, min(mix(diffuseColor.a, 1.0, Fr), 0.35)) : mix(diffuseColor.a, 1.0, Fr);' : glass ? 'diffuseColor.a = mix(diffuseColor.a, 1.0, Fr);' : ''}
 }
 `;
-function specMat(m, r, f0 = 0.04, metal = 0, glass = false, noDetail = false, klas = 0) { m.userData.spec = { r, f0, metal, glass, noDetail, klas }; return m; }   // 26a: noDetail = tanpa matDetail (cat mobil clearcoat); 33g: klas = 1 kayu, 2 beton, 3 cat logam (matDetailK, hanya REALISME.on)
+function specMat(m, r, f0 = 0.04, metal = 0, glass = false, noDetail = false, klas = 0) {
+  // 41d: kaca kereta yang dilihat pemain DARI DALAM dibuat dengan viewGlass(), tanpa glass = 1 (pantulan farEnv = daratan seberang silinder,
+  // alfa naik ke 1 oleh Fresnel saat miring -> luar tertutup; masalah sama pernah terjadi di kaca rumah 21b, trem 29e, Skytrain 41).
+  // Penjaga: bahan viewGlass yang diberi specMat glass bukan 2 ditolak. Hanya berlaku untuk bahan viewGlass; bahan lain tidak berubah.
+  if (m.userData.viewGlass && glass && glass !== 2) { console.error('specMat: kaca viewGlass tidak boleh memantulkan silinder (aturan 41d, docs/cooper-station/peta-kode.md)'); return m; }
+  m.userData.spec = { r, f0, metal, glass, noDetail, klas }; return m;
+}
+// 41d: kaca kereta tembus pandang dari dalam: bahan dasar tanpa pantulan, warna tipis saja. Dipakai kaca jendela Skytrain (TM.glz);
+// kaca lain (gedung, stasiun, lift, bus, rumah) tidak diubah. tools/uji_kaca_dalam.py gagal bila kaca kereta memantulkan silinder.
+function viewGlass(color = 0x9fb8c6, opacity = 0.16, extra = {}) {
+  const m = new THREE.MeshBasicMaterial(Object.assign({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }, extra));
+  m.userData.viewGlass = true; return m;
+}   // 26a: noDetail = tanpa matDetail (cat mobil clearcoat); 33g: klas = 1 kayu, 2 beton, 3 cat logam (matDetailK, hanya REALISME.on)
 // 33g: klas material (rencana docs/cooper-station/rencana-realisme.md). Tidak mengubah LIGHT_GLSL: potongan ini hanya ditambahkan patchLit untuk material
 // berklas (specMat ... klas). vLitLoc = koordinat lokal geometri (m; per instance digeser acak agar pola tidak sama antar benda), uMatK = klas.
 // matDetailK mengembalikan pengali warna dasar (1 = tidak berubah) sebelum pencahayaan: tidak menyentuh normal, kekasaran, bayangan, pantulan.
@@ -21317,10 +21329,10 @@ if (R37.lines.sx) {
   TM.bellow = motoMat(0x17191d, [0.8, 0.02, 0]); TM.alu = motoMat(0xb9bec4, [0.3, 0.5, 1]); TM.wind = motoMat(0x10161d, [0.08, 0.6, 0]);
   TM.shell = motoMat(0x2a2d33, [0.4, 0.15, 0]); TM.cover = motoMat(0xe8e6df, [0.8, 0.02, 0]);
   TM.gwIn = motoMat(0x6a6e74, [0.8, 0.02, 0]);                         // 41a: dinding dalam lorong sambung
-  // 41b: kaca jendela samping dan kaca ujung berwarna gelap seperti kereta sungguhan (dulu kaca hampir bening, dari luar badan
+  // 41b: kaca jendela samping dan kaca ujung sedikit gelap (viewGlass, tanpa pantulan; 41d) agar badan terbaca dari luar (dulu kaca hampir bening, dari luar badan
   // terlihat seperti pelat bawah dan tiang saja); bahan dalam dicahayai lampu kabin malam dan memakai bayangan peta jauh (tanpa
   // butir noise yang berkedip di benda bergerak), bahan luar juga peta jauh.
-  TM.glz = specMat(new THREE.MeshBasicMaterial({ color: 0x24323c, transparent: true, opacity: 0.36, depthWrite: false, side: THREE.DoubleSide }), 0.04, 0.05, 0, true);
+  TM.glz = viewGlass(0x2c3a44, 0.2); TM.glz.name = "kacaSkytrain";   // 41d (masukan pemilik: kaca balik tertutup bayangan silinder): dulu specMat glass = 1 (pantulan silinder dari dalam, pekat saat miring)
   for (const k of ['wall', 'ceil', 'carpet', 'floor', 'seat', 'shell', 'cover', 'gwIn', 'alu']) { TM[k].userData.cabin = true; TM[k].userData.room = true; }
   for (const k of ['paint', 'stripe', 'dark', 'bellow', 'wind']) TM[k].userData.farSh = true;
   if (TAAM.on) for (const m of Object.values(TM)) m.userData.taaMove = true;
