@@ -19995,6 +19995,65 @@ RAIN.presetN = [12000, 9000, 6000, 3000, 1500][PRESET.idx];
   mat.transparent = true; mat.depthWrite = false;
   FOUNT.mesh = new THREE.Mesh(g, mat); FOUNT.mesh.frustumCulled = false; FOUNT.mesh.userData.noLight = true;
   realGroup.add(FOUNT.mesh);
+  // 42e (21a-2): kolom air utuh tiap semburan. Pita menghadap kamera 32 ruas sepanjang lintasan yang sama dengan tetes (termasuk geser
+  // Coriolis xs), dari nosel sampai dekat puncak; di atasnya kolom pecah jadi tetes (FOUNT.mesh). Lebar mengikuti kontinuitas aliran
+  // (luas x laju tetap: lebar ~ 1 / akar(laju)) jadi kolom menebal saat melambat di atas. Pola alur bergerak = waktu lahir parsel air
+  // (uTime - t), tepi lebih terang (Fresnel kasar). 9 pita = satu draw instanced, aman NaN (semua pembagian dan akar dijaga).
+  {
+    const NSEG = 32, cp = [], ci = [];
+    for (let k = 0; k <= NSEG; k++) { cp.push(-1, k / NSEG, 0, 1, k / NSEG, 0); if (k < NSEG) { const a = k * 2; ci.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const cg = new THREE.InstancedBufferGeometry();
+    cg.setIndex(ci); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3));
+    cg.setAttribute('aJet', new THREE.InstancedBufferAttribute(new Float32Array(jets.flat()), 4)); cg.instanceCount = jets.length;
+    const CVS = /* glsl */`
+      attribute vec4 aJet;                                         // dx, dz, v0, tinggi nosel
+      uniform vec3 uF;
+      uniform float uFh;
+      varying float vA, vTau;
+      varying vec3 vL;
+      varying vec2 vUv;
+      void main() {
+        float v0 = aJet.z, g = 9.81, om = uF.z, u = position.y;
+        float t = u * 0.96 * v0 / g;                               // sampai 96% waktu ke puncak
+        float hh = v0 * t - 0.5 * g * t * t, xs = om * (v0 * t * t - g * t * t * t / 3.0);
+        float vz = v0 - g * t, vx = om * (2.0 * v0 * t - g * t * t);
+        vec2 P = uF.xy + vec2(aJet.x + xs, aJet.y);
+        vec3 up, tS; vec3 base = groundFrame(P, aJet.w + hh + uFh - terrainH(P), up, tS);
+        if (distance(base, uEye) > 250.0) { ${CLIP_AWAY} }
+        float r0 = v0 > 8.0 ? 0.034 : 0.021, vr = max(vz, 0.2 * v0);
+        float w = r0 * sqrt(v0 / vr) * (1.0 + 0.7 * u * u * u);
+        vec3 T = tS * vx + up * max(vz, 0.05); float tl = length(T); T = tl > 1e-4 ? T / tl : up;
+        vec3 toE = uEye - base; float dE = length(toE); toE = dE > 1e-4 ? toE / dE : up;
+        vec3 sd = cross(T, toE); float sl = length(sd); sd = sl > 1e-4 ? sd / sl : tS;
+        vec3 p = base + sd * position.x * w;
+        vUv = vec2(position.x, u); vTau = uTime - t;
+        vA = 0.6 * smoothstep(0.0, 0.015, u) * (1.0 - smoothstep(0.55, 0.97, u));
+        #ifndef DEPTH_ONLY
+        vL = vegLight(base, up, P, 0.5);
+        #endif
+        vec4 mvPosition = viewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #ifndef DEPTH_ONLY
+        #include <fog_vertex>
+        #endif
+      }`;
+    const CFS = /* glsl */`
+      varying float vA, vTau;
+      varying vec3 vL;
+      varying vec2 vUv;
+      void main() {
+        float x = vUv.x, e = x * x;
+        float st = 0.5 + 0.5 * sin(vTau * 41.0 + 2.6 * sin(vTau * 13.0 + x * 2.0)) * sin(x * 3.1 + vTau * 19.0);   // alur memanjang mengalir
+        float a = vA * (0.5 + 0.5 * e) * (0.7 + 0.3 * st) * (1.0 - smoothstep(0.82, 1.0, abs(x)));
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(vec3(0.7, 0.78, 0.84) * vL * (0.85 + 0.45 * e + 0.25 * st), a);
+        #include <fog_fragment>
+      }`;
+    const cm = vegMaterial({ vertex: CVS, fragment: CFS, uniforms: { uF: UF, uFh: UFH } });
+    cm.transparent = true; cm.depthWrite = false;
+    FOUNT.column = new THREE.Mesh(cg, cm); FOUNT.column.frustumCulled = false; FOUNT.column.userData.noLight = true;
+    realGroup.add(FOUNT.column);
+  }
   // 23c: titik jatuh tiap pancuran (rumus xs yang sama saat tinggi kembali ke permukaan air), lokal terhadap pusat (x = +s, z = +za)
   FOUNT.land = jets.map(([dx, dz, v0, noz]) => {
     const tE = (v0 + Math.sqrt(v0 * v0 + 2 * GG * Math.max(noz - WL, 0))) / GG, xs = OMEGA * (v0 * tE * tE - GG * tE * tE * tE / 3);
@@ -20069,10 +20128,11 @@ RAIN.presetN = [12000, 9000, 6000, 3000, 1500][PRESET.idx];
     const RVS = /* glsl */`
       uniform vec3 uF;
       varying vec2 vXZ;
-      varying vec3 vL;
+      varying vec3 vL, vV;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vXZ = position.xz;
+        vV = transpose(mat3(modelMatrix)) * (uEye - wp.xyz);       // 42e: arah ke mata di kerangka kolam (y = atas)
         if (distance(wp.xyz, uEye) > 250.0) { ${CLIP_AWAY} }
         #ifndef DEPTH_ONLY
         vec3 up = (modelMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
@@ -20086,9 +20146,16 @@ RAIN.presetN = [12000, 9000, 6000, 3000, 1500][PRESET.idx];
       }`;
     const RFS = /* glsl */`
       uniform vec4 uRip[9];                                        // x, z lokal, radius maks cincin, radius sebaran (0 = kosong)
-      uniform float uTime;
+      uniform float uTime, uRainNow;
+      uniform vec3 uWind;
       varying vec2 vXZ;
-      varying vec3 vL;
+      varying vec3 vL, vV;
+      // 42e: kaustik dasar kolam: jaring terang tempat dua pola gelombang bersilang di nol (tanpa pow, aman NaN)
+      float cau(vec2 p, float t) {
+        vec2 a = p * 4.3 + vec2(t * 0.35, t * 0.27), b = p * 5.2 - vec2(t * 0.31, -t * 0.22);
+        float v = 0.5 * (sin(a.x + sin(a.y + t)) * sin(a.y + sin(a.x * 0.8 - t)) + sin(b.x + sin(b.y * 1.1 - t * 0.8)) * sin(b.y + sin(b.x + t * 0.6)));
+        return smoothstep(0.8, 0.985, 1.0 - abs(v));
+      }
       float rh(vec2 p) { uvec2 q = uvec2(ivec2(floor(p)) + 32768); uint n = q.x * 1597334677u ^ q.y * 3812015801u;
         n = (n ^ (n >> 15u)) * 2246822519u; n ^= n >> 13u; return float(n) * (1.0 / 4294967295.0); }
       void main() {
@@ -20107,15 +20174,45 @@ RAIN.presetN = [12000, 9000, 6000, 3000, 1500][PRESET.idx];
             s += exp(-e * e) * (1.0 - ph) * (1.0 - ph);
           }
         }
-        float a = clamp(s * 0.3 + foam * 0.28, 0.0, 0.55) * (1.0 - smoothstep(3.95, 4.18, length(vXZ)));
+        // 42e (21a-3): riak hujan, sel 0,4 m (cincin kecil tiap tetes, pusat acak dalam sel)
+        if (uRainNow > 0.01) {
+          vec2 cl = floor(vXZ / 0.4); float ph = fract(uTime * 0.9 + rh(cl + 101.0));
+          vec2 cc = (cl + 0.25 + 0.5 * vec2(rh(cl + 17.0), rh(cl + 41.0))) * 0.4;
+          float e = (length(vXZ - cc) - ph * 0.09) / 0.01;
+          s += 1.4 * uRainNow * exp(-e * e) * (1.0 - ph);
+        }
+        float edge = 1.0 - smoothstep(3.95, 4.18, length(vXZ));
+        float aR = clamp(s * 0.3 + foam * 0.28, 0.0, 0.55) * edge;
+        // 42e (21a-3): dasar kolam terlihat tembus: riak angin (3 gelombang berarah, kuat dari uWind) membelokkan normal; sinar dibiaskan
+        // (n 1,33) ke dasar 0,4 m di bawah permukaan, ubin 0,5 m + kaustik bergerak, warna makin hijau-biru dengan panjang jalan di air.
+        // Alfa = 1 - Fresnel (F0 0,02): dilihat dari atas dasar tampak, dilihat miring pantulan air (SSR) di bawahnya yang tampak.
+        float wl = length(uWind.xy), amp = 0.006 + 0.02 * clamp(wl / 5.0, 0.0, 1.0);
+        vec2 wd = wl > 1e-3 ? uWind.xy / wl : vec2(1.0, 0.0), wd2 = vec2(wd.y, -wd.x);
+        vec2 d1 = wd, d2 = normalize(wd + 0.7 * wd2), d3 = normalize(wd - 0.9 * wd2);
+        vec2 gr = d1 * 9.0 * cos(dot(d1, vXZ) * 9.0 - uTime * 3.7)
+                + d2 * 0.7 * 14.0 * cos(dot(d2, vXZ) * 14.0 - uTime * 4.6 + 1.3)
+                + d3 * 0.5 * 21.0 * cos(dot(d3, vXZ) * 21.0 - uTime * 5.7 + 2.1);
+        vec3 N = normalize(vec3(-gr.x * amp, 1.0, -gr.y * amp));
+        float vl = length(vV); vec3 V = vl > 1e-4 ? vV / vl : vec3(0.0, 1.0, 0.0);
+        float c = clamp(dot(N, V), 0.0, 1.0), m1 = 1.0 - c, F = 0.02 + 0.98 * m1 * m1 * m1 * m1 * m1;
+        vec3 Rf = refract(-V, N, 0.75);
+        float tL = 0.4 / max(-Rf.y, 0.08);
+        vec2 fp = vXZ + Rf.xz * tL;
+        vec2 tg = abs(fract(fp / 0.5) - 0.5);
+        vec3 bot = vec3(0.5, 0.56, 0.55) * (1.0 - 0.32 * smoothstep(0.46, 0.485, max(tg.x, tg.y)));
+        float day = clamp(dot(vL, vec3(0.3, 0.5, 0.2)) * 1.5, 0.0, 1.0);
+        bot *= vL * (1.0 + 1.7 * cau(fp, uTime) * day);
+        vec3 colF = mix(bot, vec3(0.1, 0.27, 0.3) * vL, 1.0 - exp(-tL * 1.1));
+        float aF = (1.0 - F) * 0.9 * edge;
+        float a = aR + aF * (1.0 - aR);
         if (a < 0.003) discard;
-        gl_FragColor = vec4(vec3(0.78, 0.84, 0.88) * vL, a);
+        gl_FragColor = vec4((vec3(0.78, 0.84, 0.88) * vL * aR + colF * aF * (1.0 - aR)) / a, a);
         #include <fog_fragment>
       }`;
-    const rm = vegMaterial({ vertex: RVS, fragment: RFS, uniforms: { uF: UF, uRip: { value: RIP } } });
+    const rm = vegMaterial({ vertex: RVS, fragment: RFS, uniforms: { uF: UF, uRip: { value: RIP }, uRainNow: groundMat.uniforms.uRainNow } });
     rm.transparent = true; rm.depthWrite = false;
     FOUNT.ripple = new THREE.Mesh(new THREE.CircleGeometry(4.2, 48).rotateX(-Math.PI / 2).translate(0, 0.425, 0), rm);
-    FOUNT.ripple.frustumCulled = false; FOUNT.ripple.userData.noLight = true;
+    FOUNT.ripple.frustumCulled = false; FOUNT.ripple.userData.noLight = true; FOUNT.ripple.renderOrder = -1;   // 42e: lapisan dasar kolam digambar sebelum semburan dan tetes
     G.add(FOUNT.ripple);
   }
   // 23c: kabut tipis di sekitar pancuran tengah: sprite lembut besar, alfa sangat kecil, hanyut pelan searah angin (VU.uWind)
