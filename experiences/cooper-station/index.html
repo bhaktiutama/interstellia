@@ -1563,10 +1563,14 @@ const LIGHT_GLSL = /* glsl */`
   // dalam tebal tertentu, lalu dipersempit 5 kali bagi dua. Tidak kena, keluar layar, atau menuju kamera = fb (farEnv lama),
   // tepi layar dipudarkan. Aman NaN: c.w >= 0,2 sebelum dibagi; warna dibatasi.
   uniform sampler2D uL_Ssr; uniform mat4 uL_SsrVP; uniform vec4 uL_SsrK;
-  vec3 ssrRefl(vec3 P, vec3 Rd, vec3 fb) {
+  // 44b: ssrReflJ = sama, dengan geser awal sinar jit (0..1) dari pemanggil. ssrRefl (air, genangan, kaca kendaraan) tetap acak per
+  // piksel seperti 23a. Kaca gedung memakai 0,5 tetap bila TAA mati (acak per piksel yang tidak diratakan TAA tampak sebagai bintik).
+  vec3 ssrReflJ(vec3 P, vec3 Rd, vec3 fb, float jit);
+  vec3 ssrRefl(vec3 P, vec3 Rd, vec3 fb) { return ssrReflJ(P, Rd, fb, fract(sin(dot(P.xy + P.z, vec2(12.9898, 78.233))) * 43758.5453)); }
+  vec3 ssrReflJ(vec3 P, vec3 Rd, vec3 fb, float jit) {
     if (uL_SsrK.x < 0.5) return fb;
     float st = 0.3, tPrev = 0.0;
-    float t = st * (0.5 + fract(sin(dot(P.xy + P.z, vec2(12.9898, 78.233))) * 43758.5453));
+    float t = st * (0.5 + jit);
     for (int i = 0; i < 22; i++) {
       vec4 c = uL_SsrVP * vec4(P + Rd * t, 1.0);
       if (c.w < 0.2) return fb;
@@ -6486,10 +6490,14 @@ const BUILD_FS = /* glsl */`
           hc = mix(hc, treeC, treeM * (1.0 - wallM * step(0.5, fa) * step(fa, 11.5)));
           hc = mix(hc, gndC, gndM);
           envF = mix(envF, hc, smoothstep(0.02, 0.12, rn));
-          // 43h-B: Ultra / Tinggi, kaca rumah dalam 40 m: benda nyata di layar (rumah seberang, mobil, orang, pohon) dari salinan
-          // frame lalu (ssrRefl 23a, aman NaN); sinar keluar layar / tidak kena kembali ke model di atas
-          float dC = length(vW - cameraPosition);
-          if (uL_SsrK.y > 0.5 && dC < 40.0 && winM > 0.01) envF = mix(envF, ssrRefl(vW, Rd, envF), 1.0 - smoothstep(30.0, 40.0, dC));
+        }
+        // 43h-B, 44b: Ultra / Tinggi, kaca semua gedung dan rumah (jendela dan etalase) dalam 60 m: benda nyata yang ada di layar
+        // (gedung seberang, mobil, orang, pohon) dari salinan frame lalu (ssrRefl 23a, aman NaN). Juga saat melihat miring sepanjang
+        // jalan (rn kecil), yang dulu jatuh ke peta daratan silinder. Sinar keluar layar / tidak kena kembali ke model di atas.
+        float dC = length(vW - cameraPosition);
+        if (uL_SsrK.y > 0.5 && dC < 60.0) {
+          float jit = mix(0.5, fract(sin(dot(vW.xy + vW.z, vec2(12.9898, 78.233))) * 43758.5453), uL_SsrK.z);
+          envF = mix(envF, ssrReflJ(vW, Rd, envF, jit), 1.0 - smoothstep(45.0, 60.0, dC));
         }
         sky = envF * mix(vec3(1.0), tintH, 0.5);
       }
@@ -15527,8 +15535,8 @@ const _dbs = new THREE.Vector2(), _taaF = new THREE.Vector3();
 function postBegin() {                                            // dipanggil sebelum render scene
   gradeStep();                                                      // 36b
   LIGHT.uniforms.uL_SsrK.value.x = SSR.on && SSR.ready && POST.mode !== 2 && !ext.active ? 1 : 0;   // 23a: pakai salinan frame lalu
-  LIGHT.uniforms.uL_SsrK.value.y = PRESET.idx <= 1 && TAA.act ? 1 : 0;   // 43h-B: SSR kaca rumah: Ultra, dan Tinggi bila TAA nyala (tanpa TAA bintik acak
-  // sinar SSR tampak diam di kaca; x tetap syarat utama). TAA.act dari frame lalu: taaBegin() dipanggil setelah postBegin()
+  LIGHT.uniforms.uL_SsrK.value.y = PRESET.idx <= 1 ? 1 : 0;         // 43h-B, 44b: SSR kaca gedung dan rumah di Ultra / Tinggi (x tetap syarat utama)
+  LIGHT.uniforms.uL_SsrK.value.z = TAA.act ? 1 : 0;                  // 44b: geser sinar acak hanya bila TAA meratakan (TAA.act dari frame lalu)
   renderer.getDrawingBufferSize(_dbs);
   if (XRC.on) _dbs.set(XRC.w, XRC.h);                              // VR4: efek layar seukuran satu mata
   const rs = XRC.on ? 1 : rScale(), ow = Math.max(4, Math.floor(_dbs.x)), oh = Math.max(4, Math.floor(_dbs.y));   // 36i: keluaran (kanvas)
@@ -15816,41 +15824,34 @@ function surfaceAt(s, za) {
   if (r > g && sat > 0.3) return 'dirt';
   return 'grass';
 }
-// 43f: langkah kaki disintesis dua ketukan: tumit (dentum rendah yang nadanya turun cepat + ketuk kontak pendek) lalu telapak / jari kaki
-// (gesek derau lowpass). Dulu satu semburan derau bandpass 900 Hz (terdengar seperti ketukan besi). Warna per permukaan:
-// [dentum Hz, dentum, ketuk Hz, ketuk, gesek Hz, gesek, lama gesek s, gemerisik]. Tanpa filter Q tinggi (tidak berdenging).
+// 44d: langkah kaki hanya dari derau (masukan: 43f terdengar seperti menggedor pintu karena dentum sinus 70-120 Hz yang nadanya turun,
+// dan rumput seperti pecut karena semburan highpass 2,2 kHz dengan serangan 2 ms). Sekarang tiap langkah = ketuk tumit (derau bandpass
+// lebar, Q rendah, sekitar 40 ms), berat badan (derau lowpass 200-320 Hz, pelan), gulir telapak (derau lowpass, serangan lambat),
+// dan butir (remah rumput / kerikil: banyak butir kecil acak yang pelan, bukan satu semburan). Tanpa osilator, tanpa Q tinggi.
+// [tumit Hz, tumit, berat Hz, berat, gulir Hz, gulir, lama gulir s, butir Hz, butir, jumlah butir]
 const STEP43 = {
-  hard: [92, 0.24, 2300, 0.05, 1300, 0.04, 0.09, 0],      // beton, aspal, trotoar
-  grass: [68, 0.08, 0, 0, 1700, 0.035, 0.13, 0.06],       // rumput: hampir tanpa dentum, gemerisik daun
-  dirt: [78, 0.13, 0, 0, 1000, 0.075, 0.11, 0.02],        // tanah / kerikil halus: gesek kasar
-  wood: [118, 0.2, 2600, 0.04, 1500, 0.035, 0.08, 0],     // lantai kayu (papan sedikit bergema)
-  tile: [108, 0.15, 3200, 0.045, 1800, 0.03, 0.06, 0],    // ubin keramik / granit
-  rubber: [84, 0.14, 0, 0, 900, 0.03, 0.07, 0],           // lantai karet bus dan kereta
+  hard: [1700, 0.07, 240, 0.05, 1100, 0.03, 0.08, 0, 0, 0],          // beton, aspal, trotoar: ketuk sepatu pendek
+  grass: [0, 0, 200, 0.035, 700, 0.03, 0.16, 3200, 0.012, 6],        // rumput: tanpa ketuk, desir lembut + remah daun pelan
+  dirt: [900, 0.03, 220, 0.045, 900, 0.035, 0.12, 2200, 0.016, 8],   // tanah / kerikil halus: butir kasar
+  wood: [800, 0.06, 320, 0.07, 900, 0.025, 0.08, 0, 0, 0],           // lantai kayu: ketuk lebih rendah dan lebih "berisi"
+  tile: [2400, 0.065, 260, 0.04, 1500, 0.025, 0.06, 0, 0, 0],        // ubin keramik / granit: ketuk lebih terang
+  rubber: [600, 0.03, 220, 0.05, 700, 0.025, 0.07, 0, 0, 0],         // lantai karet bus dan kereta: teredam
 };
 function playStep(kind, loud = 1, run = false) {
   const ctx = AUDIO.ctx, t = ctx.currentTime, P = STEP43[kind] || STEP43.hard, rv = () => 0.85 + Math.random() * 0.3;
-  const toe = t + (run ? 0.045 : 0.075) * rv(), out = AUDIO.sfx;
-  // tumit: dentum sinus turun dari 1,6x ke 0,6x nada dasar dalam 50 ms
-  if (P[1] > 0) {
-    const o = ctx.createOscillator(), g = ctx.createGain(), f0 = P[0] * rv();
-    o.frequency.setValueAtTime(f0 * 1.6, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.6, t + 0.05);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(P[1] * loud, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.085);
-    o.connect(g).connect(out); o.start(t); o.stop(t + 0.1);
-  }
-  const noise = (t0, type, fq, gain, dur) => {
+  const toe = t + (run ? 0.05 : 0.09) * rv(), out = AUDIO.sfx, L = loud * (run ? 1.1 : 1);
+  const noise = (t0, type, fq, q, gain, atk, dur) => {
     const src = ctx.createBufferSource(); src.buffer = AUDIO.white; src.playbackRate.value = 0.8 + Math.random() * 0.4;
-    const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = type; f.frequency.value = fq * rv(); f.Q.value = 0.5;
-    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(gain * loud, t0 + Math.min(0.012, dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0005, t0 + dur);
-    src.connect(f).connect(g).connect(out); src.start(t0, Math.random() * 1.5, dur + 0.03);
+    const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = type; f.frequency.value = fq * rv(); f.Q.value = q;
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(gain * L, t0 + atk); g.gain.exponentialRampToValueAtTime(0.0003, t0 + atk + dur);
+    src.connect(f).connect(g).connect(out); src.start(t0, Math.random() * 1.5, atk + dur + 0.03);
   };
-  if (P[3] > 0) noise(t, 'lowpass', P[2], P[3], 0.025);                       // ketuk kontak tumit
-  noise(t + 0.01, 'lowpass', P[4] * 0.7, P[5] * 0.6, P[6] * 0.7);             // gesek tumit
-  noise(toe, 'lowpass', P[4], P[5], P[6]);                                     // telapak / jari kaki
-  if (P[7] > 0) noise(toe, 'highpass', 2200, P[7], P[6] + 0.05);              // gemerisik rumput
-  if (kind === 'wood') {                                                       // resonansi papan kayu (pendek, nada rendah)
-    const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = 150 + Math.random() * 30;
-    og.gain.setValueAtTime(0.035 * loud, t); og.gain.exponentialRampToValueAtTime(0.0005, t + 0.1);
-    o.connect(og).connect(out); o.start(t); o.stop(t + 0.12);
+  if (P[1] > 0) noise(t, 'bandpass', P[0], 0.7, P[1], 0.003, 0.04);          // ketuk tumit
+  noise(t, 'lowpass', P[2], 0.5, P[3], 0.006, 0.07);                          // berat badan (sangat rendah, tidak berdentum)
+  noise(toe, 'lowpass', P[4], 0.5, P[5], 0.018, P[6]);                        // gulir telapak ke jari kaki
+  for (let k = 0; k < P[9]; k++) {                                            // butir: remah daun / kerikil, acak dalam 0-140 ms
+    const tk = t + 0.01 + Math.random() * (P[6] + 0.03);
+    noise(tk, 'bandpass', P[7] * (0.7 + Math.random() * 0.6), 1.2, P[8] * (0.5 + Math.random()), 0.004, 0.015 + Math.random() * 0.02);
   }
 }
 // 43f: jenis lantai di bawah pemain (bukan hanya peta tanah): rumah pemain, dek menara
@@ -21215,7 +21216,7 @@ if (CAR36.on && CAR_NEAR.mat && CARGEO) {
     const L = [];
     mkBox(L, mt.floor, 2 * hw, 0.04, cl + 0.5, 0, 0.3, cz + 0.15);                         // lantai
     mkBox(L, mt.dash, 2 * hw, 0.3, 0.5, 0, bt - 0.1, c1 - 0.2);                            // dasbor
-    mkBox(L, mt.dark, 0.46, 0.09, 0.2, dx, bt + 0.09, c1 - 0.36);                          // tudung instrumen
+    mkBox(L, mt.dark, 0.42, 0.03, 0.16, dx, bt + 0.06, c1 - 0.38);                         // tudung instrumen (44c: tipis, puncak bt + 7,5 cm; dulu 13,5 cm menutup jalan di depan)
     mkBox(L, mt.dash, 0.28, 0.32, 0.85, 0, 0.47, c1 - 0.85);                               // konsol tengah
     mkBox(L, mt.screen, 0.22, 0.13, 0.015, 0, bt - 0.04, c1 - 0.455);                      // layar tengah (menyala redup)
     for (const sx of [-1, 1]) {
@@ -21352,7 +21353,7 @@ function carBoard() {
   ga.aCarSeed.array[0] = K.carNear.sd[i]; ga.aCarSeed.needsUpdate = true;
   C.types.forEach((X) => { if (X) X.body.visible = X.cabin.visible = X === TT; });
   C.t = t; C.T = TT; C.dial.matrix.copy(TT.dialM); C.probe = [TT.hl, 0, -TT.hl];
-  Object.assign(M, { car: true, WB: TT.WB, vMax: 16.7, vSport: 33.4, vRev: 4.2, GEARS: C.GEARS, s: s0, za: z0, hd });
+  Object.assign(M, { car: true, WB: TT.WB, vMax: 33.4, vSport: 50.0, vRev: 4.2, GEARS: C.GEARS, s: s0, za: z0, hd });   // 44c: 120 km/h biasa, 180 km/h sport (dulu 60 / 120)
   Object.assign(M, { on: true, parked: false, v: 0, yaw: 0, steer: 0, lean: 0, look: 0, lookIdle: 0, thr: 0, rpm: 300, gear: 0, sy: 0, svy: 0, shake: 0, surfT: 0 });
   M.h = M.hPrev = groundH(M.s, M.za); M.vh = M.vhS = 0; M.pitch = 0;
   player.theta = M.s / R; player.za = M.za; player.h = M.h; player.vA = player.vT = 0;
