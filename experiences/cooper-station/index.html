@@ -6457,6 +6457,40 @@ const BUILD_FS = /* glsl */`
           bldC += vec3(1.0, 0.85, 0.65) * 0.35 * uNight * wp * step(0.8, hash1(vec2(floor(aHit / 3.0), floor(yHit / 3.4))));   // jendela seberang menyala
           envF = mix(envF, bldC, blkR);
         }
+        if (code == 3.0 && rn > 0.02) {                            // 43h-A: rumah (gaya 3): jalan perumahan di depan memantulkan deret rumah seberang
+          // berpelana, pohon halaman, pagar rendah, dan tanah / jalan (sintetis seperti ngarai 21e; shader tidak tahu tetangga sebenarnya)
+          float WC = 21.0, tc = WC / max(rn, 0.12);
+          vec3 hp = vW + Rd * tc, tw = cross(N, upR);
+          float yHit = y + dot(Rd, upR) * tc, aHit = dot(hp, tw), aw = 0.04 * tc;   // aw: lebar tepi lunak (jauh = lebih kabur)
+          float seg = floor(aHit / 12.0), fa = fract(aHit / 12.0) * 12.0, sg = hash1(vec2(seg + vSeed * 7.0, 6.1));
+          float hW = 5.6 + 2.9 * step(0.55, sg), hw2 = 3.6 + 1.2 * hash1(vec2(sg, 2.0));   // tinggi dinding (1 / 2 lantai), setengah lebar rumah
+          float dx = abs(fa - 6.0), hR = hW + 2.4 * clamp(1.0 - dx / max(hw2 + 0.5, 1.0), 0.0, 1.0);   // atap pelana menghadap jalan
+          float onH = step(0.1, sg) * (1.0 - smoothstep(hw2 + 0.5 - aw, hw2 + 0.5 + aw, dx));
+          float wallM = onH * (1.0 - smoothstep(hW - aw, hW + aw, yHit));
+          float roofM = onH * (1.0 - smoothstep(hR - aw, hR + aw, yHit)) * (1.0 - wallM);
+          float wp = band(fract(yHit / 2.9), 0.32, 0.8, 0.05) * band(fract((fa - 6.0) / 3.4 + 0.5), 0.3, 0.7, 0.05) * step(0.6, yHit);   // jendela rumah seberang
+          vec3 wallC = light * 0.32 * mix(vec3(0.86, 0.83, 0.76), vec3(0.78, 0.7, 0.6), hash1(vec2(sg, 9.0))) * (1.0 - 0.45 * wp * detail);
+          wallC += vec3(1.0, 0.82, 0.6) * 0.32 * uNight * wp * step(0.6, hash1(vec2(seg, floor(yHit / 2.9))));
+          vec3 roofC = light * 0.13 * mix(vec3(0.55, 0.3, 0.24), vec3(0.32, 0.33, 0.35), step(0.5, hash1(vec2(sg, 4.0))));
+          float tq = hash1(vec2(seg + vSeed * 3.0, 8.4));            // pohon halaman di antara rumah (sekitar 70%)
+          float tH = 4.5 + 4.0 * tq, tr = 2.0 + 1.4 * tq;
+          vec2 tp = vec2(min(fa, 12.0 - fa), yHit - tH);             // pohon di batas segmen (fa = 0 / 12)
+          float treeM = step(0.3, tq) * max(1.0 - smoothstep(tr - aw, tr + aw, length(tp * vec2(1.0, 1.15))),
+                                            (1.0 - smoothstep(0.18 - aw, 0.18 + aw, tp.x)) * step(yHit, tH));
+          vec3 treeC = light * 0.09 * vec3(0.32, 0.45, 0.24) * (0.8 + 0.4 * vn(vec2(aHit, yHit) * 0.9));
+          float fenM = 1.0 - smoothstep(0.9 - aw, 0.9 + aw, yHit);   // pagar / semak rendah di batas halaman
+          vec3 fenC = light * 0.18 * vec3(0.6, 0.62, 0.52);
+          float gndM = 1.0 - smoothstep(-0.2, 0.2, yHit);            // sinar turun: halaman / jalan
+          vec3 gndC = light * 0.12 * vec3(0.42, 0.46, 0.36);
+          vec3 hc = mix(mix(mix(envF, roofC, roofM), wallC, wallM), fenC, fenM * (1.0 - wallM));
+          hc = mix(hc, treeC, treeM * (1.0 - wallM * step(0.5, fa) * step(fa, 11.5)));
+          hc = mix(hc, gndC, gndM);
+          envF = mix(envF, hc, smoothstep(0.02, 0.12, rn));
+          // 43h-B: Ultra / Tinggi, kaca rumah dalam 40 m: benda nyata di layar (rumah seberang, mobil, orang, pohon) dari salinan
+          // frame lalu (ssrRefl 23a, aman NaN); sinar keluar layar / tidak kena kembali ke model di atas
+          float dC = length(vW - cameraPosition);
+          if (uL_SsrK.y > 0.5 && dC < 40.0 && winM > 0.01) envF = mix(envF, ssrRefl(vW, Rd, envF), 1.0 - smoothstep(30.0, 40.0, dC));
+        }
         sky = envF * mix(vec3(1.0), tintH, 0.5);
       }
       vec3 inner = vec3(0.06, 0.06, 0.065) * (0.6 + 0.9 * mix(wid, 0.5, max(ax, ay)));
@@ -15493,6 +15527,8 @@ const _dbs = new THREE.Vector2(), _taaF = new THREE.Vector3();
 function postBegin() {                                            // dipanggil sebelum render scene
   gradeStep();                                                      // 36b
   LIGHT.uniforms.uL_SsrK.value.x = SSR.on && SSR.ready && POST.mode !== 2 && !ext.active ? 1 : 0;   // 23a: pakai salinan frame lalu
+  LIGHT.uniforms.uL_SsrK.value.y = PRESET.idx <= 1 && TAA.act ? 1 : 0;   // 43h-B: SSR kaca rumah: Ultra, dan Tinggi bila TAA nyala (tanpa TAA bintik acak
+  // sinar SSR tampak diam di kaca; x tetap syarat utama). TAA.act dari frame lalu: taaBegin() dipanggil setelah postBegin()
   renderer.getDrawingBufferSize(_dbs);
   if (XRC.on) _dbs.set(XRC.w, XRC.h);                              // VR4: efek layar seukuran satu mata
   const rs = XRC.on ? 1 : rScale(), ow = Math.max(4, Math.floor(_dbs.x)), oh = Math.max(4, Math.floor(_dbs.y));   // 36i: keluaran (kanvas)
