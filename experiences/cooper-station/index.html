@@ -20880,7 +20880,7 @@ motoLabel(); bobLabel();
 // kaca, roda, lampu) dan kolidernya dimatikan; saat keluar mobil ditaruh di tempat berhenti (matriks, ps / pz, kolider baru) dan bisa
 // dikemudikan lagi. Model: CARGEO[t] + CAR_NEAR.mat (1 instance, warna dan benih mobil asli), kabin kotak sederhana (material dasar +
 // patchLit, program sama dengan pengendara motor), setir berputar, dasbor motor (kanvas sama). Pengemudi di kanan (lalu lintas lajur
-// kiri). V = kamera belakang. Motor pemain (posisi, parkir) disimpan dan dikembalikan saat keluar. Spion dalam hanya kotak gelap.
+// kiri). V = kamera belakang. Motor pemain (posisi, parkir) disimpan dan dikembalikan saat keluar. Spion: 42f (kamera belakang ke target kecil, CAR36.mir).
 if (CAR36.on && CAR_NEAR.mat && CARGEO) {
   const C = CAR36;
   C.kinds = Object.keys(FURN.kinds).filter((k) => /^r2[24]car/.test(k)).map((k) => FURN.kinds[k]);
@@ -20934,13 +20934,64 @@ if (CAR36.on && CAR_NEAR.mat && CARGEO) {
     mkBox(L, mt.liner, 2 * RP.w - 0.1, 0.07, 0.1, 0, ct - 0.09, topZ - 0.04);              // rangka atas kaca depan
     if (cl > 1.9) mkBox(L, mt.seat, 2 * hw - 0.1, 0.45, 0.5, 0, 0.62, c0 + 0.45);          // jok belakang
     mkRod(L, mt.trim, 0.012, 0.012, [0, ct - 0.08, topZ - 0.04], [0, ct - 0.15, topZ - 0.06], 6);   // tangkai spion
-    mkBox(L, MOTO_MT.black, 0.25, 0.07, 0.035, 0, ct - 0.18, topZ - 0.07);                // spion dalam (kotak gelap)
+    mkBox(L, MOTO_MT.black, 0.25, 0.07, 0.035, 0, ct - 0.18, topZ - 0.07);                // spion dalam (kotak gelap; 42f: muka cermin mirM di depannya)
     const cabin = quiet(mkMerge(L));
     G.add(body, cabin);
     const dialM = new THREE.Matrix4().makeTranslation(dx, bt - 0.03, c1 - 0.475).multiply(new THREE.Matrix4().makeRotationX(0.3));
-    return { body, cabin, dialM, eye: new THREE.Vector3(dx, eyeY, eyeZ), wheel: new THREE.Vector3(dx, bt - 0.14, c1 - 0.72),
+    // 42f: muka cermin (spion dalam + dua spion samping), anak kabin. UV = potongan gambar kamera belakang CAR36.mir: koordinat x mobil
+    // naik = u naik (kamera menghadap -z, kanannya +x), jadi bayangan cermin otomatis terbalik kiri-kanan seperti cermin asli.
+    {
+      const MP = [], MU = [], MI = [];
+      const quad = (x0, x1, y0, y1, z, uc, vc, du) => {
+        const w = x1 - x0, h = y1 - y0, dv = du * (640 / 224) * h / w, b = MP.length / 3;
+        for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) { MP.push(x, y, z); MU.push(uc + (x - (x0 + x1) / 2) / w * du, Math.min(1, Math.max(0, vc + (y - (y0 + y1) / 2) / h * dv))); }
+        MI.push(b, b + 2, b + 1, b, b + 3, b + 2);                       // muka menghadap -z (ke pengemudi)
+      };
+      quad(-0.115, 0.115, ct - 0.207, ct - 0.153, topZ - 0.07 - 0.0195, 0.5, 0.5, 0.34);   // spion dalam (muka depan kotak gelap)
+      const pa = src.attributes.position, na = src.attributes.normal, ma = src.attributes.aMat;
+      for (const sx of [-1, 1]) {                                      // kaca spion samping dari geometri bodi: bahan kaca, menghadap belakang, di luar kaca jendela
+        let x0 = 9, x1 = -9, y0 = 9, y1 = -9, z0 = 9;
+        for (let i = 0; i < pa.count; i++) {
+          if (ma.getX(i) !== 1 || na.getZ(i) > -0.5 || pa.getZ(i) <= 0 || pa.getX(i) * sx < 0.5 * wx) continue;
+          const x = pa.getX(i); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, pa.getY(i)); y1 = Math.max(y1, pa.getY(i)); z0 = Math.min(z0, pa.getZ(i));
+        }
+        if (x1 - x0 > 0.04 && y1 - y0 > 0.03) quad(x0 + 0.006, x1 - 0.006, y0 + 0.006, y1 - 0.006, z0 - 0.003, 0.5 + sx * 0.31, 0.42, 0.26);
+      }
+      const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(MP, 3)); mg.setAttribute('uv', new THREE.Float32BufferAttribute(MU, 2)); mg.setIndex(MI);
+      mg.computeVertexNormals();
+      var mirM = new THREE.Mesh(mg, C.mirMat || (C.mirMat = motoEmit(0xffffff, { map: null })));   // map diisi di bawah (target render)
+      mirM.visible = false; mirM.frustumCulled = false; mirM.userData.noShadow = mirM.userData.noLight = true; cabin.add(mirM);
+    }
+    return { body, cabin, mirM, mirCam: new THREE.Vector3(0, eyeY + 0.03, eyeZ - 0.3), dialM, eye: new THREE.Vector3(dx, eyeY, eyeZ), wheel: new THREE.Vector3(dx, bt - 0.14, c1 - 0.72),
       lamp: new THREE.Vector3(0, 0.75, T.h), WB: T.af + T.ar, hl: Math.max(0.4, T.h - 0.95), chaseY: ct + 0.6, chaseD: 5.2 + T.h };
   });
+  // 42f (masukan: spion mobil asli): kamera belakang ke target render kecil (640 x 224, HalfFloat seperti target scene = program sama),
+  // sudut pandang di dekat kepala pengemudi menghadap ke belakang, mobil sendiri disembunyikan. Diperbarui 15 kali per detik (tiap 4
+  // frame), jarak pandang 900 m, hanya di kabin (bukan kamera V), preset Ultra / Tinggi / Sedang; Rendah dan Hemat tetap kotak gelap.
+  // Gambar ditampilkan lewat bahan motoEmit dengan map (program sama dengan layar TV rumah), nilai linear HDR -> ikut eksposur adegan.
+  {
+    const MIR = C.mir = { n: 0, ok: false, rt: new THREE.WebGLRenderTarget(640, 224, { type: THREE.HalfFloatType, depthBuffer: true, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }),
+      cam: new THREE.PerspectiveCamera(21, 640 / 224, 0.3, 900), m: new THREE.Matrix4(), cc: new THREE.Color() };
+    MIR.cam.matrixAutoUpdate = false;
+    C.mirMat.map = MIR.rt.texture; C.mirMat.color.setRGB(0.8, 0.8, 0.8); C.mirMat.needsUpdate = true;   // pantulan cermin sekitar 80%
+    MIR.pass = () => {
+      const X = C.T, live = C.active && !C.chase && X && X.mirM && PRESET.idx <= 2 && !XRC.on && !ext.active;
+      if (!live) { if (MIR.ok) { MIR.ok = false; for (const Y of C.types) if (Y) Y.mirM.visible = false; } return; }
+      if ((MIR.n++ & 3) !== 0 && MIR.ok) return;
+      C.group.updateWorldMatrix(true, false);
+      MIR.cam.matrix.multiplyMatrices(C.group.matrixWorld, MIR.m.makeTranslation(X.mirCam.x, X.mirCam.y, X.mirCam.z));
+      MIR.cam.matrixWorldNeedsUpdate = true;                           // matrixAutoUpdate false: tanpa ini matrixWorld tetap identitas (kamera di sumbu)
+      const ssr = LIGHT.uniforms.uL_SsrK.value.x, cc = renderer.getClearColor(MIR.cc).getHex(), ca = renderer.getClearAlpha();
+      LIGHT.uniforms.uL_SsrK.value.x = 0;                              // pantulan ruang layar memakai kamera utama: dimatikan di cermin
+      C.group.visible = false;
+      renderer.setRenderTarget(MIR.rt); renderer.setClearColor(scene.fog ? scene.fog.color : 0x9aa6b0, 1); renderer.clear();
+      renderer.render(scene, MIR.cam);
+      renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
+      C.group.visible = true; LIGHT.uniforms.uL_SsrK.value.x = ssr;
+      if (!MIR.ok) { MIR.ok = true; X.mirM.visible = true; }
+      if (!X.mirM.visible) { for (const Y of C.types) if (Y) Y.mirM.visible = Y === X; }
+    };
+  }
   const WL = [];                                                       // setir menghadap pengemudi (bidang XY), tiang ke depan (+z)
   WL.push([new THREE.TorusGeometry(0.18, 0.022, 8, 28), MOTO_MT.black]);
   mkBox(WL, MOTO_MT.black, 0.3, 0.035, 0.025, 0, 0, 0);
@@ -25678,6 +25729,7 @@ function frameRaw(now) {
   lfMark('kamera-foto');
   shadowPass();
   sunShadowPass();                                 // 17f
+  if (CAR36.mir) CAR36.mir.pass();                 // 42f: spion mobil (kamera belakang ke target kecil, tiap 4 frame)
   lfMark('bayangan');
   gpuEnd(); gpuBegin('sc');
   const post = postBegin();                        // tahap 9: render ke target HDR bila efek layar aktif
