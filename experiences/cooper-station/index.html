@@ -9064,7 +9064,10 @@ function motoCamera() {
 function updateFov(dt) {                                            // 19a: FOV +4 derajat saat lari, motor sampai +9 derajat
   if (PHOTO.on) return;
   const L = BOB.level > 0 ? 1 : 0, mv = MOTO.on ? Math.max(0, Math.min(1, (Math.abs(MOTO.v) - 6) / 22)) : 0;
-  const target = Math.round((CONFIG.fov + L * (4 * BOB.run * BOB.amp + 9 * mv * mv)) * 100) / 100;   // dibulatkan: diam = tepat CONFIG.fov
+  // 42b (masukan pemilik: FOV mobil terlalu lebar, kaca depan terlihat sempit): di kabin mobil FOV dasar 0,78 x CONFIG.fov (70 -> 55
+  // derajat tegak), pelebaran saat kencang +4 (motor tetap +9). Kamera belakang (V) dan jalan kaki tidak berubah.
+  const cab = MOTO.car && CAR36.active && !CAR36.chase, base = cab ? Math.max(45, 0.78 * CONFIG.fov) : CONFIG.fov;
+  const target = Math.round((base + L * (4 * BOB.run * BOB.amp + (cab ? 4 : 9) * mv * mv)) * 100) / 100;   // dibulatkan: diam = tepat CONFIG.fov
   let f = camera.fov + (target - camera.fov) * (1 - Math.exp(-dt / 0.35));
   if (Math.abs(f - target) < 0.02) f = target;
   if (f !== camera.fov) { camera.fov = farCam.fov = f; camera.updateProjectionMatrix(); farCam.updateProjectionMatrix(); }
@@ -20775,7 +20778,10 @@ if (CAR36.on && CAR_NEAR.mat && CARGEO) {
     body.setMatrixAt(0, new THREE.Matrix4()); body.frustumCulled = false; body.layers.enable(1); body.userData.noLight = true;
     const SG = CAR_SHAPE[t].gh, ct = Math.min(T.ct, (SG.ry || T.ct) - SG.rup - SG.crown - 0.02);   // perbaikan 36m: plafon di bawah atap bodi asli (atap fin 4,5 cm lebih rendah dari ct)
     const wx = T.wx, bt = T.bt, c0 = T.c0, c1 = T.c1, hw = 0.8 * wx, dx = -0.37 * wx, cz = (c0 + c1) / 2, cl = c1 - c0;
-    const eyeY = Math.min(T.ct - 0.25, bt + 0.27 + 0.25 * Math.max(0, T.ct - bt - 0.52), ct - 0.12), eyeZ = c1 - 1.15;
+    const eyeY = Math.min(T.ct - 0.25, bt + 0.27 + 0.25 * Math.max(0, T.ct - bt - 0.52), ct - 0.245), eyeZ = c1 - 1.15;
+    // 42a (masukan pemilik: di mobil pendek kepala menembus atap): mata paling tinggi 17 cm di bawah muka bawah plafon (ct - 0,075).
+    // Dulu 4,5 cm: bidang dekat kamera (0,1 m, FOV lebar) memotong plafon dan atap saat menoleh / menengadah, langit terlihat.
+    // Hanya sedan, taksi, hatchback yang turun (sekitar 7 cm); SUV, van, pickup tetap.
     // rumah kaca bodi pada tinggi y (rumus cincin carShape): setengah lebar w, z depan / belakang, jari-jari sudut denah; titik
     // (w - d, z - d) dengan d = 0,3 r + tepi ada di dalam sudut membulat, jadi plafon dan pilar tidak menembus kaca / atap di jenis mana pun
     const GH = CAR_SHAPE[t].gh, GU = src.userData.gh, l2 = (v, f) => v[0] + (v[1] - v[0]) * f;
