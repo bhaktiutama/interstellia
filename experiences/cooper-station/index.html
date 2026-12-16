@@ -14478,8 +14478,8 @@ const TRAFFIC = {};
   TRAFFIC.heads = heads; TRAFFIC.lamps = lamps.length;
   // 42h (sisa rencana 36l: mural dan spanduk jalan; ?mural=0 = mati). Satu atlas kanvas 2048 x 1024 digambar saat muat: 3 mural
   // (1024 x 512: planet bercincin, ladang di daratan yang melengkung naik, geometris) dan 6 spanduk (170 x 512). Mural: dinding samping
-  // gedung gudang / bata / batu yang menghadap jalan (bukan muka depan berderet toko, tidak tertutup gedung lain), selebar dinding, di atas lantai
-  // dasar; spanduk: satu kain dua muka di tiang lampu jalan pusat dan menengah, satu desain per ruas jalan. Semua quad digabung di koordinat
+  // gedung bata (gaya 12) yang menghadap jalan (bukan muka depan berderet toko, tidak tertutup gedung lain), selebar dinding, di atas lantai
+  // dasar, dilukis di sela jendela (42i: jendela, ambang, dan lis dibiarkan terbuka); spanduk: satu kain dua muka di tiang lampu jalan pusat dan menengah, satu desain per ruas jalan. Semua quad digabung di koordinat
   // dunia (2 mesh, 1 bahan MeshBasic + map, model cahaya patchLit seperti perabot), tidak ada kerja per frame.
   if (new URLSearchParams(location.search).get('mural') !== '0') {
     const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 1024;
@@ -14548,9 +14548,9 @@ const TRAFFIC = {};
     const mkQ = () => ({ P: [], U: [], I: [] });
     const M42 = mkQ(), B42 = mkQ(), lm = new THREE.Matrix4(), rm = new THREE.Matrix4(), va = new THREE.Vector3();
     // quad: titik sudut O (u0, v0), vektor U (kanan), V (atas) di lokal M; normal = U x V (dilihat dari sisi normal tidak terbalik)
-    const quad = (Q, M, O, U, V, rc, flip) => {
+    const quad = (Q, M, O, U, V, rc, flip, a0 = 0, a1 = 1, c0 = 0, c1 = 1) => {   // 42i: a0..a1, c0..c1 = bagian quad (uv ikut)
       const b = Q.P.length / 3;
-      for (const [a, c] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      for (const [a, c] of [[a0, c0], [a1, c0], [a1, c1], [a0, c1]]) {
         va.set(O[0] + U[0] * a + V[0] * c, O[1] + U[1] * a + V[1] * c, O[2] + U[2] * a + V[2] * c).applyMatrix4(M); Q.P.push(va.x, va.y, va.z);
         const u = flip ? 1 - a : a; Q.U.push(rc[0] + rc[2] * u, 1 - rc[1] - rc[3] * (1 - c));
       }
@@ -14563,8 +14563,11 @@ const TRAFFIC = {};
     const inside = (s, za) => { const L = fp.get(key(Math.floor(s / GR), Math.floor(za / GR))); return !!L && L.some(([bs, bz, w, d]) => Math.abs(wrapS(s - bs)) < w / 2 && Math.abs(za - bz) < d / 2); };
     const used = [];
     let nM = 0;
-    for (const type of ['flat', 'gable', 'hip']) for (const [s, za, w, d, h, elev, , style, front] of BUILD[type]) {
-      if (nM >= 80 || elev > 0.5 || h < 10 || ![4, 12, 13].includes(style) || za < CITY.za0 || za > CITY.za1) continue;
+    for (const type of ['flat', 'gable', 'hip']) for (const [s, za, w, d, h, elev, , style, front, p1 = 0, p2 = 0] of BUILD[type]) {
+      // 42i: hanya gaya 12. Di kota semua muka gedung berjendela (gudang gaya 4 hanya ada di zona utilitas), jadi mural dilukis di sela
+      // jendela seperti mural sungguhan: lubang jendela dihitung dengan rumus BUILD_FS gaya 12 (bay, lebar jendela dari p1 / p2,
+      // groundH 4,2, lantai 3,2 m, ambang bawah dan lis atas batu) ditambah tepi 8 cm. Gaya 13 (jendela rapat) dan 4 tidak dipakai.
+      if (nM >= 80 || elev > 0.5 || h < 10 || style !== 12 || za < CITY.za0 || za > CITY.za1) continue;
       if (hq(s, za) > 0.35) continue;
       surfaceMatrix(lm, s / R, za, 0);
       for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -14580,7 +14583,22 @@ const TRAFFIC = {};
         // potong gambar 2:1 sesuai rasio dinding (tidak ditarik): dinding sempit = sebagian lebar gambar, lebar = sebagian tinggi
         const R0 = RECT[(nM + Math.floor(hq(za, s) * 3)) % 3], ar = mw / mh, o = hq(s, za + 2);
         const rc = ar < 2 ? [R0[0] + R0[2] * (1 - ar / 2) * o, R0[1], R0[2] * ar / 2, R0[3]] : [R0[0], R0[1] + R0[3] * (1 - 2 / ar) * o, R0[2], R0[3] * 2 / ar];
-        quad(M42, lm, O, [Ul[0] * mw, 0, Ul[2] * mw], [0, mh, 0], rc, hq(za + 1, s) < 0.5);
+        // 42i: lubang jendela gaya 12 (sama dengan BUILD_FS): bay = 2,5 + 0,9 p1 dibagi rata ke nB bay selebar bw, jendela
+        // ww = 1 + 0,3 p2 (x bw / bay), ambang bawah lebih lebar 0,05 bay; tinggi y_b = 4,2 + 3,2 fi + [0,17 .. 0,86] x 3,2
+        // (ambang bawah 0,03 dan lis atas 0,06 di luar kaca), lantai fi < floor((h - 5,4) / 3,2); tepi 8 cm
+        const bayN = 2.5 + 0.9 * p1, ww = 1 + 0.3 * p2, nB = Math.max(1, Math.floor(L / bayN + 0.5)), bw = L / nB, mg = 0.08;
+        const hw = 0.5 * ww * bw / bayN + 0.05 * bw + mg, nF = Math.floor((h - 1.2 - 4.2) / 3.2);
+        const xs = [], ys = [];                                          // rentang lubang di koordinat mural (m dari kiri / dari y0)
+        for (let i = 0; i < nB; i++) { const c = (i + 0.5) * bw - L / 2 + mw / 2; if (c + hw > 0 && c - hw < mw) xs.push([Math.max(0, c - hw), Math.min(mw, c + hw)]); }
+        for (let f = 0; f < nF; f++) { const yb = elev + 4.2 + 3.2 * f - y0; const lo = yb + 3.2 * 0.17 - mg, hi = yb + 3.2 * 0.86 + mg;
+          if (hi > 0 && lo < mh) ys.push([Math.max(0, lo), Math.min(mh, hi)]); }
+        const cut = (R0, T) => { const k = [0, T]; for (const [a, b] of R0) k.push(a, b); return [...new Set(k)].sort((p, q) => p - q); };
+        const kx = cut(xs, mw), ky = cut(ys, mh), hole = (R0, a, b) => R0.some(([p, q]) => a >= p - 1e-6 && b <= q + 1e-6);
+        for (let j = 0; j + 1 < ky.length; j++) for (let i = 0; i + 1 < kx.length; i++) {
+          if (kx[i + 1] - kx[i] < 1e-4 || ky[j + 1] - ky[j] < 1e-4) continue;
+          if (hole(xs, kx[i], kx[i + 1]) && hole(ys, ky[j], ky[j + 1])) continue;
+          quad(M42, lm, O, [Ul[0] * mw, 0, Ul[2] * mw], [0, mh, 0], rc, hq(za + 1, s) < 0.5, kx[i] / mw, kx[i + 1] / mw, ky[j] / mh, ky[j + 1] / mh);
+        }
         used.push([s, za, nx, nz, half, y0 + mh / 2]); nM++; break;
       }
     }

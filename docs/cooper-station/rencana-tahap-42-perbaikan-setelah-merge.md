@@ -15,6 +15,7 @@ Cabang kerja: `claude/project-thread-0i6c84`. Tahap 34e (relief fasad gedung) di
 | 42f | Spion mobil asli | `CAR36.mir`: kamera belakang 0,3 m di belakang mata ke target 640 x 224 HalfFloat tiap 4 frame (sekitar 15 kali per detik), jarak pandang 900 m; muka cermin di spion dalam dan dua spion samping (dari geometri bodi). Hanya Ultra / Tinggi / Sedang dan di kabin (bukan kamera V) |
 | 42g | Hujan di kaca depan mobil | `C.rainMat`: bidang di dalam kaca depan (antara pilar A), dua lapis tetes acak (kecil diam, besar merambat naik dan memanjang saat melaju), tepi gelap, kilau; hanya saat hujan lokal dan tidak berteduh |
 | 42h | Mural dan spanduk jalan (sisa 36l) | Atlas kanvas 2048 x 1024 (3 mural, 6 spanduk). Mural selebar dinding (di atas lantai dasar, gambar dipotong sesuai rasio) di dinding samping gedung gudang / bata / batu (bukan muka depan berderet toko) yang menghadap jalan; 473 spanduk dua muka di tiang lampu pusat dan menengah, satu desain per ruas. `?mural=0` = mati |
+| 42i | Mural tidak menutup jendela (permintaan setelah 42h) | Di kota semua muka gedung berjendela (gudang gaya 4 hanya di zona utilitas), jadi mural kini hanya di gedung bata gaya 12 dan dilukis di sela jendela: lubang jendela dihitung dengan rumus `BUILD_FS` gaya 12 (bay dari p1, lebar jendela dari p2, lantai 3,2 m di atas groundH 4,2, ambang bawah dan lis atas) plus tepi 8 cm. Kaca, ambang, dan lis gedung tidak diubah. 35 mural (dulu 37) |
 
 ## Catatan teknis
 
@@ -35,3 +36,5 @@ Cabang kerja: `claude/project-thread-0i6c84`. Tahap 34e (relief fasad gedung) di
 | Video TV ditempatkan setelah kamera diperbarui | Iframe tidak tertinggal satu frame dari layar TV |
 | `uji_bahasa.py` melewati `[data-notr]` | Kode wahana dan nama planet memang tidak diterjemahkan |
 | Spion 15 kali per detik, hanya Ultra / Tinggi / Sedang | Batas biaya render tambahan; Rendah / Hemat tetap kotak gelap |
+| 42i: mural hanya di gedung bata (gaya 12), 35 mural (dulu 37) | Gaya 13 jendelanya terlalu rapat untuk dilukis di sela; gudang gaya 4 tidak ada di kota |
+| 42i: gambar mural di sebagian dinding berganti (planet / ladang / geometris) | Urutan pilihan gambar ikut nomor mural, yang bergeser karena 2 mural hilang |
