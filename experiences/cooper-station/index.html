@@ -21911,6 +21911,67 @@ if (R37.lines.sx) {
       mkBox(list, TM.dark, 1.9, 0.08, 2.2, 0, -0.04, zb);
       for (const sx of [-1, 1]) { mkBox(list, TM.dark, 0.26, 0.78, 2.2, sx * 0.86, -0.43, zb); mkBox(list, M.glow, 0.03, 0.5, 1.8, sx * 0.72, -0.42, zb); }
     }
+    // 44a (masukan pemilik: interior terlalu minimalis): detail kabin dari bahan yang sudah ada (tanpa bahan / program baru, satu
+    // mesh gabungan seperti sebelumnya): list kaki dinding dan rel pelapis, rumah tirai gulung di kepala jendela, panel layanan
+    // (lampu baca, tanda kursi) di bawah rak bagasi, meja samping di jendela, diffuser AC plafon, layar informasi gantung dua muka,
+    // rel pegangan atas + gantungan di ruang pintu, panel tombol pintu dan interkom darurat.
+    {
+      const segP = [[zc - h2, zc - 6.85], [zc - 5.15, zc + 5.15], [zc + 6.85, zc + h2]], segN = [[zc - h2, zc + h2]];
+      for (const sx of [-1, 1]) for (const [a, b] of (sx > 0 ? segP : segN)) {
+        const zm = (a + b) / 2, ln = b - a;
+        mkBox(list, TM.shell, 0.03, 0.12, ln, sx * 1.375, 0.385, zm);                                 // list kaki dinding
+        mkBox(list, TM.alu, 0.025, 0.035, ln, sx * 1.405, 0.93, zm);                                   // rel pelapis setinggi lengan
+        mkRod(list, TM.cover, 0.032, 0.032, [sx * 1.37, 2.33, a + 0.05], [sx * 1.37, 2.33, b - 0.05], 8);   // tirai gulung (tergulung)
+        mkBox(list, TM.shell, 0.02, 0.07, ln - 0.1, sx * 1.39, 2.33, zm);                              // rumah tirai
+      }
+      for (const sg of [-1, 1]) {
+        for (const rz of [4.6, 7.6, 9.6, 11.4]) for (const sx of [-1, 1]) {
+          const z = zc + sg * rz;
+          mkBox(list, TM.alu, 0.16, 0.035, 0.34, sx * 1.2, 2.155, z);                                  // panel layanan di bawah rak
+          for (const dx of [-0.04, 0.04]) mkBox(list, M.lamp, 0.035, 0.006, 0.035, sx * (1.2 + dx), 2.136, z - 0.08);   // lampu baca
+          mkBox(list, M.led, 0.05, 0.006, 0.09, sx * 1.2, 2.136, z + 0.09);                            // nomor kursi
+          if (sx < 0 || Math.abs(rz - 6) > 1.1) {
+            mkBox(list, TM.shell, 0.15, 0.025, 0.36, sx * 1.3, 0.98, z + sg * 0.05);                     // meja samping di jendela
+            mkBox(list, TM.alu, 0.155, 0.008, 0.365, sx * 1.3, 0.996, z + sg * 0.05);
+          }
+        }
+        const z0 = zc + sg * 3.5, z1 = zc + sg * (h2 - 0.6), zm = (z0 + z1) / 2, ln = Math.abs(z1 - z0);
+        for (const sx of [-1, 1]) {                                                                   // diffuser AC plafon (alur gelap di pelat)
+          const y = xRoof(0.48) - 0.012;
+          mkBox(list, TM.alu, 0.14, 0.012, ln, sx * 0.48, y, zm);
+          for (let q = 0; q < 3; q++) mkBox(list, TM.shell, 0.012, 0.004, ln - 0.1, sx * (0.44 + q * 0.04), y - 0.007, zm);
+        }
+        const zs = zc + sg * 8.6;                                                                    // layar informasi gantung (dua muka)
+        mkBox(list, TM.shell, 0.96, 0.27, 0.07, 0, 2.38, zs);
+        for (const f of [-1, 1]) {
+          mkBox(list, M.screen, 0.86, 0.19, 0.006, 0, 2.38, zs + f * 0.037);
+          for (let r = 0; r < 3; r++) mkBox(list, M.led, 0.62 - r * 0.14, 0.018, 0.004, -0.08 - r * 0.07, 2.43 - r * 0.045, zs + f * 0.041);   // baris teks
+          mkBox(list, M.glow, 0.1, 0.035, 0.004, 0.33, 2.43, zs + f * 0.041);                          // ikon jalur
+        }
+        for (const sx of [-1, 1]) mkRod(list, TM.alu, 0.012, 0.012, [sx * 0.38, 2.515, zs], [sx * 0.38, xRoof(0.38), zs], 6);
+        for (const sx of [-1, 1]) {                                                                   // rel pegangan atas di ruang pintu + gantungan
+          const za = zc + sg * 4.85, zb = zc + sg * 7.15, ya = 2.24, xr = sx * 0.42;
+          mkRod(list, TM.alu, 0.016, 0.016, [xr, ya, za], [xr, ya, zb], 8);
+          for (const zz of [za, zb]) mkRod(list, TM.alu, 0.014, 0.014, [xr, ya, zz], [xr, xRoof(0.42), zz], 6);
+          for (let q = 1; q < 4; q++) {
+            const zz = za + (zb - za) * q / 4, hg = new THREE.TorusGeometry(0.055, 0.011, 6, 14);
+            hg.rotateY(Math.PI / 2).translate(xr, ya - 0.16, zz); list.push([hg, TM.shell]);
+            mkBox(list, TM.shell, 0.012, 0.11, 0.025, xr, ya - 0.06, zz);                              // tali gantungan
+          }
+        }
+      }
+      for (const d of [-6, 6]) {
+        for (const e of [-1, 1]) {                                                                    // panel tombol pintu (dalam), lampu hijau
+          const zp = zc + d + e * 0.93;
+          mkBox(list, TM.shell, 0.03, 0.24, 0.1, W - 0.075, 1.35, zp);
+          mkBox(list, M.glow, 0.008, 0.045, 0.045, W - 0.093, 1.4, zp);
+          mkBox(list, M.led, 0.008, 0.03, 0.06, W - 0.093, 1.3, zp);
+        }
+        mkBox(list, TM.alu, 0.04, 0.42, 0.3, -1.385, 1.45, zc + d);                                  // interkom darurat (sisi tanpa pintu)
+        mkBox(list, M.screen, 0.006, 0.12, 0.2, -1.363, 1.55, zc + d);
+        mkBox(list, TM.shell, 0.008, 0.1, 0.1, -1.363, 1.35, zc + d);
+      }
+    }
     for (const e of [-1, 1]) {                                                                       // ujung gerbong
       const ze = zc + e * h2, outer = (k === 0 && e < 0) || (k === 2 && e > 0);
       if (outer) {
@@ -21940,6 +22001,16 @@ if (R37.lines.sx) {
         mkBox(list, M.led, 2.3, 0.035, 0.02, 0, 1.0, zF + e * 0.012);                                  // pita LED depan
         for (const sx of [-1, 1]) mkBox(list, M.lamp, 0.5, 0.07, 0.02, sx * 0.85, 0.72, zF + e * 0.012);   // lampu depan garis
         mkBox(list, TM.dark, 2.4, 0.14, 0.03, 0, 0.26, zF + e * 0.012);                                 // bumper gelap
+        // 44a: konsol ujung di bawah kaca panorama (dulu dari dalam tembus pandang di bawah ambang: muka depan hanya satu sisi),
+        // dengan dua layar perjalanan, tepi atas aluminium dan lampu status; pagar pandang tetap di depannya
+        mkBox(list, TM.shell, 2.5, 0.84, 0.2, 0, 0.74, zF - e * 0.11);
+        mkBox(list, TM.alu, 2.52, 0.025, 0.24, 0, 1.17, zF - e * 0.115);
+        for (const sx of [-1, 1]) {
+          mkBox(list, M.screen, 0.62, 0.28, 0.006, sx * 0.62, 0.8, zF - e * 0.213);
+          for (let r = 0; r < 3; r++) mkBox(list, M.led, 0.44 - r * 0.1, 0.02, 0.004, sx * 0.62 - 0.06 - r * 0.05, 0.88 - r * 0.06, zF - e * 0.217);
+          mkBox(list, M.glow, 0.5, 0.012, 0.004, sx * 0.62, 0.69, zF - e * 0.217);                       // bar kecepatan
+        }
+        mkBox(list, M.led, 0.3, 0.03, 0.004, 0, 1.08, zF - e * 0.213);                                  // lampu status tengah
       } else {
         // 40c (masukan pemilik: antargerbong tidak ada pintu, berjalan menembus tembok): dinding ujung kini berbukaan pintu
         // 1,0 x 2,0 m tepat di lorong, kusen gelap, lorong sambung (gangway) berlantai dan berdinding karet di dalam bellow,
