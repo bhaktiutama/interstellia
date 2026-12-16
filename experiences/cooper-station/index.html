@@ -14476,6 +14476,135 @@ const TRAFFIC = {};
   for (const m of [poles, heads]) { m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; scene.add(m); }
   heads.userData.noLight = true; heads.userData.noShadow = true; poles.userData.noShadow = true;
   TRAFFIC.heads = heads; TRAFFIC.lamps = lamps.length;
+  // 42h (sisa rencana 36l: mural dan spanduk jalan; ?mural=0 = mati). Satu atlas kanvas 2048 x 1024 digambar saat muat: 3 mural
+  // (1024 x 512: planet bercincin, ladang di daratan yang melengkung naik, geometris) dan 6 spanduk (170 x 512). Mural: dinding samping
+  // gedung gudang / bata / batu yang menghadap jalan (bukan muka depan berderet toko, tidak tertutup gedung lain), selebar dinding, di atas lantai
+  // dasar; spanduk: satu kain dua muka di tiang lampu jalan pusat dan menengah, satu desain per ruas jalan. Semua quad digabung di koordinat
+  // dunia (2 mesh, 1 bahan MeshBasic + map, model cahaya patchLit seperti perabot), tidak ada kerja per frame.
+  if (new URLSearchParams(location.search).get('mural') !== '0') {
+    const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 1024;
+    const g = cv.getContext('2d');
+    let sd = 42042; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    const lin = (x0, y0, x1, y1, st) => { const gr = g.createLinearGradient(x0, y0, x1, y1); for (const [o, c] of st) gr.addColorStop(o, c); return gr; };
+    const circ = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+    // mural 1: planet bercincin di langit senja, bintang, stasiun silinder kecil
+    g.save(); g.translate(0, 0);
+    g.fillStyle = lin(0, 0, 0, 512, [[0, '#101a3a'], [0.55, '#3b2d5e'], [1, '#d9804a']]); g.fillRect(0, 0, 1024, 512);
+    for (let i = 0; i < 160; i++) circ(rr() * 1024, rr() * 330, 0.8 + rr() * 1.8, `rgba(255,245,225,${0.4 + rr() * 0.6})`);
+    g.save(); g.translate(600, 250); g.rotate(-0.32);
+    g.strokeStyle = 'rgba(236,214,170,0.55)'; g.lineWidth = 26; g.beginPath(); g.ellipse(0, 0, 330, 70, 0, Math.PI, 2 * Math.PI); g.stroke();
+    g.save(); g.beginPath(); g.arc(0, 0, 170, 0, Math.PI * 2); g.clip();
+    for (let b = -170; b < 170; b += 22) { g.fillStyle = ['#e7c48a', '#d4a364', '#f0d8a8', '#c88f55'][((b + 170) / 22) % 4 | 0]; g.fillRect(-180, b, 360, 23); }
+    g.fillStyle = lin(-170, 0, 170, 0, [[0, 'rgba(20,10,40,0.65)'], [0.55, 'rgba(20,10,40,0)'], [1, 'rgba(255,240,200,0.15)']]); g.fillRect(-180, -180, 360, 360);
+    g.restore();
+    g.strokeStyle = 'rgba(244,226,186,0.85)'; g.lineWidth = 18; g.beginPath(); g.ellipse(0, 0, 330, 70, 0, 0, Math.PI); g.stroke();
+    g.lineWidth = 6; g.strokeStyle = 'rgba(160,120,80,0.8)'; g.beginPath(); g.ellipse(0, 0, 300, 60, 0, 0, Math.PI); g.stroke();
+    g.restore();
+    g.fillStyle = '#c9ced6'; g.save(); g.translate(190, 150); g.rotate(0.5); g.fillRect(-70, -16, 140, 32); g.fillStyle = '#8a93a0'; g.fillRect(-80, -20, 12, 40); g.fillRect(68, -20, 12, 40); g.restore();
+    g.fillStyle = lin(0, 400, 0, 512, [[0, '#4a2f2a'], [1, '#2a1a1a']]); g.beginPath(); g.moveTo(0, 512); g.lineTo(0, 440); for (let x = 0; x <= 1024; x += 64) g.lineTo(x, 430 + Math.sin(x * 0.013) * 18 + rr() * 10); g.lineTo(1024, 512); g.fill();
+    g.restore();
+    // mural 2: ladang jagung di daratan silinder (tanah melengkung naik di kedua sisi), matahari, petani
+    g.save(); g.translate(1024, 0);
+    g.fillStyle = lin(0, 0, 0, 512, [[0, '#7fc4c9'], [1, '#e8eecf']]); g.fillRect(0, 0, 1024, 512);
+    circ(512, 120, 70, '#fff3c0'); circ(512, 120, 54, '#ffd86a');
+    for (let k = 0; k < 9; k++) {
+      const yb = 300 + k * 26, col = k % 2 ? '#7aa83e' : '#d8b442';
+      g.fillStyle = col; g.beginPath(); g.moveTo(0, yb - 210 + k * 18); g.quadraticCurveTo(512, yb + 40, 1024, yb - 210 + k * 18); g.lineTo(1024, 512); g.lineTo(0, 512); g.fill();
+    }
+    g.fillStyle = '#3e6a2a';
+    for (let i = 0; i < 26; i++) { const x = 20 + i * 39 + rr() * 10, hgt = 90 + rr() * 60; g.fillRect(x, 512 - hgt, 6, hgt); g.beginPath(); g.ellipse(x + 3, 512 - hgt * 0.7, 9, 26, 0.4, 0, Math.PI * 2); g.fillStyle = '#e0b845'; g.fill(); g.fillStyle = '#3e6a2a';
+      for (let j = 0; j < 3; j++) { g.beginPath(); g.ellipse(x + (j % 2 ? 14 : -8), 512 - hgt * (0.35 + j * 0.2), 18, 5, (j % 2 ? -0.5 : 0.5), 0, Math.PI * 2); g.fill(); } }
+    for (const [x, c] of [[300, '#c0392b'], [700, '#2c5f8a']]) { circ(x, 330, 13, '#5a3b2a'); g.fillStyle = c; g.fillRect(x - 12, 343, 24, 46); g.fillStyle = '#3a3a3a'; g.fillRect(x - 11, 389, 9, 34); g.fillRect(x + 2, 389, 9, 34); g.fillStyle = '#e8d48a'; g.beginPath(); g.ellipse(x, 322, 26, 7, 0, 0, Math.PI * 2); g.fill(); }
+    g.restore();
+    // mural 3: geometris (lingkaran, segitiga, garis, busur warna)
+    g.save(); g.translate(0, 512);
+    g.fillStyle = '#f2e8d5'; g.fillRect(0, 0, 1024, 512);
+    const pal = ['#e4572e', '#17bebb', '#ffc914', '#2e282a', '#76b041', '#3d5a80'];
+    for (let i = 0; i < 18; i++) { const c = pal[i % pal.length], x = rr() * 1024, y = rr() * 512, r = 30 + rr() * 110; g.fillStyle = c;
+      if (i % 3 === 0) circ(x, y, r, c); else if (i % 3 === 1) { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y + r * 0.8); g.lineTo(x - r, y + r * 0.8); g.fill(); } else { g.save(); g.translate(x, y); g.rotate(rr() * 3); g.fillRect(-r, -r * 0.25, 2 * r, r * 0.5); g.restore(); } }
+    g.strokeStyle = '#2e282a'; g.lineWidth = 10; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(0, 60 + i * 80); g.lineTo(1024, 20 + i * 80 + rr() * 60); g.stroke(); }
+    for (let k = 0; k < 5; k++) { g.strokeStyle = pal[(k + 1) % pal.length]; g.lineWidth = 22; g.beginPath(); g.arc(512, 560, 140 + k * 48, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }   // pelangi melengkung (tanpa tulisan: gambar bisa dipotong / dibalik)
+    g.restore();
+    // spanduk 1-6 (170 x 512, x 1024 + 170 i, y 512): latar, ikon, tulisan tegak, batang atas / bawah
+    const BN = [['#c0392b', '#f5d76e', 'planet'], ['#1f6f8b', '#ffffff', 'corn'], ['#2e8b57', '#f7f1c6', 'leaf'], ['#6a3d9a', '#ffd166', 'wave'], ['#f39c12', '#2c2c2c', 'run'], ['#22313f', '#7fdbda', 'note']];
+    BN.forEach(([bg, fg, ic], i) => {
+      g.save(); g.translate(1024 + i * 170, 512);
+      g.fillStyle = bg; g.fillRect(0, 0, 170, 512); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(0, 0, 170, 200);
+      g.fillStyle = fg; g.strokeStyle = fg; g.lineWidth = 8;
+      if (ic === 'planet') { circ(85, 110, 40, fg); g.lineWidth = 6; g.beginPath(); g.ellipse(85, 110, 70, 16, -0.3, 0, Math.PI * 2); g.stroke(); }
+      else if (ic === 'corn') { g.beginPath(); g.ellipse(85, 110, 24, 60, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = bg; for (let y = 64; y < 160; y += 14) g.fillRect(64, y, 42, 3); }
+      else if (ic === 'leaf') { g.beginPath(); g.moveTo(85, 40); g.quadraticCurveTo(150, 110, 85, 180); g.quadraticCurveTo(20, 110, 85, 40); g.fill(); }
+      else if (ic === 'wave') { for (let k = 0; k < 3; k++) { g.beginPath(); for (let x = 15; x <= 155; x += 5) g.lineTo(x, 80 + k * 30 + Math.sin(x * 0.08) * 10); g.stroke(); } }
+      else if (ic === 'run') { circ(95, 55, 16, fg); g.beginPath(); g.moveTo(90, 75); g.lineTo(75, 135); g.lineTo(105, 175); g.moveTo(75, 135); g.lineTo(45, 165); g.moveTo(88, 90); g.lineTo(125, 115); g.moveTo(88, 90); g.lineTo(55, 100); g.stroke(); }
+      else { circ(70, 150, 20, fg); g.fillRect(84, 60, 8, 92); g.fillRect(84, 60, 50, 12); circ(122, 138, 18, fg); g.fillRect(132, 66, 8, 74); }
+      g.save(); g.translate(85, 360); g.rotate(-Math.PI / 2); g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('COPPER CORN', 0, 0); g.restore();
+      g.fillStyle = '#3c4146'; g.fillRect(0, 0, 170, 10); g.fillRect(0, 502, 170, 10);
+      g.restore();
+    });
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const mat = new THREE.MeshBasicMaterial({ map: tex });
+    const RECT = [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5]];   // u0, v0 (dari atas), lebar, tinggi
+    const BR = (i) => [(1024 + i * 170) / 2048, 0.5, 170 / 2048, 0.5];
+    const mkQ = () => ({ P: [], U: [], I: [] });
+    const M42 = mkQ(), B42 = mkQ(), lm = new THREE.Matrix4(), rm = new THREE.Matrix4(), va = new THREE.Vector3();
+    // quad: titik sudut O (u0, v0), vektor U (kanan), V (atas) di lokal M; normal = U x V (dilihat dari sisi normal tidak terbalik)
+    const quad = (Q, M, O, U, V, rc, flip) => {
+      const b = Q.P.length / 3;
+      for (const [a, c] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+        va.set(O[0] + U[0] * a + V[0] * c, O[1] + U[1] * a + V[1] * c, O[2] + U[2] * a + V[2] * c).applyMatrix4(M); Q.P.push(va.x, va.y, va.z);
+        const u = flip ? 1 - a : a; Q.U.push(rc[0] + rc[2] * u, 1 - rc[1] - rc[3] * (1 - c));
+      }
+      Q.I.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    };
+    const hq = (a, b) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
+    // mural: tapak gedung di grid 20 m untuk uji tertutup gedung lain
+    const GR = 20, fp = new Map(), key = (a, b) => (((a % 315) + 315) % 315) + ',' + b;
+    for (const [s, za, w, d] of houseList) for (let a = Math.floor((s - w / 2) / GR); a <= Math.floor((s + w / 2) / GR); a++) for (let b = Math.floor((za - d / 2) / GR); b <= Math.floor((za + d / 2) / GR); b++) { const k = key(a, b); if (!fp.has(k)) fp.set(k, []); fp.get(k).push([s, za, w, d]); }
+    const inside = (s, za) => { const L = fp.get(key(Math.floor(s / GR), Math.floor(za / GR))); return !!L && L.some(([bs, bz, w, d]) => Math.abs(wrapS(s - bs)) < w / 2 && Math.abs(za - bz) < d / 2); };
+    const used = [];
+    let nM = 0;
+    for (const type of ['flat', 'gable', 'hip']) for (const [s, za, w, d, h, elev, , style, front] of BUILD[type]) {
+      if (nM >= 80 || elev > 0.5 || h < 10 || ![4, 12, 13].includes(style) || za < CITY.za0 || za > CITY.za1) continue;
+      if (hq(s, za) > 0.35) continue;
+      surfaceMatrix(lm, s / R, za, 0);
+      for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if ((front === 1 && nz < 0) || (front === 2 && nz > 0) || (front === 3 && nx < 0) || (front === 4 && nx > 0)) continue;   // bukan muka depan (deret toko)
+        const L = nx ? d : w, half = nx ? w / 2 : d / 2, y0 = 5, mw = L - 1.6, mh = Math.min(h - 1 - y0, 16);   // seluruh dinding di atas lantai dasar
+        if (mw < 8 || mh < 4) continue;
+        const cs = s + nx * (half + 1.5), cz = za + nz * (half + 1.5);
+        if (inside(cs, cz) || inside(s + nx * (half + 1.5) + nz * mw * 0.4, za + nz * (half + 1.5) + nx * mw * 0.4) || inside(s + nx * (half + 1.5) - nz * mw * 0.4, za + nz * (half + 1.5) - nx * mw * 0.4)) continue;
+        let seen = false; for (let q = 4; q <= 24 && !seen; q += 4) seen = onRoad(modS(s + nx * (half + q)), za + nz * (half + q));
+        if (!seen || used.some(([us, uz]) => Math.abs(wrapS(us - s)) < 140 && Math.abs(uz - za) < 140)) continue;
+        const Ul = [nz, 0, -nx];                                         // U = V x N dengan V = +y (normal keluar dinding)
+        const O = [nx * (half + 0.1) - Ul[0] * mw / 2, y0, nz * (half + 0.1) - Ul[2] * mw / 2];
+        // potong gambar 2:1 sesuai rasio dinding (tidak ditarik): dinding sempit = sebagian lebar gambar, lebar = sebagian tinggi
+        const R0 = RECT[(nM + Math.floor(hq(za, s) * 3)) % 3], ar = mw / mh, o = hq(s, za + 2);
+        const rc = ar < 2 ? [R0[0] + R0[2] * (1 - ar / 2) * o, R0[1], R0[2] * ar / 2, R0[3]] : [R0[0], R0[1] + R0[3] * (1 - 2 / ar) * o, R0[2], R0[3] * 2 / ar];
+        quad(M42, lm, O, [Ul[0] * mw, 0, Ul[2] * mw], [0, mh, 0], rc, hq(za + 1, s) < 0.5);
+        used.push([s, za, nx, nz, half, y0 + mh / 2]); nM++; break;
+      }
+    }
+    // spanduk: tiang lampu di kelas pusat / menengah, desain sama per ruas (dari pembulatan posisi sepanjang jalan ke 250 m)
+    let nB = 0;
+    for (const [s, za, fs, fz] of lamps) {
+      const cl = cityClass(cityDensity(modS(s), za));
+      if (cl !== 'pusat' && cl !== 'menengah') continue;
+      const seg = fs ? Math.round(s / ART) * 31 + Math.floor(za / 250) : Math.floor(modS(s) / 250) * 17 + Math.round(za / ART_Z) * 7;
+      const rc = BR(Math.floor(hq(seg, 3.1) * 6) % 6);
+      surfaceMatrix(lm, s / R, za, 0); lm.multiply(rm.makeRotationY(Math.atan2(fs, fz)));
+      // kain di bidang x = 0 lokal, dari 0,12 m ke 0,72 m ke arah jalan (+z), tinggi 4,3-6,1 m; dua muka bertolak punggung
+      quad(B42, lm, [0.012, 4.3, 0.72], [0, 0, -0.6], [0, 1.8, 0], rc, false);   // muka +x
+      quad(B42, lm, [-0.012, 4.3, 0.12], [0, 0, 0.6], [0, 1.8, 0], rc, false);   // muka -x
+      nB++;
+    }
+    for (const [Q, sh] of [[M42, false], [B42, true]]) {
+      if (!Q.I.length) continue;
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(Q.P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(Q.U, 2)); geo.setIndex(Q.I);
+      geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; if (!sh) m.userData.noShadow = true; scene.add(m);
+    }
+    KOTA36.mural = nM; KOTA36.spanduk = nB; KOTA36.muralAt = used;   // [s, za, nx, nz, setengah tebal, tinggi tengah] untuk uji
+  }
   function propRingLampCount() { return RINGS_Z.length * RING_LAMP_S.length; }
 }
 // 26e: mobil lalu lintas detail dekat. Satu Mesh per jenis (InstancedBufferGeometry membungkus atribut CARGEO[t], material bersama
@@ -20891,6 +21020,55 @@ if (CAR36.on && CAR_NEAR.mat && CARGEO) {
     pillar: motoMat(0x5e5d5a), liner: motoMat(0x9a968e), seat: motoMat(0x2e3034), screen: motoEmit(0x0a1824) };
   if (TAAM.on) for (const m of Object.values(mt)) if (!m.userData.emit) m.userData.taaMove = true;   // 36g: ikut kamera, riwayat TAA dikurangi
   const quiet = (g) => { g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.userData.noShadow = true; } }); return g; };
+  // 42g (hujan di kaca depan): lapisan tetes di sisi dalam kaca depan, uv dalam meter (x lebar, y naik sepanjang kaca), aE 0..1 untuk
+  // memudarkan tepi. Dua lapis sel acak: tetes kecil diam (muncul, bertahan, menguap) dan tetes besar yang merambat naik dan memanjang
+  // saat mobil melaju (angin muka). Warna dari warna kabut (langit sekitar) + kilau; tanpa normalize / pow / sqrt (aman M1).
+  // Dengan topeng TAA (36g), alfa ditulis lewat blend khusus: a tujuan x (1 - a tetes), jadi tetes ikut dianggap bergerak bersama kamera.
+  C.rainMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { uRain: { value: 0 }, uTime: VU.uTime, uV: { value: 0 }, uCol: { value: scene.fog ? scene.fog.color : new THREE.Color(0.6, 0.65, 0.7) } },
+    vertexShader: /* glsl */`
+      attribute vec2 aE; varying vec2 vP, vE;
+      void main() { vP = uv; vE = aE; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */`
+      uniform float uRain, uTime, uV; uniform vec3 uCol; varying vec2 vP, vE;
+      vec3 hh(vec2 p) { return fract(sin(vec3(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)), dot(p, vec2(419.2, 371.9)))) * 43758.5453); }
+      // satu lapis: rgb = warna x alfa (kelipatan warna langit), a = alfa. Tetes hampir bening: badan tipis agak gelap (bayangan
+      // terbalik), tepi gelap tebal (pembiasan ke arah tanah / kabin), satu titik kilau di atas kiri.
+      vec4 drop(vec2 p, float cell, float rMin, float rMax, float dens, float per, float stretch) {
+        vec2 g = p / cell, id = floor(g), f = g - id;
+        vec3 r = hh(id), r2 = hh(id + 17.3);
+        if (r.z > dens) return vec4(0.0);
+        float life = fract(uTime / per + r2.x);                        // muncul cepat, bertahan, mengecil (menguap / jatuh)
+        float sz = smoothstep(0.0, 0.06, life) * (1.0 - smoothstep(0.75, 1.0, life));
+        vec2 c = 0.5 + (r.xy - 0.5) * 0.36;
+        float rad = mix(rMin, rMax, r2.y) * sz;
+        if (rad < 0.02) return vec4(0.0);
+        vec2 d = (f - c) / rad; d.y /= stretch;
+        float q = dot(d, d);
+        if (q >= 1.0) return vec4(0.0);
+        float m = smoothstep(1.0, 0.8, q), rim = smoothstep(0.35, 0.95, q) * m;
+        vec2 e = d - vec2(-0.3, 0.35);
+        float hl = (1.0 - smoothstep(0.0, 0.05, dot(e, e))) * m;
+        float aB = 0.12 * m, aR = 0.5 * rim, aH = 0.7 * hl;
+        float a = aB + aR - aB * aR; a = a + aH - a * aH;
+        return vec4(0.55 * aB + 0.12 * aR + 2.2 * aH, 0.0, 0.0, a);    // r = kecerahan relatif langit (premultiplied)
+      }
+      void main() {
+        float run = clamp(uV / 25.0, 0.0, 1.0);                        // 0 diam .. 1 sekitar 90 km/h
+        vec4 a = drop(vP, 0.011, 0.16, 0.36, 0.55 * (1.0 - 0.6 * run), 5.0, 1.0);
+        vec2 pb = run > 0.05 ? vP + vec2(0.0, -uTime * (0.02 + 0.5 * run)) : vP + vec2(0.0, uTime * 0.012);   // melaju: merambat naik; diam: turun pelan
+        vec4 b = drop(pb + 3.7, 0.026, 0.2, 0.42, 0.42, 3.2, 1.0 + 2.5 * run);
+        float edge = smoothstep(0.0, 0.04, vE.x) * smoothstep(0.0, 0.04, 1.0 - vE.x) * smoothstep(0.0, 0.05, vE.y) * smoothstep(0.0, 0.03, 1.0 - vE.y);
+        float film = 0.04;                                            // lapisan air tipis: kaca sedikit buram
+        float lum = 0.8 * film;                                        // komposit: film, lalu lapis kecil, lalu lapis besar (premultiplied)
+        float al = film;
+        lum = a.x + lum * (1.0 - a.w); al = a.w + al * (1.0 - a.w);
+        lum = b.x + lum * (1.0 - b.w); al = b.w + al * (1.0 - b.w);
+        al = clamp(al, 0.0, 0.9);
+        gl_FragColor = vec4(uCol * 1.1 * lum / max(al, 1e-3), al * uRain * edge);
+      }` });
+  if (TAAM.on) Object.assign(C.rainMat, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
   C.types = CAR_TYPES.map((T, t) => {
     if (t === 6) return null;                                           // bus tidak dikemudikan
     const src = CARGEO[t], geo = new THREE.BufferGeometry();
@@ -20962,7 +21140,18 @@ if (CAR36.on && CAR_NEAR.mat && CARGEO) {
       var mirM = new THREE.Mesh(mg, C.mirMat || (C.mirMat = motoEmit(0xffffff, { map: null })));   // map diisi di bawah (target render)
       mirM.visible = false; mirM.frustumCulled = false; mirM.userData.noShadow = mirM.userData.noLight = true; cabin.add(mirM);
     }
-    return { body, cabin, mirM, mirCam: new THREE.Vector3(0, eyeY + 0.03, eyeZ - 0.3), dialM, eye: new THREE.Vector3(dx, eyeY, eyeZ), wheel: new THREE.Vector3(dx, bt - 0.14, c1 - 0.72),
+    // 42g: bidang tetes hujan di dalam kaca depan (antara pilar A, 1,5 cm di belakang garis pilar), anak kabin
+    const rainM = (() => {
+      const yb = bt + 0.04, yt = ct - 0.085, zb = RB.zf - 0.015, zt = RP.zf - 0.015, wb = RB.w - 0.02, wt = RP.w - 0.02, len = Math.hypot(yt - yb, zt - zb);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([-wb, yb, zb, wb, yb, zb, wt, yt, zt, -wt, yt, zt], 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute([-wb, 0, wb, 0, wt, len, -wt, len], 2));
+      g.setAttribute('aE', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+      g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, C.rainMat); m.frustumCulled = false; m.renderOrder = 2; m.userData.noShadow = m.userData.noLight = true; cabin.add(m);
+      return m;                                                        // terlihat saat muat (program dikompilasi), lalu hanya saat hujan
+    })();
+    return { body, cabin, mirM, rainM, mirCam: new THREE.Vector3(0, eyeY + 0.03, eyeZ - 0.3), dialM, eye: new THREE.Vector3(dx, eyeY, eyeZ), wheel: new THREE.Vector3(dx, bt - 0.14, c1 - 0.72),
       lamp: new THREE.Vector3(0, 0.75, T.h), WB: T.af + T.ar, hl: Math.max(0.4, T.h - 0.95), chaseY: ct + 0.6, chaseD: 5.2 + T.h };
   });
   // 42f (masukan: spion mobil asli): kamera belakang ke target render kecil (640 x 224, HalfFloat seperti target scene = program sama),
@@ -20974,6 +21163,11 @@ if (CAR36.on && CAR_NEAR.mat && CARGEO) {
       cam: new THREE.PerspectiveCamera(21, 640 / 224, 0.3, 900), m: new THREE.Matrix4(), cc: new THREE.Color() };
     MIR.cam.matrixAutoUpdate = false;
     C.mirMat.map = MIR.rt.texture; C.mirMat.color.setRGB(0.8, 0.8, 0.8); C.mirMat.needsUpdate = true;   // pantulan cermin sekitar 80%
+    C.rainStep = () => {                                               // 42g
+      const rk = C.active && !ext.active && !rainSheltered() ? RAIN.k * (RAIN.local || 0) : 0, on = rk > 0.01;   // hujan lokal (awan di atas), seperti tirai hujan
+      C.rainMat.uniforms.uRain.value = rk; C.rainMat.uniforms.uV.value = Math.abs(MOTO.v);
+      for (const Y of C.types) if (Y) Y.rainM.visible = on && Y === C.T;
+    };
     MIR.pass = () => {
       const X = C.T, live = C.active && !C.chase && X && X.mirM && PRESET.idx <= 2 && !XRC.on && !ext.active;
       if (!live) { if (MIR.ok) { MIR.ok = false; for (const Y of C.types) if (Y) Y.mirM.visible = false; } return; }
@@ -25729,6 +25923,7 @@ function frameRaw(now) {
   lfMark('kamera-foto');
   shadowPass();
   sunShadowPass();                                 // 17f
+  if (CAR36.rainStep) CAR36.rainStep();            // 42g: hujan di kaca depan (kecepatan, tampil hanya saat hujan)
   if (CAR36.mir) CAR36.mir.pass();                 // 42f: spion mobil (kamera belakang ke target kecil, tiap 4 frame)
   lfMark('bayangan');
   gpuEnd(); gpuBegin('sc');
