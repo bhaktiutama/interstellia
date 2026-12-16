@@ -8586,6 +8586,10 @@ function stepTramRider() {
 const mapEl = document.getElementById('map'), mapCv = document.getElementById('mapCanvas'), mapLegend = document.getElementById('mapLegend');
 // 24d: bus kota (tidak bisa dinaiki): 3 jalur di arteri melingkar, dua arah di lajur tepi. Bus diisi di blok TRAFFIC, halte setelah perabot
 const BUS = { lines: [{ id: 1, za: 500, color: '#c8312a' }, { id: 2, za: 1250, color: '#2a5fc4' }, { id: 3, za: 1750, color: '#2f9a4a' }], perDir: 4, lat: 7.0, buses: [], stops: [] };
+// 43i: bus menepi ke kerb di halte: lajur tengah 7,0 m dari as -> 10,38 m (sisi bus 0,35 m dari kerb arteri 12 m; lebar setengah bus 1,27 m),
+// mulai 30 m sebelum halte, kembali ke lajur dalam 25 m setelah berangkat, laju samping paling cepat 2 m/s. Simulasi tetap satu lajur:
+// mobil di belakang bus menunggu (tidak menyalip). B.latC = jarak samping saat ini; dipakai b38Pose, CAR_VS (aLane.z), bentuk dekat, bayangan.
+BUS.latStop = ROAD.art / 2 - 1.27 - 0.35; BUS.pullIn = 30; BUS.pullOut = 25;
 const MAPV = { zoom: 1, cx: CONFIG.L / 2, cy: 0, k: 1, W: 1, H: 1, dpr: 1, hover: -1, drag: null, pts: new Map(), static: null };
 const MAP_MARKS = [
   { key: '1', name: 'Rumah Cooper', at: () => SPOTS.cooper, go: () => teleport('cooper') },
@@ -14363,6 +14367,7 @@ const TRAFFIC = {};
   }
   for (const ln of LN.values()) {
     ln.cars.sort((a, b) => a.u - b.u);                                  // urutan tetap (tidak ada menyalip), berputar
+    ln.cars.forEach((c, j) => { c.j = j; });                           // 43i: indeks tetap di lajur (cek celah saat mobil dinyalakan)
     const cross = [];                                                  // [koordinat simpang sepanjang jalan, jenis, k, m]
     if (ln.type === 0) { const k = Math.round(ln.line / ART); for (let m = 1; m <= 10; m++) if (!nearRing(m * ART_Z, 1)) cross.push([m * ART_Z, 'sig', k, m]); }
     else { const m = Math.round(ln.line / ART_Z); for (let k = 0; k < 26; k++) if (k !== 13) cross.push([k * ART, k === 0 ? 'tram' : 'sig', k, m]); }
@@ -14671,7 +14676,8 @@ function updateTrafficNear() {
       if (z0 ? Math.abs(wrapS(ln.line + lat - cs)) >= Rn : Math.abs(ln.line - lat - cz) >= Rn) continue;
       for (const c of ln.cars) {
         if (!c.on || c === BUS38.hide) continue;                         // sama dengan CAR_VS: aSim.z < 0,5 tidak digambar (38b: bus detail sendiri)
-        const along = ln.seg0 + (ln.dir > 0 ? c.u : ln.L - c.u), ps = z0 ? ln.line + lat : along, pz = z0 ? along : ln.line - lat;
+        const lc = c.bus && c.bus.latC !== undefined ? c.bus.latC * ln.dir : lat;   // 43i: bus menepi
+        const along = ln.seg0 + (ln.dir > 0 ? c.u : ln.L - c.u), ps = z0 ? ln.line + lc : along, pz = z0 ? along : ln.line - lc;
         const ds = wrapS(ps - cs), dz = pz - cz, d2 = ds * ds + dz * dz;
         if (d2 >= R2) continue;
         const f = Math.min(1, (Rn - Math.sqrt(d2)) * bI), t = c.body, k = N.count[t]++, A = N.meshes[t].geometry.attributes, i = c.i;
@@ -14713,15 +14719,23 @@ function lalinSwitch(frac, t) {
         const along = ln.seg0 + (ln.dir > 0 ? c.u : ln.L - c.u), ds = wrapS((z0 ? ln.line + lat : along) - cs), dz = (z0 ? along : ln.line - lat) - cz;
         if (ds * ds + dz * dz < 350 * 350) continue;
       }
+      if (want && !laneGapOk(c)) continue;                            // 43i: jangan menyala di dalam mobil / bus yang sedang mengantre
       c.on = want; if (want) c.v = 0;
     }
   }
+}
+// 43i: celah ke mobil menyala terdekat di depan dan di belakang (dari pusat ke pusat dikurangi setengah panjang keduanya) minimal 1,5 m
+function laneGapOk(c) {
+  const ln = c.ln, C = ln.cars, N = C.length, L = ln.L;
+  for (let q = 1; q < N; q++) { const o = C[(c.j + q) % N]; if (!o.on) continue; if (((o.u - c.u + L) % L) - (o.len + c.len) / 2 < 1.5) return false; break; }
+  for (let q = 1; q < N; q++) { const o = C[(c.j - q + N) % N]; if (!o.on) continue; if (((c.u - o.u + L) % L) - (o.len + c.len) / 2 < 1.5) return false; break; }
+  return true;
 }
 function stepTraffic(dt, t = clock.sim) {
   if (dt <= 0) return;
   const frac = TRAFFIC.U.uTraffic.value, A = IDM, sq = 2 * Math.sqrt(A.a * A.b);
   updateCrossings();
-  if (!LALIN.on) for (const c of TRAFFIC.carList) c.on = c.bus ? true : (c.i * 0.6180339) % 1 <= frac;   // 24d: bus selalu jalan
+  if (!LALIN.on) for (const c of TRAFFIC.carList) { const w = c.bus ? true : (c.i * 0.6180339) % 1 <= frac; if (w && !c.on && t >= 0 && !laneGapOk(c)) continue; c.on = w; }   // 24d: bus selalu jalan; 43i: cek celah saat menyala
   else lalinSwitch(frac, t);                                         // 35d: jumlah mobil ikut jam, ganti hanya di luar pandangan
   const nSub = Math.ceil(dt / 0.05), h = dt / nSub;
   for (let sub = 0; sub < nSub; sub++) for (const ln of TRAFFIC.lanes) {
@@ -14755,6 +14769,11 @@ function stepTraffic(dt, t = clock.sim) {
           if (ds < A.look) add = Math.min(add, ob(ds, 0, 0.4));
           if (ds < 2.5 && c.v < 0.6) { B.sd = (B.sd * 16807) % 2147483647; B.dwell = 15 + 10 * B.sd / 2147483647; }
         }
+        let kT;                                                        // 43i: menepi ke halte / kembali ke lajur
+        if (B.dwell > 0) { kT = 1; B.outD = 0; }
+        else { const d2 = (bs[B.si].u - c.u + L) % L; B.outD = (B.outD === undefined ? 1e3 : B.outD) + c.v * h; kT = Math.max(d2 < L - 40 ? sstep(BUS.pullIn, 6, d2) : 0, 1 - sstep(0, BUS.pullOut, B.outD)); }
+        const lt = BUS.lat + (BUS.latStop - BUS.lat) * kT, cur = B.latC === undefined ? BUS.lat : B.latC;
+        B.latC = cur + Math.max(-2 * h, Math.min(2 * h, lt - cur));
       }
       acc += add;
       c.v = Math.max(0, c.v + Math.max(-9, acc) * h);
@@ -14766,6 +14785,11 @@ function stepTraffic(dt, t = clock.sim) {
   const a = TRAFFIC.aSim.array;
   for (const c of TRAFFIC.carList) { a[c.i * 3] = c.u; a[c.i * 3 + 1] = c.brake; a[c.i * 3 + 2] = c.on ? 1 : 0; if (c.sp > TAU) c.sp %= TAU; }   // 26e: putar roda dibungkus 2 pi
   TRAFFIC.aSim.needsUpdate = true;
+  if (TRAFFIC.cars && BUS.buses.length) {                              // 43i: jarak samping bus ke atribut lajur (CAR_VS, bayangan); bus di akhir daftar
+    const at = TRAFFIC.cars.geometry.attributes.aLane, la = at.array, i0 = BUS.buses[0].car.i; let ch = false;
+    for (const B of BUS.buses) { const k = B.car.i * 4 + 2, v = B.latC === undefined ? BUS.lat : B.latC; if (la[k] !== v) { la[k] = v; ch = true; } }
+    if (ch) { at.clearUpdateRanges(); at.addUpdateRange(i0 * 4, la.length - i0 * 4); at.needsUpdate = true; }
+  }
 }
 // awal muat: jalankan 30 s simulasi supaya mobil sudah berbaris wajar (bukan tersebar acak di dalam simpang)
 for (let k = 0; k < 300; k++) stepTraffic(0.1, -30 + k * 0.1);
@@ -22871,7 +22895,7 @@ function b38Name(st) { return st ? `${t(st.dn)} ${st.no}` : ''; }
 function b38LineName(li) { return t('Bus Jalur {n}', { n: BUS.lines[li].id }) + ' · ' + t(['Merah', 'Biru', 'Hijau'][li] || ''); }
 // pose bus di jalan (sama dengan CAR_VS / updateTrafficNear): lajur keliling, za tetap, maju = tS x arah
 function b38Pose(B, m) {
-  const c = B.car, ln = c.ln, s = modS(ln.seg0 + (ln.dir > 0 ? c.u : ln.L - c.u)), za = ln.line - ln.lat * ln.dir, th = s / R, h = groundH0(s, za);
+  const c = B.car, ln = c.ln, s = modS(ln.seg0 + (ln.dir > 0 ? c.u : ln.L - c.u)), za = ln.line - (B.latC === undefined ? ln.lat : B.latC) * ln.dir, th = s / R, h = groundH0(s, za);   // 43i: menepi
   upAt(th, _b38u); tanAt(th, _b38f).multiplyScalar(ln.dir); _b38r.crossVectors(_b38u, _b38f);
   m.makeBasis(_b38r, _b38u, _b38f).setPosition(groundPoint(th, za, h, _b38p));
   B38.s = s; B38.za = za; B38.h = h; B38.dir = ln.dir; B38.v = c.v;
@@ -22895,7 +22919,7 @@ function b38PickActive() {
   if (player.state !== 'ground' && player.state !== 'air') return null;
   const ps = player.theta * R, pz = player.za; let best = null, bd = 70 * 70, cur = BUS38.act, cd = 1e18;
   for (const B of BUS.buses) {
-    const c = B.car, ln = c.ln, s = ln.seg0 + (ln.dir > 0 ? c.u : ln.L - c.u), za = ln.line - ln.lat * ln.dir;
+    const c = B.car, ln = c.ln, s = ln.seg0 + (ln.dir > 0 ? c.u : ln.L - c.u), za = ln.line - (B.latC === undefined ? ln.lat : B.latC) * ln.dir;
     const ds = wrapS(s - ps), dz = za - pz, d2 = ds * ds + dz * dz;
     if (B === cur) cd = d2;
     if (d2 < bd) { bd = d2; best = B; }
@@ -23177,7 +23201,7 @@ BUS38.stopHud = () => {                                                // papan 
 // E saat bus berhenti di halte = turun ke trotoar di pintu terdekat. Pintu ditahan terbuka (paling lama 20 s tambahan) selama pemain
 // berdiri dekat pintu di dalam, atau mendekat dari halte. V = mata / luar bus. Tanpa percepatan Shift (keputusan 5).
 {
-  const FL = B38.fl, HW = B38.hw, W = BUS38.wk, KX = ROAD.art / 2 - BUS.lat + 0.6;   // x lokal bus: trotoar di balik kerb
+  const FL = B38.fl, HW = B38.hw, W = BUS38.wk, KX = ROAD.art / 2 - BUS.latStop + 0.6;   // x lokal bus: trotoar di balik kerb
   const inWalk = (x, z) => BUS38.walk.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
   const seatTaken = (i) => BUS38.crowdSeat ? BUS38.crowdSeat(i) : false;
   const freeSeatNear = (x, z, r = 1.6) => { let best = -1, bd = r; BUS38.seats.forEach(([sx, sz], i) => { const d = Math.hypot(sx - x, sz - z); if (d < bd && !seatTaken(i)) { bd = d; best = i; } }); return best; };
@@ -23297,7 +23321,7 @@ BUS38.stopHud = () => {                                                // papan 
 // Dua kerangka: 'h' = lokal halte (x sepanjang arah bus, z ke jalan), 'b' = lokal bus; diubah saat bus diam di halte.
 // RNG sendiri (r38) agar urutan acak pembangunan kota tidak bergeser.
 {
-  const FL = B38.fl, HW = B38.hw, WALK = 1.3, KX = ROAD.art / 2 - BUS.lat + 0.6;   // x lokal bus: trotoar 0,6 m di balik kerb
+  const FL = B38.fl, HW = B38.hw, WALK = 1.3, KX = ROAD.art / 2 - BUS.latStop + 0.6;   // x lokal bus: trotoar 0,6 m di balik kerb
   B38.kx = KX;
   let sd = 38038; const r38 = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
   const person = () => ({ s: 0, za: 0, hd: 0, ph: r38() * TAU, shirt: Math.floor(r38() * 14), pants: Math.floor(r38() * 8), skin: Math.floor(r38() * 6),
