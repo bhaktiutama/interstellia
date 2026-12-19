@@ -71,3 +71,106 @@ Yang dilakukan: instance statis besar (gedung, tiang, peralatan atap) disalin ha
 - Satu lokasi diukur (rumah dekat Pusat New York, siang, Ultra). Bukit, hutan, dan ladang punya campuran berbeda (rumput lebih banyak, gedung lebih sedikit).
 - Persentase hemat F1 sampai F5 bergantung arah pandang: menengadah ke seberang silinder melihat lebih banyak instance.
 - FPS asli hanya bisa diukur Bhakti di GTX 1060 dan M1.
+
+# Bagian 2: sisi piksel (19 Desember 2026)
+
+Permintaan Bhakti: "Analisa juga sisi piksel". Analisa saja, belum ada kode yang diubah.
+
+## Ringkasan
+
+- Di kota, sebagian besar biaya piksel ada di shader gedung, dan tiap piksel gedung diwarnai 3,2 sampai 3,6 kali. Fasad yang tertutup gedung lain di depannya tetap dihitung penuh, sebab instance gedung digambar tanpa urutan dekat ke jauh.
+- Di hutan, biaya terbesar kedua adalah bayangan daun di peta dekat (40 m, texel 2 cm). Pass ini tidak bergantung resolusi layar.
+- Efek layar penuh (GTAO, bloom, sinar, TAA, komposit) kecil: sekitar 7 sampai 13% frame. Kaca SSR, probe 44f, dan detail material masing-masing di bawah 3% pass scene.
+
+## Cara ukur
+
+- Sandbox SwiftShader (GPU tiruan di CPU), Ultra, siang, cuaca cerah. Waktu tiap pass diukur dengan sinkronisasi baca piksel sebelum dan sesudah render.
+- Tiap lokasi diukur di dua ukuran: 640 x 360 dan 1280 x 720 (4 kali piksel). Selisihnya memisahkan biaya per piksel dari biaya tetap (verteks, draw).
+- Biaya per kategori: pass scene diukur ulang dengan satu kelompok disembunyikan.
+- Overdraw gedung: semua benda selain gedung disembunyikan, lalu gedung digambar dengan shader pencacah (tiap fragmen menambah 1). Ini menghitung piksel yang tertutup gedung dan fragmen yang benar-benar diwarnai dengan urutan gambar sekarang.
+- Angka ms di bawah adalah waktu SwiftShader, bukan GPU asli. Yang bisa dipakai adalah perbandingannya. Perkiraan 1080p adalah hitungan (biaya tetap + 9 x biaya piksel 640 x 360), bukan hasil ukur.
+
+## Data
+
+### Waktu pass (ms SwiftShader per frame)
+
+| Lokasi | Ukuran | Bayangan (6 pass) | Scene | Efek layar penuh | Biaya piksel scene (dari selisih) |
+| --- | --- | --- | --- | --- | --- |
+| Pusat New York | 640 x 360 | 1.114 | 4.615 | 143 | 1.386 per 640 x 360 |
+| Pusat New York | 1280 x 720 | 1.074 | 8.773 | 543 | |
+| Puncak bukit | 640 x 360 | 1.484 | 5.391 | 162 | 647 |
+| Puncak bukit | 1280 x 720 | 1.292 | 7.331 | 551 | |
+| Hutan lebat | 640 x 360 | 3.964 | 4.325 | 151 | 1.022 |
+| Hutan lebat | 1280 x 720 | 4.094 | 7.391 | 561 | |
+| Rumah Cooper (ladang) | 640 x 360 | 1.131 | 3.210 | 144 | 411 |
+| Rumah Cooper (ladang) | 1280 x 720 | 1.257 | 4.442 | 532 | |
+
+Perkiraan pembagian frame di 1080p (hitungan, SwiftShader):
+
+| Lokasi | Scene | Bayangan | Efek layar penuh |
+| --- | --- | --- | --- |
+| Pusat New York | 87% | 6% | 7% |
+| Puncak bukit | 80% | 11% | 9% |
+| Hutan lebat | 70% | 23% | 7% |
+| Rumah Cooper | 73% | 13% | 13% |
+
+### Siapa yang mahal di pass scene (640 x 360, ms dihemat bila disembunyikan)
+
+| Kelompok | New York | Bukit | Hutan | Ladang |
+| --- | --- | --- | --- | --- |
+| Gedung kota | 1.956 | 526 | 301 | 633 |
+| Tanah | 687 | 1.300 | 322 | 404 |
+| Rumput | 112 | 630 | 95 | 182 |
+| Pohon | 301 | 410 | 314 | kecil |
+| Benda tembus pandang (kaca, dll) | 244 | 638 | kecil | 110 |
+
+Derau antar-run sekitar 150 ms; angka kecil dan negatif tidak berarti. Di New York, biaya piksel gedung saja (dari selisih dua ukuran) = 1.103 dari 1.386 ms biaya piksel scene, atau 80%.
+
+### Fitur di dalam shader (New York 1280 x 720, scene 8.800 ms)
+
+| Dimatikan sementara | Hemat | Arti |
+| --- | --- | --- |
+| Bayangan matahari (sampel peta) | sekitar 750 ms (8,5%) | sampel bayangan per piksel sudah punya jalan pintas bila tidak ada penghalang |
+| Probe kaca 44f | sekitar 200 ms | kecil |
+| SSR semua | sekitar 150 ms | kecil |
+| Detail material | sekitar 100 ms | kecil |
+| Kaca SSR saja, peta dekat, bayangan cap | dalam derau | |
+
+Di hutan semua saklar ini dalam derau. Jadi mahalnya shader gedung adalah pewarnaan fasad itu sendiri (jendela, ruangan, cahaya), bukan satu fitur tertentu.
+
+### Overdraw gedung (New York, 1280 x 720)
+
+| Arah pandang | Piksel tertutup gedung | Fragmen gedung tanpa uji kedalaman | Fragmen diwarnai dengan urutan sekarang | Rata-rata pewarnaan per piksel |
+| --- | --- | --- | --- | --- |
+| Arah awal | 631.174 (68% layar) | 5.580.943 | 2.251.965 | 3,6 kali |
+| Menoleh 70 derajat | 591.714 | 4.642.489 | 1.894.708 | 3,2 kali |
+| Menengadah | 679.611 | 5.099.470 | 2.112.188 | 3,1 kali |
+
+Dengan urutan ideal (yang terdekat lebih dulu), tiap piksel gedung cukup diwarnai sekali. Artinya sekitar 70% pewarnaan gedung sekarang terbuang ke fasad yang akhirnya tertutup.
+
+## Usulan sisi piksel (gambar identik)
+
+| # | Isi | Cara | Perkiraan hemat | Effort | Model | Thinking | Risiko |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| X1 | Pass kedalaman gedung sebelum pass scene | Mesh pendamping per jenis gedung, berbagi geometri dan atribut instance, bahan klon gedung dengan `colorWrite = false` (program shader sama, jadi tidak ada program baru), digambar paling awal (`renderOrder` rendah). Pass utama lalu hanya mewarnai fasad terdepan (uji kedalaman sama atau lebih dekat) | Sekitar 70% pewarnaan gedung, di kota sekitar 40% pass scene (hitungan SwiftShader); di bukit dan ladang lebih kecil | Medium | Sonnet 5.5 | medium | rendah-sedang: menambah satu kali verteks gedung (1,5 juta indeks, jadi lebih murah bila F3 juga dikerjakan); kaca tembus pandang dan gedung yang ikut ditimpa efek (kabut, TAA) tidak berubah |
+| X2 | Hal yang sama untuk tanah dan pohon dekat bila X1 terbukti | Sama dengan X1; tanah digambar sebelum gedung sehingga piksel tanah di bawah gedung ikut diwarnai | Tanah di New York sekitar 4% pass scene (perkiraan 1080p) | Medium | Sonnet 5.5 | medium | rendah |
+| X3 | Komposit: jarak pandang per piksel dihitung sekali | `viewDist` (baca kedalaman + matriks) dipanggil ulang di sinar matahari, kabut lampu, GTAO, kabut pagi; hitung sekali dan bagikan | Sebagian pass komposit (komposit sekitar separuh efek layar penuh, 3 sampai 6% frame) | Low | Sonnet 5.5 | low | sangat rendah |
+| X4 | Bayangan statis disimpan saat kamera bayangan tidak bergeser | Pass bayangan buram (gedung, tanah, rumah) digambar ke peta simpanan; tiap frame peta disalin lalu hanya benda bergerak (mobil, orang, daun) yang digambar ulang. Kamera bayangan sudah dikunci ke kisi texel, jadi selama pemain diam atau lambat hasilnya identik | Pass bayangan buram = sekitar 85% dari 1.100 ms bayangan di New York; saat diam sebagian besar hemat (mobil dan orang tetap digambar ulang), saat berjalan kecil | High | Opus 5.5 | high | sedang: menyentuh `shUnroll` / pass bayangan (wajib High), uji M1 |
+| X5 | Bayangan daun peta dekat (hutan): urutan gambar daun dari atas | Instance daun diurutkan dari yang paling dekat ke cahaya, agar lapisan daun di bawah gagal uji kedalaman lebih awal | Belum tahu: perlu diukur dulu (pass ini 2.186 ms di hutan, sekitar 12% frame perkiraan 1080p) | Medium | Opus 5.5 | high | sedang: manfaatnya tergantung GPU (shader dengan `discard`) |
+
+Urutan yang disarankan: X1 dulu (hemat terbesar di kota, tidak menyentuh bayangan), lalu X3 (kecil tapi mudah), lalu X4 dan X5 setelah ada data GTX 1060 / M1 dari F6.
+
+## Pilihan yang menurunkan kualitas (tidak disarankan, untuk perbandingan)
+
+| Opsi | Dampak piksel | Akibat visual |
+| --- | --- | --- |
+| Ultra di M1: DPR 2,0 ke 1,5 | Piksel turun 44%; di kota biaya piksel adalah sebagian besar frame | Gambar lebih lembut di layar Retina |
+| Upscaling TAA yang sudah ada (`?taau=1`) di skala 0,75 | Piksel scene turun 44% | Detail halus sedikit lebih lembut, terutama saat bergerak |
+| Peta bayangan dekat 2048 ke 1024 (texel 4 cm) | Pass daun dekat turun sekitar 4 kali | Celah daun di bayangan dekat lebih kasar |
+| Matikan probe kaca 44f (`?kacaprobe=0`) | Sekitar 200 ms dari 8.800 di kota (SwiftShader) | Kaca berhadapan kembali ke model lama |
+
+## Batas bagian 2
+
+- SwiftShader menjalankan shader di CPU. Perbandingan antar pass bisa dipakai, angka mutlaknya tidak. Di GPU asli bagian verteks biasanya lebih murah, jadi bagian piksel kemungkinan lebih besar dari tabel di atas (inferensi).
+- Overdraw dihitung untuk gedung saja, dengan benda lain disembunyikan. Pohon dan orang di depan gedung sedikit mengurangi fragmen yang benar-benar diwarnai.
+- Satu arah siang per lokasi; malam (kabut lampu) dan hujan tidak diukur.
