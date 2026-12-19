@@ -174,3 +174,15 @@ Urutan yang disarankan: X1 dulu (hemat terbesar di kota, tidak menyentuh bayanga
 - SwiftShader menjalankan shader di CPU. Perbandingan antar pass bisa dipakai, angka mutlaknya tidak. Di GPU asli bagian verteks biasanya lebih murah, jadi bagian piksel kemungkinan lebih besar dari tabel di atas (inferensi).
 - Overdraw dihitung untuk gedung saja, dengan benda lain disembunyikan. Pohon dan orang di depan gedung sedikit mengurangi fragmen yang benar-benar diwarnai.
 - Satu arah siang per lokasi; malam (kabut lampu) dan hujan tidak diukur.
+
+# Bagian 3: status pengerjaan (19 Desember 2026)
+
+| Usulan | Status | Hasil di sandbox |
+| --- | --- | --- |
+| F2 tiang lampu, F3 gedung kota, F4 mobil lalu lintas | Dikerjakan (`MCULL`, saklar `?pilah=0`) | 0 piksel beda dibanding tanpa pemilahan (4 arah pandang); indeks pass utama turun 18 sampai 30%; biaya CPU 0,2 sampai 0,4 ms per frame |
+| X3 komposit | Dikerjakan | rumus sama, hanya tidak diulang |
+| X1 pass kedalaman gedung | Dikerjakan, mati otomatis di GPU ubin (Apple, PowerVR, Mali), saklar `?kedalaman=0|1` | 0 piksel beda. SwiftShader tidak membuang fragmen lebih awal (tanpa early-z), jadi di sandbox pass ini justru lebih lambat (9,1 ke 13,5 s); manfaatnya hanya bisa diukur di GTX 1060 |
+| F1 rumput, F5 orang | Dikerjakan di shader verteks (`vegOut`, saklar `?pilah=0`) | 0 piksel beda di kota dan bukit |
+| X2 tanah | Tercakup X1: pass kedalaman gedung digambar sebelum tanah, jadi tanah di bawah gedung tidak lagi diwarnai | |
+| F6 alat ukur | Dikerjakan: `?ukur=1` | panel kiri bawah dan tombol Unduh laporan (JSON) |
+| X4 bayangan statis, X5 urutan daun | Belum, menunggu laporan F6 dari GTX 1060 dan M1 | X4 berisiko bayangan basi bila ada benda bergerak yang salah golong; X5 tidak bisa diukur di sandbox |

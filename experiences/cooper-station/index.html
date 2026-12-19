@@ -1312,13 +1312,14 @@ const ORN36 = { on: T36.on('ornamen'), count: {} };                // 36k: ornam
 const KOTA36 = { on: T36.on('kota') };                              // 36l: ornamen kota (?kota=0 = mati)
 const CAR36 = { on: T36.on('mobil'), ok: false, active: false, chase: false, slot: [], probe: [0] };   // 36m: kemudikan mobil parkir (?mobil=0 = mati)
 const TAAM = { on: T36.on('taamask'), px: 0, fwd: new THREE.Vector3(0, 0, -1), sharp: 0.22 };   // 36g: topeng objek bergerak untuk TAA; ?taamask=0 = TAA V5 apa adanya                               // 36e: ?rona=0 = ambient satu warna (cara lama)
-const LF = { on: T35.q.has('tersendat') || T35.q.get('prof') === '1', last: 0, t0: 0, end: 0, seg: {}, log: [], ev: [], n: 0, nLong: 0, rep: 0 };
+const LF = { on: T35.q.has('tersendat') || T35.q.get('prof') === '1' || T35.q.get('ukur') === '1', hook: null, last: 0, t0: 0, end: 0, seg: {}, log: [], ev: [], n: 0, nLong: 0, rep: 0 };
 function lfMark(name) { if (!LF.on) return; const n = performance.now(); LF.seg[name] = (LF.seg[name] || 0) + n - LF.last; LF.last = n; }
 function lfEvent(e) { if (LF.on) LF.ev.push(e); }
 function lfBegin(now) { if (!LF.on) return; const p = performance.now(); LF.gap = LF.end ? p - LF.end : 0; LF.t0 = LF.last = p; LF.seg = {}; LF.ev = []; }
 function lfEnd() {
   if (!LF.on) return;
   const p = performance.now(), tot = p - LF.t0 + LF.gap; LF.end = p; LF.n++;
+  if (LF.hook) LF.hook(tot, LF.seg, LF.gap);                      // F6: alat ukur ?ukur=1
   if (tot > 33) {
     LF.nLong++;
     const top = Object.entries(LF.seg).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, v]) => k + ' ' + v.toFixed(1));
@@ -5854,7 +5855,7 @@ const BUILD_U = { uNight: { value: 0 }, uInterior: { value: 1 }, uLodK: { value:
   uLitT: { value: new THREE.Vector2(1, 1) }, uTime: groundMat.uniforms.uTime,
   uWinT: { value: 0 }, uWinOn: { value: 0 },
   uEnvP: { value: null }, uEnvPP: { value: new THREE.Vector4(0, 0, 0, 30) }, uEnvPK: { value: 0 },
-  uPl: { value: null }, uPlM: { value: new THREE.Matrix4() }, uPlN: { value: new THREE.Vector4(0, 0, 1, 0) }, uPlK: { value: 0 } };   // 44g: cermin datar muka gedung yang dilihat (ENVP.pl)   // 44f: probe pantulan kubus (ENVP); 35j: menit simulasi untuk jendela bergantian, 1 = aktif (Ultra / Tinggi); 21c: faktor nyala jendela per jam (x kantor, y hunian), kedip lampu atap
+  uDepthOnly: { value: 0 }, uPl: { value: null }, uPlM: { value: new THREE.Matrix4() }, uPlN: { value: new THREE.Vector4(0, 0, 1, 0) }, uPlK: { value: 0 } };   // 44g: cermin datar muka gedung yang dilihat (ENVP.pl)   // 44f: probe pantulan kubus (ENVP); 35j: menit simulasi untuk jendela bergantian, 1 = aktif (Ultra / Tinggi); 21c: faktor nyala jendela per jam (x kantor, y hunian), kedip lampu atap
 // 35j: jendela menyala / padam bergantian dalam 300 m (Ultra dan Tinggi). Saklar ?jendela=lama (atau ?t35=0).
 const JENDELA = { on: T35.on('jendela') && T35.q.get('jendela') !== 'lama', h: 0, m: 0 };
 const BUILD_VS = /* glsl */`
@@ -6032,7 +6033,9 @@ const BUILD_FS = /* glsl */`
     return mix(vec3(0.62, 0.6, 0.56), vec3(0.42, 0.4, 0.37), step(0.5, hash1(vec2(sd, 6.0)))) * (0.94 + 0.12 * step(0.5, fract(h.x / 0.6) + 0.0 * h.y)) * (1.0 - 0.15 * max(lines(h.x, 0.6, 0.006, 0.004), lines(h.y, 0.6, 0.006, 0.004)));
   }
   #endif
+  uniform float uDepthOnly;                                           // X1: pass kedalaman gedung (warna tidak ditulis)
   void main() {
+    if (uDepthOnly > 0.5) { gl_FragColor = vec4(0.0); return; }
     float code = floor(vStyle.x + 0.001), front = floor(vStyle.y + 0.001);   // 22c: bilangan bulat = gaya / depan, pecahan / 0,99 = p1 / p2
     float sp1 = fract(vStyle.x) / 0.99, sp2 = fract(vStyle.y) / 0.99;
     vec3 n = normalize(vNo);
@@ -10918,6 +10921,7 @@ const cornTex = (() => {                                          // dinding bar
 
 // --- uniform bersama vegetasi ---------------------------------------------------
 const VU = {
+  uCullK: { value: new URLSearchParams(location.search).get('pilah') === '0' ? 0 : 1 },   // F1 / F5: 1 = buang di luar kerucut pandang
   uLand: groundMat.uniforms.uLand, uFieldTex: groundMat.uniforms.uFieldTex, uCloudTex: groundMat.uniforms.uCloudTex, uShadeTex: groundMat.uniforms.uShadeTex,
   uR: groundMat.uniforms.uR, uHalfL: groundMat.uniforms.uHalfL, uL: groundMat.uniforms.uL, uTime: groundMat.uniforms.uTime, uArt: groundMat.uniforms.uArt,
   uCloudK: groundMat.uniforms.uCloudK, uFieldZ: groundMat.uniforms.uFieldZ,
@@ -10963,13 +10967,23 @@ const GROUND_FRAME_GLSL = /* glsl */`  // titik tanah dan basis lokal (atas menu
     float r = uR - terrainH(P) - lift;
     return vec3(r * c, r * s, P.y - uHalfL);
   }
+  // F1 (analisa-fps-tahap-44.md): bola (p, r) di luar kerucut pandang kamera perspektif yang sedang menggambar (kamera utama, probe,
+  // cermin; geser TAA / bidang dekat miring ikut dihitung). Ortografis tidak diuji. Instance yang dibuang memang tidak terlihat.
+  bool vegOut(vec3 p, float r) {
+    if (projectionMatrix[2][3] > -0.5) return false;
+    vec3 v = (viewMatrix * vec4(p, 1.0)).xyz;
+    float z = -v.z;
+    if (z < -r) return true;
+    float ax = (1.0 + abs(projectionMatrix[2][0])) / projectionMatrix[0][0], ay = (1.0 + abs(projectionMatrix[2][1])) / projectionMatrix[1][1];
+    return abs(v.x) - ax * z > r * sqrt(1.0 + ax * ax) || abs(v.y) - ay * z > r * sqrt(1.0 + ay * ay);
+  }
 `;
 const VEG_COMMON = /* glsl */`
   #ifndef texture2D
   #define texture2D texture
   #endif
   uniform sampler2D uLand, uFieldTex, uCloudTex, uShadeTex, uHeightTex;
-  uniform float uR, uHalfL, uL, uTime, uArt, uCloudK, uLodD, uLodF, uMeadowOn; uniform vec3 uLodC;
+  uniform float uR, uHalfL, uL, uTime, uArt, uCloudK, uLodD, uLodF, uMeadowOn, uCullK; uniform vec3 uLodC;
   uniform vec4 uForest;
   uniform vec2 uWindSlow, uGustOff;                               // 14b revisi: angin halus dan geseran hembusan
   uniform vec2 uFieldZ, uEyeSZ;
@@ -11105,6 +11119,9 @@ const GRASS_VS = /* glsl */`
     float d = distance(P, uEyeSZ);
     float k = smoothstep(uFadeIn0, uFadeIn1, d) * (1.0 - smoothstep(uFadeOut0, uFadeOut1, d));
     if (k < 0.02) { ${CLIP_AWAY} }
+    #ifndef DEPTH_ONLY
+    { vec3 uq, tq; vec3 bq = groundFrame(P, 0.0, uq, tq); if (uCullK > 0.5 && vegOut(bq + uq * 0.8, 2.5)) { ${CLIP_AWAY} } }   // F1: di luar kerucut pandang
+    #endif
     // jenis: 0 rumput, 1 gandum, 2 kedelai, 3 sorgum (dari kode petak ladang)
     vec3 land = textureLod(uLand, landUV(P), 0.0).rgb;
     vec4 fdat = fieldData(P); float code = fdat.b;
@@ -11299,6 +11316,9 @@ const FG_VS = (mode) => /* glsl */`
     float d = distance(P, uEyeSZ);
     float k = smoothstep(uFadeIn0, uFadeIn1, d) * (1.0 - smoothstep(uFadeOut0, uFadeOut1, d));
     if (k < 0.02) { ${CLIP_AWAY} }
+    #ifndef DEPTH_ONLY
+    { vec3 uq, tq; vec3 bq = groundFrame(P, 0.0, uq, tq); if (uCullK > 0.5 && vegOut(bq + uq * 0.8, 2.5)) { ${CLIP_AWAY} } }   // F1: di luar kerucut pandang
+    #endif
     float hk, wk; vec3 cBase, cTip1, cTip2;
     ${mode === 0 ? /* rumput pendek: taman, halaman, tepi jalan */ `
     if (inRect(P, uHouse) || skywayDist(P) < 17.0 || fieldData(P).b > 0.2 || onDeck(P)) { ${CLIP_AWAY} }
@@ -11477,6 +11497,9 @@ const FLUFF_VS = (mode) => /* glsl */`
     float d = distance(P, uEyeSZ);
     float k = smoothstep(uFadeIn0, uFadeIn1, d) * (1.0 - smoothstep(uFadeOut0, uFadeOut1, d));
     if (k < 0.02) { ${CLIP_AWAY} }
+    #ifndef DEPTH_ONLY
+    { vec3 uq, tq; vec3 bq = groundFrame(P, 0.0, uq, tq); if (uCullK > 0.5 && vegOut(bq + uq * 0.8, 2.5)) { ${CLIP_AWAY} } }   // F1: di luar kerucut pandang
+    #endif
     float hgt, wid; vec2 bend; vec3 baseC, tipC, earC = vec3(0.0); float ear = 0.0;
     vec2 W = uWindSlow; float wl = length(W); vec2 wd = wl > 1e-3 ? W / wl : vec2(1.0, 0.0);
     float tw = uTime * 1.6;
@@ -14580,7 +14603,7 @@ const TRAFFIC = {};
   heads.count = hi;
   for (const m of [poles, heads]) { m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; scene.add(m); }
   heads.userData.noLight = true; heads.userData.noShadow = true; poles.userData.noShadow = true;
-  TRAFFIC.heads = heads; TRAFFIC.lamps = lamps.length;
+  TRAFFIC.heads = heads; TRAFFIC.poles = poles; TRAFFIC.lamps = lamps.length;   // F2: poles disimpan untuk MCULL
   // 42h (sisa rencana 36l: mural dan spanduk jalan; ?mural=0 = mati). Satu atlas kanvas 2048 x 1024 digambar saat muat: 3 mural
   // (1024 x 512: planet bercincin, ladang di daratan yang melengkung naik, geometris) dan 6 spanduk (170 x 512). Mural: dinding samping
   // gedung bata (gaya 12) yang menghadap jalan (bukan muka depan berderet toko, tidak tertutup gedung lain), selebar dinding, di atas lantai
@@ -15395,8 +15418,8 @@ const compMat = fsMat(/* glsl */`
   }
   uniform sampler2D tLamp; uniform float uUseLamp;               // V4 C2
   uniform sampler2D tBloomW, tBloomA, tDirt; uniform float uDirt, uDirtAsp;   // V5 lens dirt
-  vec3 lampUp() {                                                  // upsample sadar kedalaman (seperti rays)
-    float dist = viewDist(vUv); vec2 tx = 1.0 / vec2(textureSize(tLamp, 0));
+  vec3 lampUp(float dist) {                                        // upsample sadar kedalaman (seperti rays); X3: dist = viewDist(vUv) dari main
+    vec2 tx = 1.0 / vec2(textureSize(tLamp, 0));
     vec3 s = vec3(0.0); float ws = 0.0;
     for (int k = 0; k < 9; k++) {
       vec2 o = vec2(float(k - (k / 3) * 3) - 1.0, float(k / 3) - 1.0) * 1.25 * tx;
@@ -15406,8 +15429,7 @@ const compMat = fsMat(/* glsl */`
     }
     return s / ws;
   }
-  vec3 rays() {                                                    // upsample sadar kedalaman: tidak bocor ke tepi objek dekat
-    float dist = viewDist(vUv);
+  vec3 rays(float dist) {                                          // upsample sadar kedalaman: tidak bocor ke tepi objek dekat; X3: dist dari main
     vec3 s = vec3(0.0); float ws = 0.0;
     for (int k = 0; k < 9; k++) {                                    // 3x3 tap: meratakan pola jitter ray-march
       vec2 o = vec2(float(k - (k / 3) * 3) - 1.0, float(k / 3) - 1.0) * 1.25 * uRayTexel;
@@ -15432,15 +15454,17 @@ const compMat = fsMat(/* glsl */`
   float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   void main() {
     vec3 c = texture2D(tHdr, vUv).rgb;
-    float coc = uDof > 0.0 ? cocAt(viewDist(vUv)) : 0.0;
+    // X3 (analisa-fps-tahap-44.md): jarak pandang piksel ini dihitung sekali (dulu diulang di DOF, GTAO, sinar, kabut lampu)
+    float vd = (uDof > 0.0 || uUseAO > 0.5 || uAoView > 0.5 || uUseRay > 0.5 || uUseLamp > 0.5) ? viewDist(vUv) : 0.0;
+    float coc = uDof > 0.0 ? cocAt(vd) : 0.0;
     if (coc > 0.02) c = dof(c, coc);
     c = camPre(vUv, c);                                              // K: kamera (mati = tidak berubah)
-    if (uAoView > 0.5) { float v = uGtao > 0.5 ? gtaoUp(viewDist(vUv)) : texture2D(tAO, vUv).r; v = uUseAO > 0.5 ? v : 1.0; gl_FragColor = vec4(vec3(v), v); return; }
+    if (uAoView > 0.5) { float v = uGtao > 0.5 ? gtaoUp(vd) : texture2D(tAO, vUv).r; v = uUseAO > 0.5 ? v : 1.0; gl_FragColor = vec4(vec3(v), v); return; }
     if (uUseAO > 0.5 && uGtao < 0.5) c *= mix(1.0, texture2D(tAO, vUv).r, uAO * (1.0 - coc));
     else if (uUseAO > 0.5) {
       // V3: GTAO + pantulan berulang (Jimenez: kurva per albedo; albedo ditaksir dari kecerahan, terang = putih) dan diredam
       // di bagian yang terang sekali (perkiraan kena sinar langsung: AO seharusnya hanya menggelapkan cahaya sekitar)
-      float v = gtaoUp(viewDist(vUv)), L = dot(c, vec3(0.2126, 0.7152, 0.0722)) * uExp;
+      float v = gtaoUp(vd), L = dot(c, vec3(0.2126, 0.7152, 0.0722)) * uExp;
       float al = clamp(L / (L + 0.6), 0.1, 0.9);
       float va = 2.0404 * al - 0.3324, vb = -4.7951 * al + 0.6417, vc = 2.7552 * al + 0.6903;
       v = max(v, ((v * va + vb) * v + vc) * v);
@@ -15448,8 +15472,8 @@ const compMat = fsMat(/* glsl */`
       c *= mix(1.0, min(v, 1.0), uAO * (1.0 - 0.6 * direct) * (1.0 - coc));
     }
     if (uMist > 1e-6) c = groundMist(c);
-    if (uUseRay > 0.5) c = max(c + rays(), vec3(0.0));
-    if (uUseLamp > 0.5) c += lampUp();
+    if (uUseRay > 0.5) c = max(c + rays(vd), vec3(0.0));
+    if (uUseLamp > 0.5) c += lampUp(vd);
     c += texture2D(tBloom, vUv).rgb * uBloom;
     if (uDirt > 0.0) {                                               // V5: noda lensa menyala hanya dekat sumber yang jauh lebih terang
       vec2 du = vec2((vUv.x - 0.5) * uDirtAsp + 0.5, vUv.y);         // dari sekitarnya (bloom lebar dibanding bloom paling kabur):
@@ -19140,6 +19164,9 @@ if (!PEDS.newModel) {
     void main() {
       float mf = floor(aJ.z * 0.25 + 0.01); int vr = int(aJ.z - mf * 4.0 + 0.5);
       if (abs(aCh - mf) > 0.5) { ${CLIP_AWAY} }                     // titik karakter lain (geometri gabungan per jenis kelamin)
+      #ifndef DEPTH_ONLY
+      { vec3 uq, tq; vec3 bq = groundFrame(aP.xy, aJ.y, uq, tq); if (uCullK > 0.5 && vegOut(bq + uq * 0.9, 1.6 * max(aJ.x, 1.0) + 0.6)) { ${CLIP_AWAY} } }   // F5: di luar kerucut pandang (sebelum tulang)
+      #endif
       float pose = aI.w, ph = aP.w, wU = clamp(aJ.w * 4.0, 0.0, 1.0);   // wU: lengan memegang payung (campuran dua klip)
       int cB = pose < 0.5 ? 0 : pose < 1.5 ? 1 : 4, cU = pose < 0.5 ? 5 : pose < 1.5 ? 6 : 7;   // Jalan, Diam, Duduk; varian payung
       if (cB == 1 && wU <= 0.0) { if (vr == 2) cB = 3; else if (vr == 3 && fract(aP.x * 0.713 + aP.y * 0.291) < 0.3) cB = 2; }   // Interaksi di lapak, Lambai sesekali
@@ -25199,6 +25226,7 @@ function gpuFrameEnd() {                                             // penanda 
     const e = GPUT.pend[0];
     if (e.end) {
       const A = GPUT.acc[e.f]; delete GPUT.acc[e.f];
+      if (A && !A.bad && GPUT.hook) GPUT.hook(A);                   // F6
       if (A && !A.bad) { const k = GPUT.n ? 0.1 : 1; for (const key of ['sh', 'sc', 'po']) GPUT.ms[key] += ((A[key] || 0) - GPUT.ms[key]) * k; GPUT.n++; }
       GPUT.pend.shift(); continue;
     }
@@ -26471,6 +26499,201 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
     };
   }
 }
+// F2 / F3 / F4 (docs/cooper-station/analisa-fps-tahap-44.md): pass utama hanya menggambar instance yang mungkin terlihat kamera.
+// Tiang dan kepala lampu jalan (F2), gedung kota (F3), dan mobil lalu lintas (F4) dulu digambar untuk seluruh silinder tiap frame
+// (frustumCulled = false). Instance statis dikelompokkan per petak 160 m (bola batas petak); petak yang memotong kerucut pandang
+// disalin ke mesh pengganti (bahan sama = program sama) hanya bila himpunan petak terlihat berubah. Mobil dipilih tiap frame dari
+// posisi simulasi (rumus shpCars) dengan bola 8 m. Yang dibuang memang di luar kerucut pandang, jadi gambar sama. Hanya pass utama
+// (kamera pemain); bayangan, probe, cermin, spion, VR, foto memakai mesh asli seperti sebelumnya. Saklar ?pilah=0.
+const MCULL = { on: new URLSearchParams(location.search).get('pilah') !== '0', list: [], cell: 160, act: false, prep: null, nVis: 0, nCars: 0,
+  // X1 (analisa-fps-tahap-44.md bagian 2): sebelum pass utama, gedung terpilih digambar sekali tanpa warna (bahan klon buildMat dengan
+  // uDepthOnly = 1: program sama, fragmen langsung keluar) dan sedikit didorong ke belakang (polygonOffset), lalu pass warna hanya
+  // mewarnai fasad terdepan (uji kedalaman LessEqual). Dulu tiap piksel gedung diwarnai 3,1 sampai 3,6 kali. GPU ubin (Apple M1,
+  // PowerVR, Mali) sudah membuang permukaan tertutup sendiri, jadi di sana pass ini hanya menambah verteks: bawaan mati.
+  // Saklar ?kedalaman=0 / ?kedalaman=1 memaksa mati / nyala.
+  dp: (() => { const q = new URLSearchParams(location.search).get('kedalaman'); if (q === '0' || q === '1') return q === '1';
+    try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return !/Apple|PowerVR|Mali/i.test(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (e) { return true; } })() };
+{
+  const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _pm = new THREE.Matrix4(), FR = new THREE.Frustum(), SP = new THREE.Sphere(), _key = new THREE.Matrix4(), _last = new THREE.Matrix4(), _pl = new Float64Array(16);
+  const mkProxy = (m) => {                                             // salinan InstancedMesh: atribut non-instance dibagi, atribut instance milik sendiri
+    const g0 = m.geometry, g = new THREE.BufferGeometry(), keys = [];
+    g.index = g0.index; g.groups = g0.groups;
+    for (const k of Object.keys(g0.attributes)) { const a = g0.attributes[k];
+      if (a.isInstancedBufferAttribute) { g.setAttribute(k, new THREE.InstancedBufferAttribute(new a.array.constructor(a.array.length), a.itemSize, a.normalized)); keys.push(k); }
+      else g.setAttribute(k, a); }
+    const p = new THREE.InstancedMesh(g, m.material, m.instanceMatrix.count);
+    if (m.instanceColor) p.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceColor.array.length), 3);
+    p.frustumCulled = false; p.visible = false; p.count = 0; p.userData = m.userData; p.renderOrder = m.renderOrder; p.layers.mask = m.layers.mask;
+    p.castShadow = m.castShadow; p.receiveShadow = m.receiveShadow; p.onBeforeRender = m.onBeforeRender;
+    p.position.copy(m.position); p.quaternion.copy(m.quaternion); p.scale.copy(m.scale); p.matrixAutoUpdate = m.matrixAutoUpdate; p.matrix.copy(m.matrix);
+    m.parent.add(p); return { m, p, keys, ch: null, vis: null, ver: '' };
+  };
+  const verOf = (q) => q.m.count + ':' + q.m.instanceMatrix.version + ':' + (q.m.instanceColor ? q.m.instanceColor.version : 0) + ':' + q.keys.map((k) => q.m.geometry.attributes[k].version).join(',');
+  const chunk = (q) => {                                               // petak 160 m di koordinat silinder (busur, sumbu), bola batas per petak
+    const m = q.m, g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+    const bs = g.boundingSphere, n = m.count, map = new Map(), cs = MCULL.cell;
+    const C = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      m.getMatrixAt(i, _m); _v.copy(bs.center).applyMatrix4(_m);
+      C[i * 4] = _v.x; C[i * 4 + 1] = _v.y; C[i * 4 + 2] = _v.z; C[i * 4 + 3] = bs.radius * _m.getMaxScaleOnAxis();
+      const key = Math.floor((Math.atan2(_v.y, _v.x) + Math.PI) * R / cs) * 4096 + Math.floor((_v.z + HALF_L) / cs);
+      let L = map.get(key); if (!L) map.set(key, L = []); L.push(i);
+    }
+    q.ch = [];
+    for (const L of map.values()) {
+      let cx = 0, cy = 0, cz = 0; for (const i of L) { cx += C[i * 4]; cy += C[i * 4 + 1]; cz += C[i * 4 + 2]; }
+      cx /= L.length; cy /= L.length; cz /= L.length; let r = 0;
+      for (const i of L) r = Math.max(r, Math.hypot(C[i * 4] - cx, C[i * 4 + 1] - cy, C[i * 4 + 2] - cz) + C[i * 4 + 3]);
+      q.ch.push({ c: new THREE.Vector3(cx, cy, cz), r: r + 2, idx: Int32Array.from(L) });
+    }
+    q.vis = new Uint8Array(q.ch.length); q.ver = verOf(q); q.force = true;
+  };
+  const fill = (q) => {                                                // salin instance petak terlihat ke pengganti
+    const m = q.m, src = [m.instanceMatrix, m.instanceColor, ...q.keys.map((k) => m.geometry.attributes[k])], dst = [q.p.instanceMatrix, q.p.instanceColor, ...q.keys.map((k) => q.p.geometry.attributes[k])];
+    let k = 0;
+    for (let c = 0; c < q.ch.length; c++) { if (!q.vis[c]) continue; const idx = q.ch[c].idx;
+      for (let j = 0; j < idx.length; j++) { const i = idx[j];
+        for (let a = 0; a < src.length; a++) { const S = src[a]; if (!S) continue; const f = S.itemSize, sa = S.array, da = dst[a].array, o = i * f, d = k * f; for (let t = 0; t < f; t++) da[d + t] = sa[o + t]; }
+        k++; } }
+    for (const a of dst) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, k * a.itemSize); a.needsUpdate = true; }
+    q.p.count = k;
+  };
+  MCULL.prep = () => {
+    MCULL.prep = null;
+    const city = new Set(SHP.stat.map((o) => o.mesh));
+    for (const m of [TRAFFIC.poles, TRAFFIC.heads, ...city]) if (m && m.parent && m.count > 0) { const q = mkProxy(m); chunk(q); MCULL.list.push(q);
+      if (MCULL.dp && city.has(m) && m.material === buildMat) {      // X1: mesh kedalaman berbagi geometri dan atribut instance pengganti
+        if (!MCULL.dMat) { const d = MCULL.dMat = buildMat.clone(); d.uniforms = Object.assign({}, buildMat.uniforms, { uDepthOnly: { value: 1 } });
+          d.colorWrite = false; d.polygonOffset = true; d.polygonOffsetFactor = 1; d.polygonOffsetUnits = 1; }
+        const dm = q.dm = new THREE.InstancedMesh(q.p.geometry, MCULL.dMat, q.p.instanceMatrix.count);
+        dm.instanceMatrix = q.p.instanceMatrix; dm.instanceColor = q.p.instanceColor; dm.frustumCulled = false; dm.visible = false; dm.count = 0;
+        dm.renderOrder = -100; dm.layers.mask = q.p.layers.mask; dm.userData = q.p.userData; dm.matrixAutoUpdate = q.p.matrixAutoUpdate; dm.matrix.copy(q.p.matrix);
+        dm.position.copy(q.p.position); dm.quaternion.copy(q.p.quaternion); dm.scale.copy(q.p.scale); q.p.parent.add(dm);
+      } }
+    const ig = TRAFFIC.cars.geometry, cg = new THREE.InstancedBufferGeometry(), ck = [];   // F4: geometri pengganti mobil (semua atribut instance disalin)
+    cg.index = ig.index;
+    for (const k of Object.keys(ig.attributes)) { const a = ig.attributes[k];
+      if (a.isInstancedBufferAttribute) { const b = new THREE.InstancedBufferAttribute(new Float32Array(a.array.length), a.itemSize); b.setUsage(THREE.DynamicDrawUsage); cg.setAttribute(k, b); ck.push(k); }
+      else cg.setAttribute(k, a); }
+    cg.instanceCount = 0; MCULL.cars = { ig, cg, ck };
+  };
+  const frus = (obj) => { obj.updateWorldMatrix(true, false); FR.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(obj.matrixWorld), camera.coordinateSystem); };
+  const cars = () => {
+    const K = MCULL.cars, ig = K.ig, src = ig.attributes, n = ig.instanceCount, Ln = src.aLane.array, Sm = src.aSim.array, mv = src.aMove.array, eye = VU.uEyeSZ.value, cg = K.cg;
+    frus(TRAFFIC.cars);
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      if (Sm[i * 3 + 2] < 0.5) continue;                               // sama dengan CAR_VS: aSim.z < 0.5 tidak digambar
+      const dir = Ln[i * 4 + 3], lat = Ln[i * 4 + 2] * dir, p = Sm[i * 3];
+      const along = mv[i * 4 + 2] + (dir > 0 ? p : mv[i * 4 + 3] - p);
+      const ps = Ln[i * 4] < 0.5 ? Ln[i * 4 + 1] + lat : along, pz = Ln[i * 4] < 0.5 ? along : Ln[i * 4 + 1] - lat;
+      if (Math.hypot(wrapS(ps - eye.x), pz - eye.y) > 905) continue;   // CAR_VS membuang mobil lebih dari 900 m
+      const th = ps / R, ct = Math.cos(th), st = Math.sin(th);
+      SP.center.set((R - 60) * ct, (R - 60) * st, pz - HALF_L); SP.radius = 70;   // uji kasar tanpa tinggi tanah (bukit sampai 120 m)
+      if (!FR.intersectsSphere(SP)) continue;
+      const r = R - groundH(ps, pz) - 1.5;
+      SP.center.set(r * ct, r * st, pz - HALF_L); SP.radius = 8;
+      if (!FR.intersectsSphere(SP)) continue;
+      for (const key of K.ck) { const f = src[key].itemSize, sa = src[key].array, da = cg.attributes[key].array; for (let q = 0; q < f; q++) da[k * f + q] = sa[i * f + q]; }
+      k++;
+    }
+    for (const key of K.ck) { const A = cg.attributes[key]; A.clearUpdateRanges(); A.addUpdateRange(0, k * A.itemSize); A.needsUpdate = true; }
+    cg.instanceCount = k; MCULL.nCars = k;
+  };
+  MCULL.begin = () => {                                                // dipanggil tepat sebelum renderer.render(scene, camera) pass utama
+    if (!MCULL.on || XRC.on) return;
+    if (MCULL.prep) MCULL.prep();
+    camera.updateMatrixWorld(); let nv = 0;
+    // kamera dan adegan persis tidak bergerak: petak terlihat sama (geser TAA sub-piksel di elemen 8 / 9 proyeksi diabaikan, dicakup cadangan 2 m)
+    const ce = camera.matrixWorld.elements, pe = camera.projectionMatrix.elements, se = scene.matrixWorld.elements, le = _last.elements, ke = _key.elements;
+    let same = true;
+    for (let i = 0; i < 16; i++) { if (ce[i] !== le[i] || se[i] !== ke[i]) same = false; }
+    for (let i = 0; i < 16; i++) if (i !== 8 && i !== 9 && pe[i] !== _pl[i]) same = false;
+    if (!same) { _last.copy(camera.matrixWorld); _key.copy(scene.matrixWorld); for (let i = 0; i < 16; i++) _pl[i] = pe[i]; }
+    for (const q of MCULL.list) {
+      const m = q.m; q.v = m.visible; if (!m.visible) continue;
+      if (verOf(q) !== q.ver) chunk(q);                                // sumber berubah: petak dihitung ulang
+      let ch = q.force; q.force = false;
+      if (!same || ch) { frus(m);
+        for (let c = 0; c < q.ch.length; c++) { const C = q.ch[c]; SP.center.copy(C.c); SP.radius = C.r; const v = FR.intersectsSphere(SP) ? 1 : 0; if (v !== q.vis[c]) { q.vis[c] = v; ch = true; } } }
+      if (ch) fill(q);
+      m.visible = false; q.p.visible = q.p.count > 0; nv += q.p.count;
+      if (q.dm) { q.dm.count = q.p.count; q.dm.visible = q.p.visible && MCULL.dp; }
+    }
+    MCULL.nVis = nv;
+    if (TRAFFIC.cars.visible) { cars(); MCULL.cg0 = TRAFFIC.cars.geometry; TRAFFIC.cars.geometry = MCULL.cars.cg; }
+    MCULL.act = true;
+  };
+  MCULL.end = () => {
+    if (!MCULL.act) return; MCULL.act = false;
+    for (const q of MCULL.list) { q.m.visible = q.v; q.p.visible = false; if (q.dm) q.dm.visible = false; }
+    if (MCULL.cg0) { TRAFFIC.cars.geometry = MCULL.cg0; MCULL.cg0 = null; }
+  };
+}
+// F6 (docs/cooper-station/analisa-fps-tahap-44.md): alat ukur untuk dijalankan di GPU asli (GTX 1060, M1): ?ukur=1. Panel kecil
+// di kiri bawah: FPS rata-rata, p95 jarak frame, jumlah frame > 50 ms, waktu CPU per bagian frame (penanda lfMark), waktu GPU per
+// pass bila peramban menyediakan pengukur waktu, dan bagian yang paling sering menjadi penyebab frame lambat. Tombol Unduh laporan
+// menyimpan semuanya sebagai JSON (beserta preset, resolusi, nama GPU, lokasi). Tanpa ?ukur=1 tidak ada yang berubah.
+Object.assign(I18N.en, {
+  'Ukur FPS': 'FPS measurement', 'Durasi {s} s · {n} frame': 'Duration {s} s · {n} frames',
+  'Rata-rata {f} FPS · p95 {p} ms · frame > 50 ms: {l}': 'Average {f} FPS · p95 {p} ms · frames > 50 ms: {l}',
+  'CPU per bagian (rata-rata / maks ms):': 'CPU per part (average / max ms):', 'GPU (ms): bayangan {a} · adegan {b} · efek {c}': 'GPU (ms): shadows {a} · scene {b} · effects {c}',
+  'GPU: pengukur waktu tidak tersedia di peramban ini': 'GPU: timer not available in this browser', 'Penyebab frame lambat terbanyak: {s}': 'Most common cause of slow frames: {s}',
+  'Unduh laporan': 'Download report', 'Mulai ulang': 'Restart',
+});
+const UKUR = { on: T35.q.get('ukur') === '1', t0: 0, prev: 0, iv: [], seg: {}, gpu: { sh: [], sc: [], po: [] }, cause: {}, long: [], el: null, upd: 0 };
+if (UKUR.on) {
+  const el = UKUR.el = document.createElement('div');
+  el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:60;max-width:420px;padding:8px 10px;background:rgba(10,14,18,0.82);color:#e8eef2;font:12px/1.45 ui-monospace,monospace;border-radius:6px;white-space:pre-wrap;pointer-events:none';   // panel tidak menghalangi klik (tombol Mulai); hanya tombolnya bisa diklik
+  const txt = document.createElement('div'), bar = document.createElement('div'); bar.style.marginTop = '6px';
+  const mkB = (label, fn) => { const b = document.createElement('button'); b.style.cssText = 'margin-right:6px;font:12px ui-monospace,monospace;pointer-events:auto'; b.onclick = fn; b.dataset.k = label; bar.appendChild(b); return b; };
+  const bDl = mkB('dl', () => UKUR.save()), bRe = mkB('re', () => UKUR.reset());
+  el.append(txt, bar); document.body.appendChild(el); UKUR.txt = txt; UKUR.bDl = bDl; UKUR.bRe = bRe;
+  const pct = (a, q) => { if (!a.length) return 0; const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(q * b.length))]; };
+  const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+  UKUR.reset = () => { UKUR.t0 = performance.now(); UKUR.prev = 0; UKUR.iv = []; UKUR.seg = {}; UKUR.gpu = { sh: [], sc: [], po: [] }; UKUR.cause = {}; UKUR.long = []; };
+  UKUR.reset();
+  { const go = document.getElementById('go'); if (go) go.addEventListener('click', () => UKUR.reset()); }   // hitung mulai dari tombol Mulai, bukan layar muat
+  LF.hook = (tot, seg) => {
+    const p = performance.now(), dt = UKUR.prev ? p - UKUR.prev : 0; UKUR.prev = p;
+    if (dt > 0 && UKUR.iv.length < 20000) UKUR.iv.push(dt);
+    for (const [k, v] of Object.entries(seg)) { const a = UKUR.seg[k] || (UKUR.seg[k] = []); if (a.length < 20000) a.push(v); }
+    if (dt > 50) {
+      const top = Object.entries(seg).sort((x, y) => y[1] - x[1])[0], k = top && top[1] > 0.3 * dt ? top[0] : 'di luar frame (GPU / peramban)';
+      UKUR.cause[k] = (UKUR.cause[k] || 0) + 1;
+      if (UKUR.long.length < 200) UKUR.long.push({ t: +((p - UKUR.t0) / 1000).toFixed(1), ms: +dt.toFixed(1), bagian: Object.fromEntries(Object.entries(seg).map(([a, b]) => [a, +b.toFixed(1)])) });
+    }
+    if (p - UKUR.upd > 1000) { UKUR.upd = p; UKUR.draw(); }
+  };
+  GPUT.hook = (A) => { for (const k of ['sh', 'sc', 'po']) if (A[k] != null && UKUR.gpu[k].length < 20000) UKUR.gpu[k].push(A[k]); };
+  UKUR.stats = () => {
+    const iv = UKUR.iv, a = avg(iv), segs = {}, gpu = {};
+    for (const [k, v] of Object.entries(UKUR.seg)) segs[k] = { rata: +avg(v).toFixed(2), p95: +pct(v, 0.95).toFixed(2), maks: +Math.max(...v).toFixed(1) };
+    for (const [k, v] of Object.entries(UKUR.gpu)) gpu[k] = v.length ? { rata: +avg(v).toFixed(2), p95: +pct(v, 0.95).toFixed(2) } : null;
+    return { durasi_s: +((performance.now() - UKUR.t0) / 1000).toFixed(1), frame: iv.length, fps: a ? +(1000 / a).toFixed(1) : 0,
+      jarak_ms: { p50: +pct(iv, 0.5).toFixed(1), p95: +pct(iv, 0.95).toFixed(1), p99: +pct(iv, 0.99).toFixed(1), maks: iv.length ? +Math.max(...iv).toFixed(1) : 0 },
+      frame_lebih_50ms: iv.filter((x) => x > 50).length, frame_lebih_100ms: iv.filter((x) => x > 100).length, cpu_per_bagian: segs, gpu_ms: GPUT.ext ? gpu : 'tidak tersedia', penyebab_frame_lambat: UKUR.cause };
+  };
+  UKUR.draw = () => {
+    const S = UKUR.stats(), lines = [t('Ukur FPS'), t('Durasi {s} s · {n} frame', { s: S.durasi_s, n: S.frame }),
+      t('Rata-rata {f} FPS · p95 {p} ms · frame > 50 ms: {l}', { f: S.fps, p: S.jarak_ms.p95, l: S.frame_lebih_50ms }), t('CPU per bagian (rata-rata / maks ms):')];
+    for (const [k, v] of Object.entries(S.cpu_per_bagian)) lines.push('  ' + k + ' ' + v.rata + ' / ' + v.maks);
+    if (GPUT.ext && S.gpu_ms.sc) lines.push(t('GPU (ms): bayangan {a} · adegan {b} · efek {c}', { a: S.gpu_ms.sh ? S.gpu_ms.sh.rata : '-', b: S.gpu_ms.sc.rata, c: S.gpu_ms.po ? S.gpu_ms.po.rata : '-' }));
+    else lines.push(t('GPU: pengukur waktu tidak tersedia di peramban ini'));
+    const top = Object.entries(S.penyebab_frame_lambat).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([k, v]) => k + ' (' + v + ')').join(', ');
+    if (top) lines.push(t('Penyebab frame lambat terbanyak: {s}', { s: top }));
+    UKUR.txt.textContent = lines.join('\n'); UKUR.bDl.textContent = t('Unduh laporan'); UKUR.bRe.textContent = t('Mulai ulang');
+  };
+  UKUR.save = () => {
+    let gpuName = ''; try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); gpuName = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { gpuName = '?'; }
+    const db = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const rep = Object.assign({ versi: 'F6 tahap 44', waktu: new Date().toISOString(), url: location.search, gpu: gpuName, preset: PRESETS[PRESET.idx].name, dpr: renderer.getPixelRatio(),
+      kanvas: db.x + 'x' + db.y, lokasi: { s: +(player.theta * R).toFixed(1), za: +player.za.toFixed(1), status: player.state, zona: (typeof HUD_DIST !== 'undefined' && HUD_DIST.last) || '' },
+      pilah: MCULL.on, kedalaman: MCULL.dp, kaca_cermin: ENVP.pl.on, kaca_probe: ENVP.on }, UKUR.stats(), { frame_lambat: UKUR.long });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(rep, null, 1)], { type: 'application/json' }));
+    a.download = 'ukur-fps-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+}
 // Bungkus frame: galat di dalam three.js (CDN) di Safari hanya terbaca "Script error.", jadi tangkap di sini dengan tumpukan lengkap
 // Diagnosa perangkat (mis. iPhone): ?off=tanah,shader,std,far,scene menyembunyikan kelompok gambar untuk mencari yang membuat GPU berhenti
 const DIAG = new Set((new URLSearchParams(location.search).get('off') || '').split(',').map((x) => x.trim()).filter(Boolean));
@@ -26495,7 +26718,7 @@ function frameRaw(now) {
   camFrame();                                      // K: kamera rangefinder (bidang, lensa, uniform)
   if (HOME38.yt) HOME38.yt.place();                // 42d: lapisan video YouTube dan lubang layar TV (setelah kamera)
   renderer.info.reset();
-  GPUT.on = !!GPUT.ext && !hud.classList.contains('compact');       // 20a: ukur GPU hanya saat HUD lengkap
+  GPUT.on = !!GPUT.ext && (!hud.classList.contains('compact') || UKUR.on);   // 20a: ukur GPU hanya saat HUD lengkap; F6: atau alat ukur
   octStep();                                       // V5: impostor pohon oktahedral (Ultra)
   gpuBegin('sh');
   lfMark('kamera-foto');
@@ -26512,7 +26735,7 @@ function frameRaw(now) {
   renderer.clear();
   if (!DIAG.has('far')) renderer.render(farScene, farCam);
   renderer.clearDepth();
-  if (!DIAG.has('scene')) renderer.render(scene, camera);
+  if (!DIAG.has('scene')) { MCULL.begin(); renderer.render(scene, camera); MCULL.end(); }   // F2 / F3 / F4
   gpuEnd(); gpuBegin('po');
   if (post) { postEnd(); taaEnd(); } else postCopy();               // A3-Q: mode Mati = salin target HDR ke kanvas
   gpuEnd(); gpuFrameEnd();
@@ -26553,6 +26776,8 @@ async function warmShaders(f0, f1, label) {
 function warmFrame() {
   const A = { cur: ADAPT.cur, init: ADAPT.init, t: ADAPT.t }, T = { act: TAA.act, valid: TAA.valid, cur: TAA.cur, i: TAA.i, jx: TAA.jx, jy: TAA.jy, prev: TAA.prevVP.clone() }, ssr = SSR.ready;
   try {
+    if (MCULL.prep) MCULL.prep();                                  // F2 / F3 / F4 / X1: petak dan mesh pengganti disiapkan saat muat (bukan di frame pertama)
+    if (ENVP.prep) ENVP.prep();                                    // 44f / 44g: salinan instance probe dan cermin
     IMPM.warmup = true; octStep(); IMPM.warmup = false;            // D5: kedua mesh impostor tergambar sekali agar programnya terkompilasi
     shadowPass(); sunShadowPass();
     const post = postBegin();
@@ -26677,7 +26902,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { ENVP, BUILD_U, STA40, T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { MCULL, ENVP, BUILD_U, STA40, T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, b38Dwelling, HOME38, home38Frame, homeDo, homeAction });
 Object.assign(window.__station, { R37: RAIL37, stepRail37, railDo, railNear, railAction, r37Choose: typeof r37Choose === 'function' ? r37Choose : null });
