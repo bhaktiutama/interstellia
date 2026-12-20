@@ -6520,14 +6520,14 @@ const BUILD_FS = /* glsl */`
         // dengan cermin datar (kamera cermin, tiap frame, resolusi 0,5 sampai 0,75 layar); berlaku juga untuk muka lain yang
         // sebidang di deret yang sama. Alfa 0 = tidak ada benda di cermin (kembali ke probe / model). SSR di bawah tetap menimpa
         // bila sinarnya kena layar (pandangan miring), seperti sebelumnya.
-        if (uPlK > 0.5 && dC < 60.0 && abs(dot(vW, uPlN.xyz) - uPlN.w) < 0.35 && dot(N, uPlN.xyz) > 0.95) {
+        if (uPlK > 0.001 && dC < 60.0 && abs(dot(vW, uPlN.xyz) - uPlN.w) < 0.35 && dot(N, uPlN.xyz) > 0.95) {
           vec4 pq = uPlM * vec4(vW, 1.0);
           vec2 puv = pq.xy / max(pq.w, 1e-4), eg = min(puv, 1.0 - puv);
           float em = min(eg.x, eg.y);
           if (pq.w > 1e-4 && em > 0.0) {
             vec4 pc = texture2D(uPl, puv);
             bool okQ = all(greaterThanEqual(pc, vec4(0.0))) && all(lessThan(pc, vec4(4096.0)));
-            float wQ = okQ ? clamp(pc.a, 0.0, 1.0) * smoothstep(0.0, 0.02, em) * (1.0 - smoothstep(45.0, 60.0, dC)) : 0.0;
+            float wQ = okQ ? clamp(pc.a, 0.0, 1.0) * smoothstep(0.0, 0.02, em) * (1.0 - smoothstep(45.0, 60.0, dC)) * min(uPlK, 1.0) : 0.0;   // 44i: uPlK = bobot transisi
             envF = mix(envF, okQ ? pc.rgb : envF, wQ);
           }
         }
@@ -26416,23 +26416,31 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
       _d = new THREE.Vector3(), _o = new THREE.Vector3(), _l = new THREE.Vector3(), _rm = new THREE.Matrix4(), _la = new THREE.Vector3(), _tg = new THREE.Vector3(),
       _pl = new THREE.Plane(), _cp = new THREE.Vector4(), _q = new THREE.Vector4();
     const SMP = [[0, 0], [-0.45, 0], [0.45, 0], [0, -0.3], [-0.45, -0.3], [0.45, -0.3]];
-    const off = () => { if (PL.ok) { PL.ok = false; BUILD_U.uPlK.value = 0; PL.key = ''; } };
-    PL.pick = () => {                                                  // muka gedung yang dilihat: kunci 'jenis:indeks:sumbu:tanda' + bidang dunia
+    // 44i (masukan 20 Desember: pantulan kaca flicker setiap bergerak): dulu muka terpilih adalah satu gedung, dipilih ulang tiap frame;
+    // saat menoleh di jalan pilihan bisa melompat antar muka (kiri / kanan jalan, gedung sebelah yang sedikit maju) dan kaca yang
+    // ditinggalkan langsung kembali ke probe = berkedip. Kini: suara dikumpulkan per bidang (muka sebidang sederet digabung), bidang aktif
+    // ditahan selama masih kena sinar (atau 20 frame setelah tidak kena bila kamera masih di depannya), bidang lain baru dipakai setelah
+    // menang jelas 6 frame berturut, dan pergantian memakai transisi (bobot uPlK turun lalu naik, sekitar 5 frame tiap arah).
+    PL.w = 0; PL.d = 0; PL.has = false; PL.lose = 0; PL.alt = { n: new THREE.Vector3(), d: 0 }; PL.altN = 0; PL.pend = 0; PL.pn = new THREE.Vector3(); PL.pd = 0;
+    PL.cl = []; PL.clPool = [];
+    const off = () => { PL.has = false; PL.pend = 0; PL.w = 0; PL.altN = 0; PL.lose = 0; if (PL.ok) { PL.ok = false; BUILD_U.uPlK.value = 0; } };
+    const same = (n1, d1, n2, d2) => n1.dot(n2) > 0.995 && Math.abs(d1 - d2) < 0.6;
+    PL.pick = () => {                                                  // bidang kandidat dari 6 sinar pandang: PL.cl = [{ n, d, v (suara), t (jarak terdekat) }]
       camera.getWorldPosition(_c); const e = camera.matrixWorld.elements;
       _r.set(e[0], e[1], e[2]).normalize(); _u.set(e[4], e[5], e[6]).normalize(); _f.set(-e[8], -e[9], -e[10]).normalize();
       const tv = Math.tan(camera.fov * Math.PI / 360), th = tv * camera.aspect, cand = PL.cand; cand.length = 0;
-      ENVP.px.forEach((q, qi) => {                                    // gedung kota terpilih (dalam 170 m), dipersempit ke 50 m
+      ENVP.px.forEach((q) => {                                        // gedung kota terpilih, dipersempit ke 50 m
         if (!q.sel || q.off) return; const C = q.C, A = q.m.instanceMatrix.array;
         for (let k = 0; k < q.p.count; k++) { const i = q.sel[k];
           const dx = C[i * 4] - _c.x, dy = C[i * 4 + 1] - _c.y, dz = C[i * 4 + 2] - _c.z, rr = 50 + C[i * 4 + 3];
           if (dx * dx + dy * dy + dz * dz > rr * rr) continue;
           const b = PL.pool[cand.length] || (PL.pool[cand.length] = { I: new THREE.Matrix4(), I3: new THREE.Matrix3() });
-          b.key = qi + ':' + i; b.I.fromArray(A, i * 16).premultiply(q.m.matrixWorld).invert(); b.I3.setFromMatrix4(b.I); cand.push(b); }
+          b.I.fromArray(A, i * 16).premultiply(q.m.matrixWorld).invert(); b.I3.setFromMatrix4(b.I); cand.push(b); }
       });
-      const V = PL.vote; V.clear();
+      const CL = PL.cl; CL.length = 0;
       for (const [sx, sy] of SMP) {
         _d.copy(_f).addScaledVector(_r, sx * th).addScaledVector(_u, sy * tv).normalize();
-        let bt = 45, bk = null;
+        let bt = 45, bb = null, bax = 0, bsg = 0;
         for (const b of cand) {                                      // sinar vs kotak satuan x, z [-0,5, 0,5], y [0, 1] di ruang lokal
           _o.copy(_c).applyMatrix4(b.I); const ld = _l.copy(_d).applyMatrix3(b.I3);   // t tetap jarak dunia (arah lokal tidak dinormalkan)
           let t0 = -Infinity, t1 = Infinity, ax = -1, sg = 0;
@@ -26445,27 +26453,42 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
             if (tb < t1) t1 = tb;
           }
           if (t0 > t1 || t0 <= 0.2 || t0 >= bt || ax === 1) continue;  // tidak kena, di dalam, lebih jauh, atau kena atap / lantai
-          bt = t0; bk = b.key + ':' + ax + ':' + sg;
+          bt = t0; bb = b; bax = ax; bsg = sg;
         }
-        if (bk) { const v = V.get(bk) || { n: 0, t: bt }; v.n++; v.t = Math.min(v.t, bt); V.set(bk, v); }
+        if (!bb) continue;
+        const ie = bb.I3.elements;                                   // normal dunia = baris sumbu dari invers linear (transpos invers)
+        _l.set(ie[bax], ie[3 + bax], ie[6 + bax]).multiplyScalar(bsg).normalize();
+        _o.copy(_c).addScaledVector(_d, bt); const dd = _l.dot(_o);
+        let c = null; for (const x of CL) if (same(x.n, x.d, _l, dd)) { c = x; break; }
+        if (!c) { c = PL.clPool[CL.length] || (PL.clPool[CL.length] = { n: new THREE.Vector3(), d: 0, v: 0, t: 0 }); c.n.copy(_l); c.d = dd; c.v = 0; c.t = bt; CL.push(c); }
+        c.v++; c.t = Math.min(c.t, bt);
       }
-      let best = null, bv = null;
-      for (const [k, v] of V) if (!bv || v.n > bv.n || (v.n === bv.n && v.t < bv.t)) { best = k; bv = v; }
-      if (PL.key && V.has(PL.key) && bv && V.get(PL.key).n + 1 >= bv.n) best = PL.key;   // histeresis
-      if (!best) return false;
-      const [qi, i, ax, sg] = best.split(':').map(Number), q = ENVP.px[qi];
-      _M.fromArray(q.m.instanceMatrix.array, i * 16).premultiply(q.m.matrixWorld);
-      const nl = ax === 0 ? [sg, 0, 0] : [0, 0, sg];
-      PL.n.set(nl[0], nl[1], nl[2]).transformDirection(_M);           // transformDirection menormalkan (skala sumbu tidak memutar arah)
-      PL.p.set(0.5 * nl[0], 0.5, 0.5 * nl[2]).applyMatrix4(_M);
-      if (_o.subVectors(_c, PL.p).dot(PL.n) < 0.3) return false;      // kamera harus di depan muka
-      PL.key = best; return true;
+      let best = null; for (const x of CL) if (!best || x.v > best.v || (x.v === best.v && x.t < best.t)) best = x;
+      return best;
     };
     PL.pass = () => {
       if (!PL.on || !ENVP.live()) { off(); return; }
       if (ENVP.prep) ENVP.prep();
       camera.getWorldPosition(_c); ENVP.select(_c);
-      if (!PL.pick()) { off(); return; }
+      const best = PL.pick();
+      if (PL.has) {
+        const dist = PL.n.dot(_c) - PL.d;
+        if (dist < 0.3) { off(); return; }                           // kamera melewati bidang: cermin tidak berlaku
+        let cur = null; for (const x of PL.cl) if (same(x.n, x.d, PL.n, PL.d)) { cur = x; break; }
+        PL.lose = cur ? 0 : PL.lose + 1;
+        const want = best && (cur ? best !== cur && best.v >= cur.v + 3 : (PL.lose > 20 || dist > 60));
+        if (want) { if (PL.altN && same(PL.alt.n, PL.alt.d, best.n, best.d)) PL.altN++; else { PL.alt.n.copy(best.n); PL.alt.d = best.d; PL.altN = 1; } }
+        else PL.altN = 0;
+        if (!PL.pend && (PL.altN >= 6 || (!cur && !best && (PL.lose > 20 || dist > 60)))) {
+          PL.pend = PL.altN >= 6 ? 1 : -1; PL.pn.copy(PL.alt.n); PL.pd = PL.alt.d;   // 1 = ganti ke bidang baru, -1 = padam
+        }
+      } else if (best) { PL.n.copy(best.n); PL.d = best.d; PL.has = true; PL.w = 0; PL.lose = 0; PL.altN = 0; PL.pend = 0; }
+      if (!PL.has) { off(); return; }
+      if (PL.pend) {                                                 // transisi: bidang lama memudar dulu
+        PL.w = Math.max(0, PL.w - 0.2);
+        if (PL.w <= 0) { if (PL.pend < 0) { off(); return; } PL.n.copy(PL.pn); PL.d = PL.pd; PL.pend = 0; PL.altN = 0; PL.lose = 0; }
+      } else PL.w = Math.min(1, PL.w + 0.2);
+      PL.p.copy(PL.n).multiplyScalar(PL.d);
       const w = Math.max(4, Math.round(POST_R.w * (PRESET.idx === 0 ? 0.75 : 0.5))), h = Math.max(4, Math.round(POST_R.h * (PRESET.idx === 0 ? 0.75 : 0.5)));
       const back = PL.rt[1 - PL.cur]; if (back.width !== w || back.height !== h) back.setSize(w, h);
       // kamera cermin (three.js Reflector)
@@ -26495,7 +26518,7 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
       renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
       LIGHT.uniforms.uL_SsrK.value.x = ssr; BUILD_U.uPlK.value = plk;
       PL.cur = 1 - PL.cur; BUILD_U.uPl.value = back.texture;
-      BUILD_U.uPlN.value.set(n.x, n.y, n.z, n.dot(P)); BUILD_U.uPlK.value = 1; PL.ok = true;
+      BUILD_U.uPlN.value.set(n.x, n.y, n.z, n.dot(P)); BUILD_U.uPlK.value = PL.w; PL.ok = true;   // 44i: bobot transisi
     };
   }
 }
