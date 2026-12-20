@@ -6737,7 +6737,10 @@ const BUILD_FS = /* glsl */`
         float metal = (code == 4.0 || code == 10.0 || code == 1.0) ? 1.0 : 0.0;
         float rgh = code == 1.0 ? 0.12 : (code == 4.0 || code == 10.0) ? 0.5 : code == 13.0 ? 0.25 : 0.6;
         if (kM * kS > 0.01) {
-          vec3 envS = farEnv(vW, reflect(-V, N), rgh, 0.7);
+          // 44k (masukan 20 Desember, foto: dinding menara hijau memantulkan pola daratan silinder seberang, kaca sudah benar): dinding
+          // dan rangka memakai pantulan jauh yang dikaburkan (kekasaran minimal 0,6 = peta daratan mip 5, garis jalan / ladang seberang
+          // tidak terbaca lagi); kekuatan kilap, Fresnel, dan warna logam tetap. Kaca tidak memakai jalur ini.
+          vec3 envS = farEnv(vW, reflect(-V, N), max(rgh, 0.6), 0.7);
           vec3 tintS = mix(vec3(1.0), wall / max(max(wall.r, max(wall.g, wall.b)), 0.05), 0.5 * metal);
           wallLit = mix(wallLit, wallLit * (1.0 - 0.5 * kM) + envS * tintS * (0.3 + 0.7 * F), kM * kS * mix(F, 1.0, metal));
           if (code == 1.0) frameLit += envS * 0.25 * (0.3 + 0.7 * F) * kS;   // rangka aluminium
@@ -9700,7 +9703,7 @@ function updateStats(dt) {
   if (!GPUT.ext) { hEl.gpu.textContent = t('tidak didukung'); hEl.gpuSh.textContent = hEl.gpuSc.textContent = hEl.gpuPo.textContent = '-'; }   // 20a
   else if (GPUT.n) {
     const M = GPUT.ms, f = (x) => `${fmtN(x, 1)} ms`;
-    hEl.gpu.textContent = f(M.sh + M.sc + M.po); hEl.gpuSh.textContent = f(M.sh); hEl.gpuSc.textContent = f(M.sc); hEl.gpuPo.textContent = f(M.po);
+    hEl.gpu.textContent = f(M.sh + M.pt + M.sc + M.po); hEl.gpuSh.textContent = f(M.sh + M.pt);   // 45a: baris HUD lama tetap bayangan + pantulan hEl.gpuSc.textContent = f(M.sc); hEl.gpuPo.textContent = f(M.po);
   }
   hEl.calls.textContent = info.calls;
   hEl.tris.textContent = (info.triangles / 1000).toFixed(1) + t(' rb');
@@ -10062,12 +10065,76 @@ depthMat.onBeforeCompile = (sh) => {                               // 18b-3: koo
 };
 LIGHT.uniforms.uL_ShadowMap.value = shadowRT.depthTexture;
 const _sp = new THREE.Vector3(), _sq = new THREE.Vector3(), _sl = new THREE.Vector3();
+// 45e (X4, rencana-tahap-45-fps-60.md): bayangan benda diam disimpan. Pass opak (lapisan 1, bahan kedalaman depthMat) peta bayangan
+// cincin lampu dan peta sunline jauh dibagi dua: benda yang 30 frame tidak berubah (tampak, geometri, matriks instance, jumlah, matriks
+// dunia) digambar ke peta simpanan hanya bila himpunan benda diam atau kamera bayangan berubah; tiap frame kedalaman simpanan disalin
+// (blit) ke peta bayangan lalu benda lain (bergerak / baru berubah) digambar di atasnya. Pass beralfa (lapisan 2: daun, jagung, mobil,
+// orang dengan bahan kedalaman sendiri) dan peta sunline dekat tetap digambar penuh tiap frame. Hasil kedalaman sama (minimum keduanya).
+// Kamera bayangan cincin lampu kini mengikuti posisi pemain yang dibulatkan ke kisi texel (0,3125 m), agar tetap diam saat jalan pelan.
+// Saklar ?bayangansimpan=0 = cara lama (termasuk kamera cincin lampu tanpa pembulatan).
+const SHC = { on: new URLSearchParams(location.search).get('bayangansimpan') !== '0', useCache: true, N: 30, f: -1, list: [], maps: {}, ids: new WeakMap(), nid: 1, nSt: 0, nDyn: 0, redo: 0 };
+{
+  const idOf = (x) => { if (!x) return 0; let v = SHC.ids.get(x); if (!v) { v = SHC.nid++; SHC.ids.set(x, v); } return v; };
+  const vis = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+  const K = 24, tmp = new Float64Array(K);
+  const keyOf = (o) => {                                               // keadaan yang menentukan kedalaman benda di pass depthMat
+    const g = o.geometry, im = o.instanceMatrix, w = o.matrixWorld.elements, pa = g && g.attributes.position;
+    tmp[0] = vis(o) ? 1 : 0; tmp[1] = idOf(g); tmp[2] = pa ? pa.version : 0; tmp[3] = g && g.index ? g.index.version : 0;
+    tmp[4] = idOf(im); tmp[5] = im ? im.version : 0; tmp[6] = o.isInstancedMesh ? o.count : g && g.isInstancedBufferGeometry ? g.instanceCount : -1;
+    tmp[7] = g && g.drawRange ? g.drawRange.count : 0;
+    for (let i = 0; i < 16; i++) tmp[8 + i] = w[i];
+    return tmp;
+  };
+  SHC.frame = () => {                                                  // sekali per frame sebelum pass bayangan pertama
+    SHC.f++; SHC.list.length = 0; SHC.fresh = true;                  // fresh: hanya pass bayangan frame utama memakai simpanan
+    scene.updateMatrixWorld();                                         // matriks dunia terkini sebelum kunci dihitung (render bayangan tidak mengulanginya)
+    scene.traverse((o) => { if ((o.isMesh || o.isLine || o.isPoints) && !o.isSkinnedMesh) SHC.list.push(o); });
+  };
+  const blit = (src, dst, n) => {                                      // salin kedalaman (WebGL2 blitFramebuffer), keadaan three.js dijaga
+    const gl = renderer.getContext(), st = renderer.state, P = renderer.properties;
+    renderer.setRenderTarget(dst);
+    st.bindFramebuffer(gl.READ_FRAMEBUFFER, P.get(src).__webglFramebuffer);
+    gl.blitFramebuffer(0, 0, n, n, 0, 0, n, n, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    st.bindFramebuffer(gl.READ_FRAMEBUFFER, P.get(dst).__webglFramebuffer);
+  };
+  // pengganti "setRenderTarget(rt); clear(); render(scene, cam)" pada pass opak (overrideMaterial = depthMat sudah dipasang pemanggil)
+  SHC.draw = (name, rt, cam) => {
+    if (!SHC.on || !SHC.useCache || !SHC.fresh || !SHC.list.length || !renderer.capabilities.isWebGL2) { renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); return; }
+    const n = rt.width, M = SHC.maps[name] || (SHC.maps[name] = { rt: null, st: new Map(), cam: new Float64Array(20), ok: false });
+    if (!M.rt) { M.rt = new THREE.WebGLRenderTarget(n, n, { depthBuffer: true }); M.rt.depthTexture = new THREE.DepthTexture(n, n); }
+    let chg = !M.ok;
+    { const e = cam.matrixWorld.elements, u = SHU.uShU.value, c = M.cam;
+      for (let i = 0; i < 16; i++) if (c[i] !== e[i]) { c[i] = e[i]; chg = true; }
+      const ua = [u.x, u.y, u.z, u.w]; for (let i = 0; i < 4; i++) if (c[16 + i] !== ua[i]) { c[16 + i] = ua[i]; chg = true; } }
+    const L = SHC.list, mask = cam.layers.mask, stat = [], dyn = [];
+    for (const o of L) {
+      if (!(o.layers.mask & mask)) continue;
+      const k = keyOf(o); let r = M.st.get(o);
+      if (!r) { r = { k: new Float64Array(K), still: 0, s: false, f: 0 }; r.k.set(k); M.st.set(o, r); }
+      else { let same = true; for (let i = 0; i < K; i++) if (r.k[i] !== k[i]) { same = false; break; } if (same) r.still++; else { r.k.set(k); r.still = 0; } }
+      r.f = SHC.f;
+      const s = r.still >= SHC.N; if (s !== r.s) { r.s = s; chg = true; }
+      if (s) stat.push(o); else dyn.push(o);
+    }
+    for (const [o, r] of M.st) if (r.f !== SHC.f) { if (r.s) chg = true; M.st.delete(o); }   // benda hilang dari adegan / lapisan
+    const au = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false;
+    const off = (A) => { for (const o of A) o.layers.mask &= ~mask; }, on = (A) => { for (const o of A) o.layers.mask |= mask; };
+    if (chg) {                                                         // gambar ulang benda diam ke peta simpanan
+      off(dyn); renderer.setRenderTarget(M.rt); renderer.clear(); renderer.render(scene, cam); on(dyn); M.ok = true; SHC.redo++;
+    }
+    blit(M.rt, rt, n);                                                 // kedalaman benda diam, lalu benda lain di atasnya
+    off(stat); renderer.render(scene, cam); on(stat);
+    scene.matrixWorldAutoUpdate = au; SHC.nSt = stat.length; SHC.nDyn = dyn.length;
+  };
+}
 function shadowPass() {
   const U = LIGHT.uniforms;
   if (!SHADOW.enabled || ext.active || U.uL_CapI.value < 0.15) { U.uL_ShadowOn.value = 0; return; }
-  groundPoint(player.theta, player.za, 0, _sp);
-  const cap = player.za < CONFIG.L / 2 ? 0 : 1;
-  const cx = Math.cos(player.theta), cy = Math.sin(player.theta);
+  const pTx = SHC.on ? 2 * SHADOW.extent / SHADOW.size : 0;          // 45e: posisi pemain dibulatkan ke kisi texel (kamera diam saat jalan pelan)
+  const pS = pTx ? Math.round(player.theta * R / pTx) * pTx : player.theta * R, pZ = pTx ? Math.round(player.za / pTx) * pTx : player.za, pTh = pS / R;
+  groundPoint(pTh, pZ, 0, _sp);
+  const cap = pZ < CONFIG.L / 2 ? 0 : 1;
+  const cx = Math.cos(pTh), cy = Math.sin(pTh);
   _sq.set(cx * CAP_RING_R, cy * CAP_RING_R, cap === 0 ? -HALF_L : HALF_L);
   _sl.subVectors(_sq, _sp).normalize();
   shadowCam.position.copy(_sp).addScaledVector(_sl, 1200);
@@ -10076,10 +10143,10 @@ function shadowPass() {
   shadowCam.updateMatrixWorld();
   U.uL_ShadowMat.value.multiplyMatrices(shadowCam.projectionMatrix, shadowCam.matrixWorldInverse);
   U.uL_ShadowCap.value = cap; U.uL_ShadowOn.value = 1;
-  U.uL_ShadowTh.value = player.theta; SHU.uShU.value.set(player.theta, 1, R, 0); SHU.uShViewInv.value.copy(shadowCam.matrixWorld);   // 18b-3
-  shpBegin(0, shadowCam, player.theta, player.za, cap * 10 + Math.atan2(R - CAP_RING_R, cap ? CONFIG.L - player.za : player.za));   // 20d
+  U.uL_ShadowTh.value = pTh; SHU.uShU.value.set(pTh, 1, R, 0); SHU.uShViewInv.value.copy(shadowCam.matrixWorld);   // 18b-3
+  shpBegin(0, shadowCam, pTh, pZ, cap * 10 + Math.atan2(R - CAP_RING_R, cap ? CONFIG.L - pZ : pZ));   // 20d
   scene.overrideMaterial = depthMat;
-  renderer.setRenderTarget(shadowRT); renderer.clear(); renderer.render(scene, shadowCam);
+  SHC.draw('cincin', shadowRT, shadowCam);                         // 45e (dulu: setRenderTarget, clear, render)
   scene.overrideMaterial = null;
   if (ALPHA_CASTERS.length && !ext.active) {                       // daun dan jagung: material kedalaman beralfa sendiri
     for (const m of ALPHA_CASTERS) { m.userData.mainMat = m.material; m.material = m.userData.depthMat; }
@@ -10148,7 +10215,7 @@ function sunShadowPass() {
   shpBegin(1, sunShCam, th, zS, 0);                                // 20d
   treeShadowSet(sS, zS, SUNSH.ext);                                // D4: template pohon di luar kotak peta jauh tidak digambar
   scene.overrideMaterial = depthMat;
-  renderer.setRenderTarget(sunShRT); renderer.clear(); renderer.render(scene, sunShCam);
+  SHC.draw('sunline', sunShRT, sunShCam);                          // 45e (dulu: setRenderTarget, clear, render)
   scene.overrideMaterial = null;
   if (ALPHA_CASTERS.length) {
     for (const m of ALPHA_CASTERS) { m.userData.mainMat = m.material; m.material = m.userData.depthMat; }
@@ -12018,6 +12085,18 @@ const ENV_B = {
 };
 // atlas kedua leafTex2 4 x 3: indeks atlas 4 + j -> UV sel j (baris 0 di atas kanvas)
 const atlasUV2 = (atlas, uu, vv) => { const j = atlas - 4; return [(uu + j % 4) * 0.25, (vv + 2 - Math.floor(j / 4)) / 3]; };
+// 45f (X5, rencana-tahap-45-fps-60.md): segitiga daun satu template diurutkan dari yang paling tinggi (paling dekat ke sunline di sumbu)
+// ke paling rendah, sekali saat dibuat. Daun memakai uji alfa (bukan blending), jadi urutan tidak mengubah gambar; di peta bayangan
+// sunline (kamera dari arah sumbu) lapisan daun bawah lebih sering gagal uji kedalaman lebih awal. Saklar ?daunurut=0.
+const DAUN45 = new URLSearchParams(location.search).get('daunurut') !== '0';
+function triTopDown(idx, pos) {
+  if (!DAUN45) return idx;
+  const n = Math.floor(idx.length / 3), ord = new Array(n), cy = new Float64Array(n);
+  for (let t = 0; t < n; t++) { ord[t] = t; cy[t] = pos[idx[3 * t] * 3 + 1] + pos[idx[3 * t + 1] * 3 + 1] + pos[idx[3 * t + 2] * 3 + 1]; }
+  ord.sort((a, b) => cy[b] - cy[a] || a - b);
+  const out = new Array(n * 3); for (let t = 0; t < n; t++) { const o = ord[t]; out[3 * t] = idx[3 * o]; out[3 * t + 1] = idx[3 * o + 1]; out[3 * t + 2] = idx[3 * o + 2]; }
+  return out;
+}
 function makeTree(kindName, seed, variant = 0) {
   const K = TREE_SPECIES[kindName];
   let sd = seed; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
@@ -12186,7 +12265,7 @@ function makeTree(kindName, seed, variant = 0) {
     barkGeo.setAttribute('uv', new THREE.Float32BufferAttribute(buv, 2)); barkGeo.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3)); barkGeo.setIndex(bi);
     const leafGeo = new THREE.BufferGeometry();
     leafGeo.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); leafGeo.setAttribute('uv', new THREE.Float32BufferAttribute(luv, 2));
-    leafGeo.setAttribute('aCn', new THREE.Float32BufferAttribute(lcn, 3)); leafGeo.setAttribute('aAo', new THREE.Float32BufferAttribute(lao, 1)); leafGeo.setIndex(li);
+    leafGeo.setAttribute('aCn', new THREE.Float32BufferAttribute(lcn, 3)); leafGeo.setAttribute('aAo', new THREE.Float32BufferAttribute(lao, 1)); leafGeo.setIndex(triTopDown(li, lp));   // 45f
     leafGeo.computeBoundingBox(); barkGeo.computeBoundingBox();
     const bb = leafGeo.boundingBox.union(barkGeo.boundingBox);
     return { kind: kindName, barkGeo, leafGeo, height: bb.max.y, halfW: Math.max(-bb.min.x, bb.max.x, -bb.min.z, bb.max.z), crownR: R * 1.1, trunkR: K.trunk[1] };
@@ -12257,7 +12336,7 @@ function makeTree(kindName, seed, variant = 0) {
   barkGeo.setAttribute('uv', new THREE.Float32BufferAttribute(buv, 2)); barkGeo.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3)); barkGeo.setIndex(bi);
   const leafGeo = new THREE.BufferGeometry();
   leafGeo.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); leafGeo.setAttribute('uv', new THREE.Float32BufferAttribute(luv, 2));
-  leafGeo.setAttribute('aCn', new THREE.Float32BufferAttribute(lcn, 3)); leafGeo.setAttribute('aAo', new THREE.Float32BufferAttribute(lao, 1)); leafGeo.setIndex(li);
+  leafGeo.setAttribute('aCn', new THREE.Float32BufferAttribute(lcn, 3)); leafGeo.setAttribute('aAo', new THREE.Float32BufferAttribute(lao, 1)); leafGeo.setIndex(triTopDown(li, lp));   // 45f
   leafGeo.computeBoundingBox(); barkGeo.computeBoundingBox();
   const bb = leafGeo.boundingBox.union(barkGeo.boundingBox);
   return { kind: kindName, barkGeo, leafGeo, height: bb.max.y, halfW: Math.max(-bb.min.x, bb.max.x, -bb.min.z, bb.max.z), crownR: rad + K.card * 0.5, trunkR: K.trunk[1] };
@@ -18621,7 +18700,8 @@ await bootStep(BOOT_W[22], 'Pejalan kaki...');
 function colAt(s, za, m) {                                          // 15c: ada collider (gedung, pohon, perabot) dalam m meter
   const cs = ((Math.floor(modS(s) / COL.cell) % 1000) + 1000) % 1000, cz = Math.floor(za / COL.cell), arr = COL.grid.get(cs * 1000 + cz);
   if (!arr) return false;
-  for (const i of arr) { const [a, b, hs, hz] = COL.items[i]; if (Math.abs(wrapS(s - a)) < hs + m && Math.abs(za - b) < hz + m) return true; }
+  const I = COL.items;                                                // 45g: tanpa destrukturisasi, uji za (murah) dulu; hasil sama
+  for (let j = 0; j < arr.length; j++) { const it = I[arr[j]]; if (Math.abs(za - it[1]) < it[3] + m && Math.abs(wrapS(s - it[0])) < it[2] + m) return true; }
   return false;
 }
 const PARK_PATHS = { runs: [], w: 2.6, mesh: null, curves: [], loops: new Map() };   // 29b: curves = jalur melengkung (kurva), loops = keliling taman per blok
@@ -18784,6 +18864,14 @@ const PEDS = { lodR: [30, 90], lama: new URLSearchParams(location.search).get('o
 // tempat lain di plaza yang sama). Generator acak sendiri, jadi pejalan kaki lain tidak ikut berubah.
 const VIS = { sd: 20260929, fount: [], groups: [], rimR: 5.05, sitR: 4.5, sitElev: 0.08, minR: 5.0 };
 const visRnd = () => ((VIS.sd = (VIS.sd * 16807) % 2147483647) / 2147483647);
+const RP45 = [0, 0, 0, 0];
+function rectPointTo(R4, u, o) {                                    // 45g: sama dengan rectPoint, menulis ke o
+  const s0 = R4[0], z0 = R4[1], w = R4[2], d = R4[3];
+  if (u < w) { o[0] = s0 + u; o[1] = z0; o[2] = 1; o[3] = 0; return o; }
+  if ((u -= w) < d) { o[0] = s0 + w; o[1] = z0 + u; o[2] = 0; o[3] = 1; return o; }
+  if ((u -= d) < w) { o[0] = s0 + w - u; o[1] = z0 + d; o[2] = -1; o[3] = 0; return o; }
+  u -= w; o[0] = s0; o[1] = z0 + d - u; o[2] = 0; o[3] = -1; return o;
+}
 function rectPoint(R4, u) {                                         // titik di keliling persegi [s0, z0, w, d] + arah jalan (dir +1)
   const [s0, z0, w, d] = R4;
   if (u < w) return [s0 + u, z0, 1, 0];
@@ -19430,7 +19518,8 @@ function stepPeds(dt, t = clock.sim) {
     if (p.kind === 'visit') { stepVisit(p, dt); continue; }         // 21a-1: pengunjung plaza (pose dan langkah diatur sendiri)
     let v = PEDS.rk > 0.15 ? p.v0 * pedRainV(p) : p.v0;             // 23f: lebih cepat saat hujan tanpa payung
     if (p.kind === 'z' || p.kind === 's') {
-      const onRoad = p.cross.some((c) => Math.abs(p.u - c.c) < 12.6), nearX = onRoad || p.cross.some((c) => Math.abs(p.u - c.c) < 18);
+      let onRoad = false, nearX = false;                               // 45g: satu putaran (dulu dua some), hasil sama
+      for (let j = 0; j < p.cross.length; j++) { const dc = Math.abs(p.u - p.cross[j].c); if (dc < 12.6) onRoad = true; if (dc < 18) nearX = true; }
       if (!onRoad) {                                                   // 29c: kecepatan berubah pelan, berhenti sesekali (etalase, ponsel)
         v *= 0.88 + 0.24 * Math.sin(t * 0.13 + p.vm);
         if (p.stT > 0) { p.stT -= dt; v = 0; }
@@ -19474,13 +19563,13 @@ function stepPeds(dt, t = clock.sim) {
     } else if (p.kind === 'seg') {
       p.u += p.dir * v * dt / p.L;
       if (p.u > 1) { p.u = 1; p.dir = -1; } else if (p.u < 0) { p.u = 0; p.dir = 1; }
-      const [s0, z0] = p.p0, [s1, z1] = p.p1;
+      const s0 = p.p0[0], z0 = p.p0[1], s1 = p.p1[0], z1 = p.p1[1];   // 45g: tanpa destrukturisasi
       p.s = s0 + (s1 - s0) * p.u; p.za = z0 + (z1 - z0) * p.u; p.hd = Math.atan2((s1 - s0) * p.dir, (z1 - z0) * p.dir);
     } else if (p.kind === 'loop') {
-      const [, , w, d] = p.rect, P = 2 * (w + d);
+      const w = p.rect[2], d = p.rect[3], P = 2 * (w + d);
       p.u = ((p.u + p.dir * v * dt) % P + P) % P;
-      const [s, za, ds, dz] = rectPoint(p.rect, p.u);
-      p.s = s; p.za = za; p.hd = Math.atan2(ds * p.dir, dz * p.dir);
+      const q = rectPointTo(p.rect, p.u, RP45);                        // 45g: tanpa larik baru tiap frame
+      p.s = q[0]; p.za = q[1]; p.hd = Math.atan2(q[2] * p.dir, q[3] * p.dir);
     }
     if (MINGGIR.on && p.isNear) v = pedYield(p, v, dt);              // 35e: menyingkir dari pemain
     p.pose = v > 0 ? 0 : 1;
@@ -25207,7 +25296,7 @@ function shpEnd() {
    tersedia 1-3 frame kemudian (tanpa menunggu GPU); satu frame dihitung setelah semua query-nya selesai, lalu dihaluskan.
    Hanya aktif saat HUD lengkap (baris GPU terlihat). Frame dengan GPU_DISJOINT (jam GPU terganggu) dibuang.
    ===================================================================== */
-const GPUT = { ext: null, on: false, pool: [], pend: [], cur: null, frame: 0, acc: {}, ms: { sh: 0, sc: 0, po: 0 }, n: 0 };
+const GPUT = { ext: null, on: false, pool: [], pend: [], cur: null, frame: 0, acc: {}, ms: { sh: 0, pt: 0, sc: 0, po: 0 }, n: 0 };   // 45a: pt = pantulan (spion, probe, cermin kaca)
 try { GPUT.ext = renderer.getContext().getExtension('EXT_disjoint_timer_query_webgl2'); } catch (e) { GPUT.ext = null; }
 function gpuBegin(key) {
   if (!GPUT.on) return;
@@ -25227,7 +25316,7 @@ function gpuFrameEnd() {                                             // penanda 
     if (e.end) {
       const A = GPUT.acc[e.f]; delete GPUT.acc[e.f];
       if (A && !A.bad && GPUT.hook) GPUT.hook(A);                   // F6
-      if (A && !A.bad) { const k = GPUT.n ? 0.1 : 1; for (const key of ['sh', 'sc', 'po']) GPUT.ms[key] += ((A[key] || 0) - GPUT.ms[key]) * k; GPUT.n++; }
+      if (A && !A.bad) { const k = GPUT.n ? 0.1 : 1; for (const key of ['sh', 'pt', 'sc', 'po']) GPUT.ms[key] += ((A[key] || 0) - GPUT.ms[key]) * k; GPUT.n++; }
       GPUT.pend.shift(); continue;
     }
     if (!gl.getQueryParameter(e.q, gl.QUERY_RESULT_AVAILABLE)) break;
@@ -26296,6 +26385,7 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
     const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), seen = new Set(), city = new Set();
     const prox = (m) => {
       if (seen.has(m) || !m.parent) return; seen.add(m);
+      const mk = () => {                                               // 45b: salinan InstancedMesh (atribut instance milik sendiri)
       const g0 = m.geometry, g = new THREE.BufferGeometry(), keys = [];
       g.index = g0.index; g.groups = g0.groups;
       for (const k of Object.keys(g0.attributes)) { const a = g0.attributes[k];
@@ -26306,7 +26396,10 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
       p.frustumCulled = false; p.visible = false; p.count = 0; p.userData = m.userData; p.renderOrder = m.renderOrder; p.layers.mask = m.layers.mask;
       p.castShadow = m.castShadow; p.receiveShadow = m.receiveShadow; p.onBeforeRender = m.onBeforeRender;
       p.position.copy(m.position); p.quaternion.copy(m.quaternion); p.scale.copy(m.scale); p.matrixAutoUpdate = m.matrixAutoUpdate; p.matrix.copy(m.matrix);
-      m.parent.add(p); ENVP.px.push({ m, p, keys, C: null, ver: -1, cnt: -1, chg: 0, off: false, sel: city.has(m) ? new Int32Array(m.instanceMatrix.count) : null });
+      m.parent.add(p); return { p, keys }; };
+      const a = mk(), b = mk();
+      ENVP.px.push({ m, p: a.p, keys: a.keys, c: b.p, city: city.has(m), C: null, ver: -1, cnt: -1, chg: 0, off: false, sel: new Int32Array(m.instanceMatrix.count),
+        ch: [], cm: [], ck: -1 });   // 45b: ch = petak isi q.p (rentang berurutan), cm = petak yang terakhir disalin ke q.c
     };
     ENVP.prep = () => {                                                // sekali, saat probe pertama kali hidup (semua mesh sudah dibuat)
       ENVP.prep = null;
@@ -26323,16 +26416,44 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
         q.ver = m.instanceMatrix.version; q.cnt = n;
       }
       const C = q.C, lim = ENVP.selR, src = [m.instanceMatrix, m.instanceColor, ...q.keys.map((k) => m.geometry.attributes[k])], dst = [q.p.instanceMatrix, q.p.instanceColor, ...q.keys.map((k) => q.p.geometry.attributes[k])];
-      let k = 0;
+      // 45b: instance terpilih dikelompokkan per petak 160 m (kisi dunia) dan disalin berurutan per petak, jadi tiap petak satu rentang
+      // [k0, k1) di q.p; cermin dan muka probe menyalin hanya rentang petak yang memotong kerucut pandangnya ke q.c (ENVP.cut).
+      const bk = new Map(), CS = 160;
       for (let i = 0; i < n; i++) {
         const dx = C[i * 4] - P.x, dy = C[i * 4 + 1] - P.y, dz = C[i * 4 + 2] - P.z, r = lim + C[i * 4 + 3];
         if (dx * dx + dy * dy + dz * dz > r * r) continue;
-        for (let j = 0; j < src.length; j++) { const a = src[j]; if (!a) continue; const f = a.itemSize; dst[j].array.set(a.array.subarray(i * f, i * f + f), k * f); }
-        if (q.sel) q.sel[k] = i;
-        k++;
+        const key = Math.floor(C[i * 4] / CS) * 1e6 + Math.floor(C[i * 4 + 1] / CS) * 1e3 + Math.floor(C[i * 4 + 2] / CS);
+        let L = bk.get(key); if (!L) bk.set(key, L = []); L.push(i);
+      }
+      let k = 0; q.ch.length = 0; q.ck = -1;
+      for (const L of bk.values()) {
+        const k0 = k; let cx = 0, cy = 0, cz = 0;
+        for (const i of L) {
+          for (let j = 0; j < src.length; j++) { const a = src[j]; if (!a) continue; const f = a.itemSize; dst[j].array.set(a.array.subarray(i * f, i * f + f), k * f); }
+          q.sel[k] = i; k++; cx += C[i * 4]; cy += C[i * 4 + 1]; cz += C[i * 4 + 2];
+        }
+        cx /= L.length; cy /= L.length; cz /= L.length; let rr = 0;
+        for (const i of L) rr = Math.max(rr, Math.hypot(C[i * 4] - cx, C[i * 4 + 1] - cy, C[i * 4 + 2] - cz) + C[i * 4 + 3]);
+        q.ch.push({ c: new THREE.Vector3(cx, cy, cz), r: rr + 1, k0, k1: k });
       }
       for (const a of dst) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, k * a.itemSize); a.needsUpdate = true; }
       q.p.count = k;
+    };
+    // 45b / 45d: salin ke q.c hanya petak q.p yang memotong kerucut pandang FR (dunia). Bila himpunan petak sama dengan salinan terakhir,
+    // tidak ada yang disalin. Yang dibuang memang di luar kerucut pandang kamera itu, jadi gambar sama.
+    const _sp = new THREE.Sphere();
+    ENVP.cut = (q, FR) => {
+      const cm = q.cm, ch = q.ch; let same = q.ck >= 0 && cm.length === ch.length, nv = 0;
+      for (let c = 0; c < ch.length; c++) { _sp.center.copy(ch[c].c); _sp.radius = ch[c].r; const v = FR.intersectsSphere(_sp) ? 1 : 0; if (cm[c] !== v) same = false; cm[c] = v; }
+      cm.length = ch.length;
+      if (same) return;
+      const src = [q.p.instanceMatrix, q.p.instanceColor, ...q.keys.map((k) => q.p.geometry.attributes[k])], dst = [q.c.instanceMatrix, q.c.instanceColor, ...q.keys.map((k) => q.c.geometry.attributes[k])];
+      let k = 0;
+      for (let c = 0; c < ch.length; c++) { if (!cm[c]) continue; const C = ch[c], m = C.k1 - C.k0;
+        for (let j = 0; j < src.length; j++) { const a = src[j]; if (!a) continue; const f = a.itemSize; dst[j].array.set(a.array.subarray(C.k0 * f, C.k1 * f), k * f); }
+        k += m; }
+      for (const a of dst) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, k * a.itemSize); a.needsUpdate = true; }
+      q.c.count = k; q.ck = 1; nv += k; ENVP.nCut = nv;
     };
     ENVP.select = (P) => {                                             // semua salinan bila probe bergeser > 10 m, selain itu hanya yang sumbernya berubah
       const mv = P.distanceToSquared(ENVP.sel) > 100; if (mv) ENVP.sel.copy(P);
@@ -26348,7 +26469,8 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
       if (a.isInstancedBufferAttribute) { const b = new THREE.InstancedBufferAttribute(new Float32Array(a.array.length), a.itemSize); b.setUsage(THREE.DynamicDrawUsage); cg.setAttribute(k, b); ck.push(k); }
       else cg.setAttribute(k, a); }
     cg.instanceCount = 0;
-    ENVP.cars = (P, L) => {
+    const _cs = new THREE.Sphere();
+    ENVP.cars = (P, L, FR) => {                                        // 45b / 45d: FR = kerucut pandang (dunia) kamera cermin / muka probe, boleh kosong
       const src = ig.attributes, n = ig.instanceCount, Ln = src.aLane.array, Sm = src.aSim.array, mv = src.aMove.array;
       const sP = Math.atan2(P.y, P.x) * R, zP = P.z, lim = L || ENVP.far + 8;
       let k = 0;
@@ -26359,6 +26481,9 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
         const ps = Ln[i * 4] < 0.5 ? Ln[i * 4 + 1] + lat : along, pz = Ln[i * 4] < 0.5 ? along : Ln[i * 4 + 1] - lat;
         const a = wrapS(ps - sP), b = pz - HALF_L - zP;
         if (a * a + b * b > lim * lim) continue;
+        if (FR) { const th = ps / R, ct = Math.cos(th), st = Math.sin(th);   // sama dengan MCULL: bola kasar 70 m tanpa tinggi tanah, lalu 8 m di tanah
+          _cs.center.set((R - 60) * ct, (R - 60) * st, pz - HALF_L); _cs.radius = 70; if (!FR.intersectsSphere(_cs)) continue;
+          const r = R - groundH(ps, pz) - 1.5; _cs.center.set(r * ct, r * st, pz - HALF_L); _cs.radius = 8; if (!FR.intersectsSphere(_cs)) continue; }
         for (const key of ck) { const f = src[key].itemSize, sa = src[key].array, da = cg.attributes[key].array; for (let q = 0; q < f; q++) da[k * f + q] = sa[i * f + q]; }
         k++;
       }
@@ -26368,14 +26493,25 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
     ENVP.hideList = (orang) => [GRASS.near, GRASS.far, ...(FLUFF.lawn || []), ...(FLUFF.wheat || []), FLUFF.wheatNear, CORN.near, CORN.mid, FALL.mesh, BIRDS.mesh,
       ...(orang ? [] : (PEDS.buckets || []).map((b) => b.mesh)), orang ? null : PEDS.umbMesh, IMPM.imp, IMPM.oct];
     // gambar adegan ramping (salinan instance dalam far + 30 m, mobil terpilih, detail halus disembunyikan) ke target yang sudah dipasang
+    const _FR = new THREE.Frustum(), _FM = new THREE.Matrix4();
+    ENVP.cull = new URLSearchParams(location.search).get('pilahkaca') !== '0';   // 45b / 45d: saklar ?pilahkaca=0
     ENVP.lite = (cam, orang) => {                                      // orang = cermin datar (orang ikut, mobil sampai 400 m)
       const H = ENVP.hideList(orang), hv = ENVP.hv; hv.length = 0;
       for (const o of H) { hv.push(o ? o.visible : false); if (o) o.visible = false; }
-      for (const q of ENVP.px) { if (q.off) continue; q.v = q.m.visible; q.p.visible = q.v && q.p.count > 0; q.m.visible = false; }
-      const cg0 = TRAFFIC.cars.geometry; TRAFFIC.cars.geometry = ENVP.cars(ENVP.sel, orang ? 400 : 0);
+      let FR = null;
+      if (ENVP.cull && !scene.rotation.z) { cam.updateMatrixWorld(); FR = _FR.setFromProjectionMatrix(_FM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem); }
+      for (const q of ENVP.px) { if (q.off) continue; q.v = q.m.visible; q.m.visible = false;
+        if (FR && q.v) { ENVP.cut(q, FR); q.c.visible = q.c.count > 0;
+          if (orang && q.city && MCULL.dp && MCULL.dMat && q.m.material === buildMat) {   // 45c: cermin juga memakai pass kedalaman gedung (X1)
+            let d = q.dc; if (!d) { d = q.dc = new THREE.InstancedMesh(q.c.geometry, MCULL.dMat, q.c.instanceMatrix.count); d.instanceMatrix = q.c.instanceMatrix; d.instanceColor = q.c.instanceColor;
+              d.frustumCulled = false; d.renderOrder = -100; d.layers.mask = q.c.layers.mask; d.userData = q.c.userData; d.matrixAutoUpdate = q.c.matrixAutoUpdate; d.matrix.copy(q.c.matrix);
+              d.position.copy(q.c.position); d.quaternion.copy(q.c.quaternion); d.scale.copy(q.c.scale); q.c.parent.add(d); }
+            d.count = q.c.count; d.visible = q.c.visible; }
+        } else q.p.visible = q.v && q.p.count > 0; }
+      const cg0 = TRAFFIC.cars.geometry; TRAFFIC.cars.geometry = ENVP.cars(ENVP.sel, orang ? 400 : 0, FR);
       renderer.render(scene, cam);
       TRAFFIC.cars.geometry = cg0;
-      for (const q of ENVP.px) { if (q.off) continue; q.m.visible = q.v; q.p.visible = false; }
+      for (const q of ENVP.px) { if (q.off) continue; q.m.visible = q.v; q.p.visible = false; q.c.visible = false; if (q.dc) q.dc.visible = false; }
       for (let i = 0; i < H.length; i++) if (H[i]) H[i].visible = hv[i];
     };
   }
@@ -26422,7 +26558,7 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
     // ditahan selama masih kena sinar (atau 20 frame setelah tidak kena bila kamera masih di depannya), bidang lain baru dipakai setelah
     // menang jelas 6 frame berturut, dan pergantian memakai transisi (bobot uPlK turun lalu naik, sekitar 5 frame tiap arah).
     PL.w = 0; PL.d = 0; PL.has = false; PL.lose = 0; PL.alt = { n: new THREE.Vector3(), d: 0 }; PL.altN = 0; PL.pend = 0; PL.pn = new THREE.Vector3(); PL.pd = 0;
-    PL.cl = []; PL.clPool = []; PL.bias = 0.4;   // 44j: geser bidang potong cermin (m)
+    PL.cl = []; PL.clPool = []; PL.bias = 0.4; PL.cut = new URLSearchParams(location.search).get('guntingcermin') !== '0';   // 45c   // 44j: geser bidang potong cermin (m)
     const off = () => { PL.has = false; PL.pend = 0; PL.w = 0; PL.altN = 0; PL.lose = 0; if (PL.ok) { PL.ok = false; BUILD_U.uPlK.value = 0; } };
     const same = (n1, d1, n2, d2) => n1.dot(n2) > 0.995 && Math.abs(d1 - d2) < 0.6;
     PL.pick = () => {                                                  // bidang kandidat dari 6 sinar pandang: PL.cl = [{ n, d, v (suara), t (jarak terdekat) }]
@@ -26430,7 +26566,7 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
       _r.set(e[0], e[1], e[2]).normalize(); _u.set(e[4], e[5], e[6]).normalize(); _f.set(-e[8], -e[9], -e[10]).normalize();
       const tv = Math.tan(camera.fov * Math.PI / 360), th = tv * camera.aspect, cand = PL.cand; cand.length = 0;
       ENVP.px.forEach((q) => {                                        // gedung kota terpilih, dipersempit ke 50 m
-        if (!q.sel || q.off) return; const C = q.C, A = q.m.instanceMatrix.array;
+        if (!q.city || q.off) return; const C = q.C, A = q.m.instanceMatrix.array;   // 45b: q.sel kini ada di semua salinan
         for (let k = 0; k < q.p.count; k++) { const i = q.sel[k];
           const dx = C[i * 4] - _c.x, dy = C[i * 4 + 1] - _c.y, dz = C[i * 4 + 2] - _c.z, rr = 50 + C[i * 4 + 3];
           if (dx * dx + dy * dy + dz * dz > rr * rr) continue;
@@ -26517,10 +26653,33 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
       _cp.multiplyScalar(2 / _cp.dot(_q));
       pe[2] = _cp.x; pe[6] = _cp.y; pe[10] = _cp.z + 1; pe[14] = _cp.w;
       V.projectionMatrixInverse.copy(V.projectionMatrix).invert();
+      // 45c: hanya bagian tekstur cermin yang dibaca kaca yang digambar. Titik kaca yang memakai cermin ada di bidang ini, terlihat
+      // kamera utama, dan lebih dekat dari 60 m (shader). Kisi 13 x 13 sinar dari kamera utama dipotongkan ke bidang (jarak <= 60 m),
+      // titik potong diproyeksikan dengan uPlM ke uv cermin, kotak batasnya ditambah tepi 0,06 lalu dipakai sebagai gunting (scissor).
+      // Di luar kotak tetap kosong (alfa 0), dan memang tidak dibaca. Tidak ada titik potong = cermin tidak digambar. Saklar ?guntingcermin=0.
+      let gx0 = 0, gy0 = 0, gx1 = 1, gy1 = 1;
+      if (PL.cut) {
+        gx0 = gy0 = 1; gx1 = gy1 = 0; const dist = n.dot(_c) - n.dot(P), G = 12, me = TM.elements;
+        for (let i = 0; i <= G; i++) for (let j = 0; j <= G; j++) {
+          _o.set(-1 + 2 * i / G, -1 + 2 * j / G, 0.5).applyMatrix4(camera.projectionMatrixInverse).applyMatrix4(camera.matrixWorld);
+          _o.sub(_c).normalize(); const dn = n.dot(_o); if (dn > -1e-4) continue;
+          const tt = -dist / dn; if (tt > 60.5) continue;
+          const hx = _c.x + _o.x * tt, hy = _c.y + _o.y * tt, hz = _c.z + _o.z * tt;
+          const qw = me[3] * hx + me[7] * hy + me[11] * hz + me[15]; if (qw < 1e-4) continue;
+          const qu = (me[0] * hx + me[4] * hy + me[8] * hz + me[12]) / qw, qv = (me[1] * hx + me[5] * hy + me[9] * hz + me[13]) / qw;
+          if (qu < gx0) gx0 = qu; if (qu > gx1) gx1 = qu; if (qv < gy0) gy0 = qv; if (qv > gy1) gy1 = qv;
+        }
+        gx0 = Math.max(0, gx0 - 0.06); gy0 = Math.max(0, gy0 - 0.06); gx1 = Math.min(1, gx1 + 0.06); gy1 = Math.min(1, gy1 + 0.06);
+      }
       const ssr = LIGHT.uniforms.uL_SsrK.value.x, cc = renderer.getClearColor(ENVP.cc).getHex(), ca = renderer.getClearAlpha(), plk = BUILD_U.uPlK.value;
       LIGHT.uniforms.uL_SsrK.value.x = 0; BUILD_U.uPlK.value = 0;
-      renderer.setRenderTarget(back); renderer.setClearColor(0x000000, 0); renderer.clear();
-      ENVP.lite(V, true);
+      back.scissorTest = false; renderer.setRenderTarget(back); renderer.setClearColor(0x000000, 0); renderer.clear();
+      if (gx1 > gx0 && gy1 > gy0) {
+        const sx = Math.floor(gx0 * w), sy = Math.floor(gy0 * h);
+        back.scissor.set(sx, sy, Math.min(w, Math.ceil(gx1 * w)) - sx, Math.min(h, Math.ceil(gy1 * h)) - sy); back.scissorTest = PL.cut;
+        renderer.setRenderTarget(back); ENVP.lite(V, true); back.scissorTest = false;
+      }
+      PL.gArea = Math.max(0, (gx1 - gx0) * (gy1 - gy0));
       renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
       LIGHT.uniforms.uL_SsrK.value.x = ssr; BUILD_U.uPlK.value = plk;
       PL.cur = 1 - PL.cur; BUILD_U.uPl.value = back.texture;
@@ -26669,18 +26828,23 @@ Object.assign(I18N.en, {
   'CPU per bagian (rata-rata / maks ms):': 'CPU per part (average / max ms):', 'GPU (ms): bayangan {a} · adegan {b} · efek {c}': 'GPU (ms): shadows {a} · scene {b} · effects {c}',
   'GPU: pengukur waktu tidak tersedia di peramban ini': 'GPU: timer not available in this browser', 'Penyebab frame lambat terbanyak: {s}': 'Most common cause of slow frames: {s}',
   'Unduh laporan': 'Download report', 'Mulai ulang': 'Restart',
+  'GPU (ms): bayangan {a} · pantulan {d} · adegan {b} · efek {c}': 'GPU (ms): shadows {a} · reflections {d} · scene {b} · effects {c}',   // 45a
+  'Uji kategori': 'Category test', 'Uji kategori berjalan ({i} / {n}), tetap diam di tempat': 'Category test running ({i} / {n}), stay still',
+  'Hemat GPU bila disembunyikan (ms):': 'GPU saved when hidden (ms):', 'rumput, gandum, jagung': 'grass, wheat, corn', 'pohon': 'trees',
+  'gedung kota dan tiang lampu': 'city buildings and lamp posts', 'orang': 'people', 'mobil lalu lintas': 'traffic cars', 'SSR (kaca, air, genangan)': 'SSR (glass, water, puddles)',
+  'cermin kaca': 'glass mirror', 'probe dan cermin kaca': 'glass probe and mirror', 'peta bayangan': 'shadow maps',
 });
-const UKUR = { on: T35.q.get('ukur') === '1', t0: 0, prev: 0, iv: [], seg: {}, gpu: { sh: [], sc: [], po: [] }, cause: {}, long: [], el: null, upd: 0 };
+const UKUR = { on: T35.q.get('ukur') === '1', t0: 0, prev: 0, iv: [], seg: {}, gpu: { sh: [], pt: [], sc: [], po: [] }, kat: null, katHasil: null, cause: {}, long: [], el: null, upd: 0 };
 if (UKUR.on) {
   const el = UKUR.el = document.createElement('div');
   el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:60;max-width:420px;padding:8px 10px;background:rgba(10,14,18,0.82);color:#e8eef2;font:12px/1.45 ui-monospace,monospace;border-radius:6px;white-space:pre-wrap;pointer-events:none';   // panel tidak menghalangi klik (tombol Mulai); hanya tombolnya bisa diklik
   const txt = document.createElement('div'), bar = document.createElement('div'); bar.style.marginTop = '6px';
   const mkB = (label, fn) => { const b = document.createElement('button'); b.style.cssText = 'margin-right:6px;font:12px ui-monospace,monospace;pointer-events:auto'; b.onclick = fn; b.dataset.k = label; bar.appendChild(b); return b; };
-  const bDl = mkB('dl', () => UKUR.save()), bRe = mkB('re', () => UKUR.reset());
-  el.append(txt, bar); document.body.appendChild(el); UKUR.txt = txt; UKUR.bDl = bDl; UKUR.bRe = bRe;
+  const bDl = mkB('dl', () => UKUR.save()), bRe = mkB('re', () => UKUR.reset()), bKat = mkB('kat', () => UKUR.katStart());   // 45a
+  el.append(txt, bar); document.body.appendChild(el); UKUR.txt = txt; UKUR.bDl = bDl; UKUR.bRe = bRe; UKUR.bKat = bKat;
   const pct = (a, q) => { if (!a.length) return 0; const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(q * b.length))]; };
   const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
-  UKUR.reset = () => { UKUR.t0 = performance.now(); UKUR.prev = 0; UKUR.iv = []; UKUR.seg = {}; UKUR.gpu = { sh: [], sc: [], po: [] }; UKUR.cause = {}; UKUR.long = []; };
+  UKUR.reset = () => { UKUR.t0 = performance.now(); UKUR.prev = 0; UKUR.iv = []; UKUR.seg = {}; UKUR.gpu = { sh: [], pt: [], sc: [], po: [] }; UKUR.cause = {}; UKUR.long = []; };
   UKUR.reset();
   { const go = document.getElementById('go'); if (go) go.addEventListener('click', () => UKUR.reset()); }   // hitung mulai dari tombol Mulai, bukan layar muat
   LF.hook = (tot, seg) => {
@@ -26694,7 +26858,40 @@ if (UKUR.on) {
     }
     if (p - UKUR.upd > 1000) { UKUR.upd = p; UKUR.draw(); }
   };
-  GPUT.hook = (A) => { for (const k of ['sh', 'sc', 'po']) if (A[k] != null && UKUR.gpu[k].length < 20000) UKUR.gpu[k].push(A[k]); };
+  GPUT.hook = (A) => { for (const k of ['sh', 'pt', 'sc', 'po']) if (A[k] != null && UKUR.gpu[k].length < 20000) UKUR.gpu[k].push(A[k]); if (UKUR.kat) UKUR.katFrame(A); };
+  // 45a: uji kategori. Pemain diam; tiap kategori disembunyikan 75 frame diapit 75 frame normal, 15 frame awal tiap babak dibuang
+  // (hasil pengukur waktu GPU datang 1-3 frame kemudian). Selisih GPU per bagian = biaya kategori itu di GPU ini. Semua dikembalikan.
+  const hideObj = (L) => { const st = []; for (const o of L) if (o) { st.push([o, o.visible, o.layers.mask]); o.visible = false; o.layers.mask = 0; } return () => { for (const [o, v, m] of st) { o.visible = v; o.layers.mask = m; } }; };
+  const flat = (a) => [].concat(...a.map((x) => (Array.isArray(x) ? x : [x]))).filter(Boolean);
+  UKUR.katList = () => [
+    ['rumput, gandum, jagung', () => hideObj(flat([GRASS.near, GRASS.far, FLUFF.lawn || [], FLUFF.wheat || [], FLUFF.wheatNear, CORN.near, CORN.mid]))],
+    ['pohon', () => hideObj(flat([TREES.templates.map((T) => [T.bark, T.leaf, T.imp, T.oct]), IMPM.imp, IMPM.oct]))],
+    ['gedung kota dan tiang lampu', () => hideObj(MCULL.list.map((q) => q.m))],
+    ['orang', () => hideObj(flat([(PEDS.buckets || []).map((b) => b.mesh), PEDS.umbMesh]))],
+    ['mobil lalu lintas', () => hideObj(flat([TRAFFIC.cars, TRAFFIC.near ? TRAFFIC.near.meshes : []]))],
+    ['SSR (kaca, air, genangan)', () => { SSR.on = false; return () => { SSR.on = true; }; }],
+    ['cermin kaca', () => { const v = ENVP.pl.on; ENVP.pl.on = false; return () => { ENVP.pl.on = v; }; }],
+    ['probe dan cermin kaca', () => { const v = ENVP.on; ENVP.on = false; return () => { ENVP.on = v; }; }],
+    ['peta bayangan', () => { SHADOW.enabled = false; return () => { SHADOW.enabled = true; }; }],
+  ];
+  UKUR.katStart = () => {
+    if (UKUR.kat || !GPUT.ext) return;                              // tanpa pengukur waktu GPU uji tidak berarti
+    const L = UKUR.katList(), ph = []; ph.push({ nama: null });
+    for (const k of L) { ph.push({ nama: k[0], fn: k[1] }); ph.push({ nama: null }); }
+    UKUR.kat = { ph, i: 0, n: 0, acc: [], undo: null }; UKUR.katHasil = null;
+  };
+  UKUR.katFrame = (A) => {
+    const K = UKUR.kat, P = K.ph[K.i];
+    if (K.n === 0 && P.fn) K.undo = P.fn();
+    K.n++;
+    if (K.n > 15) { const a = K.acc[K.i] || (K.acc[K.i] = { sh: 0, pt: 0, sc: 0, po: 0, n: 0, iv: 0 }); for (const k of ['sh', 'pt', 'sc', 'po']) a[k] += A[k] || 0; a.n++; a.iv += UKUR.iv.length ? UKUR.iv[UKUR.iv.length - 1] : 0; }
+    if (K.n >= 75) { if (K.undo) { K.undo(); K.undo = null; } K.i++; K.n = 0;
+      if (K.i >= K.ph.length) { UKUR.kat = null; const av = (a) => { const o = {}; for (const k of ['sh', 'pt', 'sc', 'po', 'iv']) o[k] = a[k] / Math.max(a.n, 1); return o; }, R = {};
+        for (let i = 1; i < K.ph.length; i += 2) { const b0 = av(K.acc[i - 1]), b1 = av(K.acc[i + 1]), c = av(K.acc[i]), d = {};
+          for (const k of ['sh', 'pt', 'sc', 'po']) d[k] = +(0.5 * (b0[k] + b1[k]) - c[k]).toFixed(2);
+          d.total = +(d.sh + d.pt + d.sc + d.po).toFixed(2); d.jarak_frame = +(0.5 * (b0.iv + b1.iv) - c.iv).toFixed(1); R[K.ph[i].nama] = d; }
+        UKUR.katHasil = R; } }
+  };
   UKUR.stats = () => {
     const iv = UKUR.iv, a = avg(iv), segs = {}, gpu = {};
     for (const [k, v] of Object.entries(UKUR.seg)) segs[k] = { rata: +avg(v).toFixed(2), p95: +pct(v, 0.95).toFixed(2), maks: +Math.max(...v).toFixed(1) };
@@ -26707,18 +26904,20 @@ if (UKUR.on) {
     const S = UKUR.stats(), lines = [t('Ukur FPS'), t('Durasi {s} s · {n} frame', { s: S.durasi_s, n: S.frame }),
       t('Rata-rata {f} FPS · p95 {p} ms · frame > 50 ms: {l}', { f: S.fps, p: S.jarak_ms.p95, l: S.frame_lebih_50ms }), t('CPU per bagian (rata-rata / maks ms):')];
     for (const [k, v] of Object.entries(S.cpu_per_bagian)) lines.push('  ' + k + ' ' + v.rata + ' / ' + v.maks);
-    if (GPUT.ext && S.gpu_ms.sc) lines.push(t('GPU (ms): bayangan {a} · adegan {b} · efek {c}', { a: S.gpu_ms.sh ? S.gpu_ms.sh.rata : '-', b: S.gpu_ms.sc.rata, c: S.gpu_ms.po ? S.gpu_ms.po.rata : '-' }));
+    if (GPUT.ext && S.gpu_ms.sc) lines.push(t('GPU (ms): bayangan {a} · pantulan {d} · adegan {b} · efek {c}', { a: S.gpu_ms.sh ? S.gpu_ms.sh.rata : '-', d: S.gpu_ms.pt ? S.gpu_ms.pt.rata : '-', b: S.gpu_ms.sc.rata, c: S.gpu_ms.po ? S.gpu_ms.po.rata : '-' }));
     else lines.push(t('GPU: pengukur waktu tidak tersedia di peramban ini'));
     const top = Object.entries(S.penyebab_frame_lambat).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([k, v]) => k + ' (' + v + ')').join(', ');
     if (top) lines.push(t('Penyebab frame lambat terbanyak: {s}', { s: top }));
-    UKUR.txt.textContent = lines.join('\n'); UKUR.bDl.textContent = t('Unduh laporan'); UKUR.bRe.textContent = t('Mulai ulang');
+    if (UKUR.kat) lines.push(t('Uji kategori berjalan ({i} / {n}), tetap diam di tempat', { i: Math.ceil(UKUR.kat.i / 2), n: (UKUR.kat.ph.length - 1) / 2 }));
+    else if (UKUR.katHasil) { lines.push(t('Hemat GPU bila disembunyikan (ms):')); for (const [k, v] of Object.entries(UKUR.katHasil)) lines.push('  ' + t(k) + ' ' + v.total); }
+    UKUR.txt.textContent = lines.join('\n'); UKUR.bDl.textContent = t('Unduh laporan'); UKUR.bRe.textContent = t('Mulai ulang'); UKUR.bKat.textContent = t('Uji kategori');
   };
   UKUR.save = () => {
     let gpuName = ''; try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); gpuName = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { gpuName = '?'; }
     const db = renderer.getDrawingBufferSize(new THREE.Vector2());
-    const rep = Object.assign({ versi: 'F6 tahap 44', waktu: new Date().toISOString(), url: location.search, gpu: gpuName, preset: PRESETS[PRESET.idx].name, dpr: renderer.getPixelRatio(),
+    const rep = Object.assign({ versi: 'F6 tahap 45', waktu: new Date().toISOString(), url: location.search, gpu: gpuName, preset: PRESETS[PRESET.idx].name, dpr: renderer.getPixelRatio(),
       kanvas: db.x + 'x' + db.y, lokasi: { s: +(player.theta * R).toFixed(1), za: +player.za.toFixed(1), status: player.state, zona: (typeof HUD_DIST !== 'undefined' && HUD_DIST.last) || '' },
-      pilah: MCULL.on, kedalaman: MCULL.dp, kaca_cermin: ENVP.pl.on, kaca_probe: ENVP.on }, UKUR.stats(), { frame_lambat: UKUR.long });
+      pilah: MCULL.on, kedalaman: MCULL.dp, kaca_cermin: ENVP.pl.on, kaca_probe: ENVP.on }, UKUR.stats(), { uji_kategori: UKUR.katHasil || 'belum dijalankan', frame_lambat: UKUR.long });
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(rep, null, 1)], { type: 'application/json' }));
     a.download = 'ukur-fps-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -26751,13 +26950,17 @@ function frameRaw(now) {
   octStep();                                       // V5: impostor pohon oktahedral (Ultra)
   gpuBegin('sh');
   lfMark('kamera-foto');
+  if (SHC.on) SHC.frame();                         // 45e: daftar benda dan matriks dunia untuk bayangan simpanan
   shadowPass();
   sunShadowPass();                                 // 17f
+  SHC.fresh = false;
+  lfMark('bayangan');                              // 45a: bayangan dan pantulan (spion, probe, cermin) dicatat terpisah
+  gpuEnd(); gpuBegin('pt');
   if (CAR36.rainStep) CAR36.rainStep();            // 42g: hujan di kaca depan (kecepatan, tampil hanya saat hujan)
   if (CAR36.mir) CAR36.mir.pass();                 // 42f: spion mobil (kamera belakang ke target kecil, tiap 4 frame)
   ENVP.pass();                                     // 44f: probe pantulan kubus kaca gedung (satu muka per frame / 2 frame)
   ENVP.pl.pass();                                  // 44g: cermin datar muka gedung yang dilihat (tiap frame)
-  lfMark('bayangan');
+  lfMark('pantulan');
   gpuEnd(); gpuBegin('sc');
   const post = postBegin();                        // tahap 9: render ke target HDR bila efek layar aktif
   if (post) taaBegin(); else TAA.act = false;     // V5: geser sub-piksel
@@ -26931,7 +27134,7 @@ window.__stationReady = true;
 diagApply();
 PROFKIT.ready();                                   // P0: akhir muat (?prof=1)
 // Hook untuk pengujian otomatis (tidak dipakai UI)
-window.__station = { MCULL, ENVP, BUILD_U, STA40, T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
+window.__station = { MCULL, SHC, UKUR, SHADOW, shadowPass, sunShadowPass, ENVP, BUILD_U, STA40, T36, ORN36, KOTA36, CAR36, MOTO, carBoard, carExit, BEND36, TINT36, TAAM, TAAH, toggleTaaH, TAAU, setDyn: (v) => { dynScale = v; applyPixelRatio(); }, AO36, CARGEO, LIGHT, clock, BAKED, GRADE, gradeTarget, SALIN, copyOutMat, compMat, JENDELA, PRED, predCompute, predActive, PASPOR, PASPOR_LIST, pasporStep, fillPaspor, PAD, padInput, SUARA3D, sfxDest, locOf, ding, chirp, MINGGIR, LANCAR, LALIN, lalinDens, GTERASA, gFeltNow, SAVE, saveGame, loadGame, FURN, furnCand, FURN_CAND, tersendat: lfSummary, LF, GEDUNG, MAHKOTA, groundH0, riverZ, bridgeAt, bridgeIn, RIVER, PATHSDF, FLUFF, warmLater, IMPM, LEAFG, LEAF_SP, DAUN, HX, EXT_LIGHT, extLightUpdate, toggleExterior, ext, exteriorGroup, CONFIG, player, input, keys, lab, physicsStep, updateCamera, camera, renderer, STEP, OMEGA, GPUT, cloudCoverAt, BOB, MOTO, MOTO_V, toggleMoto, motoMount, motoDismount, motoPark, motoHorn, look, cycleBob, drawDash, respawn,
   jump, throwBall, dropBall, enterLift, runSelfTest, localG, clock, saturnDirStation, T_ORB, ORBIT, SUN_DIR, ECL, PLANET, PLANETS, MOONS, JRES, jumpToMoon, moonLook, moonDistAt, updateMoons, SATURN, farScene, LIGHT_GLSL, FAR, SUNSH, sunShadowPass, shadowPass, SHU, ADAPT, POST_R, CLOUD, postBegin, postEnd, UTIL, UTIL_PLAN, SKY_S, toggleAdapt, SHP, SSR, toggleSsr, DECK, goDeck, towerJump, onDeck, getLastBall: () => lastBall, LAB: lab, eclipseIn, updateEclipse, jumpToEclipse, orbitPhase, updateFar, WIN, farCam, saturn, cycleOrbitSpeed, tram, TRAM, TRAM_PARTS, CABIN_LIGHT, updateTramVisual, groundMat, COOPER, FIELD, doAction, availableAction, collide, houseList, treeList, toggleMap, R, ext, toggleExterior, saturnDirInertial, cityMeshes, BUILD, fieldList, inWater, riverZ, cityDensity, cityClass, landCanvas, LIGHT, SHADOW, shiftHour, updateLighting, COOPER_HOUSE, BALLPARK, BALLPARK_G, ballInfo: () => { const b = lastBall; if (!b) return null; cabinFrame(); const q = cabinLocal(b.pos, new THREE.Vector3()); return { done: b.done, x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2) }; }, liftETA, ballFromAxis, liftTower, TRAFFIC, TRAM_SEATS, tramMesh, applyPreset, PRESET, POST, WEATHER, CLOUD, cycleWeather, RAYS, toggleRays, POST_R, FURN, PORT, SHIPS, portBoard, portAction, portEnterPod, TERM, COL, DGUIDE, dockData, XING, sigState, stepTraffic, stepTram, updateCrossings, updateFurniture, XVIS, FARM, updateFarm, farmStage, PHOTO, togglePhoto, savePhoto, compMat, TOUR, startTour, stopTour, stepTour, BOOT, toggleHelp, toggleLab, LANG, setLang, t, I18N, translateDom, labTab, LABUI, setLabText, setHudMode, BASEBALL, stepBaseball, scene, BUILD_U, MEADOW, applyMeadowRadii, GRASS, updateWind, MEADOW_WIND: () => ({ w: VU.uWindSlow.value, off: VU.uGustOff.value }), FOREST, inForest, forestTrail, updateForest, MAPV, MAP_MARKS, toggleMap, mapGo, mapZoomAt, mapCenterMe, HOLO, holoP, drawHolo, holoZoomAt, holoRotate, holoReset, mapTab, goHub, drawMap, SKYX, SKY_ROADS, RING_LAMP_S, RAIN, updateRain, FOUNT, VIS, fountDist, colAt, stepVisit, updateClouds, rainSheltered, VIBE, updateVibe, BIRDS, stepBirds, updateBirds, PEDS, stepPeds, updatePeds, pedAct, sigQ, BLVD, SIDEWALK, PARK_PATHS, YARD_TREES, GANGS, cityCells, inRiver, MOSQUE, homeDensity, DISTRICTS, districtAt, HUD_DIST, SITES, LANDMARK, CITY_BLOCKS, MARKET, STOP_LIGHT, LEAF, WIND, FALL, applyLeafMode, cycleLeafMode, leafColorFor, ROAD, ART, ART_Z, RINGS_Z, PRESETS, cyclePost, AUDIO, REAL, TER, HILLS, groundH, groundH0, BRIDGES, BRIDGE_G, bridgeAt, onRoad, waterAt, SWIM, TREES, GRASS, CORN, teleport, cycleVegQuality, SPOTS, RAGAM, RAGAM_DET, PARKED, MOBIL, CAR_SHAPE, CAR_MAT, carShape, CARGEO, CAR_NEAR, carNearMat, updateTrafficNear, KACA, BUS, ATMO, TAA, OCT, octBake, TREE_SPECIES, CAMX, PIPE, updateReal, TEKS, TERAS, SIGN, ROADM };
 Object.assign(window.__station, { B38, BUS38, bus38Frame, busDo, busNear, busAction, b38Name, b38Stop, b38Dwelling, HOME38, home38Frame, homeDo, homeAction });
 Object.assign(window.__station, { R37: RAIL37, stepRail37, railDo, railNear, railAction, r37Choose: typeof r37Choose === 'function' ? r37Choose : null });
