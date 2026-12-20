@@ -10072,7 +10072,7 @@ const _sp = new THREE.Vector3(), _sq = new THREE.Vector3(), _sl = new THREE.Vect
 // orang dengan bahan kedalaman sendiri) dan peta sunline dekat tetap digambar penuh tiap frame. Hasil kedalaman sama (minimum keduanya).
 // Kamera bayangan cincin lampu kini mengikuti posisi pemain yang dibulatkan ke kisi texel (0,3125 m), agar tetap diam saat jalan pelan.
 // Saklar ?bayangansimpan=0 = cara lama (termasuk kamera cincin lampu tanpa pembulatan).
-const SHC = { on: new URLSearchParams(location.search).get('bayangansimpan') !== '0', useCache: true, N: 30, f: -1, list: [], maps: {}, ids: new WeakMap(), nid: 1, nSt: 0, nDyn: 0, redo: 0 };
+const SHC = { on: new URLSearchParams(location.search).get('bayangansimpan') !== '0', useCache: true, N: 30, aS: [], aD: [], f: -1, list: [], maps: {}, ids: new WeakMap(), nid: 1, nSt: 0, nDyn: 0, redo: 0 };
 {
   const idOf = (x) => { if (!x) return 0; let v = SHC.ids.get(x); if (!v) { v = SHC.nid++; SHC.ids.set(x, v); } return v; };
   const vis = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
@@ -10105,8 +10105,8 @@ const SHC = { on: new URLSearchParams(location.search).get('bayangansimpan') !==
     let chg = !M.ok;
     { const e = cam.matrixWorld.elements, u = SHU.uShU.value, c = M.cam;
       for (let i = 0; i < 16; i++) if (c[i] !== e[i]) { c[i] = e[i]; chg = true; }
-      const ua = [u.x, u.y, u.z, u.w]; for (let i = 0; i < 4; i++) if (c[16 + i] !== ua[i]) { c[16 + i] = ua[i]; chg = true; } }
-    const L = SHC.list, mask = cam.layers.mask, stat = [], dyn = [];
+      if (c[16] !== u.x || c[17] !== u.y || c[18] !== u.z || c[19] !== u.w) { c[16] = u.x; c[17] = u.y; c[18] = u.z; c[19] = u.w; chg = true; } }
+    const L = SHC.list, mask = cam.layers.mask, stat = SHC.aS, dyn = SHC.aD; stat.length = 0; dyn.length = 0;   // larik dipakai ulang (tanpa sampah)
     for (const o of L) {
       if (!(o.layers.mask & mask)) continue;
       const k = keyOf(o); let r = M.st.get(o);
@@ -10118,12 +10118,11 @@ const SHC = { on: new URLSearchParams(location.search).get('bayangansimpan') !==
     }
     for (const [o, r] of M.st) if (r.f !== SHC.f) { if (r.s) chg = true; M.st.delete(o); }   // benda hilang dari adegan / lapisan
     const au = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false;
-    const off = (A) => { for (const o of A) o.layers.mask &= ~mask; }, on = (A) => { for (const o of A) o.layers.mask |= mask; };
     if (chg) {                                                         // gambar ulang benda diam ke peta simpanan
-      off(dyn); renderer.setRenderTarget(M.rt); renderer.clear(); renderer.render(scene, cam); on(dyn); M.ok = true; SHC.redo++;
+      for (const o of dyn) o.layers.mask &= ~mask; renderer.setRenderTarget(M.rt); renderer.clear(); renderer.render(scene, cam); for (const o of dyn) o.layers.mask |= mask; M.ok = true; SHC.redo++;
     }
     blit(M.rt, rt, n);                                                 // kedalaman benda diam, lalu benda lain di atasnya
-    off(stat); renderer.render(scene, cam); on(stat);
+    for (const o of stat) o.layers.mask &= ~mask; renderer.render(scene, cam); for (const o of stat) o.layers.mask |= mask;
     scene.matrixWorldAutoUpdate = au; SHC.nSt = stat.length; SHC.nDyn = dyn.length;
   };
 }

@@ -75,3 +75,20 @@ Rencana ini disusun oleh model satu tingkat di atas effort terberat (High), sesu
 
 1. Setelah 45a: satu kali `?ukur=1` lagi di tempat yang sama, lalu tekan tombol uji kategori. Hasilnya menentukan isi 45h.
 2. Uji visual setelah 45b-45e di GTX 1060 dan M1 (pantulan kaca dan bayangan harus sama persis seperti sekarang).
+
+## Status pengerjaan (20 Desember 2026 malam)
+
+Semua diuji di sandbox (SwiftShader). Jumlah draw / indeks pasti; waktu hanya perbandingan kasar. Angka FPS GTX 1060 menunggu laporan `?ukur=1` baru.
+
+| Langkah | Status | Hasil sandbox | Saklar |
+| --- | --- | --- | --- |
+| 45a | Selesai | Panel dan laporan memisahkan bayangan dan pantulan (CPU dan GPU); tombol Uji kategori (9 kategori, sekitar 150 frame per kategori, pemain diam) | `?ukur=1` |
+| 45b | Selesai | Gambar utama identik (0 piksel beda, 4 sudut pandang). Indeks cermin hanya turun sekitar 7% (3,98 jadi 3,69 juta): beban cermin tersebar di banyak benda (orang, jembatan, rumah), bukan di gedung kota saja | `?pilahkaca=0` |
+| 45c | Selesai | Gunting cermin: 100% / 95% tekstur saat berhadapan, 64% / 56% saat menoleh 60-75 derajat. Cermin juga memakai pass kedalaman gedung (mati otomatis di GPU ubin Apple / PowerVR / Mali seperti X1). Gambar identik | `?guntingcermin=0`, `?kedalaman=0` |
+| 45d | Selesai | Probe 6 muka: indeks 16,6 jadi 13,9 juta, nilai piksel identik | `?pilahkaca=0` |
+| 45e | Selesai | Gambar identik (0 piksel beda, 2 sudut). Semua pass bayangan 1.357 jadi 361 ms di sandbox (benda diam 408-424, bergerak 17-33). Jalan pelan: peta simpanan digambar ulang 6 dari 40 kali | `?bayangansimpan=0` |
+| 45f | Selesai | Urutan segitiga daun diubah sekali saat muat; manfaat hanya bisa diukur di GPU asli | `?daunurut=0` |
+| 45g | Selesai | Profil CPU tanpa render: `stepPeds` 4,3 jadi 3,6 ms per frame (`colAt` 1,7 jadi 1,05 ms). Sisa terbesar: perhitungan langkah orang dekat itu sendiri (2,1 ms) | - |
+| 45h | Menunggu data | Butuh hasil Uji kategori dari GTX 1060 untuk tahu bagian adegan utama yang terberat | - |
+
+Perubahan di luar permintaan: kamera bayangan cincin lampu kini bergerak per 0,3125 m (satu texel) mengikuti pemain, bukan halus; tanpa ini peta simpanan 45e tidak bisa dipakai saat jalan. `?bayangansimpan=0` mengembalikan cara lama.
