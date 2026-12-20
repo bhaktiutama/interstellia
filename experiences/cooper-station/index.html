@@ -26422,7 +26422,7 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
     // ditahan selama masih kena sinar (atau 20 frame setelah tidak kena bila kamera masih di depannya), bidang lain baru dipakai setelah
     // menang jelas 6 frame berturut, dan pergantian memakai transisi (bobot uPlK turun lalu naik, sekitar 5 frame tiap arah).
     PL.w = 0; PL.d = 0; PL.has = false; PL.lose = 0; PL.alt = { n: new THREE.Vector3(), d: 0 }; PL.altN = 0; PL.pend = 0; PL.pn = new THREE.Vector3(); PL.pd = 0;
-    PL.cl = []; PL.clPool = [];
+    PL.cl = []; PL.clPool = []; PL.bias = 0.4;   // 44j: geser bidang potong cermin (m)
     const off = () => { PL.has = false; PL.pend = 0; PL.w = 0; PL.altN = 0; PL.lose = 0; if (PL.ok) { PL.ok = false; BUILD_U.uPlK.value = 0; } };
     const same = (n1, d1, n2, d2) => n1.dot(n2) > 0.995 && Math.abs(d1 - d2) < 0.6;
     PL.pick = () => {                                                  // bidang kandidat dari 6 sinar pandang: PL.cl = [{ n, d, v (suara), t (jarak terdekat) }]
@@ -26504,7 +26504,13 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
       if (V.coordinateSystem !== renderer.coordinateSystem) V.coordinateSystem = renderer.coordinateSystem;
       const TM = BUILD_U.uPlM.value;
       TM.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(V.projectionMatrix).multiply(V.matrixWorldInverse);
-      _pl.setFromNormalAndCoplanarPoint(n, P).applyMatrix4(V.matrixWorldInverse);   // bidang dekat miring = bidang kaca
+      // 44j (masukan 20 Desember: masih kedip, hilang dengan ?kacacermin=0): bidang dekat miring dulu tepat di bidang kaca, padahal muka
+      // gedung itu sendiri (dan muka sederet yang sebidang) terletak persis di bidang tersebut. Potong-tidaknya ditentukan galat
+      // pembulatan yang berubah tiap frame, jadi muka gedung kadang ikut tergambar di cermin dan menutupi pantulan (terekam: terang
+      // gambar cermin melompat 2x antar frame walau kamera diam). Kini bidang potong digeser PL.bias = 0,4 m ke depan kaca (lebih dari
+      // tebal lapisan kaca 0,35 m yang memakai cermin di shader), seperti clipBias pada Reflector three.js.
+      _la.copy(n).multiplyScalar(PL.bias).add(P);
+      _pl.setFromNormalAndCoplanarPoint(n, _la).applyMatrix4(V.matrixWorldInverse);   // bidang dekat miring = bidang kaca + PL.bias
       _cp.set(_pl.normal.x, _pl.normal.y, _pl.normal.z, _pl.constant);
       const pe = V.projectionMatrix.elements;
       _q.set((Math.sign(_cp.x) + pe[8]) / pe[0], (Math.sign(_cp.y) + pe[9]) / pe[5], -1, (1 + pe[10]) / pe[14]);
