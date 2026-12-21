@@ -26860,8 +26860,9 @@ if (UKUR.on) {
   GPUT.hook = (A) => { for (const k of ['sh', 'pt', 'sc', 'po']) if (A[k] != null && UKUR.gpu[k].length < 20000) UKUR.gpu[k].push(A[k]); if (UKUR.kat) UKUR.katFrame(A); };
   // 45a: uji kategori. Pemain diam; tiap kategori disembunyikan 75 frame diapit 75 frame normal, 15 frame awal tiap babak dibuang
   // (hasil pengukur waktu GPU datang 1-3 frame kemudian). Selisih GPU per bagian = biaya kategori itu di GPU ini. Semua dikembalikan.
-  const hideObj = (L) => { const st = []; for (const o of L) if (o) { st.push([o, o.visible, o.layers.mask]); o.visible = false; o.layers.mask = 0; } return () => { for (const [o, v, m] of st) { o.visible = v; o.layers.mask = m; } }; };
-  const flat = (a) => [].concat(...a.map((x) => (Array.isArray(x) ? x : [x]))).filter(Boolean);
+  // 45a: hanya Object3D yang disembunyikan (dulu larik bersarang dari daftar pohon ikut masuk: galat 'mask')
+  const hideObj = (L) => { const st = []; for (const o of L) if (o && o.isObject3D) { st.push([o, o.visible, o.layers.mask]); o.visible = false; o.layers.mask = 0; } return () => { for (const [o, v, m] of st) { o.visible = v; o.layers.mask = m; } }; };
+  const flat = (a) => a.flat(Infinity).filter(Boolean);           // 45a: diratakan sampai dalam (daftar pohon = larik di dalam larik)
   UKUR.katList = () => [
     ['rumput, gandum, jagung', () => hideObj(flat([GRASS.near, GRASS.far, FLUFF.lawn || [], FLUFF.wheat || [], FLUFF.wheatNear, CORN.near, CORN.mid]))],
     ['pohon', () => hideObj(flat([TREES.templates.map((T) => [T.bark, T.leaf, T.imp, T.oct]), IMPM.imp, IMPM.oct]))],
