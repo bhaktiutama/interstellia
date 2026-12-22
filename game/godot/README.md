@@ -8,7 +8,7 @@ Copper Corn Station berukuran asli (radius 1.000 m, panjang 8.000 m) dengan selu
 2. Di Project Manager: Import, pilih `game/godot/project.godot`.
 3. Godot mengimpor `.glb` di `assets/` otomatis, lalu tekan F5 (Run).
 
-Status (22 Des 2026): dijalankan di Godot 4.8 stable di lingkungan cloud tanpa GPU sungguhan. `uji_alur` (tanam sampai ekspedisi) 21 dari 21 lolos, `uji_jalan` (peta, tinggi tanah, jalan, lompat, tabrakan, masuk rumah) 16 dari 16 lolos. Belum diuji: kontrol mouse dan keyboard oleh orang, performa di GTX 1060. Yang sudah dan belum sama dengan web: tabel di akhir `docs/app/inventaris-fitur-web.md`.
+Status (22 Des 2026): dijalankan di Godot 4.8 stable di lingkungan cloud tanpa GPU sungguhan. `uji_alur` (tanam sampai ekspedisi) 20 dari 20 lolos, `uji_jalan` (peta, tinggi tanah, jalan, lompat, tabrakan, masuk rumah) 16 dari 16 lolos. Belum diuji: kontrol mouse dan keyboard oleh orang, performa di GTX 1060. Yang sudah dan belum sama dengan web: tabel di akhir `docs/app/inventaris-fitur-web.md`.
 
 Uji ulang:
 
