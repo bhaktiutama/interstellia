@@ -21,7 +21,7 @@ H = 12.0
 JENIS = {
     "oval": ("oval", 0.22, 0.40, 0, 13, 0.30, 15, 1.25, 1.0), "oak": ("oval", 0.24, 0.46, 1, 13, 0.36, 14, 1.35, 1.0), "vas": ("vas", 0.28, 0.40, 0, 13, 0.30, 14, 1.25, 1.0),
     "kolom": ("kolom", 0.08, 0.13, 2, 13, 0.22, 26, 0.95, 0.9), "ramping": ("oval", 0.28, 0.24, 3, 14, 0.17, 18, 1.05, 0.85), "majemuk": ("kubah", 0.30, 0.42, 6, 13, 0.28, 13, 1.30, 0.9),
-    "pinus": ("payung", 0.38, 0.28, 4, 13, 0.26, 24, 1.20, 0.9), "cemara": ("kerucut", 0.05, 0.24, 5, 13, 0.24, 62, 1.15, 1.0), "willow": ("juntai", 0.22, 0.48, 7, 13, 0.36, 13, 1.6, 1.0),
+    "pinus": ("payung", 0.38, 0.28, 4, 13, 0.26, 24, 1.20, 0.9), "cemara": ("kerucut", 0.05, 0.24, 5, 13, 0.24, 78, 1.25, 1.0), "willow": ("juntai", 0.22, 0.48, 7, 13, 0.36, 13, 1.6, 1.0),
 }
 
 
@@ -106,7 +106,7 @@ def pohon(nama):
     g -= g[0]
     B = np.stack([g[:, 0], yy, g[:, 1]], 1)
     f = np.linspace(0, 1, n)
-    rB = rb * (1 - f) ** 0.75 * 1.0 + 0.018
+    rB = rb * 0.8 * (1 - f) ** 0.75 * 1.0 + 0.018
     cabang, kartu = [(B, rB, 12, True)], []
     pusat = np.array([0, y0 + TC * 0.42, 0])
     titik = lambda J, t: J[min(int(t * (len(J) - 1)), len(J) - 2)] + (J[min(int(t * (len(J) - 1)), len(J) - 2) + 1] - J[min(int(t * (len(J) - 1)), len(J) - 2)]) * (t * (len(J) - 1) - min(int(t * (len(J) - 1)), len(J) - 2))
@@ -141,6 +141,11 @@ def pohon(nama):
             L *= rng.uniform(0.80, 1.0)
         d = np.array([math.cos(a) * math.cos(el), math.sin(el), math.sin(a) * math.cos(el)])
         J = lengkungkan(p, d, L, {"kerucut": 0.30, "kolom": 0.25, "vas": -0.10, "juntai": -0.55}.get(bt, 0.12), 7, 0.05 if kon else 0.09)
+        for _ in range(12):                                     # dahan tidak boleh keluar dari amplop tajuk
+            if kon or bt == "kolom" or math.hypot(J[-1][0], J[-1][2]) <= env(min(max(J[-1][1], y0 + 0.10 * TC), H * 0.99)) * 0.95:
+                break
+            J = J[0] + (J - J[0]) * 0.90
+        L = float(np.linalg.norm(np.diff(J, axis=0), axis=1).sum())
         r0 = max(0.012, float(np.interp(yb, yy, rB)) * (0.30 if kon else 0.50))
         cabang.append((J, np.linspace(r0, 0.010, len(J)), 5 if kon else 6, False))
         # anak cabang
@@ -190,7 +195,7 @@ def pohon(nama):
             sp = satuan(np.cross(d, satuan(rng.normal(0, 1, 3) + (np.array([0, 2.2, 0]) if kon else 0))))
             if kon:
                 sp = satuan(np.cross(d, (0, 1, 0))) if abs(d[1]) < 0.9 else sp
-                sp = satuan(sp + rng.normal(0, 0.22, 3))
+                sp = satuan(sp + np.array([0, rng.uniform(-0.9, 0.9), 0]) + rng.normal(0, 0.2, 3))
                 sp = satuan(sp - d * (sp @ d))
             M.kartu(p, d, sp, u, sel, pusat, buka(p + d * u * 0.5), rng.random(), 2 if lod == 0 else 1, lk, 0.62 if not kon else 0.45)
         hasil.append(M.d())
@@ -336,6 +341,8 @@ Image.fromarray(AW).save(os.path.join(KELUAR, "T_Pohon_Jauh_Warna.webp"), qualit
 Image.fromarray(AN[..., :3]).save(os.path.join(KELUAR, "T_Pohon_Jauh_Normal.webp"), quality=92)
 v = np.where(AW[..., 3:] > 100, AW[..., :3], 235).astype(np.uint8)
 Image.fromarray(v).resize((1728, 576), 3).save(os.path.join(KELUAR, "lihat_jauh.jpg"))
+import json
+json.dump([[round(a, 3), round(b, 3)] for a, b in UK.values()], open(os.path.join(KELUAR, "T_Pohon_Ukuran.json"), "w"))
 print("UKURAN", {k: (round(a, 2), round(b, 2)) for k, (a, b) in UK.items()})
 bpy.data.objects.remove(cam)
 for k in obj:

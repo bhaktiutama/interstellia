@@ -1,45 +1,42 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "stasiun.gdshaderinc"
-// Pohon model sederhana. INSTANCE_CUSTOM = (templat, tinggi, jari-jari tajuk, hutan). Mesh satuan: tinggi 1, jari-jari 1; COLOR.r = 1 daun.
-uniform float bentuk = 0.0;         // 0 tajuk bulat, 1 konifer / kolom
-uniform float jauh = 0.0;           // 1 = lapis jauh (hilang di dekat pemain)
-uniform float batas = 200.0;
-varying vec3 v_dunia; varying float v_daun; varying flat vec4 v_c; varying flat float v_t; varying float v_y;
-bool konifer(int j) { return j == 10 || j == 11 || j == 4 || j == 5 || (j >= 34 && j <= 41); }
+#include "daun.gdshaderinc"
+// Pohon jauh untuk seluruh stasiun: dua petak tegak bersilang dan satu petak datar bergambar pohon Blender.
+// INSTANCE_CUSTOM = (templat web, tinggi, jari-jari tajuk, hutan). UV2.x = petak 0, 1 (tegak), 2 (atas).
+uniform sampler2D gambar : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D gambar_n : filter_linear_mipmap, repeat_disable;
+uniform float jenis[42];
+uniform vec2 ukuran[9];            // jari-jari gambar / jari-jari tajuk, tinggi gambar / tinggi pohon
+uniform vec2 batas = vec2(62.0, 70.0);
+uniform vec3 pemain;
+varying vec3 v_dunia; varying flat vec4 v_musim; varying flat float v_j; varying float v_jr; varying flat float v_p; varying flat mat3 v_m; varying flat float v_ac;
 
 void vertex() {
-	int j = int(INSTANCE_CUSTOM.x + 0.5); bool kn = konifer(j);
-	vec3 o = MODEL_MATRIX[3].xyz; float d = length(o - CAMERA_POSITION_WORLD);
-	float t = INSTANCE_CUSTOM.y; float r = INSTANCE_CUSTOM.z;
-	float ada = (kn == (bentuk > 0.5)) ? 1.0 : 0.0;
-	float bt = INSTANCE_CUSTOM.w > 0.5 ? batas * 0.5 : batas;
-	if (jauh > 0.5 && d < bt) ada = 0.0;
-	if (jauh < 0.5 && d >= bt) ada = 0.0;
-	v_daun = UV2.x; v_y = VERTEX.y; v_t = float(j);
-	v_c = COLOR;
-	vec3 q = VERTEX * vec3(r, t, r);
-	if (UV2.x < 0.5) q.xz = VERTEX.xz * 0.34;
-	float ay = sin(TIME * 1.3 + o.z * 0.05 + o.x * 0.03) * 0.012 * VERTEX.y * VERTEX.y * t; q.x += ay;
-	VERTEX = q * ada;
-	NORMAL = normalize(NORMAL / vec3(r, t, r));
+	int j = int(INSTANCE_CUSTOM.x + 0.5); float js = jenis[j]; vec2 u = ukuran[int(js + 0.5)];
+	vec3 akar = MODEL_MATRIX[3].xyz; v_jr = distance(akar, pemain);
+	float t = INSTANCE_CUSTOM.y * u.y; float r = INSTANCE_CUSTOM.z * u.x;
+	VERTEX *= vec3(r, t, r) * (v_jr < batas.x ? 0.0 : 1.0);
+	v_m = mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz));
+	v_j = js; v_p = UV2.x; v_musim = COLOR; v_ac = fract(akar.x * 0.37 + akar.z * 0.61);
 	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-float hs(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-
 void fragment() {
-	float jarak = length(v_dunia - CAMERA_POSITION_WORLD);
-	vec3 daun = konifer(int(v_t + 0.5)) ? vec3(0.030, 0.062, 0.026) : mix(vec3(0.060, 0.115, 0.028), vec3(0.085, 0.130, 0.030), fract(v_t * 0.37));
-	daun = mix(daun, v_c.rgb, clamp(v_c.a, 0.0, 1.0));
-	float bt = hs(floor(v_dunia * 2.5)); 
-	vec3 col = v_daun > 0.5 ? daun * (0.30 + 0.65 * v_y) * mix(1.0, 0.7 + 0.6 * bt, 1.0 - smoothstep(60.0, 250.0, jarak)) : vec3(0.10, 0.078, 0.058);
-	if (v_daun > 0.5 && jarak < 160.0 && hs(floor(v_dunia * 4.0) + 3.0) < 0.22) discard;
-	ALBEDO = col; ROUGHNESS = 0.95; SPECULAR = 0.2;
-	vec3 nd = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	IRRADIANCE = vec4(cahaya_rata(v_dunia, nd) * (v_daun > 0.5 ? 1.0 : 0.7), 1.0);
-	RADIANCE = vec4(st_seberang * 0.3, 1.0);
-	FOG = vec4(st_kabut, kabut_di(jarak));
+	vec2 uv = vec2((v_j + clamp(UV.x, 0.004, 0.996)) / 9.0, (v_p + clamp(UV.y, 0.004, 0.996)) / 3.0);
+	float ld = textureQueryLod(gambar, uv).x; vec4 c = textureLod(gambar, uv, min(ld, 5.0));
+	float ig = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	vec3 V = normalize(CAMERA_POSITION_WORLD - v_dunia); vec3 g = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float hadap = abs(dot(g, V));
+	float kel = smoothstep(batas.x, batas.y, v_jr) * smoothstep(0.10, 0.45, hadap);
+	if (c.a * (1.0 + 0.3 * ld) < 0.40 || kel <= ig) discard;
+	vec3 n = normalize(v_m * (textureLod(gambar_n, uv, min(ld, 5.0)).rgb * 2.0 - 1.0)); vec3 up = atas_di(v_dunia);
+	if (dot(n, up) < 0.0) n = normalize(n - up * dot(n, up) * 0.9);
+	vec3 col = c.rgb * mix(vec3(0.86, 0.98, 0.92), vec3(1.10, 1.03, 0.82), v_ac); col = c.g > c.r * 1.08 ? musim(col, v_musim) : col;
+	ALBEDO = col * 1.05; ROUGHNESS = 0.8; SPECULAR = 0.15;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * 0.85, 1.0); RADIANCE = vec4(st_seberang * 0.4, 1.0);
+	FOG = vec4(st_kabut, kabut_di(length(v_dunia - CAMERA_POSITION_WORLD)));
 }
 
 #include "cahaya_garis.gdshaderinc"

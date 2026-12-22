@@ -1,0 +1,65 @@
+shader_type spatial;
+render_mode cull_disabled;
+#include "stasiun.gdshaderinc"
+#include "tanaman.gdshaderinc"
+global uniform sampler2D st_lahan : source_color, filter_linear_mipmap, repeat_enable;
+// Rumput helai demi helai: pendek di halaman dan taman, tinggi di bukit. Mesh: tinggi 1, jari-jari 1; COLOR = (acak, kering, 0, tinggi).
+varying vec3 v_warna; varying float v_t; varying float v_ao;
+
+void vertex() {
+	vec2 id = pusat + INSTANCE_CUSTOM.xy;
+	float h1 = acak(id); float h2 = acak(id + vec2(71.0, 13.0)); float h3 = acak(id + vec2(5.0, 97.0));
+	vec2 P = (id + vec2(h1, h2)) * sel;
+	float d = distance(P, mata);
+	float k = smoothstep(pudar.x, pudar.y, d) * (1.0 - smoothstep(pudar.z, pudar.w, d));
+	P.x = mod(P.x, KEL);
+	vec2 uv = vec2(P.x / KEL, 1.0 - P.y / 8000.0);
+	vec3 lahan = textureLod(st_lahan, uv, 0.0).rgb;
+	float mx = max(lahan.r, max(lahan.g, lahan.b)); float mn = min(lahan.r, min(lahan.g, lahan.b));
+	float veg = smoothstep(0.15, 0.3, (mx - mn) / max(mx, 1e-3)) * step(lahan.r, 1.06 * lahan.g) * (1.0 - smoothstep(0.7, 0.9, lahan.b / max(lahan.g, 1e-3)));
+	vec2 jl = textureLod(st_jalan, uv, 0.0).rg; veg *= 1.0 - smoothstep(0.22, 0.34, max(jl.r, jl.g));
+	veg *= step(kode_ladang(P).b, 0.2) * step(16.5, KEL * 0.5 - abs(bungkus(P.x)));
+	float jk = jarak_kosong(P); veg *= step(0.02, jk);
+	float h = tinggi_halus(P); veg *= step(-0.4, h);
+	k *= step(0.5, veg);
+	if (k < 0.03) { VERTEX = vec3(0.0); }
+	else {
+		float t = COLOR.a;
+		float g0 = textureLod(derau, P / 31.0, 0.0).r; float g1 = textureLod(derau, P / 6.5, 0.0).g;
+		float padang = smoothstep(0.8, 2.5, h);
+		float tepi = 1.0 - smoothstep(0.05, 0.55, jk);             // tidak terpotong di kaki dinding dan pagar
+		float tg = mix(0.052 + 0.055 * smoothstep(0.35, 0.75, g1) + 0.03 * g0 + 0.10 * tepi, 0.34 + 0.34 * g0, padang) * (0.7 + 0.6 * h3) * mix(0.35, 1.0, k);
+		float lb = mix(0.155, 0.22, padang) * (0.85 + 0.35 * h1) * sqrt(sel.x / 0.22);
+		float c = cos(h3 * 40.0); float s = sin(h3 * 40.0);
+		vec3 q = VERTEX; vec2 xz = q.xz * lb; 
+		xz = mat2(vec2(c, s), vec2(-s, c)) * xz;
+		// angin: gelombang lebar berjalan, ditambah getar kecil
+		vec2 wd = normalize(vec2(0.8, 0.6));
+		float gu = textureLod(derau, P / 60.0 - wd * TIME * 0.035, 0.0).r;
+		float gy = (smoothstep(0.35, 0.8, gu) * 0.55 + 0.10 * sin(TIME * 2.6 + dot(P, vec2(1.9, 1.3)) + COLOR.r * 6.0)) * t * t * tg * mix(0.5, 0.9, padang);
+		vec2 dp = P - mata; float dl = length(dp); vec2 dorong = dl < 0.9 ? dp / max(dl, 0.05) * (1.0 - dl / 0.9) * 0.6 * t * max(tg, 0.08) : vec2(0.0);
+		vec2 ofs = xz + wd * gy + dorong;
+		vec2 Q = P + ofs;
+		vec3 up = atas_di(titik_dunia(P, h)); vec3 T = vec3(up.y, -up.x, 0.0);
+		VERTEX = titik_dunia(P, h) + T * ofs.x + vec3(0.0, 0.0, 1.0) * ofs.y + up * (q.y * tg - 0.01);
+		vec3 nm = NORMAL; nm.xz = mat2(vec2(c, s), vec2(-s, c)) * nm.xz;
+		NORMAL = normalize(up * 1.5 + (T * nm.x + vec3(0.0, 0.0, 1.0) * nm.z + up * nm.y) * 0.75);
+		vec3 dasar = lahan * vec3(0.40, 0.50, 0.26);
+		vec3 ujung = mix(lahan * vec3(1.02, 1.22, 0.62), lahan * vec3(1.45, 1.42, 0.85), smoothstep(0.35, 0.8, g0) * 0.7 + 0.3 * h2);
+		ujung = mix(ujung, lahan * vec3(1.9, 1.45, 0.95), max(COLOR.g * 0.75, padang * 0.35 * h2));
+		v_warna = mix(dasar, ujung, smoothstep(0.0, 0.9, t)) * (0.82 + 0.36 * COLOR.r);
+		v_t = t; v_ao = mix(0.38, 1.0, smoothstep(0.0, 0.7, t)) ;
+	}
+	v_dunia = VERTEX;
+}
+
+void fragment() {
+	ALBEDO = v_warna * v_ao; ROUGHNESS = 0.62; SPECULAR = 0.25;
+	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 up = atas_di(v_dunia); if (dot(n, up) < 0.0) { n = -n; NORMAL = -NORMAL; }
+	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * v_ao, 1.0);
+	RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * v_ao, 1.0);
+	FOG = vec4(st_kabut, kabut_di(length(v_dunia - CAMERA_POSITION_WORLD)));
+}
+
+#include "cahaya_garis.gdshaderinc"

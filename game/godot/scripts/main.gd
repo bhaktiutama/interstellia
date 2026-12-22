@@ -14,6 +14,7 @@ const TOMBOL := {KEY_1: "cooper", KEY_2: "hill", KEY_3: "corn", KEY_4: "wheat", 
 		KEY_7: "nyc", KEY_8: "spaceport", KEY_9: "fountain", KEY_0: "forest"}
 
 var peta: Peta
+var tumbuhan: Tumbuhan
 var cahaya: Node3D
 var halaman: Node3D
 var plots: Array = []
@@ -38,6 +39,13 @@ func _ready() -> void:
 	cooper.name = "DistrikCooper"
 	add_child(cooper)
 	cooper.pasang(peta, cahaya)
+	tumbuhan = Tumbuhan.new()
+	tumbuhan.name = "Tumbuhan"
+	add_child(tumbuhan)
+	tumbuhan.kosong = cooper.kosong
+	for i in range(3):
+		tumbuhan.kosong.append(Vector4(HALAMAN.x - 5.7 + 4.0 * i, HALAMAN.x - 2.3 + 4.0 * i, HALAMAN.y - 7.7, HALAMAN.y - 4.3))
+	tumbuhan.pasang(peta)
 	# halaman tani sementara di halaman Rumah Cooper; pindah ke ladang di tahap berikutnya
 	halaman = Node3D.new()
 	halaman.name = "Halaman"
@@ -155,6 +163,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	cahaya.perbarui(GameState.station_hours, player.global_position, delta)
 	peta.perbarui(player.global_position)
+	tumbuhan.perbarui(player.global_position)
 	var kk := Stasiun.koord(player.global_position)
 	hud.text = "%s  (waktu %dx, T)\nBenih: %d paket   Gudang: %d/%d tongkol   Air: %d/%d   Bahan: %d   Ekspedisi: %d%s" % [
 		GameState.clock_text(), int(GameState.speed), GameState.seeds, GameState.harvested, GameState.storage_cap,

@@ -38,7 +38,6 @@ func muat() -> void:
 	_buat_tanah()
 	_buat_dasar()
 	_buat_set()
-	_buat_pohon()
 	_siapkan_kolisi()
 	_buat_kaca()
 
@@ -162,8 +161,13 @@ func _buat_tanah() -> void:
 	var lahan := _gambar("lahan", true)
 	RenderingServer.global_shader_parameter_set("st_lahan", lahan)
 	m.set_shader_parameter("lahan", lahan)
-	m.set_shader_parameter("jalan", _gambar("jalan"))
-	m.set_shader_parameter("ladang", _gambar("ladang"))
+	var jalan := _gambar("jalan")
+	var ladang := _gambar("ladang")
+	m.set_shader_parameter("jalan", jalan)
+	m.set_shader_parameter("ladang", ladang)
+	RenderingServer.global_shader_parameter_set("st_tinggi", tek_tinggi)
+	RenderingServer.global_shader_parameter_set("st_ladang", ladang)
+	RenderingServer.global_shader_parameter_set("st_jalan", jalan)
 	derau = _derau()
 	m.set_shader_parameter("derau", derau)
 	_mat["tanah"] = m
@@ -282,80 +286,6 @@ func _buat_set() -> void:
 			n.name = nm
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			induk.add_child(n)
-
-
-# ---------- pohon ----------
-func _mesh_pohon(konifer: bool, rinci: bool) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var tabung := func(y0: float, y1: float, r0: float, r1: float, n: int, daun: float, acak: float) -> void:
-		var a := []
-		var b := []
-		for i in range(n):
-			var t := TAU * i / n
-			var g0 := 1.0 + rng.randf_range(-acak, acak)
-			var g1 := 1.0 + rng.randf_range(-acak, acak)
-			a.append(Vector3(cos(t) * r0 * g0, y0, sin(t) * r0 * g0))
-			b.append(Vector3(cos(t) * r1 * g1, y1, sin(t) * r1 * g1))
-		for i in range(n):
-			var j := (i + 1) % n
-			for q in [a[i], b[i], a[j], a[j], b[i], b[j]]:
-				st.set_uv2(Vector2(daun, 0))
-				st.set_normal(Vector3(q.x, (0.5 if daun > 0.5 else 0.0) * (r0 - r1 + 0.2), q.z).normalized())
-				st.add_vertex(q)
-	tabung.call(0.0, 0.72, 1.0, 0.45, 6 if rinci else 3, 0.0, 0.0)
-	if konifer:
-		var lap := 6 if rinci else 2
-		for k in range(lap):
-			var y := 0.12 + 0.88 * k / lap
-			tabung.call(y, minf(1.0, y + 1.5 / lap), 0.95 * (1.0 - float(k) / lap) + 0.05, 0.02, 9 if rinci else 5, 1.0, 0.12)
-	else:
-		var gumpal := [[Vector3(0, 0.66, 0), Vector3(0.95, 0.33, 0.95)]]
-		if rinci:
-			gumpal = [[Vector3(0, 0.70, 0), Vector3(0.70, 0.28, 0.70)]]
-			for k in range(6):
-				var t := TAU * k / 6.0 + rng.randf() * 0.6
-				gumpal.append([Vector3(cos(t) * 0.5, rng.randf_range(0.46, 0.74), sin(t) * 0.5), Vector3(0.46, 0.17, 0.46) * rng.randf_range(0.85, 1.15)])
-		for q in gumpal:
-			var s := SphereMesh.new()
-			s.radius = 1.0
-			s.height = 2.0
-			s.radial_segments = 8 if rinci else 6
-			s.rings = 4 if rinci else 2
-			var ar := s.get_mesh_arrays()
-			var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
-			for ii in ar[Mesh.ARRAY_INDEX]:
-				var vv := vs[ii]
-				var g := 1.0 + 0.16 * sin(vv.x * 5.0 + q[0].x * 9.0) * cos(vv.z * 6.0 + q[0].z * 7.0)
-				var p: Vector3 = q[0] + vv * g * q[1]
-				st.set_uv2(Vector2(1, 0))
-				st.set_normal((p - Vector3(0, 0.45, 0)).normalized())
-				st.add_vertex(p)
-	st.index()
-	return st.commit()
-
-
-func _buat_pohon() -> void:
-	var data := blok("pohon.b").to_float32_array()
-	var sel := {}
-	for q in h["pohon"]["sel"]:
-		sel[int(q[0])] = Vector2i(int(q[1]), int(q[2]))
-	for kn in [false, true]:
-		for rinci in [false, true]:
-			var m := _shader("pohon")
-			m.set_shader_parameter("bentuk", 1.0 if kn else 0.0)
-			m.set_shader_parameter("jauh", 0.0 if rinci else 1.0)
-			var mesh := _mesh_pohon(kn, rinci)
-			mesh.surface_set_material(0, m)
-			if rinci:
-				_set["pohon_%s" % kn] = {"mesh": mesh, "data": data, "sel": sel, "jarak": 140.0, "lebar": 20, "tri": 0, "bayang": true}
-			else:
-				var n := _multi(mesh, data, 20)
-				n.name = "Pohon_%s" % kn
-				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				$Jauh.add_child(n)
 
 
 # ---------- kaca Skyway dan end cap ----------

@@ -9,6 +9,9 @@ const JARAK := [0.0, 32.0, 150.0, 0.0]
 
 var peta: Peta
 var cahaya: Node3D
+## Persegi tanpa rumput (s0, s1, za0, za1).
+var kosong: Array[Vector4] = [Vector4(292.8, 307.2, 7294.8, 7305.2), Vector4(292.4, 309.7, 7292.38, 7294.9), Vector4(307.1, 309.7, 7294.8, 7303.5), Vector4(298.7, 301.3, 7291.9, 7292.5),
+	Vector4(259.9, 276.1, 7317.7, 7330.1), Vector4(302.2, 303.8, 7290.7, 7291.3)]
 var _lampu: Array[OmniLight3D] = []
 
 
@@ -20,6 +23,7 @@ func pasang(p: Peta, c: Node3D) -> void:
 	aset("Truk", 285.0, 7288.0)
 	aset("Plakat", 303.0, 7291.0)
 	for i in range(5):
+		kosong.append(Vector4(330.9 + 8.0 * i, 337.1 + 8.0 * i, 7322.9, 7329.1))
 		aset("Silo", 334.0 + 8.0 * i, 7326.0, [0.0, 0.5, -0.35, 1.1, 0.2][i])
 	# lantai dan beranda setinggi 25 cm, dengan bidang miring halus di anak tangga (web: kaki menembus lantai)
 	_lantai(rumah, Vector3(0, 0.0, 0), Vector3(14.3, 0.5, 10.3))
