@@ -24,7 +24,12 @@ func _ready() -> void:
 	var pl = main.player
 	var pt: Peta = main.peta
 	var j: Dictionary = pt.h["jumlah"]
-	cek("jumlah bangunan sama dengan web", int(j["gedung"]) == 22288, str(j["gedung"]))
+	# 6 bangunan distrik Rumah Cooper (lumbung dan 5 silo) memakai aset Blender, jadi tidak lagi ada di data peta
+	var aset := 0
+	for n in main.find_children("*", "Node3D", true, false):
+		if n.scene_file_path.get_file() in ["Lumbung.glb", "Silo.glb"]:
+			aset += 1
+	cek("jumlah bangunan sama dengan web", int(j["gedung"]) + aset == 22288, "%d data + %d aset Blender" % [j["gedung"], aset])
 	cek("jumlah pohon sama dengan web", int(j["pohon"]) == 21910, str(j["pohon"]))
 	cek("jumlah perabot sama dengan web", int(j["perabot"]) == 252915, str(j["perabot"]))
 	# tinggi tanah di 24 lokasi SPOTS dibanding groundH() versi web
@@ -74,5 +79,26 @@ func _ready() -> void:
 	pl.gerak_uji = Vector2.ZERO
 	var c := Stasiun.koord(pl.global_position)
 	cek("dinding rumah menahan pemain", c.y < 7295.2, "za %.2f" % c.y)
+	# tangga beranda, pintu depan, lalu lantai ruang tamu
+	pl.pindah(300.0, 7288.0, 0.0)
+	pl.gerak_uji = Vector2(0, -1)
+	var beranda := 0.0
+	for i in range(170):
+		await get_tree().physics_frame
+		var q := Stasiun.koord(pl.global_position)
+		if q.y > 7293.2 and q.y < 7294.6:
+			beranda = q.z
+	pl.gerak_uji = Vector2.ZERO
+	await langkah(30)
+	c = Stasiun.koord(pl.global_position)
+	cek("naik beranda dan masuk lewat pintu depan", c.y > 7296.0 and pl.berpijak and absf(beranda - 0.25) < 0.04 and absf(c.z - 0.25) < 0.04, "za %.2f, beranda %.2f m, lantai %.2f m" % [c.y, beranda, c.z])
+	# truk, lumbung, dan silo padat
+	for q in [["truk", 285.0, 7281.0, 0.0, 7288.0], ["lumbung", 264.0, 7312.0, 0.0, 7321.0], ["silo", 334.0, 7317.0, 0.0, 7324.0]]:
+		pl.pindah(q[1], q[2], q[3])
+		pl.gerak_uji = Vector2(0, -1)
+		await langkah(200)
+		pl.gerak_uji = Vector2.ZERO
+		c = Stasiun.koord(pl.global_position)
+		cek(q[0] + " menahan pemain", c.y < q[4], "za %.2f" % c.y)
 	print("SELESAI: %d gagal" % gagal)
 	get_tree().quit(1 if gagal else 0)

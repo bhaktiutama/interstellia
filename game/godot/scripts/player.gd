@@ -138,7 +138,7 @@ func _physics_process(delta: float) -> void:
 	if peta:
 		var k := Stasiun.koord(global_position)
 		var g: float = peta.tinggi(k.x, k.y)
-		if k.z <= g + (0.25 if _tadi_pijak and v_atas <= 0.5 else 0.0) and v_atas <= 0.5:
+		if k.z <= g + (0.25 if _tadi_pijak and v_atas <= 0.5 and not is_on_floor() else 0.0) and v_atas <= 0.5:
 			global_position = Stasiun.pos(k.x, clampf(k.y, 1.0, 7999.0), g)
 			velocity -= up * v_atas
 			berpijak = true
