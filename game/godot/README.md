@@ -8,7 +8,15 @@ Menanam sampai panen di halaman tani kecil Copper Corn Station. Tanah masih data
 2. Di Project Manager: Import, pilih `game/godot/project.godot`.
 3. Godot mengimpor `.glb` di `assets/` otomatis, lalu tekan F5 (Run).
 
-Status: skrip lolos pemeriksaan sintaks (gdtoolkit), belum dijalankan di Godot.
+Status (22 Des 2026): diimpor dan dijalankan di Godot 4.8 stable di lingkungan cloud (tanpa GPU sungguhan). Uji alur otomatis 21 dari 21 lolos, tanpa error atau peringatan skrip. Belum diuji: kontrol mouse dan keyboard oleh orang, performa di GTX 1060.
+
+Uji ulang:
+
+```
+godot --headless --path game/godot res://tests/uji_alur.tscn
+```
+
+Screenshot dari dalam game (butuh layar atau Xvfb): `godot --path game/godot res://tests/foto.tscn -- --out <folder>`.
 
 ## Tombol
 

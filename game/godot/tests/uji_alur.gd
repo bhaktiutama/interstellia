@@ -1,0 +1,123 @@
+extends Node
+## Uji alur vertical slice 1 tanpa layar:
+##   godot --headless --path game/godot res://tests/uji_alur.tscn
+## Keluar dengan kode 0 bila semua lolos, 1 bila ada yang gagal.
+
+var fails := 0
+var main: Node
+
+
+func check(name: String, ok: bool, info := "") -> void:
+	print(("LOLOS  " if ok else "GAGAL  ") + name + ("" if info == "" else "  (" + info + ")"))
+	if not ok:
+		fails += 1
+
+
+func _ready() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	GameState.speed = 0.0                      # jam stasiun hanya maju lewat simulate() di uji ini
+	var p = main.plots[0]
+	var q = main.plots[1]
+	var r = main.plots[2]
+	check("tiga petak dibuat", main.plots.size() == 3)
+	check("pemain punya target()", main.player.has_method("target"))
+
+	# tanam dan siram
+	var s0 := GameState.seeds
+	p.interact()
+	check("tanam: petak tumbuh, benih berkurang", p.state == 1 and GameState.seeds == s0 - 1)
+	var t0 := GameState.water_tank
+	p.interact()
+	check("siram: air penuh, tangki berkurang", is_equal_approx(p.water, 1.0) and GameState.water_tank < t0)
+
+	# tumbuh sampai siap panen dengan disiram tiap 24 jam
+	for i in range(7):
+		p.simulate(24.0)
+		if p.state == 1:
+			p.interact()
+	check("tumbuh: siap panen setelah 6 hari disiram", p.state == 2, "tahap %d" % p.stage())
+	p._refresh_visual()
+	check("tahap 4 tampil 6 batang", p._plants.size() == 6)
+
+	# panen
+	var h0 := GameState.harvested
+	var s1 := GameState.seeds
+	p.interact()
+	check("panen: 12 tongkol ke gudang, +2 benih", GameState.harvested == h0 + 12 and GameState.seeds == s1 + 2)
+	check("panen: petak kosong lagi", p.state == 0)
+
+	# dibiarkan kering
+	q.interact()
+	q.simulate(120.0)
+	check("tanpa siram: mati kering", q.state == 3 and q.death_reason == "kering", q.death_reason)
+	q.interact()
+	check("petak mati bisa dibersihkan", q.state == 0)
+
+	# matang tapi tidak dipetik
+	r.interact()
+	r.auto_irrigation = true
+	GameState.water_tank = 1000.0
+	r.simulate(144.0 + 100.0)
+	check("tidak dipetik: busuk", r.state == 3 and r.death_reason == "busuk", r.death_reason)
+	r.interact()
+
+	# upgrade butuh bahan
+	GameState.materials = 0
+	var msg: String = main.get_node("Terminal").interact()
+	check("upgrade ditolak tanpa bahan", not GameState.has_robot, msg)
+
+	# ekspedisi orbit tinggi: 5 menit = 83,3 jam
+	var hrs0 := GameState.station_hours
+	GameState.expedition(0)
+	check("ekspedisi orbit tinggi: +83,3 jam, +1 bahan",
+		is_equal_approx(GameState.station_hours - hrs0, 5.0 / 60.0 * 1000.0) and GameState.materials == 1)
+	GameState.expedition(1)
+	check("ekspedisi orbit rendah: +3 bahan", GameState.materials == 4)
+	msg = main.get_node("Terminal").interact()
+	check("beli robot panen", GameState.has_robot and GameState.materials == 1, msg)
+
+	# robot panen selama ekspedisi orbit rendah (34,7 hari)
+	GameState.tank_cap = 1000.0
+	GameState.water_tank = 1000.0
+	GameState.seeds = 20
+	GameState.harvested = 0
+	for x in main.plots:
+		x.state = 0
+		x.auto_irrigation = true
+		x.interact()
+	var tick := Time.get_ticks_msec()
+	GameState.expedition(1)
+	await get_tree().process_frame
+	var reps := []
+	for x in main.plots:
+		reps.append(x.take_report())
+	check("robot memanen saat ekspedisi", GameState.harvested > 0, "gudang %d/%d" % [GameState.harvested, GameState.storage_cap])
+	check("gudang tidak melebihi kapasitas", GameState.harvested <= GameState.storage_cap)
+
+	# turun ke Millar: 213 hari
+	tick = Time.get_ticks_msec()
+	var hrs1 := GameState.station_hours
+	GameState.expedition(2)
+	var dt := Time.get_ticks_msec() - tick
+	check("ekspedisi Millar: +213 hari", absf((GameState.station_hours - hrs1) / 24.0 - 213.06) < 0.01, "%.2f hari" % ((GameState.station_hours - hrs1) / 24.0))
+	check("simulasi lompatan 213 hari cepat", dt < 2000, "%d ms" % dt)
+	var states := []
+	for x in main.plots:
+		states.append(x.state)
+	print("       keadaan petak setelah Millar: ", states, ", gudang ", GameState.harvested, ", air ", int(GameState.water_tank))
+
+	# simpan dan muat
+	GameState.seeds = 7
+	main.plots[0].state = 1
+	main.plots[0].growth_h = 50.0
+	GameState.save_game(main.plots)
+	GameState.seeds = 99
+	main.plots[0].growth_h = 0.0
+	GameState.load_game(main.plots)
+	check("simpan / muat", GameState.seeds == 7 and is_equal_approx(main.plots[0].growth_h, 50.0))
+
+	print("SELESAI: %d gagal" % fails)
+	get_tree().quit(1 if fails > 0 else 0)
