@@ -8,6 +8,9 @@ uniform sampler2D lahan : source_color, filter_linear, repeat_enable;
 uniform sampler2D jalan : filter_linear, repeat_enable;
 uniform sampler2D ladang : filter_nearest, repeat_disable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
+// permukaan jalan (tekstur_jalan.py): 0 kerikil, 1 tanah padat, 2 aspal, 3 beton
+uniform sampler2DArray jalan_dasar : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray jalan_rinci : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 v_dunia; varying vec3 v_sz;
 
 float tinggi_di(ivec2 q) { return texelFetch(tinggi, ivec2(((q.x % 1568) + 1568) % 1568, clamp(q.y, 0, 2000)), 0).r; }
@@ -25,6 +28,18 @@ void vertex() {
 }
 
 float garis(float x, float w, float fw) { return 1.0 - smoothstep(w - fw, w + fw, abs(x)); }
+
+float acak2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+
+// Satu bahan jalan tanpa pola ulang yang kentara: dua cuplikan (yang kedua diputar 37 derajat, 0,71 kali) dicampur menurut derau lebar.
+void bahan(float lapis, float ukuran, vec2 P, float camp, out vec4 dasar, out vec2 nr, out vec2 kr) {
+	vec2 u = vec2(P.x, -P.y) / ukuran;
+	const mat2 m = mat2(vec2(0.7986, 0.6018), vec2(-0.6018, 0.7986));
+	float w = smoothstep(0.42, 0.58, camp);
+	vec4 a = texture(jalan_dasar, vec3(u, lapis)); vec4 b = texture(jalan_dasar, vec3(m * u * 0.71 + 0.37, lapis));
+	vec4 c = texture(jalan_rinci, vec3(u, lapis)); vec4 d = texture(jalan_rinci, vec3(m * u * 0.71 + 0.37, lapis));
+	dasar = mix(a, b, w); nr = mix(c.rg * 2.0 - 1.0, (d.rg * 2.0 - 1.0) * m, w); kr = mix(c.ba, d.ba, w);
+}
 
 void fragment() {
 	vec2 P = v_sz.xy;
@@ -85,8 +100,68 @@ void fragment() {
 				else if (kz <= 10.0) { mk = garis(dz, 0.08, fz) * step(0.5, fract(P.x / 12.0)); mk = max(mk, garis(abs(dz) - 11.3, 0.07, fz)); }
 			}
 			mk *= (1.0 - simpang) * (1.0 - smoothstep(150.0, 600.0, jarak)) * (0.6 + 0.4 * d1);
+			float dk = 1.0 - smoothstep(50.0, 160.0, jarak);
+			if (dk > 0.0) {
+				// aspal terpakai: butir batu, jalur ban, tetes oli, tambalan, retak
+				vec4 b; vec2 bn; vec2 kr; bahan(2.0, 1.5, P, d0, b, bn, kr);
+				float dl = abs(ds) < bl ? abs(ds) : abs(dz);
+				float trk = exp(-pow((abs(dl - 2.75) - 0.8) / 0.3, 2.0)) + exp(-pow((abs(dl - 8.25) - 0.8) / 0.3, 2.0));
+				float oli = (exp(-pow((dl - 2.75) / 0.35, 2.0)) + exp(-pow((dl - 8.25) / 0.35, 2.0))) * smoothstep(0.45, 0.7, texture(derau, P / 19.0).g);
+				vec3 a2 = b.rgb * (0.82 + 0.4 * d0) * (1.0 - 0.14 * trk) * (1.0 - 0.3 * oli);
+				vec2 sl = floor(P / 7.0); float tamb = 0.0; float las = 0.0;
+				if (acak2(sl + 41.0) < 0.10) {
+					vec2 q = abs(P - (sl + 0.3 + 0.4 * vec2(acak2(sl + 5.0), acak2(sl + 9.0))) * 7.0) - 0.6 - 1.8 * vec2(acak2(sl + 13.0), acak2(sl + 17.0));
+					float sd = max(q.x, q.y); tamb = 1.0 - smoothstep(-fx, fx, sd); las = 1.0 - smoothstep(0.02, 0.045 + fx, abs(sd + 0.02 * (d2 - 0.5)));
+				}
+				a2 *= mix(1.0, 0.72, tamb) * (1.0 - 0.45 * las);
+				float cn = abs(d1 - 0.5) + 0.25 * abs(texture(derau, P / 4.1).g - 0.5);
+				float rtk = (1.0 - smoothstep(0.0, 0.006 + fwidth(cn), cn)) * smoothstep(0.5, 0.62, texture(derau, P / 71.0).g) * (1.0 - smoothstep(12.0, 45.0, jarak)) * (1.0 - tamb);
+				a2 *= 1.0 - 0.6 * rtk;
+				a2 *= mix(1.0, kr.y, 0.8 * (1.0 - smoothstep(6.0, 40.0, jarak)));
+				asp = mix(asp, a2, dk); mk *= mix(1.0, 0.45 + 0.65 * smoothstep(0.35, 0.75, b.a + d1 - 0.35), dk);
+				n = normalize(n + (T * bn.x + vec3(0.0, 0.0, 1.0) * bn.y) * dk * aspal * 0.8 * (1.0 - 0.7 * las));
+				kasar = mix(kasar, mix(0.80, kr.x - 0.16 * min(trk, 1.0) - 0.2 * oli, dk), aspal);
+			} else kasar = mix(kasar, 0.80, aspal);
 			asp = mix(asp, vec3(0.62, 0.62, 0.58), mk * 0.85);
-			col = mix(col, asp, aspal); kasar = mix(kasar, 0.75, aspal);
+			col = mix(col, asp, aspal);
+		}
+		// jalan melingkar dan pelataran terang: beton cor per petak 3 m, sambungan, noda, retak rambut
+		vec3 ls = pow(texture(lahan, uv).rgb, vec3(0.4545)); float lum = dot(ls, vec3(0.299, 0.587, 0.114));
+		float sr = (max(ls.r, max(ls.g, ls.b)) - min(ls.r, min(ls.g, ls.b))) / max(max(ls.r, max(ls.g, ls.b)), 1e-3);
+		float bet = (1.0 - smoothstep(0.145, 0.165, sr)) * smoothstep(0.38, 0.46, lum) * (1.0 - aspal) * (1.0 - smoothstep(70.0, 260.0, jarak));
+		if (bet > 0.0) {
+			vec4 b; vec2 bn; vec2 kr; bahan(3.0, 3.0, P, d0, b, bn, kr);
+			vec2 pt = floor(P / 3.0); vec2 q = abs(fract(P / 3.0 + 0.5) - 0.5) * 3.0; vec2 fq = max(fwidth(P), 0.002);
+			float nat = max(1.0 - smoothstep(0.012, 0.016 + fq.x, q.x), 1.0 - smoothstep(0.012, 0.016 + fq.y, q.y)) * (1.0 - smoothstep(0.25, 0.9, max(fq.x, fq.y)));
+			float bibir = max(1.0 - smoothstep(0.02, 0.16, q.x), 1.0 - smoothstep(0.02, 0.16, q.y)) * (1.0 - smoothstep(20.0, 60.0, jarak));
+			vec3 c2 = texture(lahan, uv).rgb * b.rgb / vec3(0.392, 0.371, 0.328) * vec3(1.0, 0.975, 0.93) * 0.86;
+			c2 *= (0.90 + 0.18 * acak2(pt + 101.0)) * (0.84 + 0.3 * d0) * (1.0 - 0.16 * smoothstep(0.5, 0.75, d1));
+			c2 *= (1.0 - 0.62 * nat) * (1.0 - 0.13 * bibir * (0.4 + d1));
+			float an = acak2(pt + 25.0) * 3.1416; vec2 fr = fract(P / 3.0) - 0.5 - 0.4 * (vec2(acak2(pt + 21.0), acak2(pt + 23.0)) - 0.5);
+			float gr = abs(dot(fr, vec2(-sin(an), cos(an))) * 3.0 + 0.35 * (d1 - 0.5) + 0.08 * (d2 - 0.5));
+			c2 *= 1.0 - 0.5 * step(acak2(pt + 3.0), 0.16) * (1.0 - smoothstep(0.003, 0.007 + fq.x, gr)) * (1.0 - smoothstep(10.0, 35.0, jarak));
+			c2 *= mix(1.0, kr.y, 0.6 * (1.0 - smoothstep(6.0, 40.0, jarak)));
+			col = mix(col, c2, bet); kasar = mix(kasar, kr.x, bet);
+			n = normalize(n + (T * bn.x + vec3(0.0, 0.0, 1.0) * bn.y) * bet * 0.7);
+		}
+		// jalan tanah ladang (setiap arteri genap): dua alur roda padat, punggung tengah dan tepi berkerikil
+		float kt = round(P.x / ART); float dx = P.x - kt * ART; float dt = abs(dx);
+		if (P.y > 3200.0 && P.y < 7850.0 && !(P.y > 6400.0 && P.y < 6900.0) && mod(kt, 2.0) < 0.5 && mod(kt, 26.0) > 0.5 && dt < 4.0 && jarak < 400.0) {
+			float g1 = texture(derau, P / 6.5).g; float g2 = texture(derau, P / 2.3).g;
+			float jt = (1.0 - smoothstep(-0.16, 0.16, dt - 2.75 - (g1 - 0.5) * 1.3 - (g2 - 0.5) * 0.5)) * (1.0 - smoothstep(120.0, 400.0, jarak));
+			float geser = (texture(derau, vec2(0.31, P.y / 61.0)).g - 0.5) * 0.5; float ar = abs(dx + geser) - 1.0; ar = abs(ar);
+			float alur = 1.0 - smoothstep(0.16, 0.46, ar + (g2 - 0.5) * 0.25);
+			vec4 b0; vec2 n0; vec2 k0; bahan(0.0, 1.5, P, d0, b0, n0, k0);
+			vec4 b1; vec2 n1; vec2 k1; bahan(1.0, 2.0, P, d1, b1, n1, k1);
+			float isi = smoothstep(0.35, 0.75, g1) * 0.55 + 0.45 * smoothstep(1.2, 2.4, dt) + 0.15;  // banyaknya kerikil
+			float w = smoothstep(-0.12, 0.12, b0.a - b1.a + (isi - 0.62) - alur * 0.75);
+			vec3 c3 = mix(b1.rgb, b0.rgb, w); vec2 n3 = mix(n1, n0, w); vec2 k3 = mix(k1, k0, w);
+			c3 *= (0.78 + 0.44 * d0) * (1.0 - 0.20 * alur) * mix(vec3(1.0), vec3(0.80, 0.84, 0.72), (1.0 - smoothstep(0.1, 0.5, dt)) * 0.7);
+			c3 *= mix(1.0, k3.y, 0.85 * (1.0 - smoothstep(8.0, 60.0, jarak)));
+			float sisi = sign(dx + geser) * sign(abs(dx + geser) - 1.0) * smoothstep(0.05, 0.26, ar) * (1.0 - smoothstep(0.26, 0.55, ar));  // dinding alur
+			n3.x -= sisi * 0.22;
+			col = mix(col, c3, jt); kasar = mix(kasar, k3.x, jt);
+			n = normalize(n + (T * n3.x + vec3(0.0, 0.0, 1.0) * n3.y) * jt * (1.0 - smoothstep(60.0, 200.0, jarak)));
 		}
 		// kerb di tepi jalan
 		float tepi = smoothstep(0.30, 0.42, max(rm.r, rm.g)) * (1.0 - aspal) * step(P.y, 2700.0);

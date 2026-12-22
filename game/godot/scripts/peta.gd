@@ -170,6 +170,8 @@ func _buat_tanah() -> void:
 	RenderingServer.global_shader_parameter_set("st_jalan", jalan)
 	derau = _derau()
 	m.set_shader_parameter("derau", derau)
+	m.set_shader_parameter("jalan_dasar", load("res://assets/distrik_cooper/T_Jalan_Dasar.webp"))
+	m.set_shader_parameter("jalan_rinci", load("res://assets/distrik_cooper/T_Jalan_Rinci.webp"))
 	_mat["tanah"] = m
 	var datar := _kisi(28, 1)
 	var halus := _kisi(56, 50)

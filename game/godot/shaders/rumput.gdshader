@@ -18,6 +18,15 @@ void vertex() {
 	float mx = max(lahan.r, max(lahan.g, lahan.b)); float mn = min(lahan.r, min(lahan.g, lahan.b));
 	float veg = smoothstep(0.15, 0.3, (mx - mn) / max(mx, 1e-3)) * step(lahan.r, 1.06 * lahan.g) * (1.0 - smoothstep(0.7, 0.9, lahan.b / max(lahan.g, 1e-3)));
 	vec2 jl = textureLod(st_jalan, uv, 0.0).rg; veg *= 1.0 - smoothstep(0.22, 0.34, max(jl.r, jl.g));
+	// jalan tanah ladang: rumput pendek di punggung tengah dan di tepinya yang tidak rata
+	float kt = round(P.x / ART); float dt = abs(P.x - kt * ART); float pendek = 1.0;
+	if (P.y > 3200.0 && P.y < 7850.0 && !(P.y > 6400.0 && P.y < 6900.0) && mod(kt, 2.0) < 0.5 && mod(kt, 26.0) > 0.5 && dt < 3.6) {
+		float g = textureLod(derau, P / 6.5, 0.0).g; float r = acak(id + vec2(31.0, 7.0));
+		float tengah = (1.0 - smoothstep(0.12, 0.46, dt)) * smoothstep(0.36, 0.62, g);
+		float pinggir = smoothstep(2.35, 3.05, dt - (g - 0.5) * 1.3);
+		veg = step(r, max(tengah * 0.75, pinggir)); pendek = mix(0.5, 1.0, smoothstep(2.4, 3.6, dt));
+		lahan = mix(vec3(0.24, 0.30, 0.10), lahan, smoothstep(3.0, 3.6, dt) * step(lahan.r, 1.02 * lahan.g));
+	}
 	veg *= step(kode_ladang(P).b, 0.2) * step(16.5, KEL * 0.5 - abs(bungkus(P.x)));
 	float jk = jarak_kosong(P); veg *= step(0.02, jk);
 	float h = tinggi_halus(P); veg *= step(-0.4, h);
@@ -28,7 +37,7 @@ void vertex() {
 		float g0 = textureLod(derau, P / 31.0, 0.0).r; float g1 = textureLod(derau, P / 6.5, 0.0).g;
 		float padang = smoothstep(0.8, 2.5, h);
 		float tepi = 1.0 - smoothstep(0.05, 0.55, jk);             // tidak terpotong di kaki dinding dan pagar
-		float tg = mix(0.070 + 0.060 * smoothstep(0.35, 0.75, g1) + 0.035 * g0 + 0.10 * tepi, 0.34 + 0.34 * g0, padang) * (0.7 + 0.6 * h3) * mix(0.35, 1.0, k);
+		float tg = mix(0.070 + 0.060 * smoothstep(0.35, 0.75, g1) + 0.035 * g0 + 0.10 * tepi, 0.34 + 0.34 * g0, padang) * (0.7 + 0.6 * h3) * pendek * mix(0.35, 1.0, k);
 		float lb = mix(0.155, 0.22, padang) * (0.85 + 0.35 * h1) * sqrt(sel.x / 0.22);
 		float c = cos(h3 * 40.0); float s = sin(h3 * 40.0);
 		vec3 q = VERTEX; vec2 xz = q.xz * lb;
