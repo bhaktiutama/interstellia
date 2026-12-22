@@ -1,6 +1,6 @@
 # Interstellia, proyek Godot
 
-Copper Corn Station berukuran asli (radius 1.000 m, panjang 8.000 m) dengan seluruh peta dari versi web, memakai model sederhana. Pemain berjalan di lantai melengkung dengan gravitasi putaran. Halaman tani (petak, terminal, KS-07S) untuk sementara ada di dekat Rumah Cooper; letak ini tidak ada di web.
+Copper Corn Station berukuran asli (radius 1.000 m, panjang 8.000 m) dengan seluruh peta dari versi web. Distrik Rumah Cooper sudah memakai aset Blender rinci; kota dan bagian lain masih model sederhana. Pemain berjalan di lantai melengkung dengan gravitasi putaran. Halaman tani (petak, terminal, KS-07S) untuk sementara ada di dekat Rumah Cooper; letak ini tidak ada di web.
 
 ## Membuka
 
@@ -8,7 +8,7 @@ Copper Corn Station berukuran asli (radius 1.000 m, panjang 8.000 m) dengan selu
 2. Di Project Manager: Import, pilih `game/godot/project.godot`.
 3. Godot mengimpor `.glb` di `assets/` otomatis, lalu tekan F5 (Run).
 
-Status (22 Des 2026): dijalankan di Godot 4.8 stable di lingkungan cloud tanpa GPU sungguhan. `uji_alur` (tanam sampai ekspedisi) 21 dari 21 lolos, `uji_jalan` (peta, tinggi tanah, jalan, lompat, tabrakan) 12 dari 12 lolos. Belum diuji: kontrol mouse dan keyboard oleh orang, performa di GTX 1060. Yang sudah dan belum sama dengan web: tabel di akhir `docs/app/inventaris-fitur-web.md`.
+Status (22 Des 2026): dijalankan di Godot 4.8 stable di lingkungan cloud tanpa GPU sungguhan. `uji_alur` (tanam sampai ekspedisi) 21 dari 21 lolos, `uji_jalan` (peta, tinggi tanah, jalan, lompat, tabrakan, masuk rumah) 16 dari 16 lolos. Belum diuji: kontrol mouse dan keyboard oleh orang, performa di GTX 1060. Yang sudah dan belum sama dengan web: tabel di akhir `docs/app/inventaris-fitur-web.md`.
 
 Uji ulang:
 
@@ -40,12 +40,16 @@ Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `test
 | `scripts/plot.gd` | Petak: tahap tumbuh, air, layu, busuk, irigasi, robot panen |
 | `scripts/stasiun.gd` | Ukuran silinder, koordinat, gravitasi putaran |
 | `scripts/peta.gd` | Memuat `data/peta.bin`, menyusun peta per sel, tabrakan, tinggi tanah |
+| `scripts/distrik_cooper.gd` | Rumah, lumbung, silo, truk, plakat: letak, tingkat detail, lantai, lampu malam |
+| `scripts/tumbuhan.gd` | Rumput, jagung, dan pohon di sekitar pemain; helai ditempatkan di shader dari peta lahan dan ladang |
+| `shaders/tanah.gdshader` | Tanah, ladang, jalan tanah, aspal, beton, air |
 | `scripts/waktu_cahaya.gd` | Siang, malam, dan cahaya garis matahari |
 | `scripts/player.gd` | Pemain orang pertama di lantai melengkung |
 | `scripts/terminal.gd` | Terminal upgrade |
 | `scripts/shuttle.gd` | KS-07S sebagai titik berangkat ekspedisi |
 | `scripts/main.gd` | Menyusun adegan, cahaya, HUD |
 | `data/peta.bin` | Peta hasil ekspor dari web, dibuat oleh `game/ekspor/` |
-| `assets/` | Salinan `.glb` dari `game/blender/` (petak, jagung 4 tahap, KS-07S v2 dengan LOD) |
+| `assets/distrik_cooper/` | Aset dan tekstur distrik; cara membuat ulang di `game/blender/scripts/distrik_cooper/README.md` |
+| `assets/` lainnya | Salinan `.glb` dari `game/blender/` (petak, jagung 4 tahap, KS-07S v2 dengan LOD) |
 
 Petak dan jagung masih aset sementara; gaya akhir mengikuti `docs/app/panduan-visual-aset.md`.

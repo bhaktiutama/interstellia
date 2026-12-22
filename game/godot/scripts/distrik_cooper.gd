@@ -32,6 +32,7 @@ func pasang(p: Peta, c: Node3D) -> void:
 	_miring(rumah, Vector3(0, 0.0, -7.60), 2.6, 0.25, 0.62)
 	_miring(rumah, Vector3(8.375, 0.0, 3.45), 2.45, 0.25, -0.40)
 	_omni(rumah, Vector3(-1.2, 2.2, 0.2), 2.6, 9.0, true)
+	_omni(rumah, Vector3(-1.2, 0.75, 0.2), 0.75, 7.5, false)            # pantulan lantai kayu ke langit-langit
 	_omni(rumah, Vector3(2.72, 1.32, 1.22), 0.5, 3.0, false)
 	_omni(rumah, Vector3(1.18, 1.98, -5.36), 1.1, 7.0, false)
 
@@ -119,6 +120,10 @@ func _omni(n: Node3D, p: Vector3, energi: float, jauh: float, bayang: bool) -> v
 	o.omni_attenuation = 1.4
 	o.shadow_enabled = bayang
 	o.shadow_bias = 0.05
+	if bayang:                                          # tepi bayangan tudung lampu lembut
+		o.light_size = 0.16
+		o.shadow_blur = 2.0
+		o.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 	o.distance_fade_enabled = true
 	o.distance_fade_begin = 90.0
 	o.distance_fade_shadow = 40.0

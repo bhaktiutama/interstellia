@@ -37,18 +37,20 @@ Tiap berkas berisi tabel fitur, rumus yang bisa disalin, data peta, dan cakupan 
 
 Rumus belum diuji di Godot kecuali yang disebut di tabel status.
 
-## Status di game (22 Des 2026, tahap 1)
+## Status di game (23 Des 2026, tahap 2)
 
 | Bagian stasiun | Status |
 | --- | --- |
 | Ukuran silinder, tata letak, tinggi tanah, ladang, jalan | Sama; tinggi tanah di 24 titik uji berselisih paling besar 0,0089 m |
-| Bangunan (22.288), pohon (21.910), perabot kota (252.915) | Posisi dan jumlah sama; bentuk dan bahan masih sederhana |
-| Rumah Cooper, lumbung, silo, Skyway, tutup ujung, Saturnus | Ada di tempat yang sama; bahan sederhana, pola X pintu lumbung belum ada |
+| Bangunan (22.288), pohon (21.910), perabot kota (252.915) | Posisi dan jumlah sama. Pohon ditingkatkan (sembilan bentuk Blender); bangunan kota dan perabot masih sederhana |
+| Rumah Cooper (luar dan dalam), lumbung, silo, truk, plakat | Ditingkatkan (aset Blender rinci); bisa masuk rumah |
+| Rumput, jagung, jalan tanah, aspal, beton | Ditingkatkan |
+| Skyway, tutup ujung, Saturnus | Ada di tempat yang sama; bahan sederhana. Bintang lebih sedikit dan lampu tepi tutup ujung belum ada |
 | Gravitasi putaran saat jalan dan lompat | Ada |
 | Siang dan malam, jendela menyala | Ada; warna dan terang belum sama persis, lampu sorot dinding belum |
 | Pesawat KS-07S | Ditingkatkan (model Blender v2); belum bisa diterbangkan |
 | Bertani, terminal, titik berangkat ekspedisi | Baru, tidak ada di web dalam bentuk ini; tempatnya sementara |
-| Rumput, tanaman 3D, awan, burung | Belum |
+| Gandum, kedelai, dan sorgum 3D; awan; burung | Belum |
 | Air mancur, pejalan kaki, mobil berjalan, trem, kereta | Belum |
 | Isi toko dan interior, lift, hub, interaksi rumah | Belum |
 | Lambung luar stasiun | Belum |
