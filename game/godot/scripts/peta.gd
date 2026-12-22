@@ -8,7 +8,7 @@ const BERKAS := "res://data/peta.bin"
 const TANAH_S := 28              # potongan tanah keliling (56 kolom peta tinggi, 224,4 m)
 const TANAH_Z := 40              # potongan tanah searah sumbu (50 baris, 200 m)
 const JANGKAU := 720.0           # perabot di sel lebih jauh dari ini tidak dibuat
-const JANGKAU_BAYANG := 300.0
+const JANGKAU_BAYANG := 230.0
 const SEL_KOL := 64.0
 const LAPIS := 1
 
@@ -101,7 +101,7 @@ func _kisi(nx: int, nz: int) -> ArrayMesh:
 	for j in range(nz):
 		for i in range(nx):
 			var a := j * (nx + 1) + i
-			ix.append_array([a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2])
+			ix.append_array([a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1])
 	# rok 3 m di keempat tepi menutup celah antara potongan dengan tingkat detail berbeda
 	var tepi := []
 	for i in range(nx):
@@ -116,7 +116,7 @@ func _kisi(nx: int, nz: int) -> ArrayMesh:
 			v.append(Vector3(0, 3.0 if v.size() - k > 1 else 0.0, 0))
 			uv.append(uv[q])
 			nr.append(Vector3.UP)
-		ix.append_array([k, k + 1, k + 2, k + 1, k + 3, k + 2])
+		ix.append_array([k, k + 2, k + 1, k + 1, k + 2, k + 3])
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = v
@@ -361,7 +361,7 @@ func _buat_kaca() -> void:
 	var tambah := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, nr: Vector3, w: Color) -> void:
 		for q in [a, b, c, b, d, c]:
 			st.set_color(w)
-			st.set_uv(Vector2(0.05, 0))
+			st.set_uv(Vector2(0.05, 1.0 if absf(nr.z) > 0.5 else 0.0))
 			st.set_normal(nr)
 			st.add_vertex(q)
 	var sk := Stasiun.KEL * 0.5
@@ -373,7 +373,7 @@ func _buat_kaca() -> void:
 		for i in range(64):
 			var a := TAU * i / 64.0
 			var b := TAU * (i + 1) / 64.0
-			tambah.call(Vector3(cos(a), sin(a), 0) * 1000.0 + Vector3(0, 0, z), Vector3(cos(b), sin(b), 0) * 1000.0 + Vector3(0, 0, z), Vector3(cos(a), sin(a), 0) * 45.0 + Vector3(0, 0, z), Vector3(cos(b), sin(b), 0) * 45.0 + Vector3(0, 0, z), Vector3(0, 0, -signf(z)), Color(0.03, 0.035, 0.045, 0.22))
+			tambah.call(Vector3(cos(a), sin(a), 0) * 1000.0 + Vector3(0, 0, z), Vector3(cos(b), sin(b), 0) * 1000.0 + Vector3(0, 0, z), Vector3(cos(a), sin(a), 0) * 45.0 + Vector3(0, 0, z), Vector3(cos(b), sin(b), 0) * 45.0 + Vector3(0, 0, z), Vector3(0, 0, -signf(z)), Color(0.11, 0.115, 0.13, 0.5))
 	var n := MeshInstance3D.new()
 	n.mesh = st.commit()
 	n.material_override = _mat["kaca"]

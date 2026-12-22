@@ -32,7 +32,7 @@ void fragment() {
 	vec3 daun = konifer(int(v_t + 0.5)) ? vec3(0.030, 0.062, 0.026) : mix(vec3(0.060, 0.115, 0.028), vec3(0.085, 0.130, 0.030), fract(v_t * 0.37));
 	daun = mix(daun, v_c.rgb, clamp(v_c.a, 0.0, 1.0));
 	float bt = hs(floor(v_dunia * 2.5)); 
-	vec3 col = v_daun > 0.5 ? daun * (0.55 + 0.75 * v_y) * mix(1.0, 0.7 + 0.6 * bt, 1.0 - smoothstep(60.0, 250.0, jarak)) : vec3(0.10, 0.078, 0.058);
+	vec3 col = v_daun > 0.5 ? daun * (0.30 + 0.65 * v_y) * mix(1.0, 0.7 + 0.6 * bt, 1.0 - smoothstep(60.0, 250.0, jarak)) : vec3(0.10, 0.078, 0.058);
 	if (v_daun > 0.5 && jarak < 160.0 && hs(floor(v_dunia * 4.0) + 3.0) < 0.22) discard;
 	ALBEDO = col; ROUGHNESS = 0.95; SPECULAR = 0.2;
 	vec3 nd = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);

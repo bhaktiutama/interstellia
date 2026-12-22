@@ -34,8 +34,8 @@ func _ready() -> void:
 	add_child(we)
 	matahari = DirectionalLight3D.new()
 	matahari.shadow_enabled = true
-	matahari.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	matahari.directional_shadow_max_distance = 260.0
+	matahari.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	matahari.directional_shadow_max_distance = 200.0
 	matahari.directional_shadow_blend_splits = true
 	matahari.shadow_blur = 1.6
 	matahari.shadow_normal_bias = 1.4
@@ -79,6 +79,6 @@ func perbarui(h: float, p: Vector3, dt: float) -> void:
 	matahari.light_energy = kuat * 1.0
 	env.ambient_light_color = Color(amb.x, amb.y, amb.z).linear_to_srgb()
 	env.ambient_light_energy = 1.0
-	env.tonemap_exposure = lerpf(1.7, 1.15, day)
+	env.tonemap_exposure = lerpf(1.5, 0.85, day)
 	var up := Stasiun.atas(p)
 	matahari.global_basis = Basis.looking_at(-up, Vector3(0, 0, 1))
