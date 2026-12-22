@@ -1,6 +1,6 @@
-# Interstellia, proyek Godot (vertical slice 1)
+# Interstellia, proyek Godot
 
-Menanam sampai panen di halaman tani kecil Copper Corn Station. Tanah masih datar; lantai silinder dengan gravitasi putaran masuk di VS2.
+Copper Corn Station berukuran asli (radius 1.000 m, panjang 8.000 m) dengan seluruh peta dari versi web, memakai model sederhana. Pemain berjalan di lantai melengkung dengan gravitasi putaran. Halaman tani (petak, terminal, KS-07S) untuk sementara ada di dekat Rumah Cooper; letak ini tidak ada di web.
 
 ## Membuka
 
@@ -8,21 +8,24 @@ Menanam sampai panen di halaman tani kecil Copper Corn Station. Tanah masih data
 2. Di Project Manager: Import, pilih `game/godot/project.godot`.
 3. Godot mengimpor `.glb` di `assets/` otomatis, lalu tekan F5 (Run).
 
-Status (22 Des 2026): diimpor dan dijalankan di Godot 4.8 stable di lingkungan cloud (tanpa GPU sungguhan). Uji alur otomatis 21 dari 21 lolos, tanpa error atau peringatan skrip. Belum diuji: kontrol mouse dan keyboard oleh orang, performa di GTX 1060.
+Status (22 Des 2026): dijalankan di Godot 4.8 stable di lingkungan cloud tanpa GPU sungguhan. `uji_alur` (tanam sampai ekspedisi) 21 dari 21 lolos, `uji_jalan` (peta, tinggi tanah, jalan, lompat, tabrakan) 12 dari 12 lolos. Belum diuji: kontrol mouse dan keyboard oleh orang, performa di GTX 1060. Yang sudah dan belum sama dengan web: tabel di akhir `docs/app/inventaris-fitur-web.md`.
 
 Uji ulang:
 
 ```
 godot --headless --path game/godot res://tests/uji_alur.tscn
+godot --headless --path game/godot res://tests/uji_jalan.tscn
 ```
 
-Screenshot dari dalam game (butuh layar atau Xvfb): `godot --path game/godot res://tests/foto.tscn -- --out <folder>`.
+Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `tests/foto_peta.tscn`, argumennya di awal `tests/foto_peta.gd`.
 
 ## Tombol
 
 | Tombol | Fungsi |
 | --- | --- |
 | W A S D, Shift, Spasi | Jalan, lari, lompat |
+| X | Lari cepat 50 m/s, untuk menjelajah |
+| 0 sampai 9 | Pindah tempat: 1 Rumah Cooper, 2 puncak bukit, 3 jagung, 4 gandum, 5 Skyway, 6 lapangan bisbol, 7 New York, 8 spaceport, 9 air mancur, 0 hutan |
 | Mouse | Melihat (klik untuk menangkap mouse, Esc melepas) |
 | E | Aksi pada yang dilihat: tanam, siram, panen, bersihkan, beli upgrade, ganti tujuan ekspedisi |
 | G | Irigasi otomatis petak ON / OFF; di dekat KS-07S: berangkat ekspedisi |
@@ -35,10 +38,14 @@ Screenshot dari dalam game (butuh layar atau Xvfb): `godot --path game/godot res
 | --- | --- |
 | `scripts/game_state.gd` | Waktu stasiun (1 hari = 10 menit nyata), inventaris, ekspedisi dan dilatasi waktu, upgrade, simpan / muat |
 | `scripts/plot.gd` | Petak: tahap tumbuh, air, layu, busuk, irigasi, robot panen |
-| `scripts/player.gd` | Pemain orang pertama |
+| `scripts/stasiun.gd` | Ukuran silinder, koordinat, gravitasi putaran |
+| `scripts/peta.gd` | Memuat `data/peta.bin`, menyusun peta per sel, tabrakan, tinggi tanah |
+| `scripts/waktu_cahaya.gd` | Siang, malam, dan cahaya garis matahari |
+| `scripts/player.gd` | Pemain orang pertama di lantai melengkung |
 | `scripts/terminal.gd` | Terminal upgrade |
 | `scripts/shuttle.gd` | KS-07S sebagai titik berangkat ekspedisi |
 | `scripts/main.gd` | Menyusun adegan, cahaya, HUD |
+| `data/peta.bin` | Peta hasil ekspor dari web, dibuat oleh `game/ekspor/` |
 | `assets/` | Salinan `.glb` dari `game/blender/` (petak, jagung 4 tahap, KS-07S v2 dengan LOD) |
 
 Petak dan jagung masih aset sementara; gaya akhir mengikuti `docs/app/panduan-visual-aset.md`.

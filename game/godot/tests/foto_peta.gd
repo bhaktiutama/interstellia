@@ -22,7 +22,11 @@ func _ready() -> void:
 			if c is CanvasLayer:
 				c.visible = false
 	for k in String(ambil.call("--titik", "cooper")).split(","):
-		main.ke_tempat(k)
+		if k == "halaman":                     # petak tani dan KS-07S di dekat Rumah Cooper (tidak ada di web)
+			main.player.pindah(264.0, 7293.0, 215.0, -4.0)
+			main.peta.perbarui(main.player.global_position, true)
+		else:
+			main.ke_tempat(k)
 		for i in range(5):
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(out.path_join("gd-%s%s.png" % [k, "" if jam < 18.0 else "-malam"]))

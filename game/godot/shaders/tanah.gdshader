@@ -66,10 +66,10 @@ void fragment() {
 			}
 		}
 		col *= mix(1.0, 0.72 + 0.56 * d0, 0.55 + 0.25 * hijau);
-		col *= mix(1.0, 0.6 + 0.8 * d1, (0.25 + 0.35 * hijau) * dekat);
+		col *= mix(1.0, 0.6 + 0.8 * d1, (0.25 + 0.10 * hijau) * dekat);
 		col *= mix(1.0, 0.55 + 0.9 * d2, (0.2 + 0.4 * hijau) * (1.0 - smoothstep(8.0, 45.0, jarak)));
 		// rumput dari dekat: lebih gelap dan lebih hijau dari warna peta, dengan rumpun dan helai
-		if (hijau > 0.3) { float r3 = texture(derau, P / 0.45).b; float rp = 1.0 - smoothstep(4.0, 30.0, jarak); col = mix(col, col * vec3(0.52, 0.66, 0.36) * (0.55 + 0.9 * d1) * mix(1.0, 0.35 + 1.3 * r3, rp), hijau * (1.0 - 0.75 * smoothstep(100.0, 900.0, jarak))); }
+		if (hijau > 0.3) { float r3 = texture(derau, P / 0.45).b; float rp = 1.0 - smoothstep(4.0, 30.0, jarak); col = mix(col, col * vec3(0.52, 0.66, 0.36) * (0.86 + 0.28 * d1) * mix(1.0, 0.45 + 1.1 * r3, rp), hijau * (1.0 - 0.75 * smoothstep(100.0, 900.0, jarak))); }
 		if (hijau > 0.3 && tani.b < 0.4) col = mix(col, col * vec3(1.12, 0.97, 0.7), smoothstep(0.45, 0.8, d0) * 0.6);
 		// jalan: aspal, garis tengah putus-putus, garis tepi
 		vec3 asp = vec3(0.075, 0.078, 0.083) * (0.75 + 0.35 * d0 + 0.3 * d2 * dekat);

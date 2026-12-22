@@ -81,10 +81,10 @@ void fragment() {
 		float k5 = hs(vec2(sd * 43.0, 7.7)); vec3 tn = k5 < 0.35 ? vec3(0.75, 0.88, 1.0) : k5 < 0.55 ? vec3(0.78, 1.0, 0.9) : k5 < 0.8 ? vec3(0.92, 0.92, 0.94) : vec3(1.0, 0.86, 0.7);
 		float id = hs(vec2(bi, fi) + sd * 31.0);
 		col = mix(col, tn * (0.03 + 0.05 * id), win); kasar = mix(kasar, 0.12, win); kc = win;
-		float lt = clamp(pl * (0.4 + 1.2 * hs(vec2(sd * 41.0, 3.7))), 0.0, 0.9);
+		float lt = clamp(pl * 0.7 * (0.4 + 1.2 * hs(vec2(sd * 41.0, 3.7))), 0.0, 0.9);
 		float hid = mix(step(id, lt), lt, max(rx, ry)); if (toko) hid = step(id, 0.6);
 		vec3 wl = (g == 0 || g == 1 || g == 8 || g == 13) ? (id < 0.2 ? vec3(0.8, 0.9, 1.0) : vec3(1.0, 0.9, 0.75)) : vec3(1.0, 0.72, 0.42);
-		nyala = wl * hid * st_malam * win * 1.3 * (0.6 + 0.6 * hs(vec2(fi, bi + sd * 9.0)));
+		nyala = wl * hid * st_malam * win * 0.5 * (0.6 + 0.6 * hs(vec2(fi, bi + sd * 9.0)));
 		col *= mix(0.65, 1.0, ss(0.0, 1.2, y));
 	}
 	ALBEDO = col; ROUGHNESS = kasar; EMISSION = nyala; SPECULAR = mix(0.4, 0.7, kc);

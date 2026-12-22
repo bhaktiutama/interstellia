@@ -4,7 +4,7 @@ render_mode cull_disabled;
 // Pohon model sederhana. INSTANCE_CUSTOM = (templat, tinggi, jari-jari tajuk, hutan). Mesh satuan: tinggi 1, jari-jari 1; COLOR.r = 1 daun.
 uniform float bentuk = 0.0;         // 0 tajuk bulat, 1 konifer / kolom
 uniform float jauh = 0.0;           // 1 = lapis jauh (hilang di dekat pemain)
-uniform float batas = 260.0;
+uniform float batas = 200.0;
 varying vec3 v_dunia; varying float v_daun; varying flat vec4 v_c; varying flat float v_t; varying float v_y;
 bool konifer(int j) { return j == 10 || j == 11 || j == 4 || j == 5 || (j >= 34 && j <= 41); }
 
@@ -13,8 +13,9 @@ void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; float d = length(o - CAMERA_POSITION_WORLD);
 	float t = INSTANCE_CUSTOM.y; float r = INSTANCE_CUSTOM.z;
 	float ada = (kn == (bentuk > 0.5)) ? 1.0 : 0.0;
-	if (jauh > 0.5 && d < batas) ada = 0.0;
-	if (jauh < 0.5 && d >= batas) ada = 0.0;
+	float bt = INSTANCE_CUSTOM.w > 0.5 ? batas * 0.5 : batas;
+	if (jauh > 0.5 && d < bt) ada = 0.0;
+	if (jauh < 0.5 && d >= bt) ada = 0.0;
 	v_daun = UV2.x; v_y = VERTEX.y; v_t = float(j);
 	v_c = COLOR;
 	vec3 q = VERTEX * vec3(r, t, r);

@@ -301,7 +301,7 @@ func _mesh_pohon(konifer: bool, rinci: bool) -> ArrayMesh:
 				st.set_uv2(Vector2(daun, 0))
 				st.set_normal(Vector3(q.x, (0.5 if daun > 0.5 else 0.0) * (r0 - r1 + 0.2), q.z).normalized())
 				st.add_vertex(q)
-	tabung.call(0.0, 0.45, 1.0, 0.7, 6 if rinci else 3, 0.0, 0.0)
+	tabung.call(0.0, 0.72, 1.0, 0.45, 6 if rinci else 3, 0.0, 0.0)
 	if konifer:
 		var lap := 6 if rinci else 2
 		for k in range(lap):
@@ -346,7 +346,7 @@ func _buat_pohon() -> void:
 			var mesh := _mesh_pohon(kn, rinci)
 			mesh.surface_set_material(0, m)
 			if rinci:
-				_set["pohon_%s" % kn] = {"mesh": mesh, "data": data, "sel": sel, "jarak": 420.0, "lebar": 20, "tri": 0, "bayang": true}
+				_set["pohon_%s" % kn] = {"mesh": mesh, "data": data, "sel": sel, "jarak": 140.0, "lebar": 20, "tri": 0, "bayang": true}
 			else:
 				var n := _multi(mesh, data, 20)
 				n.name = "Pohon_%s" % kn
@@ -374,6 +374,31 @@ func _buat_kaca() -> void:
 			var a := TAU * i / 64.0
 			var b := TAU * (i + 1) / 64.0
 			tambah.call(Vector3(cos(a), sin(a), 0) * 1000.0 + Vector3(0, 0, z), Vector3(cos(b), sin(b), 0) * 1000.0 + Vector3(0, 0, z), Vector3(cos(a), sin(a), 0) * 45.0 + Vector3(0, 0, z), Vector3(cos(b), sin(b), 0) * 45.0 + Vector3(0, 0, z), Vector3(0, 0, -signf(z)), Color(0.11, 0.115, 0.13, 0.5))
+	# dinding lubang Skyway menembus lambung 80 m: sudut dalam +-15 m, sudut luar +-44 m, dengan jendela dek yang menyala
+	var sw := SurfaceTool.new()
+	sw.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for sisi: float in [-1.0, 1.0]:
+		var titik := func(f: float, za: float) -> Vector3:
+			var a: float = PI + sisi * lerpf(15.0 / 1000.0, 44.0 / 1080.0, f)
+			return Vector3(cos(a), sin(a), 0) * lerpf(1000.0, 1080.0, f) + Vector3(0, 0, za - 4000.0)
+		for i in range(160):
+			var pita := [[0.0, 0.10, Color(0.20, 0.17, 0.13, 0.0)], [0.10, 0.30, Color(0.11, 0.12, 0.14, 0.0)], [0.30, 0.42, Color(0.55, 0.50, 0.38, 0.8) if i % 3 else Color(0.09, 0.095, 0.11, 0.0)], [0.42, 0.60, Color(0.13, 0.14, 0.16, 0.0)], [0.60, 0.72, Color(0.55, 0.50, 0.38, 0.8) if i % 4 else Color(0.09, 0.095, 0.11, 0.0)], [0.72, 1.0, Color(0.10, 0.105, 0.115, 0.0)]]
+			for q in pita:
+				var a0: Vector3 = titik.call(q[0], i * 50.0)
+				var b0: Vector3 = titik.call(q[1], i * 50.0)
+				var a1: Vector3 = titik.call(q[0], i * 50.0 + 50.0)
+				var b1: Vector3 = titik.call(q[1], i * 50.0 + 50.0)
+				for t in [a0, b0, a1, b0, b1, a1]:
+					sw.set_color(q[2])
+					sw.set_uv(Vector2(0.7, 0.0))
+					sw.set_normal(Vector3(0, -sisi, 0) * -1.0)
+					sw.add_vertex(t)
+	var dw := MeshInstance3D.new()
+	dw.mesh = sw.commit()
+	dw.material_override = _mat["padat"]
+	dw.name = "DindingSkyway"
+	dw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(dw)
 	var n := MeshInstance3D.new()
 	n.mesh = st.commit()
 	n.material_override = _mat["kaca"]
