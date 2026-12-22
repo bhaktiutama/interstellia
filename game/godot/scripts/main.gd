@@ -34,6 +34,10 @@ func _ready() -> void:
 	cahaya.set_script(CahayaScript)
 	cahaya.name = "Cahaya"
 	add_child(cahaya)
+	var cooper := DistrikCooper.new()
+	cooper.name = "DistrikCooper"
+	add_child(cooper)
+	cooper.pasang(peta, cahaya)
 	# halaman tani sementara di halaman Rumah Cooper; pindah ke ladang di tahap berikutnya
 	halaman = Node3D.new()
 	halaman.name = "Halaman"

@@ -41,6 +41,12 @@ def set_instans(nama,e,T,warna,jarak,custom=None):
     for t,x in (('v',p),('n',nr),('w',w),('u',u)): tulis(f'{nama}.{t}',x.astype(np.float32))
     tulis(f'{nama}.i',ix.astype(np.int32)); tulis(f'{nama}.b',np.hstack(kol))
     d=dict(nama=nama,n=len(T),jarak=jarak,alfa=m['o'] if m['tr'] else 1.0,custom=custom is not None,sel=np.stack([a,mulai,n],1).tolist(),tri=len(ix)); H['set'].append(d); return d
+# Diganti aset Blender (game/blender/scripts/distrik_cooper): s0, s1, za0, za1 yang tidak ikut diekspor
+GANTI=[(283,316,7283,7309),(262,274,7320,7328),(332,368,7324,7328)]
+def diganti(P):
+    s=(np.arctan2(P[:,1],P[:,0])*R)%C; z=P[:,2]+4000; m=np.zeros(len(P),bool)
+    for a,b,c,d in GANTI: m|=(s>a)&(s<b)&(z>c)&(z<d)
+    return m
 # --- pohon-pohon mesh di scene ---
 GED=['gable','gablez','gambrel','hip','flat','silo']; ember={}; lewat=0
 def bucket(kelas,w): return ember.setdefault((kelas,int(w[0]),int(w[1])),dict(v=[],n=[],w=[],u=[],i=[],c=0))
@@ -50,10 +56,12 @@ for e in J['mesh']:
     i=e['i']; m=e['mat']; T=matdunia(e['M'],fl(e['inst'])) if 'inst' in e else np.array(e['M'],np.float64).reshape(1,4,4).transpose(0,2,1)
     ic=fl(e['ic']).reshape(-1,3) if 'ic' in e else None
     if e['city']:
-        st=fl(e['st']).reshape(-1,2); g=np.floor(st[:,0]); d=np.floor(st[:,1])
+        ada=~diganti(T[:,:3,3]); T=T[ada]; ic=ic[ada]
+        st=fl(e['st']).reshape(-1,2)[ada]; g=np.floor(st[:,0]); d=np.floor(st[:,1])
         H['gedung'][GED[i-52]]=set_instans('gedung_'+GED[i-52],e,T,ic,0,np.stack([g,d,(st[:,0]-g)/0.99,(st[:,1]-d)/0.99],1))['n']; continue
     tri=(e['geo']['index'][1] if 'index' in e['geo'] else e['geo']['position'][1]//3)//3
     if len(T)>1000 or (len(T)>1 and tri*len(T)>30000):
+        ada=~diganti(T[:,:3,3]); T=T[ada]; ic=ic[ada] if ic is not None else None
         set_instans('i%d'%i,e,T,ic,{58:0,413:600,414:900,415:0}.get(i,700)); continue
     p,nr,ix,vc,uv,_=geo(e['geo']); r,mt,em=sifat(m); tx=m['map']; tx=tx if tx>=0 and uv is not None else -1
     kelas=('t%d'%tx if tx>=0 else 'kaca' if m['tr'] else 'padat')+('' if not (tx>=0 and m['tr']) else 'x')
@@ -64,6 +72,7 @@ for e in J['mesh']:
         if vc is not None: w[:,:3]*=vc[:,:3]
         if ic is not None: w[:,:3]*=ic[k]
         w[:,3]=m['o'] if kelas=='kaca' else em
+        if diganti(q.mean(0)[None])[0]: continue
         c=q.mean(0); s=(np.arctan2(c[1],c[0])*R)%C; besar=np.ptp(q,axis=0).max()>1200
         E=bucket(kelas,(-1,-1) if besar else (s//(C/8),(c[2]+4000)//1000))
         u=uv.copy() if tx>=0 else np.tile(np.array([[r,mt]],np.float32),(len(p),1))

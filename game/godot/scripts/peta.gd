@@ -24,6 +24,7 @@ var _kol_data: PackedFloat32Array
 var _kol_aktif := {}
 var _antre: Array = []
 var tek_tinggi: ImageTexture
+var derau: ImageTexture
 
 
 func muat() -> void:
@@ -158,10 +159,13 @@ func _buat_tanah() -> void:
 	tek_tinggi = ImageTexture.create_from_image(Image.create_from_data(1568, 2001, false, Image.FORMAT_RH, raw))
 	var m := _shader("tanah")
 	m.set_shader_parameter("tinggi", tek_tinggi)
-	m.set_shader_parameter("lahan", _gambar("lahan"))
+	var lahan := _gambar("lahan", true)
+	RenderingServer.global_shader_parameter_set("st_lahan", lahan)
+	m.set_shader_parameter("lahan", lahan)
 	m.set_shader_parameter("jalan", _gambar("jalan"))
 	m.set_shader_parameter("ladang", _gambar("ladang"))
-	m.set_shader_parameter("derau", _derau())
+	derau = _derau()
+	m.set_shader_parameter("derau", derau)
 	_mat["tanah"] = m
 	var datar := _kisi(28, 1)
 	var halus := _kisi(56, 50)

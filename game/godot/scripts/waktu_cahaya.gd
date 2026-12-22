@@ -5,6 +5,7 @@ extends Node3D
 var matahari: DirectionalLight3D
 var env: Environment
 var jam := 10.0
+var malam := 0.0
 var _sudut := 0.0
 
 
@@ -55,7 +56,7 @@ func perbarui(h: float, p: Vector3, dt: float) -> void:
 	var warna := Vector3(1.0, 0.97 - 0.14 * senja, 0.92 - 0.32 * senja)
 	var amb := Vector3(0.02, 0.025, 0.045).lerp(Vector3(0.196, 0.202, 0.149), day).lerp(Vector3(0.2, 0.14, 0.09), senja * 0.6)
 	var cap := 0.05 + 0.25 * day + 1.1 * senja
-	var malam := 1.0 - _ss(5.8, 7.2, x) * (1.0 - _ss(17.8, 19.4, x))
+	malam = 1.0 - _ss(5.8, 7.2, x) * (1.0 - _ss(17.8, 19.4, x))
 	var kb := Vector3(0.05, 0.06, 0.09).lerp(Vector3(0.68, 0.76, 0.86), day).lerp(Vector3(0.86, 0.66, 0.46), minf(1.0, senja * 0.75))
 	var kabut := Color(kb.x, kb.y, kb.z).srgb_to_linear()
 	var pagi := _ss(4.8, 6.0, x) * (1.0 - _ss(7.2, 9.5, x))
