@@ -231,7 +231,7 @@ def layar(path):
     im.resize((2048, 512), Image.LANCZOS).save(path)          # pangkat dua, supaya mipmap dan kompresi VRAM jalan
 
 
-PALET = {"lampu": (255, 236, 205), "merah": (255, 28, 16), "hijau": (24, 255, 84), "panas": (92, 34, 16), "nyala": (44, 36, 22)}
+PALET = {"lampu": (255, 236, 205), "merah": (190, 6, 4), "hijau": (4, 150, 26), "panas": (92, 34, 16), "nyala": (44, 36, 22)}
 
 
 def palet(path):

@@ -63,7 +63,7 @@ Hindari goresan merata di seluruh permukaan: itu tanda tekstur otomatis.
 
 ## 6. Anggaran untuk GTX 1060 6 GB
 
-Angka KS-07S di bawah dibaca dari berkas `.glb` jadi. Jarak LOD dan memori adalah hitungan, belum diukur di Godot atau di PC uji.
+Jumlah segitiga dibaca dari berkas `.glb` jadi, memori tekstur diukur di Godot 4.8. Jarak LOD adalah usulan. Kecepatan (FPS) belum diukur di GTX 1060.
 
 | Hal | KS-07S v2 | Patokan aset lain |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ Angka KS-07S di bawah dibaca dari berkas `.glb` jadi. Jarak LOD dan memori adala
 | LOD2 (70 sampai 200 m) | 6.999 | sekitar 10 persen |
 | LOD3 (di atas 200 m) | 2.107 | sekitar 3 persen |
 | Tekstur | badan 4096, mekanik 4096, kokpit 2048, stiker 2048 x 1024, layar 2048 x 512 | satu set 2048 untuk aset sedang, 1024 untuk perabot |
-| Memori tekstur terkompresi | sekitar 155 MB (1 byte per teksel, dengan mipmap) | sekitar 17 MB per set 2048 |
+| Memori tekstur | 103 MB dengan VRAM Compressed, 464 MB bila dibiarkan Lossless | sekitar 11 MB per set 2048 |
 | Kepadatan teksel | badan rata-rata 255 px/m, mekanik 488 px/m, kokpit 405 px/m | 250 px/m ke atas untuk yang bisa didekati |
 
 LOD0 lebih besar dari usulan awal di `rencana-steam.md` (40 ribu). Alasannya: hanya ada satu pesawat ini di layar pada jarak dekat, 11 ribu di antaranya kokpit yang dilihat dari dalam, dan 72 ribu itu sekitar 3 persen dari anggaran 2 sampai 3 juta segitiga per frame.
@@ -90,6 +90,13 @@ Kepadatan badan masih di bawah standar game AAA saat ini untuk benda yang diliha
 | Kiri dan kanan | bagian kembar berbagi UV; badan utama tidak, supaya kotorannya tidak kembar |
 | Lampu dan layar | bahan sendiri, supaya bisa dinyalakan atau diganti dari Godot |
 | Normal dan tepi | bevel nyata, bayangan halus dengan weighted normal |
+
+### Impor ke Godot
+
+1. Salin `.glb` ke proyek. Godot mengeluarkan teksturnya sebagai berkas terpisah.
+2. Pilih semua tekstur itu, tab Import, ubah **Compress Mode** ke **VRAM Compressed**, aktifkan **Mipmaps**, lalu **Reimport**. Tekstur `_Normal` juga: **Normal Map** = **Enable**.
+3. Simpul `SM_KS07S_LOD1` sampai `LOD3` terlihat bersamaan dengan LOD0 sejak awal. Atur **Visibility Range** tiap simpul menurut jarak di tabel anggaran, atau sembunyikan.
+4. Tabrakan sudah menjadi `StaticBody3D`. Untuk pesawat yang terbang, pindahkan bentuknya ke `RigidBody3D` atau `CharacterBody3D`.
 
 ## 8. Daftar periksa sebelum aset dianggap jadi
 
