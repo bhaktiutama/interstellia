@@ -27,8 +27,8 @@ void vertex() {
 
 void fragment() {
 	float ig = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
-	float kel = smoothstep(pudar.x, pudar.y, v_jr) * (1.0 - smoothstep(pudar.z, pudar.w, v_jr));
-	if (kel < 0.995 && kel <= ig) discard;
+	float msk = smoothstep(pudar.x, pudar.y, v_jr); float kel = 1.0 - smoothstep(pudar.z, pudar.w, v_jr);
+	if ((kel < 0.995 && kel <= ig) || (msk < 0.995 && msk <= 1.0 - ig)) discard;
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec3 up = atas_di(v_dunia); vec3 V = normalize(CAMERA_POSITION_WORLD - v_dunia);
 	vec3 col; float ao = v_c.r;
 	if (v_ac.x > 0.5) {

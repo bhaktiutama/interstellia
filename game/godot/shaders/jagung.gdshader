@@ -50,10 +50,10 @@ void fragment() {
 		n = normalize(vec3(0.0, 0.0, 1.0) * m.x + T * m.z + up * (m.y + 0.35)); col *= g.rgb;
 	}
 	vec3 V = normalize(CAMERA_POSITION_WORLD - v_dunia); if (dot(n, V) < 0.0 && !kartu) n = reflect(n, V) * 1.0;
-	float ao = mix(0.20, 1.0, pow(clamp(v_t, 0.0, 1.0), 0.8));
+	float ao = mix(0.24, 1.0, pow(clamp(v_t, 0.0, 1.0), 0.7));
 	// cahaya garis di atas menembus helai daun
-	float tb = v_tembus * pow(clamp(1.0 - abs(dot(n, up)), 0.0, 1.0), 1.5) * 0.35;
-	ALBEDO = col * ao * (1.0 + tb * vec3(0.9, 1.0, 0.4)); ROUGHNESS = 0.48; SPECULAR = 0.35;
+	float tb = v_tembus * pow(clamp(1.0 - abs(dot(n, up)), 0.0, 1.0), 1.5) * 0.7;
+	ALBEDO = clamp(col * ao * 1.45 * (1.0 + tb * vec3(0.9, 1.0, 0.4)), 0.0, 0.8); ROUGHNESS = 0.48; SPECULAR = 0.35;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * ao, 1.0);
 	RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * ao, 1.0);
@@ -65,7 +65,7 @@ void fragment() {
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 L = normalize((VIEW_MATRIX * vec4(atas_di(v_dunia), 0.0)).xyz); float d = dot(NORMAL, L);
-		float at = max(ATTENUATION, 0.42 * clamp(v_t, 0.0, 1.0));
+		float at = max(ATTENUATION, 0.62 * clamp(v_t, 0.0, 1.0));
 		DIFFUSE_LIGHT += st_garis * max(0.58 + 0.42 * d, 0.12) * at;
 		vec3 H = normalize(L + VIEW); float a = max(ROUGHNESS * ROUGHNESS, 0.01); float nh = max(dot(NORMAL, H), 0.0); float q = nh * nh * (a * a - 1.0) + 1.0;
 		SPECULAR_LIGHT += st_garis * min(a * a / (3.14159 * q * q) * 0.25, 6.0) * 0.04 * max(d, 0.0) * ATTENUATION;

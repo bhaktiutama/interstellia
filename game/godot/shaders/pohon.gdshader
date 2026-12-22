@@ -28,8 +28,8 @@ void fragment() {
 	float ig = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	vec3 V = normalize(CAMERA_POSITION_WORLD - v_dunia); vec3 g = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float hadap = abs(dot(g, V));
-	float kel = smoothstep(batas.x, batas.y, v_jr) * smoothstep(0.10, 0.45, hadap);
-	if (c.a * (1.0 + 0.3 * ld) < 0.40 || kel <= ig) discard;
+	float kel = smoothstep(0.10, 0.45, hadap); float msk = smoothstep(batas.x, batas.y, v_jr);   // masuk: pola kebalikan dari model dekat yang keluar
+	if (c.a * (1.0 + 0.3 * ld) < 0.40 || kel <= ig || msk <= 1.0 - ig) discard;
 	vec3 n = normalize(v_m * (textureLod(gambar_n, uv, min(ld, 5.0)).rgb * 2.0 - 1.0)); vec3 up = atas_di(v_dunia);
 	if (dot(n, up) < 0.0) n = normalize(n - up * dot(n, up) * 0.9);
 	vec3 col = c.rgb * mix(vec3(0.86, 0.98, 0.92), vec3(1.10, 1.03, 0.82), v_ac); col = c.g > c.r * 1.08 ? musim(col, v_musim) : col;

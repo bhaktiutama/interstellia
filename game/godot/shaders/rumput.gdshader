@@ -63,7 +63,7 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = v_warna * v_ao; ROUGHNESS = 0.62; SPECULAR = 0.25;
+	ALBEDO = clamp(v_warna * v_ao, 0.0, 0.8); ROUGHNESS = 0.62; SPECULAR = 0.25;
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 up = atas_di(v_dunia); if (dot(n, up) < 0.0) { n = -n; NORMAL = -NORMAL; }
 	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * v_ao, 1.0);

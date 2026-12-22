@@ -29,6 +29,7 @@ void vertex() {
 
 float garis(float x, float w, float fw) { return 1.0 - smoothstep(w - fw, w + fw, abs(x)); }
 
+float lonceng(float x) { return exp(-x * x); }
 float acak2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 
 // Satu bahan jalan tanpa pola ulang yang kentara: dua cuplikan (yang kedua diputar 37 derajat, 0,71 kali) dicampur menurut derau lebar.
@@ -77,6 +78,13 @@ void fragment() {
 				float pd = 1.0 - smoothstep(jr * 0.25, jr * 0.6, lj);
 				vec3 tnh = vec3(0.115, 0.075, 0.045) * (0.75 + 0.6 * d1);
 				col = mix(col, mix(tnh, col * 1.15, smoothstep(0.25, 0.75, brs + (d1 - 0.5) * 0.5)), pd * 0.85);
+				// dari dekat: tanah gembur di sela tanaman
+				float dkt = (1.0 - smoothstep(25.0, 90.0, jarak)) * smoothstep(0.45, 0.6, tani.b);
+				if (dkt > 0.0) {
+					vec4 b; vec2 bn; vec2 kr; bahan(1.0, 2.0, P, d1, b, bn, kr);
+					col = mix(col, b.rgb * vec3(0.50, 0.44, 0.40) * (0.6 + 0.8 * d1) * (0.75 + 0.5 * brs) * kr.y, dkt);
+					n = normalize(n + (T * (bn.x * 1.6 + 0.25 * sin(x / jr * 6.28318) * sin(a)) + vec3(0.0, 0.0, 1.0) * (bn.y * 1.6 + 0.25 * sin(x / jr * 6.28318) * cos(a))) * dkt);
+				}
 				col *= 0.9 + 0.2 * step(0.5, fract(x / 24.0));  // jejak lajur mesin
 			}
 		}
@@ -84,7 +92,7 @@ void fragment() {
 		col *= mix(1.0, 0.6 + 0.8 * d1, (0.25 + 0.10 * hijau) * dekat);
 		col *= mix(1.0, 0.55 + 0.9 * d2, (0.2 + 0.4 * hijau) * (1.0 - smoothstep(8.0, 45.0, jarak)));
 		// rumput dari dekat: lebih gelap dan lebih hijau dari warna peta, dengan rumpun dan helai
-		if (hijau > 0.3) { float r3 = texture(derau, P / 0.45).b; float rp = 1.0 - smoothstep(4.0, 30.0, jarak); col = mix(col, col * vec3(0.52, 0.66, 0.36) * (0.86 + 0.28 * d1) * mix(1.0, 0.45 + 1.1 * r3, rp), hijau * (1.0 - 0.75 * smoothstep(100.0, 900.0, jarak))); }
+		if (hijau > 0.3 && (tani.b < 0.4 || jarak > 60.0)) { float r3 = texture(derau, P / 0.45).b; float rp = 1.0 - smoothstep(4.0, 30.0, jarak); col = mix(col, col * vec3(0.52, 0.66, 0.36) * (0.86 + 0.28 * d1) * mix(1.0, 0.45 + 1.1 * r3, rp), hijau * (1.0 - 0.75 * smoothstep(100.0, 900.0, jarak))); }
 		if (hijau > 0.3 && tani.b < 0.2 && v_sz.z > -0.4) col *= mix(0.60, 1.0, smoothstep(30.0, 78.0, jarak));   // tanah di sela helai rumput (tumbuhan.gd)
 		if (hijau > 0.3 && tani.b < 0.4) col = mix(col, col * vec3(1.12, 0.97, 0.7), smoothstep(0.45, 0.8, d0) * 0.6);
 		// jalan: aspal, garis tengah putus-putus, garis tepi
@@ -105,8 +113,8 @@ void fragment() {
 				// aspal terpakai: butir batu, jalur ban, tetes oli, tambalan, retak
 				vec4 b; vec2 bn; vec2 kr; bahan(2.0, 1.5, P, d0, b, bn, kr);
 				float dl = abs(ds) < bl ? abs(ds) : abs(dz);
-				float trk = exp(-pow((abs(dl - 2.75) - 0.8) / 0.3, 2.0)) + exp(-pow((abs(dl - 8.25) - 0.8) / 0.3, 2.0));
-				float oli = (exp(-pow((dl - 2.75) / 0.35, 2.0)) + exp(-pow((dl - 8.25) / 0.35, 2.0))) * smoothstep(0.45, 0.7, texture(derau, P / 19.0).g);
+				float trk = lonceng((abs(dl - 2.75) - 0.8) / 0.3) + lonceng((abs(dl - 8.25) - 0.8) / 0.3);
+				float oli = (lonceng((dl - 2.75) / 0.35) + lonceng((dl - 8.25) / 0.35)) * smoothstep(0.45, 0.7, texture(derau, P / 19.0).g);
 				vec3 a2 = b.rgb * (0.82 + 0.4 * d0) * (1.0 - 0.14 * trk) * (1.0 - 0.3 * oli);
 				vec2 sl = floor(P / 7.0); float tamb = 0.0; float las = 0.0;
 				if (acak2(sl + 41.0) < 0.10) {
