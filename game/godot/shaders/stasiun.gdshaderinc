@@ -1,0 +1,68 @@
+// Cahaya bersama stasiun silinder. Sumber: garis cahaya di sumbu (searah "atas" di tiap titik), pantulan daratan seberang,
+// dua cincin lampu end cap (jari-jari 700 m), sinar Matahari lewat end cap, lampu jalan, dan kabut kuadrat.
+// Rumus dan angka sama dengan versi web (docs/app/inventaris/copper1.md bagian 2, copper2.md 2.3).
+global uniform vec3 st_garis;      // warna x kuat garis cahaya
+global uniform vec3 st_ambien;     // pantulan daratan seberang
+global uniform vec3 st_kabut;      // warna kabut (linear)
+global uniform float st_kabut_k;   // kerapatan kabut
+global uniform float st_cap;       // kuat cincin lampu end cap
+global uniform float st_malam;     // 0 siang, 1 malam
+global uniform vec3 st_surya;      // arah Matahari di kerangka stasiun
+global uniform vec3 st_seberang;   // warna rata-rata daratan seberang (untuk pantulan)
+global uniform vec2 st_pemain;     // s, za pemain
+
+const float R_ST = 1000.0;
+const float KEL = 6283.185307;
+const float ART = 241.660973;
+
+vec3 atas_di(vec3 p) { return vec3(-p.xy / max(length(p.xy), 0.01), 0.0); }
+float bungkus(float d) { return mod(d + KEL * 0.5, KEL) - KEL * 0.5; }
+
+// Kolam lampu jalan: analitik dari aturan letak tiang (45 m, 13,5 m dari as; boulevard 21,5 m).
+float kolam_lampu(vec2 P) {
+	float pool = 0.0;
+	float k = round(P.x / ART); float ks = mod(k, 26.0);
+	if (ks != 13.0 && P.y > 110.0 && P.y < 2640.0) {
+		float dS = P.x - k * ART; float off = ks == 0.0 ? 21.5 : 13.5;
+		for (int i = 0; i < 2; i++) {
+			float sg = i == 0 ? 1.0 : -1.0; float ph = i == 0 ? 0.0 : 22.5;
+			float d = dS - sg * off; float zl = 150.0 + ph + round((P.y - 150.0 - ph) / 45.0) * 45.0;
+			if (abs(zl - round(zl / 250.0) * 250.0) >= 16.0 && zl >= 150.0 && zl < 2600.0) pool += exp(-(d * d + (P.y - zl) * (P.y - zl)) / 81.0);
+		}
+	}
+	float kz = round(P.y / 250.0);
+	if (kz >= 1.0 && kz <= 10.0 && kz != 4.0 && kz != 8.0) {
+		float dZ = P.y - kz * 250.0;
+		for (int i = 0; i < 2; i++) {
+			float sg = i == 0 ? 1.0 : -1.0; float ph = i == 0 ? 0.0 : 22.5;
+			float d = dZ - sg * 13.5; float sl = ph + round((P.x - ph) / 45.0) * 45.0;
+			if (abs(sl - round(sl / ART) * ART) >= 16.0 && abs(sl - KEL * 0.5) >= 40.0) pool += exp(-(d * d + (P.x - sl) * (P.x - sl)) / 81.0);
+		}
+	}
+	float km = round(P.y / 1000.0);
+	if (km >= 1.0 && km <= 7.0) {
+		float d = P.y - km * 1000.0 - 9.0; float sl = round(P.x / 40.0) * 40.0;
+		pool += 0.8 * exp(-(d * d + (P.x - sl) * (P.x - sl)) / 81.0);
+	}
+	return pool;
+}
+
+// Cahaya tanpa bayangan (masuk IRRADIANCE): ambien, cincin end cap, sinar Matahari lewat end cap, lampu jalan.
+vec3 cahaya_rata(vec3 p, vec3 n) {
+	vec3 up = atas_di(p); float d = dot(n, up);
+	vec3 c = st_ambien * (0.7 + 0.3 * d);
+	float r = max(length(p.xy), 0.01);
+	for (int i = 0; i < 2; i++) {
+		float zc = i == 0 ? -4000.0 : 4000.0;
+		vec3 v = vec3(p.xy / r * 700.0, zc) - p; float q = length(v);
+		c += vec3(1.0, 0.7, 0.36) * st_cap / (1.0 + (q / 2200.0) * (q / 2200.0)) * max(dot(n, v / q), 0.0);
+	}
+	float t = (4000.0 - p.z) / max(st_surya.z, 0.05);
+	c += vec3(1.0, 0.96, 0.9) * 0.12 * (1.0 - smoothstep(950.0, 1000.0, length(p.xy + st_surya.xy * t))) * max(dot(n, st_surya), 0.0);
+	if (st_malam > 0.01) {
+		vec2 P = vec2(mod(atan(p.y, p.x) * R_ST, KEL), p.z + 4000.0);
+		c += vec3(1.0, 0.72, 0.42) * 1.5 * st_malam * kolam_lampu(P) * (0.45 + 0.55 * max(d, 0.0)) * (1.0 - smoothstep(6.0, 18.0, R_ST - r));
+	}
+	return c;
+}
+float kabut_di(float jarak) { float q = jarak * st_kabut_k; return 1.0 - exp(-q * q); }

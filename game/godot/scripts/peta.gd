@@ -1,0 +1,503 @@
+class_name Peta
+extends Node3D
+## Seluruh peta stasiun, dibaca dari data/peta.bin (hasil ekspor versi web, lihat game/ekspor/README.md).
+## Lapis jauh: satu MultiMesh per jenis untuk seluruh stasiun. Lapis dekat: potongan per sel (241,66 m x 250 m) yang dibuat
+## saat pemain mendekat: perabot kota, bayangan bangunan, dan kotak tabrakan.
+
+const BERKAS := "res://data/peta.bin"
+const TANAH_S := 28              # potongan tanah keliling (56 kolom peta tinggi, 224,4 m)
+const TANAH_Z := 40              # potongan tanah searah sumbu (50 baris, 200 m)
+const JANGKAU := 720.0           # perabot di sel lebih jauh dari ini tidak dibuat
+const JANGKAU_BAYANG := 300.0
+const SEL_KOL := 64.0
+const LAPIS := 1
+
+var h := {}                      # header
+var _f: FileAccess
+var _dasar := 0
+var _set := {}                   # nama -> {mesh, data, sel, jarak, lebar}
+var _mat := {}
+var _pijak: PackedByteArray      # tinggi pijakan (half float), dek jembatan = 0
+var _sel_aktif := {}             # id sel -> Node3D
+var _kol := {}                   # sel 64 m -> PackedInt32Array indeks kolisi
+var _kol_data: PackedFloat32Array
+var _kol_aktif := {}
+var _antre: Array = []
+var tek_tinggi: ImageTexture
+
+
+func muat() -> void:
+	_f = FileAccess.open(BERKAS, FileAccess.READ)
+	assert(_f != null, "data/peta.bin tidak ada")
+	_f.get_buffer(4)
+	var n := _f.get_32()
+	h = JSON.parse_string(_f.get_buffer(n).get_string_from_utf8())
+	_dasar = _f.get_position()
+	_buat_bahan()
+	_buat_tanah()
+	_buat_dasar()
+	_buat_set()
+	_buat_pohon()
+	_siapkan_kolisi()
+	_buat_kaca()
+
+
+func blok(nama: String) -> PackedByteArray:
+	var b: Dictionary = h["blok"][nama]
+	_f.seek(_dasar + int(b["o"]))
+	return _f.get_buffer(int(b["z"])).decompress(int(b["n"]), FileAccess.COMPRESSION_DEFLATE)
+
+
+func _shader(n: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/%s.gdshader" % n)
+	return m
+
+
+func _gambar(nama: String, mip := false) -> ImageTexture:
+	var im := Image.new()
+	im.load_png_from_buffer(blok(nama))
+	if mip:
+		im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
+
+
+func _buat_bahan() -> void:
+	for n in ["padat", "kaca", "gedung"]:
+		_mat[n] = _shader(n)
+	_mat["kaca"].render_priority = 1
+
+
+func _v3(b: PackedByteArray) -> PackedVector3Array:
+	return b.to_vector3_array()
+
+
+func _mesh(n: String, mat: Material) -> ArrayMesh:
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = _v3(blok(n + ".v"))
+	a[Mesh.ARRAY_NORMAL] = _v3(blok(n + ".n"))
+	a[Mesh.ARRAY_COLOR] = blok(n + ".w").to_color_array()
+	a[Mesh.ARRAY_TEX_UV] = blok(n + ".u").to_vector2_array()
+	a[Mesh.ARRAY_INDEX] = blok(n + ".i").to_int32_array()
+	var m := ArrayMesh.new()
+	# warna disimpan 8 bit per kanal: cukup untuk cat, kekasaran dan logam ada di UV
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	m.surface_set_material(0, mat)
+	return m
+
+
+# ---------- tanah ----------
+func _kisi(nx: int, nz: int) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var nr := PackedVector3Array()
+	var ix := PackedInt32Array()
+	for j in range(nz + 1):
+		for i in range(nx + 1):
+			v.append(Vector3.ZERO)
+			nr.append(Vector3.UP)
+			uv.append(Vector2(float(i) / nx, float(j) / nz))
+	for j in range(nz):
+		for i in range(nx):
+			var a := j * (nx + 1) + i
+			ix.append_array([a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2])
+	# rok 3 m di keempat tepi menutup celah antara potongan dengan tingkat detail berbeda
+	var tepi := []
+	for i in range(nx):
+		tepi.append([i, i + 1])
+		tepi.append([nz * (nx + 1) + i + 1, nz * (nx + 1) + i])
+	for j in range(nz):
+		tepi.append([(j + 1) * (nx + 1), j * (nx + 1)])
+		tepi.append([j * (nx + 1) + nx, (j + 1) * (nx + 1) + nx])
+	for t in tepi:
+		var k := v.size()
+		for q in [t[0], t[1], t[0], t[1]]:
+			v.append(Vector3(0, 3.0 if v.size() - k > 1 else 0.0, 0))
+			uv.append(uv[q])
+			nr.append(Vector3.UP)
+		ix.append_array([k, k + 1, k + 2, k + 1, k + 3, k + 2])
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = nr
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
+func _derau() -> ImageTexture:
+	var im := Image.create_empty(512, 512, false, Image.FORMAT_RGB8)
+	var ims := []
+	for k in range(3):
+		var fn := FastNoiseLite.new()
+		fn.seed = 11 + k
+		fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		fn.frequency = [0.012, 0.03, 0.09][k]
+		fn.fractal_octaves = [5, 5, 3][k]
+		ims.append(fn.get_seamless_image(512, 512, false, false, 0.15, true))
+	var d := PackedByteArray()
+	d.resize(512 * 512 * 3)
+	var a: PackedByteArray = ims[0].get_data()
+	var b: PackedByteArray = ims[1].get_data()
+	var c: PackedByteArray = ims[2].get_data()
+	for i in range(512 * 512):
+		d[i * 3] = a[i]
+		d[i * 3 + 1] = b[i]
+		d[i * 3 + 2] = c[i]
+	im = Image.create_from_data(512, 512, false, Image.FORMAT_RGB8, d)
+	im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
+
+
+func _buat_tanah() -> void:
+	var raw := blok("tinggi")
+	_pijak = blok("pijak")
+	tek_tinggi = ImageTexture.create_from_image(Image.create_from_data(1568, 2001, false, Image.FORMAT_RH, raw))
+	var m := _shader("tanah")
+	m.set_shader_parameter("tinggi", tek_tinggi)
+	m.set_shader_parameter("lahan", _gambar("lahan"))
+	m.set_shader_parameter("jalan", _gambar("jalan"))
+	m.set_shader_parameter("ladang", _gambar("ladang"))
+	m.set_shader_parameter("derau", _derau())
+	_mat["tanah"] = m
+	var datar := _kisi(28, 1)
+	var halus := _kisi(56, 50)
+	var kasar := _kisi(28, 10)
+	var f := raw
+	var induk := Node3D.new()
+	induk.name = "Tanah"
+	add_child(induk)
+	for iz in range(TANAH_Z):
+		for i in range(TANAH_S):
+			var maks := 0.0
+			for z in range(iz * 50, iz * 50 + 51, 5):
+				for x in range(i * 56, i * 56 + 57, 4):
+					maks = maxf(maks, absf(f.decode_half((z * 1568 + (x % 1568)) * 2)))
+			var s0 := i * Stasiun.KEL / TANAH_S
+			var za0 := iz * 200.0
+			var ps := Vector4(s0, za0, Stasiun.KEL / TANAH_S, 200.0)
+			var kotak := AABB(Stasiun.pos(s0, za0), Vector3.ZERO)
+			for q in [0.0, 0.5, 1.0]:
+				for e in [-6.0, 22.0]:
+					kotak = kotak.expand(Stasiun.pos(s0 + ps.z * q, za0, e))
+					kotak = kotak.expand(Stasiun.pos(s0 + ps.z * q, za0 + 200.0, e))
+			if maks < 0.01:
+				_tanah(induk, datar, m, ps, kotak, 0.0, 0.0)
+			else:
+				_tanah(induk, halus, m, ps, kotak, 0.0, 700.0)
+				_tanah(induk, kasar, m, ps, kotak, 700.0, 0.0)
+
+
+func _tanah(induk: Node3D, mesh: Mesh, m: Material, ps: Vector4, kotak: AABB, dari: float, sampai: float) -> void:
+	var n := MeshInstance3D.new()
+	n.mesh = mesh
+	n.material_override = m
+	n.custom_aabb = kotak
+	n.set_instance_shader_parameter("petak", ps)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.visibility_range_begin = dari
+	n.visibility_range_end = sampai
+	induk.add_child(n)
+
+
+## Tinggi pijakan di (s, za), bilinear dari peta 4 m; dek jembatan = 0.
+func tinggi(s: float, za: float) -> float:
+	var x := fposmod(s, Stasiun.KEL) / Stasiun.KEL * 1568.0
+	var y := clampf(za / 4.0, 0.0, 1999.999)
+	var i := int(x)
+	var j := int(y)
+	var u := x - i
+	var v := y - j
+	var i2 := (i + 1) % 1568
+	i = i % 1568
+	var a := _pijak.decode_half((j * 1568 + i) * 2)
+	var b := _pijak.decode_half((j * 1568 + i2) * 2)
+	var c := _pijak.decode_half(((j + 1) * 1568 + i) * 2)
+	var d := _pijak.decode_half(((j + 1) * 1568 + i2) * 2)
+	return lerpf(lerpf(a, b, u), lerpf(c, d, u), v)
+
+
+# ---------- geometri tetap ----------
+func _buat_dasar() -> void:
+	var induk := Node3D.new()
+	induk.name = "Dasar"
+	add_child(induk)
+	var tm := {}
+	for d in h["dasar"]:
+		var k: String = d["kelas"]
+		var mat: Material
+		if k.begins_with("t"):
+			if not tm.has(k):
+				var m := _shader("tekstur")
+				m.set_shader_parameter("gambar", _gambar("tex" + k.trim_prefix("t").trim_suffix("x"), true))
+				tm[k] = m
+			mat = tm[k]
+		else:
+			mat = _mat[k]
+		var n := MeshInstance3D.new()
+		n.mesh = _mesh(d["nama"], mat)
+		n.name = d["nama"]
+		if k == "kaca" or int(d["tri"]) < 40:
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		induk.add_child(n)
+
+
+func _multi(mesh: Mesh, data: PackedFloat32Array, lebar: int) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = lebar == 20
+	mm.mesh = mesh
+	mm.instance_count = data.size() / lebar
+	mm.buffer = data
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	return n
+
+
+func _buat_set() -> void:
+	var induk := Node3D.new()
+	induk.name = "Jauh"
+	add_child(induk)
+	for d in h["set"]:
+		var nm: String = d["nama"]
+		var mat: Material = _mat["gedung"] if d["custom"] else (_mat["kaca"] if d["alfa"] < 1.0 else _mat["padat"])
+		var data := blok(nm + ".b").to_float32_array()
+		var lebar := 20 if d["custom"] else 16
+		var mesh := _mesh(nm, mat)
+		var sel := {}
+		for q in d["sel"]:
+			sel[int(q[0])] = Vector2i(int(q[1]), int(q[2]))
+		var jarak := float(d["jarak"])
+		_set[nm] = {"mesh": mesh, "data": data, "sel": sel, "jarak": jarak, "lebar": lebar, "tri": int(d["tri"])}
+		if jarak <= 0.0:
+			var n := _multi(mesh, data, lebar)
+			n.name = nm
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			induk.add_child(n)
+
+
+# ---------- pohon ----------
+func _mesh_pohon(konifer: bool, rinci: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var tabung := func(y0: float, y1: float, r0: float, r1: float, n: int, daun: float, acak: float) -> void:
+		var a := []
+		var b := []
+		for i in range(n):
+			var t := TAU * i / n
+			var g0 := 1.0 + rng.randf_range(-acak, acak)
+			var g1 := 1.0 + rng.randf_range(-acak, acak)
+			a.append(Vector3(cos(t) * r0 * g0, y0, sin(t) * r0 * g0))
+			b.append(Vector3(cos(t) * r1 * g1, y1, sin(t) * r1 * g1))
+		for i in range(n):
+			var j := (i + 1) % n
+			for q in [a[i], b[i], a[j], a[j], b[i], b[j]]:
+				st.set_uv2(Vector2(daun, 0))
+				st.set_normal(Vector3(q.x, (0.5 if daun > 0.5 else 0.0) * (r0 - r1 + 0.2), q.z).normalized())
+				st.add_vertex(q)
+	tabung.call(0.0, 0.45, 1.0, 0.7, 6 if rinci else 3, 0.0, 0.0)
+	if konifer:
+		var lap := 6 if rinci else 2
+		for k in range(lap):
+			var y := 0.12 + 0.88 * k / lap
+			tabung.call(y, minf(1.0, y + 1.5 / lap), 0.95 * (1.0 - float(k) / lap) + 0.05, 0.02, 9 if rinci else 5, 1.0, 0.12)
+	else:
+		var gumpal := [[Vector3(0, 0.66, 0), Vector3(0.95, 0.33, 0.95)]]
+		if rinci:
+			gumpal = [[Vector3(0, 0.70, 0), Vector3(0.70, 0.28, 0.70)]]
+			for k in range(6):
+				var t := TAU * k / 6.0 + rng.randf() * 0.6
+				gumpal.append([Vector3(cos(t) * 0.5, rng.randf_range(0.46, 0.74), sin(t) * 0.5), Vector3(0.46, 0.17, 0.46) * rng.randf_range(0.85, 1.15)])
+		for q in gumpal:
+			var s := SphereMesh.new()
+			s.radius = 1.0
+			s.height = 2.0
+			s.radial_segments = 8 if rinci else 6
+			s.rings = 4 if rinci else 2
+			var ar := s.get_mesh_arrays()
+			var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+			for ii in ar[Mesh.ARRAY_INDEX]:
+				var vv := vs[ii]
+				var g := 1.0 + 0.16 * sin(vv.x * 5.0 + q[0].x * 9.0) * cos(vv.z * 6.0 + q[0].z * 7.0)
+				var p: Vector3 = q[0] + vv * g * q[1]
+				st.set_uv2(Vector2(1, 0))
+				st.set_normal((p - Vector3(0, 0.45, 0)).normalized())
+				st.add_vertex(p)
+	st.index()
+	return st.commit()
+
+
+func _buat_pohon() -> void:
+	var data := blok("pohon.b").to_float32_array()
+	var sel := {}
+	for q in h["pohon"]["sel"]:
+		sel[int(q[0])] = Vector2i(int(q[1]), int(q[2]))
+	for kn in [false, true]:
+		for rinci in [false, true]:
+			var m := _shader("pohon")
+			m.set_shader_parameter("bentuk", 1.0 if kn else 0.0)
+			m.set_shader_parameter("jauh", 0.0 if rinci else 1.0)
+			var mesh := _mesh_pohon(kn, rinci)
+			mesh.surface_set_material(0, m)
+			if rinci:
+				_set["pohon_%s" % kn] = {"mesh": mesh, "data": data, "sel": sel, "jarak": 420.0, "lebar": 20, "tri": 0, "bayang": true}
+			else:
+				var n := _multi(mesh, data, 20)
+				n.name = "Pohon_%s" % kn
+				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				$Jauh.add_child(n)
+
+
+# ---------- kaca Skyway dan end cap ----------
+func _buat_kaca() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tambah := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, nr: Vector3, w: Color) -> void:
+		for q in [a, b, c, b, d, c]:
+			st.set_color(w)
+			st.set_uv(Vector2(0.05, 0))
+			st.set_normal(nr)
+			st.add_vertex(q)
+	var sk := Stasiun.KEL * 0.5
+	for i in range(32):
+		for j in range(2):
+			var s0 := sk - 15.0 + 15.0 * j
+			tambah.call(Stasiun.pos(s0, i * 250.0), Stasiun.pos(s0 + 15.0, i * 250.0), Stasiun.pos(s0, i * 250.0 + 250.0), Stasiun.pos(s0 + 15.0, i * 250.0 + 250.0), Stasiun.atas(Stasiun.pos(sk, 0)), Color(0.02, 0.03, 0.04, 0.10))
+	for z in [-4000.0, 4000.0]:
+		for i in range(64):
+			var a := TAU * i / 64.0
+			var b := TAU * (i + 1) / 64.0
+			tambah.call(Vector3(cos(a), sin(a), 0) * 1000.0 + Vector3(0, 0, z), Vector3(cos(b), sin(b), 0) * 1000.0 + Vector3(0, 0, z), Vector3(cos(a), sin(a), 0) * 45.0 + Vector3(0, 0, z), Vector3(cos(b), sin(b), 0) * 45.0 + Vector3(0, 0, z), Vector3(0, 0, -signf(z)), Color(0.03, 0.035, 0.045, 0.22))
+	var n := MeshInstance3D.new()
+	n.mesh = st.commit()
+	n.material_override = _mat["kaca"]
+	n.name = "KacaSkyway"
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+
+
+# ---------- potongan dekat ----------
+static func id_sel(s: float, za: float) -> int:
+	return clampi(int(fposmod(s, Stasiun.KEL) / Stasiun.ART), 0, 25) * 40 + clampi(int(za / 250.0) + 1, 0, 39)
+
+
+## Jarak datar dari titik ke kotak sel.
+static func jarak_sel(id: int, s: float, za: float) -> float:
+	var c := (id / 40 + 0.5) * Stasiun.ART
+	var z := (id % 40 - 1 + 0.5) * 250.0
+	return Vector2(maxf(absf(Stasiun.bungkus(s - c)) - Stasiun.ART * 0.5, 0.0), maxf(absf(za - z) - 125.0, 0.0)).length()
+
+
+func perbarui(p: Vector3, semua := false) -> void:
+	var k := Stasiun.koord(p)
+	if k.z > 500.0:                                   # dekat sumbu: tidak ada potongan dekat
+		return
+	_kolisi_sekitar(k.x, k.y)
+	for id in _sel_aktif.keys():
+		if jarak_sel(id, k.x, k.y) > JANGKAU + 80.0:
+			_sel_aktif[id].queue_free()
+			_sel_aktif.erase(id)
+	if _antre.is_empty():
+		for i in range(26):
+			for j in range(40):
+				var id := i * 40 + j
+				if not _sel_aktif.has(id) and jarak_sel(id, k.x, k.y) < JANGKAU:
+					_antre.append(id)
+		_antre.sort_custom(func(a, b): return jarak_sel(a, k.x, k.y) < jarak_sel(b, k.x, k.y))
+	var kerja := _antre.size() if semua else 1
+	while kerja > 0 and not _antre.is_empty():
+		kerja -= 1
+		_buat_sel(_antre.pop_front())
+
+
+func _buat_sel(id: int) -> void:
+	if _sel_aktif.has(id):
+		return
+	var induk := Node3D.new()
+	_sel_aktif[id] = induk
+	for nm in _set:
+		var d: Dictionary = _set[nm]
+		if not d["sel"].has(id):
+			continue
+		var r: Vector2i = d["sel"][id]
+		var w: int = d["lebar"]
+		var n := _multi(d["mesh"], d["data"].slice(r.x * w, (r.x + r.y) * w), w)
+		var jr: float = d["jarak"]
+		if jr <= 0.0:                                 # bangunan: gambar ada di lapis jauh, potongan ini hanya bayangannya
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			n.visibility_range_end = JANGKAU_BAYANG + 180.0
+		else:
+			n.visibility_range_end = jr + 170.0
+			if jr < 130.0:
+				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		induk.add_child(n)
+	add_child(induk)
+
+
+# ---------- tabrakan ----------
+func _siapkan_kolisi() -> void:
+	_kol_data = blok("kolisi").to_float32_array()
+	for i in range(_kol_data.size() / 5):
+		var s := _kol_data[i * 5]
+		var za := _kol_data[i * 5 + 1]
+		var a := int((za - _kol_data[i * 5 + 3]) / SEL_KOL)
+		var b := int((za + _kol_data[i * 5 + 3]) / SEL_KOL)
+		for sx in range(int(floor((s - _kol_data[i * 5 + 2]) / SEL_KOL)), int(floor((s + _kol_data[i * 5 + 2]) / SEL_KOL)) + 1):
+			for z in range(a, b + 1):
+				var key := Vector2i(posmod(sx, 98), z)
+				if not _kol.has(key):
+					_kol[key] = PackedInt32Array()
+				_kol[key].append(i)
+
+
+func _kolisi_sekitar(s: float, za: float) -> void:
+	var c := Vector2i(int(s / SEL_KOL), int(za / SEL_KOL))
+	var perlu := {}
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			perlu[Vector2i(posmod(c.x + x, 98), c.y + z)] = true
+	for q in _kol_aktif.keys():
+		if not perlu.has(q):
+			_kol_aktif[q].queue_free()
+			_kol_aktif.erase(q)
+	for q in perlu:
+		if _kol_aktif.has(q) or not _kol.has(q):
+			continue
+		var b := StaticBody3D.new()
+		b.collision_layer = LAPIS
+		for i in _kol[q]:
+			var t := _kol_data[i * 5 + 4]
+			var ss := _kol_data[i * 5]
+			var zz := _kol_data[i * 5 + 1]
+			var sh := CollisionShape3D.new()
+			var bx := BoxShape3D.new()
+			bx.size = Vector3(_kol_data[i * 5 + 2] * 2.0, t + 1.0, _kol_data[i * 5 + 3] * 2.0)
+			sh.shape = bx
+			sh.transform = Stasiun.di(ss, zz, tinggi(ss, zz) + t * 0.5 - 0.5)
+			b.add_child(sh)
+		_kol_aktif[q] = b
+		add_child(b)
+
+
+func distrik(s: float, za: float) -> String:
+	var kk := fposmod(s, Stasiun.KEL) / Stasiun.ART
+	var k := kk - 26.0 if kk >= 24.0 else kk
+	for d in h["distrik"]:
+		if za < d["z0"] or za >= d["z1"]:
+			continue
+		if d["kind"] == "taman":
+			if (0 if kk < 13.0 else 1) == int(d["half"]):
+				return d["name"]
+			continue
+		if d["kind"] == "tani" or (k >= d["k0"] and k < d["k1"]):
+			return d["name"]
+	for z in [[0, 150, "Spaceport"], [6400, 6900, "Utilitas"], [6900, 7850, "Museum Cooper"], [7850, 8000, "Engineering"]]:
+		if za >= z[0] and za < z[1]:
+			return z[2]
+	return ""

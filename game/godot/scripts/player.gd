@@ -1,16 +1,22 @@
 extends CharacterBody3D
 ## Pemain orang pertama: WASD, Shift lari, Spasi lompat, mouse melihat, E aksi, G aksi kedua.
-## VS1 memakai tanah datar dan gravitasi biasa; gravitasi putaran silinder masuk di VS2.
+## Berjalan di dinding dalam silinder: berat berasal dari putaran, dan lompatan melenceng karena Coriolis (stasiun.gd).
 
 signal interacted(text: String)
 
-const WALK := 3.0
-const RUN := 6.0
-const JUMP := 4.2
+const WALK := 1.4               # Shift (sama dengan versi web: lari bawaan)
+const RUN := 5.0
+const TURBO := 50.0             # X, untuk menjelajah peta
+const JUMP := 3.0
 const MOUSE_SENS := 0.0022
 const REACH := 3.2
 
-var gravity := 9.81
+var peta: Peta
+var arah := 0.0                 # 0 = +za, 90 derajat = +s
+var berpijak := false
+var gerak_uji := Vector2.ZERO   # dipakai uji otomatis
+var lompat_uji := false
+var _tadi_pijak := false
 var camera: Camera3D
 var ray: RayCast3D
 var _pitch := 0.0
@@ -25,22 +31,27 @@ func _ready() -> void:
 	col.position.y = 0.875
 	add_child(col)
 	camera = Camera3D.new()
-	camera.position.y = 1.65
-	camera.fov = 72.0
-	camera.far = 4000.0
+	camera.position.y = 1.7
+	camera.fov = 70.0
+	camera.near = 0.1
+	camera.far = 9500.0
 	add_child(camera)
 	ray = RayCast3D.new()
 	ray.target_position = Vector3(0, 0, -REACH)
 	ray.add_exception(self)
 	camera.add_child(ray)
 	camera.make_current()
+	floor_snap_length = 0.0
+	floor_max_angle = deg_to_rad(50.0)
+	process_priority = -1
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	var mm := event as InputEventMouseMotion
 	if mm and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-mm.relative.x * MOUSE_SENS)
+		arah -= mm.relative.x * MOUSE_SENS
+		_tegakkan()
 		_pitch = clamp(_pitch - mm.relative.y * MOUSE_SENS, -1.45, 1.45)
 		camera.rotation.x = _pitch
 		return
@@ -74,22 +85,70 @@ func target() -> Node:
 	return null
 
 
+## Letakkan pemain di (s, za) menghadap arah derajat versi web (0 = +za, 90 = +s).
+func pindah(s: float, za: float, arah_derajat := 0.0, angguk_derajat := 0.0) -> void:
+	arah = deg_to_rad(arah_derajat)
+	_pitch = deg_to_rad(angguk_derajat)
+	camera.rotation.x = _pitch
+	global_position = Stasiun.pos(s, za, (peta.tinggi(s, za) if peta else 0.0) + 0.02)
+	velocity = Vector3.ZERO
+	_tegakkan()
+
+
+## Kaki selalu ke arah lantai silinder; arah pandang disimpan relatif sumbu stasiun.
+func _tegakkan() -> void:
+	var up := Stasiun.atas(global_position)
+	var t := Vector3(up.y, -up.x, 0.0)                     # +s
+	var maju := Vector3(0, 0, 1) * cos(arah) + t * sin(arah)
+	global_basis = Basis(maju.cross(up), up, -maju)
+	up_direction = up
+
+
 func _physics_process(delta: float) -> void:
-	if not is_on_floor():
-		velocity.y -= gravity * delta
-	elif Input.is_physical_key_pressed(KEY_SPACE):
-		velocity.y = JUMP
-	var dir := Vector3.ZERO
-	if Input.is_physical_key_pressed(KEY_W):
-		dir.z -= 1.0
-	if Input.is_physical_key_pressed(KEY_S):
-		dir.z += 1.0
-	if Input.is_physical_key_pressed(KEY_A):
-		dir.x -= 1.0
-	if Input.is_physical_key_pressed(KEY_D):
-		dir.x += 1.0
-	dir = (transform.basis * dir.normalized())
-	var spd := RUN if Input.is_physical_key_pressed(KEY_SHIFT) else WALK
-	velocity.x = dir.x * spd
-	velocity.z = dir.z * spd
+	_tegakkan()
+	var up := Stasiun.atas(global_position)
+	var v_atas := velocity.dot(up)
+	if berpijak:
+		var dir := Vector3.ZERO
+		if Input.is_physical_key_pressed(KEY_W):
+			dir.z -= 1.0
+		if Input.is_physical_key_pressed(KEY_S):
+			dir.z += 1.0
+		if Input.is_physical_key_pressed(KEY_A):
+			dir.x -= 1.0
+		if Input.is_physical_key_pressed(KEY_D):
+			dir.x += 1.0
+		dir += Vector3(gerak_uji.x, 0, gerak_uji.y)
+		var kec := WALK if Input.is_physical_key_pressed(KEY_SHIFT) else RUN
+		if Input.is_physical_key_pressed(KEY_X):
+			kec = TURBO
+		var tuju := global_basis * dir.normalized() * kec
+		var datar := (velocity - up * v_atas).move_toward(tuju, 40.0 * delta)
+		velocity = datar + up * minf(v_atas, 0.0)
+		if Input.is_physical_key_pressed(KEY_SPACE) or lompat_uji:
+			lompat_uji = false
+			velocity += up * JUMP
+			berpijak = false
+	velocity += Stasiun.percepatan(global_position, velocity if not berpijak else Vector3.ZERO) * delta
 	move_and_slide()
+	# tanah: peta tinggi yang sama dengan versi web
+	up = Stasiun.atas(global_position)
+	v_atas = velocity.dot(up)
+	berpijak = is_on_floor()
+	if peta:
+		var k := Stasiun.koord(global_position)
+		var g: float = peta.tinggi(k.x, k.y)
+		if k.z <= g + (0.25 if _tadi_pijak and v_atas <= 0.5 else 0.0) and v_atas <= 0.5:
+			global_position = Stasiun.pos(k.x, clampf(k.y, 1.0, 7999.0), g)
+			velocity -= up * v_atas
+			berpijak = true
+		elif k.y < 1.0 or k.y > 7999.0:
+			global_position = Stasiun.pos(k.x, clampf(k.y, 1.0, 7999.0), k.z)
+	_tadi_pijak = berpijak
+	_tegakkan()
+
+
+## Berat terasa dalam g: berlari searah putaran lebih berat, melawan putaran lebih ringan.
+func berat() -> float:
+	var up := Stasiun.atas(global_position)
+	return Stasiun.berat(global_position, velocity.dot(Vector3(up.y, -up.x, 0.0))) if berpijak else 0.0

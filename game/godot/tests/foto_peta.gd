@@ -1,0 +1,31 @@
+extends Node
+## Foto pembanding dengan versi web dari titik kamera yang sama (lokasi SPOTS, mata 1,7 m, FOV 70, jam 10).
+##   godot --path game/godot --resolution 1280x720 res://tests/foto_peta.tscn -- --out <folder> --titik cooper,nyc --jam 10
+
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	var ambil := func(k: String, d: String) -> String:
+		var i := a.find(k)
+		return a[i + 1] if i >= 0 else d
+	var out: String = ambil.call("--out", "user://")
+	var jam := float(ambil.call("--jam", "10"))
+	var t0 := Time.get_ticks_msec()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	print("muat ", Time.get_ticks_msec() - t0, " ms")
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	GameState.speed = 0.0
+	GameState.station_hours = jam
+	if a.has("--tanpa-hud"):
+		for c in main.get_children():
+			if c is CanvasLayer:
+				c.visible = false
+	for k in String(ambil.call("--titik", "cooper")).split(","):
+		main.ke_tempat(k)
+		for i in range(5):
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(out.path_join("gd-%s%s.png" % [k, "" if jam < 18.0 else "-malam"]))
+		var r := RenderingServer
+		print(k, " panggilan gambar ", r.get_rendering_info(r.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " segitiga ", r.get_rendering_info(r.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " vram MB ", r.get_rendering_info(r.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)
+	get_tree().quit()

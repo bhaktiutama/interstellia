@@ -1,5 +1,5 @@
 extends Node3D
-## Vertical slice 1: satu halaman tani kecil di stasiun.
+## Stasiun Copper Corn seukuran aslinya, dengan halaman tani sementara di dekat Rumah Cooper.
 ## Adegan dibangun lewat kode supaya mudah dibaca dan diubah bersama Claude; aset dari game/blender (.glb).
 
 const PlotScript := preload("res://scripts/plot.gd")
@@ -7,6 +7,15 @@ const PlayerScript := preload("res://scripts/player.gd")
 const TerminalScript := preload("res://scripts/terminal.gd")
 const ShuttleScript := preload("res://scripts/shuttle.gd")
 
+const CahayaScript := preload("res://scripts/waktu_cahaya.gd")
+## Pusat halaman tani (s, za) di halaman Rumah Cooper.
+const HALAMAN := Vector2(250.0, 7272.0)
+const TOMBOL := {KEY_1: "cooper", KEY_2: "hill", KEY_3: "corn", KEY_4: "wheat", KEY_5: "skyway", KEY_6: "baseball",
+		KEY_7: "nyc", KEY_8: "spaceport", KEY_9: "fountain", KEY_0: "forest"}
+
+var peta: Peta
+var cahaya: Node3D
+var halaman: Node3D
 var plots: Array = []
 var player  # CharacterBody3D dengan player.gd
 var hud: Label
@@ -17,84 +26,59 @@ var _log_t := 0.0
 
 
 func _ready() -> void:
-	_build_environment()
-	_build_ground()
+	peta = Peta.new()
+	peta.name = "Peta"
+	add_child(peta)
+	peta.muat()
+	cahaya = Node3D.new()
+	cahaya.set_script(CahayaScript)
+	cahaya.name = "Cahaya"
+	add_child(cahaya)
+	# halaman tani sementara di halaman Rumah Cooper; pindah ke ladang di tahap berikutnya
+	halaman = Node3D.new()
+	halaman.name = "Halaman"
+	add_child(halaman)
+	halaman.global_transform = Stasiun.di(HALAMAN.x, HALAMAN.y, 0.0)
 	for i in range(3):
 		var p := Node3D.new()
 		p.set_script(PlotScript)
 		p.name = "P%d" % (i + 1)
-		p.position = Vector3(-4.0 + 4.0 * i, 0, -6.0)
-		add_child(p)
+		halaman.add_child(p)
+		p.global_transform = Stasiun.di(HALAMAN.x - 4.0 + 4.0 * i, HALAMAN.y - 6.0, peta.tinggi(HALAMAN.x - 4.0 + 4.0 * i, HALAMAN.y - 6.0))
 		plots.append(p)
 	var term := Node3D.new()
 	term.set_script(TerminalScript)
 	term.name = "Terminal"
-	term.position = Vector3(6.5, 0, -4.0)
-	term.rotation.y = -PI / 2
 	add_child(term)
+	term.global_transform = Stasiun.di(HALAMAN.x + 6.5, HALAMAN.y - 4.0, 0.0, -PI / 2)
 	var ship := Node3D.new()
 	ship.set_script(ShuttleScript)
 	ship.name = "KS07S"
-	ship.position = Vector3(2.0, 0, 10.0)
-	ship.rotation.y = PI * 0.15
 	add_child(ship)
+	ship.global_transform = Stasiun.di(HALAMAN.x + 2.0, HALAMAN.y + 10.0, peta.tinggi(HALAMAN.x + 2.0, HALAMAN.y + 10.0), PI * 0.15)
 	player = CharacterBody3D.new() as CharacterBody3D
 	player.set_script(PlayerScript)
-	player.position = Vector3(0, 0.1, 2.0)
+	player.peta = peta
 	add_child(player)
+	player.pindah(HALAMAN.x, HALAMAN.y + 2.0, 180.0)
 	player.interacted.connect(_say)
+	cahaya.perbarui(GameState.station_hours, player.global_position, 0.0)
+	peta.perbarui(player.global_position, true)
 	_build_hud()
 	GameState.message.connect(_say)
 	GameState.time_jumped.connect(_on_jump)
-	_say("Selamat datang di Copper Corn Station. Tanam jagung di petak (E), siram, lalu panen.")
+	_say("Selamat datang di Copper Corn Station. Tanam jagung di petak (E), siram, lalu panen. Tombol 0 sampai 9: pindah tempat.")
 
 
-func _build_environment() -> void:
-	var env := Environment.new()
-	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.32, 0.45, 0.62)
-	sm.sky_horizon_color = Color(0.70, 0.74, 0.78)
-	sm.ground_horizon_color = Color(0.55, 0.56, 0.52)
-	sky.sky_material = sm
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.ssao_enabled = true
-	env.glow_enabled = true
-	env.fog_enabled = true
-	env.fog_density = 0.0015
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, 35, 0)
-	sun.light_energy = 1.3
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 80.0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	add_child(sun)
-
-
-func _build_ground() -> void:
-	var mesh := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(120, 120)
-	mesh.mesh = pm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.30, 0.36, 0.22)
-	m.roughness = 0.95
-	mesh.material_override = m
-	add_child(mesh)
-	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var b := BoxShape3D.new()
-	b.size = Vector3(120, 1, 120)
-	shape.shape = b
-	shape.position.y = -0.5
-	body.add_child(shape)
-	add_child(body)
+## Pindah ke lokasi versi web (kunci SPOTS).
+func ke_tempat(kunci: String) -> void:
+	for q in peta.h["spots"]:
+		if q["k"] == kunci:
+			player.pindah(q["s"], q["za"], q["hd"], q["pt"])
+			peta._antre.clear()
+			peta.perbarui(player.global_position, true)
+			_say("Pindah ke %s." % q["name"])
+			return
 
 
 func _build_hud() -> void:
@@ -151,6 +135,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo:
 		return
+	if TOMBOL.has(k.physical_keycode):
+		ke_tempat(TOMBOL[k.physical_keycode])
+		return
 	match k.physical_keycode:
 		KEY_T:
 			GameState.speed = 60.0 if GameState.speed < 2.0 else 1.0
@@ -162,10 +149,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	cahaya.perbarui(GameState.station_hours, player.global_position, delta)
+	peta.perbarui(player.global_position)
+	var kk := Stasiun.koord(player.global_position)
 	hud.text = "%s  (waktu %dx, T)\nBenih: %d paket   Gudang: %d/%d tongkol   Air: %d/%d   Bahan: %d   Ekspedisi: %d%s" % [
 		GameState.clock_text(), int(GameState.speed), GameState.seeds, GameState.harvested, GameState.storage_cap,
 		int(GameState.water_tank), int(GameState.tank_cap), GameState.materials, GameState.expeditions,
 		"   Robot panen: aktif" if GameState.has_robot else ""]
+	hud.text += "\n%s   berat %.2f g" % [peta.distrik(kk.x, kk.y), player.berat()]
 	var t = player.target()
 	prompt_label.text = t.prompt() if t and t.has_method("prompt") else ""
 	if _log_t > 0.0:
