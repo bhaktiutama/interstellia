@@ -183,7 +183,7 @@ def objek(n, d):
     return o
 
 
-semua = [objek("SM_Rumput_LOD0", rumput(16, 4, 0.028, 1)), objek("SM_Rumput_LOD1", rumput(11, 2, 0.040, 2)), objek("SM_Rumput_LOD2", rumput(9, 1, 0.060, 3))]
+semua = [objek("SM_Rumput_LOD0", rumput(20, 3, 0.042, 1)), objek("SM_Rumput_LOD1", rumput(14, 2, 0.052, 2)), objek("SM_Rumput_LOD2", rumput(13, 1, 0.070, 3))]
 for l in (0, 1):
     m = M()
     jagung(m, np.random.default_rng(5), lod=l)

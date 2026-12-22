@@ -21,7 +21,7 @@ func pasang(p: Peta, c: Node3D) -> void:
 	var rumah := aset("RumahCooper", 300.0, 7300.0)
 	aset("Lumbung", 268.0, 7324.0)
 	aset("Truk", 285.0, 7288.0)
-	aset("Plakat", 303.0, 7291.0)
+	_tulisan(aset("Plakat", 303.0, 7291.0))
 	for i in range(5):
 		kosong.append(Vector4(330.9 + 8.0 * i, 337.1 + 8.0 * i, 7322.9, 7329.1))
 		aset("Silo", 334.0 + 8.0 * i, 7326.0, [0.0, 0.5, -0.35, 1.1, 0.2][i])
@@ -67,6 +67,25 @@ func aset(nama: String, s: float, za: float, yaw := 0.0) -> Node3D:
 		g.visibility_range_end = JARAK[l + 1]
 		g.lod_bias = 100.0                                # tingkat detail diatur sendiri, bukan oleh Godot
 	return n
+
+
+## Huruf timbul di pelat perunggu plakat.
+func _tulisan(n: Node3D) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q in [[0, 1], [0, 0], [1, 1], [1, 1], [0, 0], [1, 0]]:
+		st.set_color(Color(1, 1, 1, 0))
+		st.set_uv(Vector2(q[0], q[1]))
+		st.set_normal(Vector3(0, 0, -1))
+		st.add_vertex(Vector3(0.46 - 0.92 * q[0], 0.84 + 0.39 - 0.78 * q[1], -0.1185))
+	var g := MeshInstance3D.new()
+	g.mesh = st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/tekstur.gdshader")
+	m.set_shader_parameter("gambar", load(FOLDER + "T_Plakat_Tulisan.png"))
+	g.material_override = m
+	g.visibility_range_end = 60.0
+	n.add_child(g)
 
 
 func _badan(n: Node3D, sh: Shape3D, t: Transform3D) -> void:

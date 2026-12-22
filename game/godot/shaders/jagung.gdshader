@@ -60,4 +60,16 @@ void fragment() {
 	FOG = vec4(st_kabut, kabut_di(length(v_dunia - CAMERA_POSITION_WORLD)));
 }
 
-#include "cahaya_garis.gdshaderinc"
+
+// Tajuk dan ladang: bayangan dilunakkan oleh keterbukaan tajuk, dan sebagian cahaya garis menembus helai daun ke sisi bawah.
+void light() {
+	if (LIGHT_IS_DIRECTIONAL) {
+		vec3 L = normalize((VIEW_MATRIX * vec4(atas_di(v_dunia), 0.0)).xyz); float d = dot(NORMAL, L);
+		float at = max(ATTENUATION, 0.42 * clamp(v_t, 0.0, 1.0));
+		DIFFUSE_LIGHT += st_garis * max(0.58 + 0.42 * d, 0.12) * at;
+		vec3 H = normalize(L + VIEW); float a = max(ROUGHNESS * ROUGHNESS, 0.01); float nh = max(dot(NORMAL, H), 0.0); float q = nh * nh * (a * a - 1.0) + 1.0;
+		SPECULAR_LIGHT += st_garis * min(a * a / (3.14159 * q * q) * 0.25, 6.0) * 0.04 * max(d, 0.0) * ATTENUATION;
+	} else {
+		DIFFUSE_LIGHT += (0.35 + 0.65 * clamp(dot(NORMAL, LIGHT), 0.0, 1.0)) * ATTENUATION * LIGHT_COLOR / 3.14159;
+	}
+}

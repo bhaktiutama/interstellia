@@ -41,7 +41,7 @@ void fragment() {
 		float tebal = m.b;
 		// daun diterangi dari atas: helai yang terlihat dari bawah bersinar tembus
 		float bawah = clamp(-dot(-V, up) * -1.0, 0.0, 1.0); bawah = clamp(dot(-V, up), 0.0, 1.0);
-		col *= 1.0 + bawah * 0.55 * (1.0 - tebal) * vec3(0.95, 1.0, 0.45);
+		col *= 1.0 + bawah * 1.1 * (1.0 - 0.7 * tebal) * vec3(0.95, 1.0, 0.40);
 		ao *= mix(0.6, 1.0, m.a);
 		ROUGHNESS = 0.55; SPECULAR = 0.3;
 		if (dot(n, up) < 0.0) n = normalize(n - up * dot(n, up) * 0.9);
@@ -50,11 +50,23 @@ void fragment() {
 		vec3 X = normalize(cross(up, n) + vec3(1e-4)); n = normalize(n + (X * nt.x + up * nt.y) * 1.1);
 		col = c.rgb * mix(0.6, 1.0, r.a); ROUGHNESS = 0.92; SPECULAR = 0.3;
 	}
-	ALBEDO = col * mix(ao, 1.0, 0.12);
+	ALBEDO = col * mix(ao, 1.0, 0.35);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * ao, 1.0);
 	RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * ao, 1.0);
 	FOG = vec4(st_kabut, kabut_di(length(v_dunia - CAMERA_POSITION_WORLD)));
 }
 
-#include "cahaya_garis.gdshaderinc"
+
+// Tajuk dan ladang: bayangan dilunakkan oleh keterbukaan tajuk, dan sebagian cahaya garis menembus helai daun ke sisi bawah.
+void light() {
+	if (LIGHT_IS_DIRECTIONAL) {
+		vec3 L = normalize((VIEW_MATRIX * vec4(atas_di(v_dunia), 0.0)).xyz); float d = dot(NORMAL, L);
+		float at = max(ATTENUATION, 0.18 + 0.52 * v_c.r);
+		DIFFUSE_LIGHT += st_garis * max(0.58 + 0.42 * d, 0.12) * at;
+		vec3 H = normalize(L + VIEW); float a = max(ROUGHNESS * ROUGHNESS, 0.01); float nh = max(dot(NORMAL, H), 0.0); float q = nh * nh * (a * a - 1.0) + 1.0;
+		SPECULAR_LIGHT += st_garis * min(a * a / (3.14159 * q * q) * 0.25, 6.0) * 0.04 * max(d, 0.0) * ATTENUATION;
+	} else {
+		DIFFUSE_LIGHT += (0.35 + 0.65 * clamp(dot(NORMAL, LIGHT), 0.0, 1.0)) * ATTENUATION * LIGHT_COLOR / 3.14159;
+	}
+}

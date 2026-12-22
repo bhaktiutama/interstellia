@@ -28,10 +28,10 @@ void vertex() {
 		float g0 = textureLod(derau, P / 31.0, 0.0).r; float g1 = textureLod(derau, P / 6.5, 0.0).g;
 		float padang = smoothstep(0.8, 2.5, h);
 		float tepi = 1.0 - smoothstep(0.05, 0.55, jk);             // tidak terpotong di kaki dinding dan pagar
-		float tg = mix(0.052 + 0.055 * smoothstep(0.35, 0.75, g1) + 0.03 * g0 + 0.10 * tepi, 0.34 + 0.34 * g0, padang) * (0.7 + 0.6 * h3) * mix(0.35, 1.0, k);
+		float tg = mix(0.070 + 0.060 * smoothstep(0.35, 0.75, g1) + 0.035 * g0 + 0.10 * tepi, 0.34 + 0.34 * g0, padang) * (0.7 + 0.6 * h3) * mix(0.35, 1.0, k);
 		float lb = mix(0.155, 0.22, padang) * (0.85 + 0.35 * h1) * sqrt(sel.x / 0.22);
 		float c = cos(h3 * 40.0); float s = sin(h3 * 40.0);
-		vec3 q = VERTEX; vec2 xz = q.xz * lb; 
+		vec3 q = VERTEX; vec2 xz = q.xz * lb;
 		xz = mat2(vec2(c, s), vec2(-s, c)) * xz;
 		// angin: gelombang lebar berjalan, ditambah getar kecil
 		vec2 wd = normalize(vec2(0.8, 0.6));
@@ -45,8 +45,8 @@ void vertex() {
 		vec3 nm = NORMAL; nm.xz = mat2(vec2(c, s), vec2(-s, c)) * nm.xz;
 		NORMAL = normalize(up * 1.5 + (T * nm.x + vec3(0.0, 0.0, 1.0) * nm.z + up * nm.y) * 0.75);
 		vec3 dasar = lahan * vec3(0.40, 0.50, 0.26);
-		vec3 ujung = mix(lahan * vec3(1.02, 1.22, 0.62), lahan * vec3(1.45, 1.42, 0.85), smoothstep(0.35, 0.8, g0) * 0.7 + 0.3 * h2);
-		ujung = mix(ujung, lahan * vec3(1.9, 1.45, 0.95), max(COLOR.g * 0.75, padang * 0.35 * h2));
+		vec3 ujung = mix(lahan * vec3(0.84, 1.08, 0.50), lahan * vec3(1.06, 1.16, 0.60), smoothstep(0.35, 0.8, g0) * 0.7 + 0.3 * h2);
+		ujung = mix(ujung, lahan * vec3(1.9, 1.45, 0.95), max(COLOR.g * 0.45, padang * 0.35 * h2));
 		v_warna = mix(dasar, ujung, smoothstep(0.0, 0.9, t)) * (0.82 + 0.36 * COLOR.r);
 		v_t = t; v_ao = mix(0.38, 1.0, smoothstep(0.0, 0.7, t)) ;
 	}
