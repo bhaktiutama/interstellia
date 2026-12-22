@@ -29,6 +29,11 @@ func _ready() -> void:
 	# 1: pemandangan halaman tani dan shuttle
 	_aim(pl, Vector3(13.0, 0.1, 15.0), Vector3(-1.0, 0.5, -3.0))
 	await _shot("game-1-halaman.png")
+	# 1b, 1c: KS-07S dari depan dan belakang
+	_aim(pl, Vector3(9.5, 0.1, 2.5), Vector3(2.5, 1.6, 9.5))
+	await _shot("game-ks07s-depan.png")
+	_aim(pl, Vector3(-8.5, 0.1, 6.5), Vector3(1.0, 1.8, 10.5))
+	await _shot("game-ks07s-belakang.png")
 	# 2: dekat petak siap panen, prompt panen di HUD
 	_aim(pl, Vector3(-4.0, 0.1, -3.4), Vector3(-4.0, 0.9, -6.0))
 	await _shot("game-2-panen.png")
@@ -52,7 +57,7 @@ func _aim(pl, pos: Vector3, look: Vector3) -> void:
 
 
 func _shot(name: String) -> void:
-	for k in range(30):
+	for k in range(8):
 		await get_tree().process_frame
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(out.path_join(name))

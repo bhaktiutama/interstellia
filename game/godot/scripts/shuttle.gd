@@ -6,17 +6,10 @@ var choice := 0
 
 
 func _ready() -> void:
-	var scene: PackedScene = load("res://assets/wahana/KS07S.glb")
-	add_child(scene.instantiate())
-	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var b := BoxShape3D.new()
-	b.size = Vector3(11.0, 3.0, 4.0)
-	shape.shape = b
-	shape.position.y = 2.0
-	body.add_child(shape)
-	body.set_meta("plot", self)
-	add_child(body)
+	var model := KS07SModel.new()
+	add_child(model)
+	for b in model.bodies():          # tabrakan mengikuti bentuk badan, sayap, dan kaki
+		b.set_meta("plot", self)
 
 
 func interact() -> String:

@@ -39,6 +39,6 @@ Screenshot dari dalam game (butuh layar atau Xvfb): `godot --path game/godot res
 | `scripts/terminal.gd` | Terminal upgrade |
 | `scripts/shuttle.gd` | KS-07S sebagai titik berangkat ekspedisi |
 | `scripts/main.gd` | Menyusun adegan, cahaya, HUD |
-| `assets/` | Salinan `.glb` dari `game/blender/` (petak, jagung 4 tahap, KS-07S versi awal) |
+| `assets/` | Salinan `.glb` dari `game/blender/` (petak, jagung 4 tahap, KS-07S v2 dengan LOD) |
 
-Aset sementara; gaya akhir mengikuti panduan visual dari desain ulang KS-07S.
+Petak dan jagung masih aset sementara; gaya akhir mengikuti `docs/app/panduan-visual-aset.md`.
