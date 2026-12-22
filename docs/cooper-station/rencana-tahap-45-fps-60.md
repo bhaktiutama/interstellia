@@ -92,3 +92,14 @@ Semua diuji di sandbox (SwiftShader). Jumlah draw / indeks pasti; waktu hanya pe
 | 45h | Menunggu data | Butuh hasil Uji kategori dari GTX 1060 untuk tahu bagian adegan utama yang terberat | - |
 
 Perubahan di luar permintaan: kamera bayangan cincin lampu kini bergerak per 0,3125 m (satu texel) mengikuti pemain, bukan halus; tanpa ini peta simpanan 45e tidak bisa dipakai saat jalan. `?bayangansimpan=0` mengembalikan cara lama.
+
+## Uji A/B GTX 1060 (21 Desember 2026) dan 45h nomor 1 dan 2 (22 Desember 2026)
+
+| Ukuran (tempat dan arah pandang sama, diam) | 45 aktif | 45 mati |
+| --- | --- | --- |
+| FPS rata-rata | 40,1 | 35,6 |
+| Frame p50 / p95 | 22,3 / 38,6 ms | 27,8 / 35,5 ms |
+| Frame > 50 ms | 14 (semua di 12 detik pertama) | 4 |
+| GPU pantulan / bayangan / adegan utama | 5,7 / 2,4 / 13,5 ms | 9,2 / 2,8 / 13,3 ms |
+
+Tindak lanjut (diminta Bhakti 22 Desember): 45h-1 persiapan saat muat (salinan dan target cermin / probe, pengganti pilah, bayangan simpanan) dan 45h-2 bayangan simpanan lebih stabil dengan hitungan gambar ulang di laporan. Sandbox: target cermin sudah berukuran benar sebelum Mulai; diam 160 frame setelah pemain dipindah: 4 kali gambar ulang, kamera 0; gambar identik (0 piksel beda, 2 sudut). Adegan utama (13,5 ms) menunggu hasil Uji kategori.

@@ -10072,7 +10072,8 @@ const _sp = new THREE.Vector3(), _sq = new THREE.Vector3(), _sl = new THREE.Vect
 // orang dengan bahan kedalaman sendiri) dan peta sunline dekat tetap digambar penuh tiap frame. Hasil kedalaman sama (minimum keduanya).
 // Kamera bayangan cincin lampu kini mengikuti posisi pemain yang dibulatkan ke kisi texel (0,3125 m), agar tetap diam saat jalan pelan.
 // Saklar ?bayangansimpan=0 = cara lama (termasuk kamera cincin lampu tanpa pembulatan).
-const SHC = { on: new URLSearchParams(location.search).get('bayangansimpan') !== '0', useCache: true, N: 30, aS: [], aD: [], f: -1, list: [], maps: {}, ids: new WeakMap(), nid: 1, nSt: 0, nDyn: 0, redo: 0 };
+const SHC = { on: new URLSearchParams(location.search).get('bayangansimpan') !== '0', useCache: true, N: 30, aS: [], aD: [], aP: [], aR: [], f: -1, list: [], maps: {}, ids: new WeakMap(), nid: 1, nSt: 0, nDyn: 0, redo: 0,
+  rKam: 0, rBenda: 0, rMasuk: 0, warm: false };   // 45h-2: penyebab gambar ulang (kamera bayangan / himpunan benda diam); 45h-1: warm = persiapan saat muat
 {
   const idOf = (x) => { if (!x) return 0; let v = SHC.ids.get(x); if (!v) { v = SHC.nid++; SHC.ids.set(x, v); } return v; };
   const vis = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
@@ -10102,24 +10103,37 @@ const SHC = { on: new URLSearchParams(location.search).get('bayangansimpan') !==
     if (!SHC.on || !SHC.useCache || !SHC.fresh || !SHC.list.length || !renderer.capabilities.isWebGL2) { renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); return; }
     const n = rt.width, M = SHC.maps[name] || (SHC.maps[name] = { rt: null, st: new Map(), cam: new Float64Array(20), ok: false });
     if (!M.rt) { M.rt = new THREE.WebGLRenderTarget(n, n, { depthBuffer: true }); M.rt.depthTexture = new THREE.DepthTexture(n, n); }
-    let chg = !M.ok;
+    let chgC = !M.ok, chgB = false, chgJ = false;                    // kamera / benda keluar atau berubah / benda masuk
     { const e = cam.matrixWorld.elements, u = SHU.uShU.value, c = M.cam;
-      for (let i = 0; i < 16; i++) if (c[i] !== e[i]) { c[i] = e[i]; chg = true; }
-      if (c[16] !== u.x || c[17] !== u.y || c[18] !== u.z || c[19] !== u.w) { c[16] = u.x; c[17] = u.y; c[18] = u.z; c[19] = u.w; chg = true; } }
-    const L = SHC.list, mask = cam.layers.mask, stat = SHC.aS, dyn = SHC.aD; stat.length = 0; dyn.length = 0;   // larik dipakai ulang (tanpa sampah)
+      for (let i = 0; i < 16; i++) if (c[i] !== e[i]) { c[i] = e[i]; chgC = true; }
+      if (c[16] !== u.x || c[17] !== u.y || c[18] !== u.z || c[19] !== u.w) { c[16] = u.x; c[17] = u.y; c[18] = u.z; c[19] = u.w; chgC = true; } }
+    const L = SHC.list, mask = cam.layers.mask, stat = SHC.aS, dyn = SHC.aD, pend = SHC.aP, pendR = SHC.aR; stat.length = 0; dyn.length = 0; pend.length = 0; pendR.length = 0;   // larik dipakai ulang (tanpa sampah)
     for (const o of L) {
       if (!(o.layers.mask & mask)) continue;
       const k = keyOf(o); let r = M.st.get(o);
-      if (!r) { r = { k: new Float64Array(K), still: 0, s: false, f: 0 }; r.k.set(k); M.st.set(o, r); }
-      else { let same = true; for (let i = 0; i < K; i++) if (r.k[i] !== k[i]) { same = false; break; } if (same) r.still++; else { r.k.set(k); r.still = 0; } }
+      // 45h-2: benda tak tampak tidak memengaruhi isi simpanan (inC = diam dan tampak); benda yang keluar dari simpanan karena berubah
+      // harus diam lebih lama sebelum masuk lagi (r.n x 4, paling lama 1.800 frame). Benda yang baru memenuhi syarat diam menunggu
+      // (tetap digambar tiap frame seperti benda bergerak, hasil sama) dan baru masuk simpanan bersama-sama saat simpanan memang
+      // digambar ulang (kamera bayangan berubah / ada benda keluar) atau setelah menunggu 120 frame, jadi tidak tiap kali satu benda.
+      if (!r) { r = { k: new Float64Array(K), still: 0, s: false, inC: false, n: SHC.N, f: 0 }; r.k.set(k); M.st.set(o, r); }
+      else { let same = true; for (let i = 0; i < K; i++) if (r.k[i] !== k[i]) { same = false; break; }
+        if (same) r.still = SHC.warm ? Math.max(r.still + 1, r.n) : r.still + 1;   // 45h-1: saat muat, benda yang tidak berubah di dua pass langsung diam
+        else { if (r.inC) r.n = Math.min(r.n * 4, 1800); r.k.set(k); r.still = 0; } }
       r.f = SHC.f;
-      const s = r.still >= SHC.N; if (s !== r.s) { r.s = s; chg = true; }
-      if (s) stat.push(o); else dyn.push(o);
+      if (r.still < r.n) { if (r.s) { r.s = false; if (r.inC) chgB = true; r.inC = false; } dyn.push(o); }
+      else if (r.s) stat.push(o);
+      else { pend.push(o); pendR.push(r); }
     }
-    for (const [o, r] of M.st) if (r.f !== SHC.f) { if (r.s) chg = true; M.st.delete(o); }   // benda hilang dari adegan / lapisan
+    for (const [o, r] of M.st) if (r.f !== SHC.f) { if (r.inC) chgB = true; M.st.delete(o); }   // benda hilang dari adegan / lapisan
+    M.pf = pend.length ? (M.pf || 0) + 1 : 0;
+    if (pend.length && (chgC || chgB || SHC.warm || M.pf >= 120)) {   // benda yang menunggu masuk simpanan sekarang
+      for (let i = 0; i < pend.length; i++) { const r = pendR[i]; r.s = true; r.inC = r.k[0] === 1; if (r.inC) chgJ = true; stat.push(pend[i]); }
+      M.pf = 0;
+    } else for (const o of pend) dyn.push(o);
+    const chg = chgC || chgB || chgJ;
     const au = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false;
     if (chg) {                                                         // gambar ulang benda diam ke peta simpanan
-      for (const o of dyn) o.layers.mask &= ~mask; renderer.setRenderTarget(M.rt); renderer.clear(); renderer.render(scene, cam); for (const o of dyn) o.layers.mask |= mask; M.ok = true; SHC.redo++;
+      for (const o of dyn) o.layers.mask &= ~mask; renderer.setRenderTarget(M.rt); renderer.clear(); renderer.render(scene, cam); for (const o of dyn) o.layers.mask |= mask; M.ok = true; SHC.redo++; if (chgC) SHC.rKam++; else if (chgB) SHC.rBenda++; else SHC.rMasuk++;
     }
     blit(M.rt, rt, n);                                                 // kedalaman benda diam, lalu benda lain di atasnya
     for (const o of stat) o.layers.mask &= ~mask; renderer.render(scene, cam); for (const o of stat) o.layers.mask |= mask;
@@ -26492,13 +26506,33 @@ const ENVP = { on: new URLSearchParams(location.search).get('kacaprobe') !== '0'
     ENVP.hideList = (orang) => [GRASS.near, GRASS.far, ...(FLUFF.lawn || []), ...(FLUFF.wheat || []), FLUFF.wheatNear, CORN.near, CORN.mid, FALL.mesh, BIRDS.mesh,
       ...(orang ? [] : (PEDS.buckets || []).map((b) => b.mesh)), orang ? null : PEDS.umbMesh, IMPM.imp, IMPM.oct];
     // gambar adegan ramping (salinan instance dalam far + 30 m, mobil terpilih, detail halus disembunyikan) ke target yang sudah dipasang
-    const _FR = new THREE.Frustum(), _FM = new THREE.Matrix4();
+    const _FR = new THREE.Frustum(), _FM = new THREE.Matrix4(), _FRA = new THREE.Frustum(), _wp = new THREE.Vector3(), _wv = new THREE.Vector2();
+    for (const pl of _FRA.planes) pl.set(new THREE.Vector3(0, 0, 0), 1e9);   // 45h-1: kerucut "semua lolos" untuk persiapan
+    // 45h-1 (masukan GTX 1060: frame lambat di 12 detik pertama): saat muat, salinan instance cermin dan probe (q.p, q.c, mesh kedalaman
+    // q.dc) diisi penuh dan digambar sekali ke target cermin dan probe, jadi buffer GPU dan target sudah dibuat sebelum Mulai (dulu
+    // dibuat di frame pertama yang memakainya). Gambar frame sesudahnya tidak berubah: isi salinan dihitung ulang seperti biasa.
+    ENVP.warm = () => {
+      if (!ENVP.on || PRESET.idx > 1) return;
+      if (ENVP.prep) ENVP.prep();
+      renderer.getDrawingBufferSize(_wv); const rs = XRC.on ? 1 : rScale(), bw = POST_R.w || Math.max(4, Math.floor(_wv.x * rs)), bh = POST_R.h || Math.max(4, Math.floor(_wv.y * rs));   // ukuran sama dengan postBegin
+      const PL = ENVP.pl, w = Math.max(4, Math.round(bw * (PRESET.idx === 0 ? 0.75 : 0.5))), h = Math.max(4, Math.round(bh * (PRESET.idx === 0 ? 0.75 : 0.5)));
+      camera.getWorldPosition(_wp); ENVP.select(_wp);
+      const cc = renderer.getClearColor(ENVP.cc).getHex(), ca = renderer.getClearAlpha(), plk = BUILD_U.uPlK.value, ssr = LIGHT.uniforms.uL_SsrK.value.x;
+      LIGHT.uniforms.uL_SsrK.value.x = 0; BUILD_U.uPlK.value = 0; renderer.setClearColor(0x000000, 0); ENVP.allFR = true;
+      try {
+        if (PL.on) for (const t of PL.rt) { if (t.width !== w || t.height !== h) t.setSize(w, h); renderer.setRenderTarget(t); renderer.clear(); ENVP.lite(camera, true); }
+        for (const t of ENVP.rt) { renderer.setRenderTarget(t, 0); renderer.clear(); ENVP.lite(ENVP.cam.children[0], false); }
+      } finally {
+        ENVP.allFR = false; for (const q of ENVP.px) q.ck = -1;
+        renderer.setRenderTarget(null); renderer.setClearColor(cc, ca); BUILD_U.uPlK.value = plk; LIGHT.uniforms.uL_SsrK.value.x = ssr;
+      }
+    };
     ENVP.cull = new URLSearchParams(location.search).get('pilahkaca') !== '0';   // 45b / 45d: saklar ?pilahkaca=0
     ENVP.lite = (cam, orang) => {                                      // orang = cermin datar (orang ikut, mobil sampai 400 m)
       const H = ENVP.hideList(orang), hv = ENVP.hv; hv.length = 0;
       for (const o of H) { hv.push(o ? o.visible : false); if (o) o.visible = false; }
       let FR = null;
-      if (ENVP.cull && !scene.rotation.z) { cam.updateMatrixWorld(); FR = _FR.setFromProjectionMatrix(_FM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem); }
+      if (ENVP.cull && !scene.rotation.z) { if (ENVP.allFR) FR = _FRA; else { cam.updateMatrixWorld(); FR = _FR.setFromProjectionMatrix(_FM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem); } }
       for (const q of ENVP.px) { if (q.off) continue; q.v = q.m.visible; q.m.visible = false;
         if (FR && q.v) { ENVP.cut(q, FR); q.c.visible = q.c.count > 0;
           if (orang && q.city && MCULL.dp && MCULL.dMat && q.m.material === buildMat) {   // 45c: cermin juga memakai pass kedalaman gedung (X1)
@@ -26828,6 +26862,7 @@ Object.assign(I18N.en, {
   'GPU: pengukur waktu tidak tersedia di peramban ini': 'GPU: timer not available in this browser', 'Penyebab frame lambat terbanyak: {s}': 'Most common cause of slow frames: {s}',
   'Unduh laporan': 'Download report', 'Mulai ulang': 'Restart',
   'GPU (ms): bayangan {a} · pantulan {d} · adegan {b} · efek {c}': 'GPU (ms): shadows {a} · reflections {d} · scene {b} · effects {c}',   // 45a
+  'Bayangan simpanan digambar ulang: {n} kali ({r} per detik; kamera {k}, benda {b})': 'Stored shadows redrawn: {n} times ({r} per second; camera {k}, objects {b})',   // 45h-2
   'Uji kategori': 'Category test', 'Uji kategori berjalan ({i} / {n}), tetap diam di tempat': 'Category test running ({i} / {n}), stay still',
   'Hemat GPU bila disembunyikan (ms):': 'GPU saved when hidden (ms):', 'rumput, gandum, jagung': 'grass, wheat, corn', 'pohon': 'trees',
   'gedung kota dan tiang lampu': 'city buildings and lamp posts', 'orang': 'people', 'mobil lalu lintas': 'traffic cars', 'SSR (kaca, air, genangan)': 'SSR (glass, water, puddles)',
@@ -26843,7 +26878,7 @@ if (UKUR.on) {
   el.append(txt, bar); document.body.appendChild(el); UKUR.txt = txt; UKUR.bDl = bDl; UKUR.bRe = bRe; UKUR.bKat = bKat;
   const pct = (a, q) => { if (!a.length) return 0; const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(q * b.length))]; };
   const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
-  UKUR.reset = () => { UKUR.t0 = performance.now(); UKUR.prev = 0; UKUR.iv = []; UKUR.seg = {}; UKUR.gpu = { sh: [], pt: [], sc: [], po: [] }; UKUR.cause = {}; UKUR.long = []; };
+  UKUR.reset = () => { UKUR.t0 = performance.now(); UKUR.prev = 0; UKUR.iv = []; UKUR.seg = {}; UKUR.gpu = { sh: [], pt: [], sc: [], po: [] }; UKUR.cause = {}; UKUR.long = []; UKUR.shc0 = [SHC.redo, SHC.rKam, SHC.rBenda, SHC.rMasuk]; };
   UKUR.reset();
   { const go = document.getElementById('go'); if (go) go.addEventListener('click', () => UKUR.reset()); }   // hitung mulai dari tombol Mulai, bukan layar muat
   LF.hook = (tot, seg) => {
@@ -26892,13 +26927,18 @@ if (UKUR.on) {
           d.total = +(d.sh + d.pt + d.sc + d.po).toFixed(2); d.jarak_frame = +(0.5 * (b0.iv + b1.iv) - c.iv).toFixed(1); R[K.ph[i].nama] = d; }
         UKUR.katHasil = R; } }
   };
+  UKUR.shcStat = () => {                                             // 45h-2: berapa kali peta bayangan simpanan digambar ulang (dua peta)
+    const b = UKUR.shc0 || [0, 0, 0, 0], d = Math.max(0.001, (performance.now() - UKUR.t0) / 1000), n = SHC.redo - b[0];
+    return SHC.on ? { gambar_ulang: n, per_detik: +(n / d).toFixed(2), karena_kamera_bayangan: SHC.rKam - b[1], karena_benda_berubah: SHC.rBenda - b[2], karena_benda_masuk: SHC.rMasuk - b[3], benda_diam: SHC.nSt, benda_lain: SHC.nDyn } : 'mati';
+  };
   UKUR.stats = () => {
     const iv = UKUR.iv, a = avg(iv), segs = {}, gpu = {};
     for (const [k, v] of Object.entries(UKUR.seg)) segs[k] = { rata: +avg(v).toFixed(2), p95: +pct(v, 0.95).toFixed(2), maks: +Math.max(...v).toFixed(1) };
     for (const [k, v] of Object.entries(UKUR.gpu)) gpu[k] = v.length ? { rata: +avg(v).toFixed(2), p95: +pct(v, 0.95).toFixed(2) } : null;
     return { durasi_s: +((performance.now() - UKUR.t0) / 1000).toFixed(1), frame: iv.length, fps: a ? +(1000 / a).toFixed(1) : 0,
       jarak_ms: { p50: +pct(iv, 0.5).toFixed(1), p95: +pct(iv, 0.95).toFixed(1), p99: +pct(iv, 0.99).toFixed(1), maks: iv.length ? +Math.max(...iv).toFixed(1) : 0 },
-      frame_lebih_50ms: iv.filter((x) => x > 50).length, frame_lebih_100ms: iv.filter((x) => x > 100).length, cpu_per_bagian: segs, gpu_ms: GPUT.ext ? gpu : 'tidak tersedia', penyebab_frame_lambat: UKUR.cause };
+      frame_lebih_50ms: iv.filter((x) => x > 50).length, frame_lebih_100ms: iv.filter((x) => x > 100).length, cpu_per_bagian: segs, gpu_ms: GPUT.ext ? gpu : 'tidak tersedia', penyebab_frame_lambat: UKUR.cause,
+      bayangan_simpan: UKUR.shcStat() };
   };
   UKUR.draw = () => {
     const S = UKUR.stats(), lines = [t('Ukur FPS'), t('Durasi {s} s · {n} frame', { s: S.durasi_s, n: S.frame }),
@@ -26908,6 +26948,7 @@ if (UKUR.on) {
     else lines.push(t('GPU: pengukur waktu tidak tersedia di peramban ini'));
     const top = Object.entries(S.penyebab_frame_lambat).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([k, v]) => k + ' (' + v + ')').join(', ');
     if (top) lines.push(t('Penyebab frame lambat terbanyak: {s}', { s: top }));
+    { const B = S.bayangan_simpan; if (B && B.gambar_ulang !== undefined) lines.push(t('Bayangan simpanan digambar ulang: {n} kali ({r} per detik; kamera {k}, benda {b})', { n: B.gambar_ulang, r: B.per_detik, k: B.karena_kamera_bayangan, b: B.karena_benda_berubah })); }
     if (UKUR.kat) lines.push(t('Uji kategori berjalan ({i} / {n}), tetap diam di tempat', { i: Math.ceil(UKUR.kat.i / 2), n: (UKUR.kat.ph.length - 1) / 2 }));
     else if (UKUR.katHasil) { lines.push(t('Hemat GPU bila disembunyikan (ms):')); for (const [k, v] of Object.entries(UKUR.katHasil)) lines.push('  ' + t(k) + ' ' + v.total); }
     UKUR.txt.textContent = lines.join('\n'); UKUR.bDl.textContent = t('Unduh laporan'); UKUR.bRe.textContent = t('Mulai ulang'); UKUR.bKat.textContent = t('Uji kategori');
@@ -27010,11 +27051,14 @@ function warmFrame() {
   try {
     if (MCULL.prep) MCULL.prep();                                  // F2 / F3 / F4 / X1: petak dan mesh pengganti disiapkan saat muat (bukan di frame pertama)
     if (ENVP.prep) ENVP.prep();                                    // 44f / 44g: salinan instance probe dan cermin
+    if (ENVP.warm) ENVP.warm();                                    // 45h-1: buffer salinan cermin / probe dan targetnya dibuat saat muat
     IMPM.warmup = true; octStep(); IMPM.warmup = false;            // D5: kedua mesh impostor tergambar sekali agar programnya terkompilasi
-    shadowPass(); sunShadowPass();
+    if (SHC.on) {                                                  // 45h-1: bayangan simpanan: dua pass, benda yang tidak berubah langsung diam, simpanan siap sebelum Mulai
+      SHC.warm = true; for (let i = 0; i < 2; i++) { SHC.frame(); shadowPass(); sunShadowPass(); SHC.fresh = false; } SHC.warm = false;
+    } else { shadowPass(); sunShadowPass(); }
     const post = postBegin();
     if (post) taaBegin(); else TAA.act = false;
-    renderer.clear(); renderer.render(farScene, farCam); renderer.clearDepth(); renderer.render(scene, camera);
+    renderer.clear(); renderer.render(farScene, farCam); renderer.clearDepth(); MCULL.begin(); renderer.render(scene, camera); MCULL.end();   // 45h-1: pengganti MCULL ikut diunggah saat muat
     if (post) { postEnd(); taaEnd(); } else postCopy();
   } catch (e) { /* lanjut: sisanya dikompilasi di frame pertama seperti dulu */ }
   renderer.setRenderTarget(null);
