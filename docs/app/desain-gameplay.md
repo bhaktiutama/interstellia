@@ -38,6 +38,17 @@ Status: arah disetujui pemilik proyek (22 Des 2026): bertani dan membangun di st
 
 Perhitungan: 61.362 menit dibagi 1.440 menit per hari = 42,6 hari.
 
+Masalah keseimbangan yang dicatat: bila jagung siap panen dalam 6 hari dan busuk 4 hari kemudian, setiap ekspedisi Millar (213 hari) pasti menghabiskan panen yang ditinggal. Itu kehilangan pasti, bukan taruhan. Pilihan di VS1:
+
+| Penyeimbang | Cara kerja |
+| --- | --- |
+| Tiga tujuan ekspedisi | Orbit tinggi (1.000x, 5 menit = 3,5 hari), orbit rendah Millar (10.000x, 5 menit = 34,7 hari), turun ke Millar (61.362x, 5 menit = 213 hari). Makin dalam, makin banyak bahan (1, 3, 8) |
+| Robot panen + gudang beku | Memetik yang matang ke gudang (tidak busuk) dan menanam ulang dari stok benih. Kapasitas gudang terbatas (36 tongkol, bisa ditambah) |
+| Irigasi otomatis + tangki | Menyiram dari tangki; tangki terbatas (100, bisa ditambah) jadi habis pada ekspedisi panjang |
+| Air dari Millar | Tangki terisi penuh tiap pulang ekspedisi (planet air) |
+
+Jadi hasil ekspedisi bergantung pada persiapan: orbit tinggi aman tanpa persiapan; Millar baru menguntungkan setelah robot, gudang, dan tangki cukup besar. Faktor 1.000x dan 10.000x adalah angka permainan, bukan hasil hitung fisika; hanya 61.362x yang dari versi web.
+
 Akibat yang dirancang:
 - Tanaman yang tidak diurus kering atau busuk; panen yang matang tanpa dipetik membusuk.
 - Irigasi dan robot panen otomatis, gudang beku, dan tangki besar menjadi alasan membangun.
@@ -94,7 +105,7 @@ Akibat yang dirancang:
 
 | Tahap | Isi | Effort |
 | --- | --- | --- |
-| VS1 | Satu petak di tanah datar: tanam, siram, tumbuh, panen, tombol ekspedisi Millar 5 menit, simpan / muat | Medium |
+| VS1 | Tiga petak di tanah datar: tanam, siram, tumbuh, panen; terminal upgrade; ekspedisi dengan 3 tujuan sebagai lompatan waktu; simpan / muat | Medium |
 | VS2 | Lantai silinder melengkung, gravitasi putaran dan Coriolis untuk pemain | High |
 | VS3 | Mode bangun: petak kedua, irigasi otomatis, gudang | Medium |
 | VS4 | KS-07S terbang ke Millar dan kembali; waktu stasiun melompat sesuai lama di sana | High |

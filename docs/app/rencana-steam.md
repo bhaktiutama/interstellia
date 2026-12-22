@@ -59,8 +59,8 @@ Target: 1080p 60 fps di preset Sedang. Angka ini titik awal, bukan hasil ukur.
 | Draw call | di bawah 1.500 (tanaman dan perabot lewat MultiMesh) |
 | Wahana utama (KS-07S) | LOD0 sekitar 40 ribu, LOD1 15 ribu, LOD2 5 ribu segitiga |
 | Tanaman per batang | 250 sampai 1.000 segitiga, LOD dan MultiMesh |
-| Tekstur | 2048 piksel untuk aset utama, 1024 untuk perabot, terkompresi VRAM |
-| VRAM | Perlu tahu GTX 1060 versi 3 GB atau 6 GB; anggaran tekstur 1,5 GB bila 3 GB |
+| Tekstur | 2048 piksel untuk aset utama (4096 hanya untuk wahana yang dilihat dari dekat), 1024 untuk perabot, terkompresi VRAM |
+| VRAM | GTX 1060 versi 6 GB (dikonfirmasi pemilik): anggaran tekstur sekitar 3 GB, sisanya untuk buffer layar, bayangan, dan mesh |
 | Cahaya | Satu cahaya utama (garis matahari stasiun) dengan 2 cascade bayangan, sedikit lampu titik berbayangan |
 | GI | SDFGI mati di preset Sedang (berat); LightmapGI untuk interior statis, ReflectionProbe, SSAO setengah resolusi |
 
@@ -81,7 +81,7 @@ Catatan renderer: Forward+ punya SDFGI, VoxelGI, kabut volumetrik, SSR, SSAO, SS
 
 | Tahap | Isi | Effort |
 | --- | --- | --- |
-| VS1 | Vertical slice: berjalan, menanam, menyiram, memanen jagung di petak; tombol ekspedisi Millar 5 menit = 213 hari stasiun | Medium |
+| VS1 | Vertical slice: berjalan, menanam, menyiram, memanen jagung di 3 petak, terminal upgrade, ekspedisi (lompatan waktu) dengan 3 tujuan, simpan / muat | Medium |
 | VS2 | Lantai silinder melengkung dengan gravitasi putaran dan Coriolis untuk pemain | High |
 | VS3 | Mode bangun: menaruh petak, pipa irigasi, gudang | Medium |
 | VS4 | KS-07S: naik, terbang keluar stasiun, mendarat di Millar (ekspedisi pendek pertama) | High |
