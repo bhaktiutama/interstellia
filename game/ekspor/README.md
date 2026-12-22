@@ -1,0 +1,10 @@
+# Ekspor peta dari versi web
+
+Peta game diambil dari versi three.js yang dijalankan, bukan ditulis ulang, supaya semua hasil acaknya sama.
+
+| Berkas | Isi |
+| --- | --- |
+| `peramban.py` | Menjalankan halaman web di WebKitGTK tanpa layar dan membuka `window.__ev` (akses ke isi modul) |
+| `ev.sh` | Mengirim JS ke halaman itu dan mencetak hasilnya |
+| `shot.js` | Foto dari titik SPOTS, untuk pembanding dengan Godot |
+| `ekstrak.mjs` | Menjalankan generator tata kota di Node (BUILD, ladang, jalan, kolisi) |
