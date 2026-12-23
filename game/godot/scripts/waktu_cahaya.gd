@@ -4,6 +4,8 @@ extends Node3D
 
 var matahari: DirectionalLight3D
 var env: Environment
+var angkasa := Angkasa.new()
+var kabar := ""                                          # pemberitahuan gerhana, diambil main.gd
 var jam := 10.0
 var malam := 0.0
 var _sudut := 0.0
@@ -14,6 +16,7 @@ func _ready() -> void:
 	var sky := Sky.new()
 	var sm := ShaderMaterial.new()
 	sm.shader = load("res://shaders/langit.gdshader")
+	angkasa.pasang(sm)
 	sky.sky_material = sm
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
@@ -72,11 +75,14 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	rs.global_shader_parameter_set("st_cap", cap)
 	rs.global_shader_parameter_set("st_malam", malam)
 	rs.global_shader_parameter_set("st_seberang", seberang)
+	var kb_ := angkasa.perbarui(dt)
+	if kb_ != "":
+		kabar = kb_
 	_sudut = fposmod(_sudut + Stasiun.OMEGA * dt, TAU)
 	rs.global_shader_parameter_set("st_putar", _sudut)
 	var c := cos(_sudut)
 	var s := sin(_sudut)
-	rs.global_shader_parameter_set("st_surya", Vector3(0.4226 * s, 0.4226 * c, 0.9063))
+	rs.global_shader_parameter_set("st_surya", Vector3(0.4226 * s, 0.4226 * c, 0.9063) * maxf(angkasa.k, 0.001))
 	# benda berbahan standar (KS-07S, petak) memakai cahaya dan ambien biasa dengan nilai yang sama
 	matahari.light_color = Color(warna.x, warna.y, warna.z).linear_to_srgb()
 	matahari.light_energy = kuat * 1.0

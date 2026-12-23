@@ -21,6 +21,7 @@ var camera: Camera3D
 var ray: RayCast3D
 var _pitch := 0.0
 var kunci := false              # layar peta atau menu terbuka: gerak dan tengok berhenti
+var orang: Orang = null          # pejalan kaki yang tidak boleh ditembus
 var mobil: Node = null          # mobil parkir yang bisa dikemudikan (mobil.gd)
 var aksi: AksiStasiun = null    # trem, bus, bangku, lift, dek, plakat
 var rumah: RumahPemain = null   # rumah pemain: gerak di dalam dan aksi E
@@ -217,6 +218,12 @@ func _physics_process(delta: float) -> void:
 	berpijak = is_on_floor()
 	if peta:
 		var k := Stasiun.koord(global_position)
+		if orang and not orang.sekitar.is_empty() and k.z < 6.0:
+			var dg := orang.dorong(k, orang.umur())
+			if dg != Vector2.ZERO:
+				k.x += dg.x
+				k.y += dg.y
+				global_position = Stasiun.pos(k.x, k.y, k.z)
 		var g: float = peta.tinggi(k.x, k.y)
 		if k.z <= g + (0.25 if _tadi_pijak and v_atas <= 0.5 and not is_on_floor() else 0.0) and v_atas <= 0.5:
 			global_position = Stasiun.pos(k.x, clampf(k.y, 1.0, 7999.0), g)

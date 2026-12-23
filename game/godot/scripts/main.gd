@@ -29,6 +29,9 @@ var awan: Awan
 var trem: Trem
 var lalu: LaluLintas
 var hub: Hub
+var orang: Orang
+var rel: Rel
+var burung: Burung
 var aksi: AksiStasiun
 var hujan: Hujan
 var cooper: DistrikCooper
@@ -138,6 +141,16 @@ func _susun_angkutan() -> void:
 	trem.name = "Trem"
 	add_child(trem)
 	trem.pasang(peta)
+	rel = Rel.new()
+	rel.name = "Rel"
+	add_child(rel)
+	rel.pasang(peta, player)
+	rel.pesan.connect(_say)
+	burung = Burung.new()
+	burung.name = "Burung"
+	add_child(burung)
+	burung.pasang(peta, player)
+	peta.set_meta("burung", burung)
 	hub = Hub.new()
 	hub.name = "Hub"
 	add_child(hub)
@@ -147,10 +160,18 @@ func _susun_angkutan() -> void:
 	lalu.name = "LaluLintas"
 	add_child(lalu)
 	lalu.pasang(peta, player, trem)
+	orang = Orang.new()
+	orang.name = "Orang"
+	add_child(orang)
+	orang.pasang(peta, player)
+	lalu.orang = orang
+	player.orang = orang
 	aksi = AksiStasiun.new()
 	aksi.name = "Aksi"
 	add_child(aksi)
 	aksi.pasang(peta, player, trem, lalu, hub)
+	aksi.rel = rel
+	aksi.buka_tujuan.connect(func(l, i): layar.tujuan(l, i))
 	aksi.pesan.connect(_say)
 	player.aksi = aksi
 
@@ -165,6 +186,18 @@ func _susun_layar() -> void:
 	Setelan.terapkan(self)
 	GameState.time_jumped.connect(_on_jump)
 	_say("Selamat datang di Copper Corn Station. Petakmu di tepi ladang jagung. Tekan M untuk peta, ? untuk bantuan.")
+
+
+## Cap paspor yang bergantung pada kejadian, bukan tempat.
+func syarat_paspor(id: String) -> bool:
+	match id:
+		"skyex", "pindah", "nol":
+			return rel.get_meta(id, false)
+		"gerhana":
+			return cahaya.angkasa.pernah
+		"nolg":
+			return rel.get_meta("nol", false)
+	return false
 
 
 ## Pindah ke lokasi versi web (kunci SPOTS).
@@ -226,6 +259,13 @@ func _input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo or not siap or di_menu:
 		return
+	if layar.layar == "tujuan" and k.physical_keycode != KEY_ESCAPE:
+		if k.physical_keycode >= KEY_1 and k.physical_keycode <= KEY_4:
+			layar._pilih_tujuan(k.physical_keycode - KEY_1)
+		elif k.physical_keycode in [KEY_E, KEY_ENTER, KEY_KP_ENTER]:
+			layar._pilih_tujuan(0)
+		get_viewport().set_input_as_handled()
+		return
 	match k.physical_keycode:
 		KEY_ESCAPE:
 			if layar.layar == "":
@@ -262,6 +302,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_laju_i = (_laju_i + 1) % LAJU.size()
 			GameState.speed = LAJU[_laju_i][0]
 			_say("Waktu: " + LAJU[_laju_i][1])
+		KEY_T:
+			_say(cahaya.angkasa.ganti_laju())
+		KEY_I:
+			_say(cahaya.angkasa.ke_gerhana())
 		KEY_BRACKETRIGHT:
 			GameState.jump(1.0, "waktu maju")
 		KEY_BRACKETLEFT:
@@ -370,9 +414,15 @@ func _process(delta: float) -> void:
 		p = _kamera_menu.global_position
 	awan.perbarui(delta, GameState.speed * 24.0 / GameState.DAY_REAL_S)
 	cahaya.perbarui(GameState.station_hours, p, delta, awan.tutup, awan.pekat)
+	if cahaya.kabar != "":
+		_say(cahaya.kabar)
+		cahaya.kabar = ""
 	hujan.perbarui(delta, awan, player, GameState.station_hours)
 	trem.perbarui(delta)
 	hub.perbarui(delta)
+	rel.perbarui(delta)
+	burung.perbarui(delta, hujan.k)
+	orang.hujan_k = hujan.k
 	lalu.perbarui(delta)
 	peta.perbarui(p)
 	tumbuhan.perbarui(p)

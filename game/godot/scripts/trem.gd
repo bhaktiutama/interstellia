@@ -42,7 +42,9 @@ func pasang(peta: Peta) -> void:
 
 
 func _perlintasan(peta: Peta) -> void:
-	var k := AngkutanAset.mesh("palang")
+	var k := AngkutanAset.mesh("palang").duplicate()
+	for q in k:
+		k[q] = PerabotKota.mesh_custom(k[q]) if q != "lampu" else k[q]
 	var bh := PerabotKota.bahan(peta.derau, 0.0)
 	var i := 0
 	for m in PALANG:

@@ -45,6 +45,8 @@ static func terapkan(main) -> void:
 	main.cahaya.env.ssao_enabled = q[2]
 	main.cahaya.env.glow_enabled = q[3]
 	main.lalu.pengali = q[5]
+	main.orang.pengali = [1.0, 1.0, 0.85, 0.6, 0.3][int(isi["mutu"])] * float(isi["pejalan"])
+	main.orang.radius = [300.0, 250.0, 180.0, 120.0, 80.0][int(isi["mutu"])]
 	main.tumbuhan.atur(q[6])
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(float(isi["suara"]), 0.0001)))
 	AudioServer.set_bus_mute(0, float(isi["suara"]) < 0.01)

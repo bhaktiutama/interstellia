@@ -32,6 +32,8 @@ var _kartu: PanelContainer
 var _kartu_t := 0.0
 var _kolom: Control
 var _tab := "tempat"
+var _ar: Array = []                                         # label di kaca kereta
+var _tujuan: Array = []
 var _holo: SubViewport
 var _holo_putar: Node3D
 var _holo_saya: MeshInstance3D
@@ -297,6 +299,10 @@ func perbarui(dt: float, prompt: Array) -> void:
 	elif main.mobil.dikendarai:
 		l = "%d" % int(absf(main.mobil.v) * 3.6)
 		gg = "km/jam   gigi %s%s" % [main.mobil.huruf_gigi(), "   sport" if main.mobil.sport else ""]
+	elif main.rel.j:
+		var q: Array = main.rel.hud()
+		l = q[1].get_slice(" ", 0)
+		gg = (q[1].get_slice(" ", 1) + "   " if q[1] != "" else "") + "%s\n%s" % [q[0], q[2]]
 	elif main.trem.naik:
 		l = "%d" % int(absf(main.trem.laju) * 3.6)
 		gg = "km/jam   trem"
@@ -317,11 +323,67 @@ func perbarui(dt: float, prompt: Array) -> void:
 
 
 func _process(dt: float) -> void:
+	_label_kaca()
 	if layar == "peta" and _holo_putar:
 		_holo_putar.rotate_object_local(Vector3(0, 0, 1), 0.18 * dt)
 		var k := Stasiun.koord(main.player.global_position)
 		var a := k.x / Stasiun.R
 		_holo_saya.position = Vector3(sin(a), -cos(a), 0.0) * 0.985 + Vector3(0, 0, (k.y - 4000.0) / 1000.0)
+
+
+## Label tempat di kaca kereta Ekspres: 60 m sampai 6,5 km.
+func _label_kaca() -> void:
+	var a: Array = main.rel.label_kaca() if main.rel and hud.visible and layar == "" else []
+	while _ar.size() < a.size():
+		var l := _label("", 13, Color(0.75, 0.97, 1.0))
+		l.add_theme_stylebox_override("normal", _kotak(Color(0, 0.16, 0.21, 0.42), 3, Color(0.5, 0.91, 1.0, 0.5), Vector2(7, 3)))
+		hud.add_child(l)
+		_ar.append(l)
+	var km: Camera3D = main.player.camera
+	for i in range(_ar.size()):
+		var l: Label = _ar[i]
+		l.visible = false
+		if i >= a.size() or km.is_position_behind(a[i][1]):
+			continue
+		var d: float = km.global_position.distance_to(a[i][1])
+		var p := km.unproject_position(a[i][1])
+		var u := hud.size
+		if d < 60.0 or d > 6500.0 or p.x < u.x * 0.03 or p.x > u.x * 0.97 or p.y < u.y * 0.05 or p.y > u.y * 0.92:
+			continue
+		l.text = "%s   %s" % [a[i][0], "%d m" % int(d) if d < 1000.0 else ("%.1f km" % (d / 1000.0)).replace(".", ",")]
+		l.position = p - Vector2(l.size.x * 0.5, l.size.y)
+		l.visible = true
+
+
+## Layar tujuan di kaki lift stasiun rel.
+func tujuan(l, i: int) -> void:
+	_tujuan = [l, i, main.rel.pilihan(l, i)]
+	buka("tujuan")
+
+
+func _pilih_tujuan(k: int) -> void:
+	if _tujuan.is_empty() or k < 0 or k >= _tujuan[2].size():
+		return
+	var o: Array = _tujuan[2][k]
+	if o[4] == "horizon":
+		main.rel.ikut_miring = not main.rel.ikut_miring
+		tujuan(_tujuan[0], _tujuan[1])
+		return
+	buka("")
+	main.rel.mulai(_tujuan[0], _tujuan[1], o)
+
+
+func _buat_tujuan() -> Control:
+	var l = _tujuan[0]
+	var q := _panel_tengah("%s, %s" % [l.nama, l.st[_tujuan[1]]["nama"]], 620.0)
+	var k := _label(Bahasa.t("Maglev dalam tabung kaca, 12 m di atas jendela Skyway. Pilih tujuan (1 sampai 4, E = pilihan pertama)." if l.id == "sx" else "Kapsul maglev melawan arah putaran. Di 351 km/jam kapsul diam terhadap bintang dan berat terasa nol. Pilih perjalanan (1 sampai 4, E = pilihan pertama)."), 16, REDUP)
+	k.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	k.custom_minimum_size.x = 620.0
+	q[1].add_child(k)
+	for n in range(_tujuan[2].size()):
+		q[1].add_child(_tombol("%d   %s" % [n + 1, Bahasa.t(_tujuan[2][n][0])], _pilih_tujuan.bind(n), 0.0, HORIZONTAL_ALIGNMENT_LEFT))
+	q[1].add_child(_tombol(Bahasa.t("Tutup"), kembali))
+	return q[0]
 
 
 # ---------- layar ----------
@@ -343,6 +405,7 @@ func buka(nama: String) -> void:
 		"setelan": _halaman[nama] = _buat_setelan()
 		"bantuan": _halaman[nama] = _buat_bantuan()
 		"peta": _halaman[nama] = _buat_peta()
+		"tujuan": _halaman[nama] = _buat_tujuan()
 		"mulai": _halaman[nama] = _buat_mulai()
 
 
@@ -467,6 +530,7 @@ func _buat_setelan() -> Control:
 	baris.call("Kualitas gambar", pilih.call([0, 1, 2, 3, 4], Setelan.MUTU, "mutu"))
 	for k in [["Skala gambar menyesuaikan", "skala_dinamis"], ["Turun otomatis bila berat", "otomatis"], ["Layar penuh", "layar_penuh"], ["Keterangan di layar", "hud"]]:
 		baris.call(k[0], pilih.call([true, false], ["Ya", "Tidak"], k[1]))
+	baris.call("Orang di jalan", pilih.call([1.0, 0.4, 0.0], ["Ramai", "Sedikit", "Tidak ada"], "pejalan"))
 	baris.call("Suara", geser.call("suara", 0.0, 1.0))
 	baris.call("Kepekaan mouse", geser.call("tikus", 0.3, 2.5))
 	baris.call("Gerak kepala saat jalan", geser.call("kepala", 0.0, 1.5))

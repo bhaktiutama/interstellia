@@ -182,7 +182,7 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 		float h = abs(q.y - 0.5) < 0.5 && abs(q.x - 0.5) < 0.5 ? textureLod(papan, uv, clamp(log2(f.fw * 285.0), 0.0, 4.0)).r : 0.0;
 		bool terang = dot(tk, vec3(0.33)) > 0.28; vec3 wh = terang ? vec3(0.03) : acak(n * 7 + f.si, 44) < 0.6 ? vec3(0.62, 0.50, 0.26) : vec3(0.68, 0.66, 0.60);
 		alb += b.nama * mix(tk * (0.85 + 0.25 * dr2), wh, h); kasar += b.nama * mix(0.38, 0.3, h);
-		float neon = !terang && acak(n * 7 + f.si, 45) < 0.5 ? 1.0 : 0.0; emi += b.nama * st_malam * (neon * h * wh * 3.2 + (1.0 - neon) * (tk + wh * h) * 0.55 * exp(-pow(f.papan_uv.x / 1.8, 2.0)));
+		float neon = !terang && acak(n * 7 + f.si, 45) < 0.5 ? 1.0 : 0.0; emi += b.nama * st_malam * (neon * h * wh * 3.2 + (1.0 - neon) * (tk + wh * h) * 0.55 * exp(-pow(abs(f.papan_uv.x) / 1.8, 2.0)));
 	}
 	// ---- kaca ----
 	if (b.kaca > 0.004) {

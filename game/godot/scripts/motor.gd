@@ -311,6 +311,8 @@ func tombol(k: int) -> bool:
 
 
 func klakson() -> void:
+	if peta.has_meta("burung"):
+		(peta.get_meta("burung") as Burung).kejutkan(s, za)
 	_sekali["klakson"].volume_db = -4.0
 	_sekali["klakson"].play()
 

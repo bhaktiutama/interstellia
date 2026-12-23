@@ -3,6 +3,7 @@ extends Node3D
 ## Aksi E di tempat umum stasiun: trem, bus, bangku, lift, dek menara, plakat. Urutannya sama dengan versi web (copper3.md 2.12).
 
 signal pesan(teks: String)
+signal buka_tujuan(jalur, i: int)
 
 const PLAKAT := [[303.0, 7291.0, 4.0, "Baca plakat", "Museum Cooper Farm. Replika rumah pertanian keluarga Cooper, dipindahkan ke stasiun sebagai museum."],
 		[40.70, 663.79, 3.5, "Baca plakat air mancur Coriolis", "Air Mancur Coriolis. Semburan tengah naik lurus 10 m/s sampai sekitar 5,1 m, tetapi mendarat sekitar 1,37 m searah putaran stasiun (semburan kecil 6 m/s: 0,30 m)."]]
@@ -12,6 +13,7 @@ var pemain
 var trem: Trem
 var lalu: LaluLintas
 var hub: Hub
+var rel: Rel
 var duduk: Tumpangan                                      # di bangku
 var naik_bus: LaluLintas.Bus
 var _bangku := {}
@@ -38,6 +40,8 @@ func aksi() -> Array:
 		return ["turun_trem", "Turun di %s" % _halte_kini()] if trem.diam > 0.0 else ["", "Trem menuju %s, %d km/jam" % [trem.berikut(), int(trem.laju * 3.6)]]
 	if naik_bus:
 		return ["turun_bus", "Turun di halte %s" % naik_bus.lajur.halte[naik_bus.si][1]] if naik_bus.kini[4] > 0.5 else ["", "Bus %s, berikutnya halte %s" % [LaluLintas.JALUR_BUS[naik_bus.jalur][2], naik_bus.lajur.halte[naik_bus.si][1]]]
+	if rel.j:
+		return rel.aksi()
 	if hub.di_kabin:
 		return ["", "Lift: %d m dari tanah, %d m/s, sisa %d detik" % [int(Stasiun.R - hub.r), int(hub.laju), int(hub.sisa_waktu())]]
 	if hub.melayang:
@@ -48,6 +52,9 @@ func aksi() -> Array:
 		return []
 	if hub.di_dek:
 		return ["dek_turun", "Turun ke lobi menara"] if k.z > 100.0 else []
+	var lt := rel.dekat_layar()
+	if not lt.is_empty():
+		return ["rel_layar", "Layar %s: pilih tujuan dari %s" % [lt[0].nama, lt[0].st[lt[1]]["nama"]]]
 	if trem.dekat(k.x, k.y):
 		return ["trem", "Naik trem (berikutnya: %s)" % trem.berikut()]
 	var b := _bus_dekat(k)
@@ -94,6 +101,9 @@ func lakukan() -> bool:
 			for q in PLAKAT:
 				if _jarak(q[0], q[1]) < q[2]:
 					pesan.emit(q[4])
+		"rel_layar":
+			var lt := rel.dekat_layar()
+			buka_tujuan.emit(lt[0], lt[1])
 		"lift":
 			hub.berangkat(true)
 		"lift_turun":
@@ -212,4 +222,5 @@ func lepas() -> void:
 	if naik_bus:
 		_turun_bus()
 	berdiri()
+	rel.batal()
 	hub.batal()

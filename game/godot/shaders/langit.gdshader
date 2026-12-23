@@ -1,38 +1,66 @@
 shader_type sky;
-render_mode use_quarter_res_pass;
-// Langit luar: bintang, Matahari, Saturnus dan cincinnya, dalam kerangka inersia yang berputar terhadap stasiun (omega t).
+// Langit luar: bintang, pita galaksi, Matahari, Saturnus dengan pita dan heksagon kutub, cincinnya, dan delapan bulan, dalam kerangka inersia
+// yang berputar terhadap stasiun. Saturnus: Minnaert dan bayangan cincin; cincin: hamburan tunggal lapisan tipis (rumus versi web, angkasa.gd).
 global uniform float st_putar;      // sudut putar stasiun (rad)
 global uniform vec3 st_saturnus;    // arah Saturnus (inersia)
-const vec3 KUTUB = vec3(0.25882, -0.87543, 0.40822);
-const float RS = 60.268; const float JARAK = 260.0;
+uniform sampler2D cincin : filter_linear_mipmap, repeat_disable;
+uniform sampler2D pita : filter_linear_mipmap, repeat_disable;
+uniform mat3 ke_lokal;              // inersia ke kerangka Saturnus (+y kutub utara)
+uniform float putar_planet = 0.0;
+uniform float terang_surya = 1.0;   // bagian cakram Matahari yang terlihat (0 = gerhana)
+uniform vec4 bulan[8];              // arah inersia, jari-jari sudut (rad)
+uniform vec4 bulan_w[8];            // warna, terang
+const vec3 SKALA = vec3(60.268, 54.364, 60.268); const float JARAK = 260.0; const vec3 SURYA = vec3(0.0, 0.422618, 0.906308);
 
-float h1(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-float n1(float x) { float i = floor(x); float f = x - i; f = f * f * (3.0 - 2.0 * f); return mix(h1(vec3(i, 1.0, 2.0)), h1(vec3(i + 1.0, 1.0, 2.0)), f); }
+float h1(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+vec3 h3(vec3 p) { return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))) * 43758.5453); }
+float n3(vec3 x) {
+	vec3 i = floor(x); vec3 f = fract(x); vec3 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(h1(i), h1(i + vec3(1, 0, 0)), u.x), mix(h1(i + vec3(0, 1, 0)), h1(i + vec3(1, 1, 0)), u.x), u.y), mix(mix(h1(i + vec3(0, 0, 1)), h1(i + vec3(1, 0, 1)), u.x), mix(h1(i + vec3(0, 1, 1)), h1(i + vec3(1, 1, 1)), u.x), u.y), u.z);
+}
+float tau_di(float r) { float a = textureLod(cincin, vec2((r - 66.9) / 74.1, 0.5), 0.0).a; return r < 66.9 || r > 141.0 ? 0.0 : a * a * 2.5; }
+
+vec3 bintang(vec3 d, float n, float ambang, float besar) {  // satu bintang per sel di muka kubus
+	vec3 a = abs(d); vec3 q = a.x > a.y && a.x > a.z ? vec3(d.yz / a.x, d.x > 0.0 ? 0.0 : 1.0) : (a.y > a.z ? vec3(d.zx / a.y, d.y > 0.0 ? 2.0 : 3.0) : vec3(d.xy / a.z, d.z > 0.0 ? 4.0 : 5.0));
+	vec2 g = floor(q.xy * n); vec3 h = h3(vec3(g, q.z + n)); if (h.x > ambang) return vec3(0.0);
+	vec2 f = fract(q.xy * n) - 0.5 - (h.yz - 0.5) * 0.7; vec3 k = h3(vec3(g, q.z + 7.7 + n)); float r = length(f) / n; float m = 0.10 + 0.9 * k.x * k.x * k.x * k.x;
+	return mix(vec3(1.0, 0.78, 0.58), vec3(0.68, 0.80, 1.0), smoothstep(0.15, 0.75, k.y)) * m * exp(-r * r / (besar * besar));
+}
 
 void sky() {
-	float c = cos(st_putar); float s = sin(st_putar);
-	vec3 d = vec3(EYEDIR.x * c - EYEDIR.y * s, EYEDIR.x * s + EYEDIR.y * c, EYEDIR.z);
-	vec3 matahari = vec3(0.0, 0.4226, 0.9063);
-	vec3 col = vec3(0.0);
-	vec3 g = floor(d * 190.0); float b = h1(g);
-	if (b > 0.9965) { vec3 f = fract(d * 190.0) - 0.5; col += vec3(0.8, 0.85, 1.0) * exp(-dot(f, f) * 26.0) * (0.3 + 2.0 * fract(b * 7919.0)); }
-	vec3 o = -st_saturnus * JARAK;                     // kamera relatif pusat Saturnus (ribu km)
-	float bb = dot(o, d); float det = bb * bb - dot(o, o) + RS * RS;
-	float tb = 1e9;
-	if (det > 0.0 && -bb - sqrt(det) > 0.0) {
-		tb = -bb - sqrt(det); vec3 n = (o + d * tb) / RS; float lt = dot(n, KUTUB);
-		vec3 k = mix(vec3(0.62, 0.50, 0.32), vec3(0.80, 0.70, 0.49), 0.5 + 0.5 * sin(lt * 21.0)) * (0.85 + 0.3 * n1(lt * 40.0 + 60.0));
-		col = k * (pow(max(dot(n, matahari), 0.0), 0.8) + 0.012);
+	float c = cos(st_putar); float s = sin(st_putar); vec3 d = vec3(EYEDIR.x * c - EYEDIR.y * s, EYEDIR.x * s + EYEDIR.y * c, EYEDIR.z);
+	vec3 col = (bintang(d, 26.0, 0.42, 0.00072) * 3.2 + bintang(d, 61.0, 0.40, 0.00056) * 1.1 + bintang(d, 140.0, 0.36, 0.00046) * 0.42);
+	vec3 gl = normalize(vec3(0.35, 0.78, -0.52)); float pt = dot(d, gl);           // pita galaksi
+	if (abs(pt) < 0.42) { float w = n3(d * 4.0) * 0.55 + n3(d * 11.0) * 0.3 + n3(d * 27.0) * 0.15; float debu = smoothstep(0.42, 0.66, n3(d * 7.0 + 3.0) * 0.6 + n3(d * 21.0) * 0.4) * exp(-pt * pt * 90.0); col += mix(vec3(0.030, 0.034, 0.046), vec3(0.060, 0.050, 0.040), exp(-pt * pt * 40.0)) * exp(-pt * pt * 26.0) * 0.55 * smoothstep(0.12, 0.85, w) * (1.0 - 0.75 * debu); }
+	for (int i = 0; i < 8; i++) {                                                 // bulan
+		vec3 b = bulan[i].xyz; float ct = dot(d, b); if (ct < 0.99) continue; float r = length(d - b * ct); float R = bulan[i].w; float px = 0.0007;
+		if (R > px * 1.5) { if (r < R + px) { vec3 e = (d - b * ct) / R; vec3 n = normalize(e - b * sqrt(max(0.0, 1.0 - dot(e, e)))); col = mix(col, bulan_w[i].rgb * bulan_w[i].w * (max(dot(n, SURYA), 0.0) * 0.85 + 0.01) * (0.8 + 0.4 * n3(n * 9.0 + float(i) * 5.0)), smoothstep(R + px, R, r)); } }
+		else col += bulan_w[i].rgb * bulan_w[i].w * exp(-r * r / (px * px)) * 0.9;
 	}
-	float tr = -dot(o, KUTUB) / dot(d, KUTUB);
+	vec3 o = ke_lokal * (-st_saturnus * JARAK); vec3 e = ke_lokal * d; vec3 sl = ke_lokal * SURYA;        // kamera dan arah di kerangka Saturnus (ribu km)
+	vec3 oo = o / SKALA; vec3 ee = e / SKALA; float A = dot(ee, ee); float B = dot(oo, ee); float C = dot(oo, oo) - 1.0; float det = B * B - A * C; float tb = 1e9;
+	float dekat = sqrt(max(dot(oo, oo) - B * B / A, 0.0));                        // jarak garis pandang ke pusat (1 = tepi planet)
+	float belakang = smoothstep(0.2, 0.98, dot(d, SURYA)); if (B < 0.0) col += vec3(1.0, 0.62, 0.30) * exp(-max(dekat - 1.0, 0.0) * 130.0) * step(1.0, dekat) * belakang * 1.6;     // atmosfer menyala saat Matahari di belakangnya
+	if (det > 0.0 && -B - sqrt(det) > 0.0) {
+		tb = (-B - sqrt(det)) / A; vec3 vL = o + e * tb; vec3 p = normalize(vL / SKALA); float lat = asin(clamp(p.y, -1.0, 1.0)); float sp = putar_planet * (1.0 + 0.04 * exp(-pow(abs(lat) / 0.3, 2.0))); float cs = cos(sp); float sn = sin(sp);
+		vec3 q = vec3(cs * p.x + sn * p.z, p.y, -sn * p.x + cs * p.z); float wob = (n3(q * vec3(3.0, 16.0, 3.0)) - 0.5) * 0.012 + (n3(q * vec3(11.0, 60.0, 11.0) + 7.0) - 0.5) * 0.004;
+		vec3 k = textureLod(pita, vec2((lat + wob) / PI + 0.5, 0.5), 0.0).rgb; k *= k; k *= 0.95 + 0.08 * n3(q * vec3(2.5, 140.0, 2.5)) + 0.04 * (n3(q * vec3(22.0, 90.0, 22.0)) - 0.5); k *= 1.0 + 0.05 * (n3(q * vec3(46.0, 210.0, 46.0)) - 0.5);
+		if (lat > 1.1) { float lon = atan(q.z, q.x); float co = PI * 0.5 - lat; float R6 = 0.2094 / cos(mod(lon, PI / 3.0) - PI / 6.0); k = mix(k, vec3(0.30, 0.34, 0.38), (1.0 - smoothstep(R6 - 0.006, R6 + 0.006, co)) * 0.55); k *= 1.0 - 0.25 * exp(-pow(abs(co - R6) / 0.008, 2.0)); k *= 1.0 - 0.4 * exp(-pow(co / 0.03, 2.0)); }
+		vec3 n = normalize(p / SKALA); vec3 V = -normalize(e); float mu0 = dot(n, sl); float mu = max(dot(n, V), 1e-3); float I = pow(max(mu0, 0.0), 0.9) * pow(mu, -0.1) * smoothstep(-0.02, 0.06, mu0);
+		if (vL.y * sl.y < 0.0) { vec3 h = vL - sl * (vL.y / sl.y); I *= exp(-tau_di(length(h.xz)) / max(abs(sl.y), 0.02)); }
+		col = k * I * 0.95 + k * 0.012 + k * vec3(1.0, 0.95, 0.85) * 0.06 * pow(1.0 - mu, 4.0) * max(mu0, 0.0);
+	}
+	float tr = -o.y / e.y;
 	if (tr > 0.0 && tr < tb) {
-		vec3 q = o + d * tr; float r = length(q);
-		if (r > 74.6 && r < 136.8) {
-			float a = r < 92.0 ? 0.15 : r < 117.5 ? 0.85 : r < 122.3 ? 0.12 : 0.6; a *= 0.7 + 0.5 * n1(r * 6.0); a *= abs(r - 133.6) < 0.2 ? 0.1 : 1.0;
-			float sb = dot(q, matahari); float bay = (sb < 0.0 && length(q - matahari * sb) < RS) ? 0.02 : 1.0;
-			col = mix(col, vec3(0.62, 0.55, 0.45) * bay, clamp(a, 0.0, 1.0));
+		vec3 q = o + e * tr; float r = length(q.xz); float u = (r - 66.9) / 74.1;
+		if (u > 0.0 && u < 1.0) {
+			float lebar = clamp(log2(max(tr * 0.0011 / max(abs(e.y), 0.03) / 0.0181 * 0.7, 1.0)), 0.0, 9.0); vec4 x = textureLod(cincin, vec2(u, 0.5), lebar); float tau = x.a * x.a * 2.5; float mu = max(abs(e.y), 0.02); float mu0 = max(abs(sl.y), 0.02); float I;
+			if (-e.y * sl.y > 0.0) I = 2.0 * mu0 / (mu0 + mu) * (1.0 - exp(-tau * (1.0 / mu0 + 1.0 / mu))); else { float g = mu0 - mu; I = abs(g) < 1e-3 ? 2.0 * (tau / mu) * exp(-tau / mu) : 2.0 * mu0 / g * (exp(-tau / mu0) - exp(-tau / mu)); }
+			vec3 q0 = q / SKALA; vec3 dd = sl / SKALA; float tc = -dot(q0, dd) / dot(dd, dd); float bay = tc > 0.0 ? smoothstep(0.99, 1.01, length(q0 + tc * dd)) : 1.0;
+			col = col * exp(-tau / mu) + x.rgb * I * bay * 0.95;
 		}
 	}
-	float ms = dot(d, matahari); col += vec3(1.0, 0.96, 0.9) * (smoothstep(0.99995, 0.99999, ms) * 40.0 + 0.3 * pow(max(ms, 0.0), 900.0));
+	float ms = acos(clamp(dot(d, SURYA), -1.0, 1.0)); float k = terang_surya * step(tb, 1e8) * 0.0 + terang_surya;
+	col += vec3(1.0, 0.95, 0.86) * k * ((tb > 1e8 ? smoothstep(0.0011, 0.0006, ms) * 60.0 : 0.0) + exp(-ms * 260.0) * 1.6 + exp(-ms * 60.0) * 0.18 + exp(-ms * 14.0) * 0.02);
 	COLOR = col;
 }

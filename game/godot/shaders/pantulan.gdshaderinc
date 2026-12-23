@@ -8,7 +8,7 @@ vec3 pantulan(vec3 p, vec3 r, float kasar) {
 	vec3 q = p + r * min(t, tz);
 	vec3 w;
 	if (tz < t) {                                          // end cap: gelap dengan cincin lampu
-		float rr = length(q.xy); w = st_kabut * 0.25 + vec3(1.0, 0.7, 0.36) * st_cap * 1.5 * exp(-pow((rr - 700.0) / (20.0 + 200.0 * kasar), 2.0));
+		float rr = length(q.xy); w = st_kabut * 0.25 + vec3(1.0, 0.7, 0.36) * st_cap * 1.5 * exp(-pow(abs(rr - 700.0) / (20.0 + 200.0 * kasar), 2.0));
 	} else {
 		w = textureLod(st_lahan, vec2(atan(q.y, q.x) * R_ST / KEL, 1.0 - (q.z + 4000.0) / 8000.0), 1.0 + kasar * 7.0).rgb * terang * 0.9;
 	}

@@ -79,6 +79,9 @@ var _badan: Array = []                                                   # kotak
 var _dekat := PackedFloat32Array()                                        # s, za, vs, vz, setengah panjang, setengah lebar (mobil dekat)
 var _titik := Vector4.ZERO                                                # s, za, laju s, laju za pemain
 var _lebar_pemain := 0.35
+var ms_orang := 0.0
+var orang: Orang                                          # pejalan kaki, dilangkahkan di utas yang sama
+var _bebas := true
 var pengali := 1.0                                       # kualitas gambar (setelan.gd)
 var _jam := 10.0
 var _siap := false
@@ -527,6 +530,10 @@ func _kerja(dt: float, t: float) -> void:
 	var a := Time.get_ticks_usec()
 	_langkah_semua(dt, t)
 	_hasil = _susun()
+	if orang:
+		var b := Time.get_ticks_usec()
+		orang.langkah(dt, t, _titik, _jam, _bebas)
+		ms_orang = (Time.get_ticks_usec() - b) / 1000.0
 	ms = (Time.get_ticks_usec() - a) / 1000.0
 
 
@@ -636,6 +643,8 @@ func perbarui(dt: float) -> void:
 		_isi([_sorot], _hasil["sorot"] if peta_malam() > 0.02 else PackedFloat32Array())
 		_dekat = _hasil["dekat"]
 		_catat_bus()
+		if orang:
+			orang.terapkan()
 	if _tugas < 0 and waktu - _t_potret >= 0.085:
 		var kk := Stasiun.koord(pemain.global_position)
 		var gr := Vector2(Stasiun.bungkus(kk.x - _titik.x), kk.y - _titik.y) / maxf(waktu - _lewat, 0.05)
@@ -645,6 +654,7 @@ func perbarui(dt: float) -> void:
 		_lebar_pemain = 0.35 if pemain.kendaraan == null else 0.9
 		if pemain.kendaraan is Trem or pemain.kendaraan is Tumpangan or kk.z > 6.0:
 			_lebar_pemain = -9.0
+		_bebas = kk.z < 6.0 and pemain.rumah.kini == null
 		var h := fposmod(GameState.station_hours, 24.0)
 		var lompat: bool = absf(fposmod(h - _jam + 12.0, 24.0) - 12.0) > 0.5
 		_jam = h

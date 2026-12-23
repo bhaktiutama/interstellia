@@ -1,0 +1,4 @@
+const ev=window.__ev; const P=ev('PEDS'), col=ev('colAt'); const t0=performance.now(); window.__lj=window.__lj||{}; const G=window.__lj; const S=new Map();
+for(const p of P.list){ if(p.kind!=='z'&&p.kind!=='s') continue; if(Math.abs(p.fix-p.ax)>18) continue; const k=p.kind+'|'+p.ax+'|'+p.sg; const q=S.get(k)||[1e9,-1e9]; q[0]=Math.min(q[0],p.a); q[1]=Math.max(q[1],p.b); S.set(k,q); }
+let n=0; for(const [k,[a,b]] of S){ if(G[k]) continue; if(performance.now()-t0>60000) break; const [kd,ax,sg]=k.split('|'); const a0=Math.floor(a), N=Math.ceil(b)-a0+1, M=new Array(N); for(let i=0;i<N;i++){ let m=0; for(let j=0;j<16;j++){ const l=+ax+(+sg)*(12.75+0.25*j); if(kd==='z'?col(l,a0+i,0.35):col(a0+i,l,0.35)) m|=1<<j; } M[i]=m; } G[k]={a:a0,m:M}; n++; }
+const done=Object.keys(G).length===S.size; if(done) await fetch('/save?name=lajur.json',{method:'POST',body:JSON.stringify(G)}); return {n,total:S.size,ada:Object.keys(G).length,ms:performance.now()-t0};

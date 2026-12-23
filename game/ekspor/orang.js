@@ -1,0 +1,7 @@
+const ev=window.__ev; const P=ev('PEDS'), V=ev('VIS'); const cs=[], ci=new Map(); const r3=x=>Math.round(x*1000)/1000;
+const idx=new Map(); P.list.forEach((p,i)=>idx.set(p,i));
+const cv=(c)=>{ if(!ci.has(c)){ ci.set(c,cs.length); cs.push({L:r3(c.L),t:c.closed?1:0,p:Array.from(c.pts).map(r3),w:Array.from(c.hw).map(r3)}); } return ci.get(c); };
+const K=['kind','fix','a','b','u','dir','v0','ph','elev','zone','s','za','hd','pose','vr','thr','scale','kid','bench','roof','umb','ud','uv','model','ax','sg','lp','la','lk','lat','hf','vm','L','ph2','mb','ms','ga','st','tm','shirt','pants','skin','bag'];
+const out=P.list.map(p=>{ const o={}; for(const k of K){ const x=p[k]; if(x===undefined||x===null) continue; o[k]=typeof x==='number'?r3(x):typeof x==='boolean'?(x?1:0):x; } if(p.cross) o.cross=p.cross.map(c=>[r3(c.c),c.k,c.m,c.axis]); if(p.rect) o.rect=p.rect.map(r3); if(p.p0){ o.p0=p.p0.map(r3); o.p1=p.p1.map(r3);} if(p.cv) o.cv=cv(p.cv); if(p.lead) o.lead=idx.get(p.lead); if(p.g) o.g=V.groups.indexOf(p.g); return o; });
+const J=JSON.stringify({list:out,curves:cs,groups:V.groups.map(g=>({c:g.c.map(r3),rect:g.rect.map(r3),st:g.st,tm:r3(g.tm)})),fount:V.fount.map(p=>idx.get(p)),vrect:V.rect,chars:P.chars.map(c=>c.name||c.n||''),gen:P.gen});
+await fetch('/save?name=orang.json',{method:'POST',body:J}); const n={}; out.forEach(o=>n[o.kind||('pose'+o.pose)]=(n[o.kind||('pose'+o.pose)]||0)+1); return {n,c:cs.length,b:J.length};

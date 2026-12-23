@@ -715,16 +715,18 @@ def kapsul(r):
         m.kotak(min(sx * 0.62, sx * 0.95), max(sx * 0.62, sx * 0.95), -0.45, 0.05, -3.1, 3.1, LOGAM, 0.05, "")
     if r:
         for z in (-2.4, -0.8, 0.8, 2.4):
-            kursi(m, -0.62, 0.36, z, 1, 0.60, (107, 47, 47), tinggi=0.80)
+            m.di((0.30, 0, z), -PI / 2)                          # menghadap kaca cap (-x), punggung ke pintu, seperti di web
+            kursi(m, 0.0, 0.36, 0.0, 1, 0.60, (107, 47, 47), tinggi=0.80)
+            m.di()
         m.warna = (238, 238, 234)
         m.kotak(-1.2, 1.2, 2.40, 2.42, -3.3, 3.3, PANEL, 0.006, "")
         m.warna = (255, 240, 214)
         for sx in (-0.95, 0.95):
             m.kotak(sx - 0.05, sx + 0.05, 2.385, 2.402, -3.2, 3.2, LKABIN, 0.004, "")
         m.warna = (226, 180, 40)
-        m.pipa([(0.35, 2.05, -3.1), (0.35, 2.05, 3.1)], 0.016, TIANG, 8)
-        for z in (-2.6, -1.0, 1.0, 2.6):
-            tiang(m, 0.35, z, 0.36, 2.40)
+        m.pipa([(-0.75, 2.05, -3.1), (-0.75, 2.05, 3.1)], 0.016, TIANG, 8)
+        for z in (-3.05, 3.05):
+            tiang(m, -0.75, z, 0.36, 2.40)
     pa = daun_pintu("pintu_a", B, 0.78, 0.37, 2.06, (241, 242, 240), 1)
     pb = daun_pintu("pintu_b", B, 0.78, 0.37, 2.06, (241, 242, 240), -1)
     return B, None, pa, pb

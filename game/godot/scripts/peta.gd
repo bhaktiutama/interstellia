@@ -304,7 +304,7 @@ func _buat_dasar() -> void:
 			n.mesh = _tanpa_kolam(n.mesh)
 		if k == "padat":
 			n.mesh = monumen.buang(n.mesh)
-		n.mesh = _tanpa_gerak(rumah_pemain.buang(n.mesh))
+		n.mesh = _tanpa_rel(_tanpa_gerak(rumah_pemain.buang(n.mesh)))
 		n.name = d["nama"]
 		if k == "kaca" or int(d["tri"]) < 40:
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -344,6 +344,49 @@ func _tanpa_gerak(m: ArrayMesh) -> ArrayMesh:
 			baru.append_array([ix[i], ix[i + 1], ix[i + 2]])
 	if baru.size() == ix.size():
 		return m
+	a[Mesh.ARRAY_INDEX] = baru
+	var b := ArrayMesh.new()
+	if baru.size() > 0:
+		b.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		b.surface_set_material(0, m.surface_get_material(0))
+	return b
+
+
+## Buang rel, tiang, tabung, stasiun, dan kendaraan Ekspres Skyway serta Lingkar Nol-G; gantinya rel.gd.
+func _tanpa_rel(m: ArrayMesh) -> ArrayMesh:
+	if m.get_surface_count() == 0:
+		return m
+	var a := m.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var buang := PackedByteArray()
+	buang.resize(v.size())
+	var ada := false
+	for i in range(v.size()):
+		var q := v[i]
+		if q.z > 3978.0:                                        # end cap B: rel r 985..986 dan dua stasiunnya
+			var r := sqrt(q.x * q.x + q.y * q.y)
+			if r > 983.5 and r < 986.6 and q.z > 3992.5 and q.z < 3999.75:
+				buang[i] = 1
+			else:
+				var k := Stasiun.koord(q)
+				for s0 in [25.0, Stasiun.KEL * 0.5 + 30.0]:
+					if absf(Stasiun.bungkus(k.x - s0)) < 13.0 and k.z > -0.5 and k.z < 21.5 and k.y > 7980.5 and k.y < 7996.2:
+						buang[i] = 2
+		if buang[i] == 0 and q.x < -960.0:
+			var k := Stasiun.koord(q)
+			var x := k.x - Rel.S0
+			if x > -3.2 and x < 11.3 and k.z > -0.5 and k.z < 20.0:
+				if k.z > 9.4 or absf(k.y - 375.0) < 46.5 or absf(k.y - 3875.0) < 46.5 or absf(k.y - 7625.0) < 46.5 or absf(x - 7.5) < 0.95:
+					buang[i] = 3
+		ada = ada or buang[i] > 0
+	if not ada:
+		return m
+	var baru := PackedInt32Array()
+	for i in range(0, ix.size(), 3):
+		var q := buang[ix[i]]
+		if q == 0 or buang[ix[i + 1]] != q or buang[ix[i + 2]] != q:
+			baru.append_array([ix[i], ix[i + 1], ix[i + 2]])
 	a[Mesh.ARRAY_INDEX] = baru
 	var b := ArrayMesh.new()
 	if baru.size() > 0:

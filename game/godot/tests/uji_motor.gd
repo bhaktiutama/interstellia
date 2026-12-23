@@ -24,6 +24,11 @@ func _ready() -> void:
 	var pl = main.player
 	var m: Motor = main.motor
 	Engine.time_scale = 1.0
+	main.lalu.pengali = 0.0                                # jalan dikosongkan: yang diuji motornya, tabrakan dengan lalu lintas diuji sendiri
+	main.lalu.orang.pengali = 0.0
+	await langkah(3)
+	for l in main.lalu.lajur:
+		l.ada.fill(0)
 	# jalan aspal lurus: arteri di s = 2 x ART, za 5.300 ke atas
 	var sj := Stasiun.ART * 0.0 + 4.0
 	pl.pindah(sj, 1100.0, 0.0)
