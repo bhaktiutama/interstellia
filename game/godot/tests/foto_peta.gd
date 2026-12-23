@@ -54,6 +54,24 @@ func _ready() -> void:
 			main.motor.v = float(ambil.call("--laju", "0"))
 			main.motor.belok_uji = float(ambil.call("--belok", "0"))
 			main.motor.gas_uji = 0.6 if main.motor.v > 1.0 else 0.0
+		if a.has("--mobil"):                   # --mobil sedan|hatch|suv|van|pikap|taksi: kemudikan dari titik itu; --belakang kamera V; --toleh derajat
+			var jn := String(ambil.call("--mobil", "sedan"))
+			var nmx := PerabotKota.LAMPU_TAKSI if jn == "taksi" else String(PerabotKota.MOBIL.find_key(jn))
+			var kp := Stasiun.koord(main.player.global_position)
+			var ah: float = main.player.arah
+			var dt: PackedFloat32Array = main.peta._set[nmx]["data"]
+			var km2 := Stasiun.koord(Vector3(dt[3], dt[7], dt[11]))
+			main.player.pindah(km2.x - 1.9, km2.y, 90.0)
+			main.peta._antre.clear()
+			main.peta.perbarui(main.player.global_position, true)
+			main.mobil.taruh_uji(kp.x, kp.y, ah)
+			main.player.set_physics_process(true)
+			main.mobil.belakang = a.has("--belakang")
+			main.mobil.v = float(ambil.call("--laju", "0"))
+			main.mobil.belok_uji = float(ambil.call("--belok", "0"))
+			main.mobil.gas_uji = 0.6 if main.mobil.v > 1.0 else 0.0
+			main.mobil.toleh = deg_to_rad(float(ambil.call("--toleh", "0")))
+			main.mobil.lihat = deg_to_rad(float(ambil.call("--lihat", "-5")))
 		if a.has("--parkir"):                  # motor terparkir di depan kamera, --jarak meter
 			var pm = main.player
 			var arah0: float = pm.arah
@@ -64,7 +82,7 @@ func _ready() -> void:
 			main.motor.h = main.peta.tinggi(main.motor.s, main.motor.za)
 			main.motor.visible = true
 			main.motor.parkir()
-		for i in range(8):
+		for i in range(int(ambil.call("--bingkai", "8"))):
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(out.path_join("gd-%s%s.png" % [k, "" if jam < 18.0 else "-malam"]))
 		var r := RenderingServer

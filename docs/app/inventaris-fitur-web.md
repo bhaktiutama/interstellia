@@ -54,7 +54,7 @@ Rumus belum diuji di Godot kecuali yang disebut di tabel status.
 | Gandum, kedelai, dan sorgum 3D; awan; burung | Belum |
 | Air mancur New York | Sama letak, ukuran, dan rumus semburan; kolam baru dari Blender |
 | Motor pribadi (C) | Sama: rumus gerak, gigi, miring, suspensi, kamera pengendara, berat terasa, tabrakan, berhenti di air. Modelnya baru dari Blender, bukan model pihak ketiga versi web; suara disintesis |
-| Mobil parkir yang bisa dikemudikan (E) | Belum |
+| Mobil parkir yang bisa dikemudikan (E) | Sama: enam jenis, rumus gerak, gigi, tabrakan tiga titik, berhenti di air, kamera kabin dan kamera belakang (V), spion hidup, ditinggal di tempat baru. Modelnya baru dari Blender; suara disintesis. Hujan di kaca depan belum, karena hujan belum ada di Godot |
 | Pejalan kaki, mobil berjalan, trem, kereta | Belum |
 | Isi toko dan interior, lift, hub, interaksi rumah | Belum |
 | Lambung luar stasiun | Belum |

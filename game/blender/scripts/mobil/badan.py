@@ -860,7 +860,7 @@ def roda(m, r, jenis, sg=1):
                 tambah(m, Q, np.repeat([e, satuan(e + [0, s_ * 0.6, 0]), satuan(e + [0, s_ * 1.2, 0])], 2, 0), [(0, 1, 2), (1, 3, 2), (2, 3, 4), (3, 5, 4)], BAN)
     # velg
     m.warna = (178, 181, 185)
-    m.putar([(f * 0.93, -w * 0.80), (f * 0.90, -w * 0.2), (f * 0.90, w * 0.45), (f * 0.945, w * 0.78), (f * 0.965, w * 0.90), (f, w * 0.925), (f * 1.012, w * 0.90), (f * 1.012, w * 0.80)], VELG, 56)
+    m.putar([(f * 1.012, w * 0.80), (f * 1.012, w * 0.90), (f, w * 0.925), (f * 0.965, w * 0.90), (f * 0.945, w * 0.78), (f * 0.90, w * 0.45), (f * 0.90, -w * 0.2), (f * 0.93, -w * 0.80)], VELG, 56)
     jr, ganda, lengk = {"sedan": (5, True, 0.0), "hatch": (6, False, 0.10), "suv": (5, False, 0.0), "van": (8, False, 0.0), "pikap": (6, False, 0.0)}[jenis]
     dua = (-1, 1) if ganda else (0,)
     for i in range(jr):
@@ -878,7 +878,7 @@ def roda(m, r, jenis, sg=1):
                 h = w * (0.70 - 0.16 * math.sin(math.pi * min(t * 1.1, 1)) * 0.6 + 0.10 * t ** 3)
                 e, q = np.array([math.cos(a), 0, math.sin(a)]), np.array([-math.sin(a), 0, math.cos(a)])
                 P.append(e * ra + np.outer(sq(np.cos(u)) * lw, q) + np.outer(sq(np.sin(u)) * 0.013 - 0.013, [0, 1, 0]) + [0, h, 0])
-            m.kulit(P, VELG, keras=50, tutup=(False, False))
+            m.kulit(P, VELG, keras=50, tutup=(False, False), balik=True)
             m.warna = (178, 181, 185)
     m.putar([(f * 0.21, w * 0.30), (f * 0.215, w * 0.60), (f * 0.19, w * 0.70), (f * 0.125, w * 0.715)], VELG, 30)
     m.warna = (30, 30, 32)

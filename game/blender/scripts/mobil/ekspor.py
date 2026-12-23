@@ -214,8 +214,9 @@ if __name__ == "__main__":
             H, n = ao(L, bv, 70 if nm in ("badan", "kabin") else 40)
         ada2 = bool(np.abs(L.U).max() > 0)
         c = np.concatenate([np.round(np.sqrt(np.clip(L.W, 0, 1)) * 255), L.K[:, None] * 16], 1).astype(np.uint8)
-        # segitiga: urutan arah Godot (searah jarum jam dari depan)
-        F = L.F[:, ::-1]
+        # segitiga: urutan arah Godot (searah jarum jam dari depan), mengikuti normal titiknya
+        c3 = np.cross(L.V[L.F[:, 1]] - L.V[L.F[:, 0]], L.V[L.F[:, 2]] - L.V[L.F[:, 0]])
+        F = np.where(((c3 * L.N[L.F].mean(1)).sum(1) > 0)[:, None], L.F[:, ::-1], L.F)
         ur = np.argsort(F.min(1), kind="stable")
         kepala["bagian"].append({"nama": nm, "nv": len(L.V), "ni": int(F.size), "uv2": ada2})
         data += f4(L.V, 8192) + f4(L.N, 128) + c.tobytes() + f4(H, 128) + (f4(L.U, 4096) if ada2 else b"") + F[ur].astype("<u4").tobytes()

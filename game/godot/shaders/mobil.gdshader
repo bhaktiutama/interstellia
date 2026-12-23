@@ -22,7 +22,7 @@ void vertex() {
 	v_acak = fract(sin(dot(floor(MODEL_MATRIX[3].xyz * 3.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
 
-float tri(vec3 p, vec3 b, int c) { vec3 r = texture(derau, p.zy).rgb * b.x + texture(derau, p.xz).rgb * b.y + texture(derau, p.xy).rgb * b.z; return r[c]; }
+float tri(vec3 p, vec3 b, int c) { vec2 u = b.x > b.y && b.x > b.z ? p.zy : (b.y > b.z ? p.xz : p.xy); return texture(derau, u)[c]; }      // satu bidang saja: polanya acak, jadi sambungannya tidak terlihat
 
 vec3 langit_kota(vec3 r, float kasar, vec3 up3) {            // pantulan stasiun dengan deret gedung samar di cakrawala
 	float up = dot(r, up3); vec3 e = pantulan(v_dunia, r, kasar); vec3 cahaya = st_garis * 0.55 + st_ambien;
@@ -38,9 +38,9 @@ void fragment() {
 	vec3 col = v_w; float kasar = 0.5; float logam = 0.0; float spek = 0.5; vec3 emi = vec3(0.0); float lapis = 0.0; vec3 lk = vec3(0.0); float alur = 1.0 - ao; bool luar = false;
 	if (!FRONT_FACING) { col = vec3(0.010); kasar = 0.95; spek = 0.1; ao = 0.35; bk = 0.0; k = 99; }      // sisi balik panel: hitam seperti peredam
 	else if (k == 0) {                                              // cat dasar bermetalik halus di bawah lapisan bening
-		luar = true; col = v_ins * v_w; float c = clamp(dot(V, n), 0.0, 1.0); float serpih = smoothstep(0.72, 0.9, tri(q * 170.0, b, 0)) * dkt; col *= 0.80 + 0.30 * c + 0.05 * d1; col += col * serpih * 0.35;
-		kasar = 0.42; logam = 0.18; lapis = 1.0; lk = (vec3(d2, d1, tri(q * 5.0, b, 2)) - 0.5) * 0.004;
-		float debu = smoothstep(0.35, 0.8, d1) * 0.10 + 0.50 * (1.0 - smoothstep(0.22, 0.58, v_lok.y)) * (0.4 + 0.8 * d2); col = mix(col, vec3(0.19, 0.17, 0.14), debu * 0.5 * v_acak + debu * 0.15); lapis *= 1.0 - 0.6 * debu;
+		luar = true; col = v_ins * v_w; float c = clamp(dot(V, n), 0.0, 1.0); float serpih = smoothstep(0.72, 0.9, tri(q * 170.0, b, 0)) * dkt; col *= 0.62 + 0.36 * c + 0.05 * d1; col += col * serpih * 0.35;
+		kasar = 0.38; logam = 0.22; lapis = 1.35; lk = (vec3(d2, d1, tri(q * 5.0, b, 2)) - 0.5) * 0.004;
+		float debu = smoothstep(0.35, 0.8, d1) * 0.10 + 0.50 * (1.0 - smoothstep(0.22, 0.58, v_lok.y)) * (0.4 + 0.8 * d2); col = mix(col, vec3(0.19, 0.17, 0.14), debu * (0.10 + 0.30 * v_acak)); lapis *= 1.0 - 0.6 * debu;
 	} else if (k == 1) {
 		if (UV2.x > 0.001) { if (ada_spion) { col = vec3(0.0); spek = 0.0; emi = texture(spion, UV2).rgb * 0.92; kasar = 1.0; k = 98; } else { logam = 1.0; kasar = 0.02; col = vec3(0.80); ao = max(ao, 0.7); } }
 		else { logam = 1.0; kasar = 0.06 + 0.10 * smoothstep(0.55, 0.8, d2); col *= 1.0 - 0.35 * alur; }
