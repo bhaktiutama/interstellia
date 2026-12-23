@@ -392,6 +392,63 @@ def roda(m, x, z, r, s, tk, jenis):
     m.di()
 
 
+def siluet(jenis):
+    """Tingkat terjauh (di atas 85 m): badan, kabin berkaca, dan roda dengan sekitar 200 segitiga; garis luarnya sama."""
+    c = J[jenis]
+    m = Benda(jenis, False)
+    h2, W = c["L"] / 2, c["W"] / 2
+    zb = [-h2, -h2 + 0.12] + [z for z, _ in c["kap"][1:-1] if abs(z) < h2 - 0.2] + [h2 - 0.12, h2]
+    G = []
+    for z in zb:
+        q = W * (0.86 if abs(z) > h2 - 0.05 else 0.97 if abs(z) > h2 - 0.3 else 1.0)
+        yk, ys = float(kurva(c["kap"], z)), float(kurva(c["sabuk"], z))
+        if c["bak"] and c["bak"][0] < z < c["bak"][1]:
+            yk -= 0.02
+        G.append([(-q * 0.95, c["bawah"], z), (-q, ys * 0.62, z), (-q * 0.95, yk - 0.02, z), (-q * 0.80, yk, z), (q * 0.80, yk, z), (q * 0.95, yk - 0.02, z), (q, ys * 0.62, z), (q * 0.95, c["bawah"], z)])
+    m.warna = (255, 255, 255)
+    G = np.array(G)
+    m.grid(G.transpose(1, 0, 2), CATMOBIL, halus=False, balik=True)
+    for i, b in ((0, False), (-1, True)):                       # muka depan dan belakang
+        r = G[i]
+        m.grid(np.stack([r[:4], r[7:3:-1]]), CATMOBIL, halus=False, balik=b)
+        for sg in (-1, 1):
+            m.warna = (150, 18, 14) if i == 0 else (205, 205, 196)
+            y = float(kurva(c["sabuk"], r[0][2])) * 0.80
+            m.kotak(sg * W * 0.62 - 0.17, sg * W * 0.62 + 0.17, y - 0.06, y + 0.06, *sorted((r[0][2], r[0][2] + (-0.012 if i == 0 else 0.012))), CAT, 0.0, "z")
+        m.warna = (255, 255, 255)
+    at = c["atap"]
+    K = []
+    ym = max(y for _, y in at)
+    for z, y in at:
+        yk = min(float(kurva(c["kap"], z)) - 0.01, y - 0.002)
+        n = (y - yk) / (ym - yk + 1e-6)
+        xb, xa = W * 0.90, W * (0.90 - (0.20 if jenis != "van" else 0.08) * n)
+        K.append([(-xb, yk, z), (-xa, yk + (y - yk) * 0.86, z), (-xa * 0.9, y, z), (xa * 0.9, y, z), (xa, yk + (y - yk) * 0.86, z), (xb, yk, z)])
+    K = np.array(K)
+    for a, b in ((0, 2), (4, 6)):
+        m.warna = (12, 14, 15)
+        P = K[:, a:b] if jenis != "van" else K[-2:, a:b]
+        m.grid(P.transpose(1, 0, 2), KACA, halus=False, balik=True)
+        if jenis == "van":
+            m.warna = (255, 255, 255)
+            m.grid(K[:-1, a:b].transpose(1, 0, 2), CATMOBIL, halus=False, balik=True)
+    for i in range(len(at) - 1):                                # kaca depan dan belakang, atap di tengah
+        miring = abs(at[i + 1][1] - at[i][1]) / (at[i + 1][0] - at[i][0]) > 0.45
+        m.warna = (12, 14, 15) if miring else (255, 255, 255)
+        m.grid(K[i:i + 2, 1:5].transpose(1, 0, 2), KACA if miring else CATMOBIL, halus=False, balik=True)
+    if jenis == "van":
+        m.grid(np.stack([K[0][:3], K[0][5:2:-1]]), CATMOBIL, halus=False)
+    for zc in c["por"]:
+        for sg in (-1, 1):
+            m.di((sg * (W - 0.10), c["rr"], zc), yaw=0 if sg > 0 else math.pi)
+            m.warna = (16, 16, 17)
+            m.bubut([(c["rr"], -0.1), (c["rr"], 0.115), (c["rr"] * 0.62, 0.118)], KARET, 8, (0, 0, 0), "x")
+            m.warna = (120, 122, 124)
+            m.bubut([(c["rr"] * 0.62, 0.118), (0.001, 0.118)], CAT, 8, (0, 0, 0), "x")
+            m.di()
+    return m
+
+
 def taksi(tk):
     """Lampu atap taksi, dipasang di atas sedan."""
     m = Benda("taksi", tk < 2)
@@ -404,6 +461,6 @@ def taksi(tk):
     return m
 
 
-DAFTAR = [lambda t, j=j: buat(j, t) for j in J] + [taksi]
+DAFTAR = [lambda t, j=j: buat(j, t) if t < 3 else siluet(j) for j in J] + [taksi]
 if __name__ == "__main__":
-    simpan(sys.argv[1], "Mobil", DAFTAR, 48, 3)
+    simpan(sys.argv[1], "Mobil", DAFTAR, 48, 4)

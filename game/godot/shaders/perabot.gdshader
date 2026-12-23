@@ -1,0 +1,59 @@
+shader_type spatial;
+render_mode cull_back;
+#include "stasiun.gdshaderinc"
+#include "pantulan.gdshaderinc"
+// Perabot jalan dan mobil dari Blender (game/blender/scripts/kota/benda.py). CUSTOM0 titik = (akar warna linear, bahan x 16 / 255); UV = (AO, keterbukaan).
+// Warna instans mewarnai cat mobil saja, atau semuanya bila rona = 1 (bangku, tenda). Bahan: 0 cat, 1 baja, 2 besi tuang, 3 kayu, 4 beton, 5 karet, 6 kaca, 7 nyala, 8 kain, 9 krom, 10 cat mobil, 11 granit.
+uniform sampler2DArray kota_dasar : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray kota_rinci : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
+uniform float rona = 1.0;
+uniform float nyala_siang = 0.06;
+uniform vec2 rentang = vec2(0.0, 1e6);      // jarak tempat tingkat detail ini tampil
+uniform bool ikut = true;                    // true = diukur dari pemain, false = dari titik pemilihan terakhir (perabot_kota.gd)
+uniform vec2 acu = vec2(0.0);
+varying vec3 v_dunia; varying vec3 v_lok; varying vec3 v_nl; varying vec3 v_w; varying float v_buka; varying flat int v_k; varying flat vec3 v_ins; varying flat float v_acak;
+
+void vertex() {
+	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_lok = VERTEX; v_nl = NORMAL; v_w = CUSTOM0.rgb * CUSTOM0.rgb; v_k = int(CUSTOM0.a * 255.0 / 16.0 + 0.5); v_ins = COLOR.rgb;
+	vec2 pt = ikut ? st_pemain : acu; vec2 sz = vec2(bungkus(atan(MODEL_MATRIX[3].y, MODEL_MATRIX[3].x) * R_ST - pt.x), MODEL_MATRIX[3].z + 4000.0 - pt.y); float jr = length(sz); if (jr < rentang.x || jr >= rentang.y) VERTEX = vec3(0.0);
+	v_acak = fract(sin(dot(floor(MODEL_MATRIX[3].xyz * 3.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+
+void fragment() {
+	int k = v_k; float jarak = length(v_dunia - CAMERA_POSITION_WORLD); vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec3 V = normalize(CAMERA_POSITION_WORLD - v_dunia);
+	float ao = UV.x; float bk = UV.y; vec3 b = abs(v_nl);
+	vec2 uv = b.y > 0.6 ? v_lok.xz : (b.x > b.z ? v_lok.zy : v_lok.xy); uv += v_acak * 3.7;
+	vec3 d1 = texture(derau, uv * 0.33).rgb; vec3 d2 = texture(derau, uv * 2.1).rgb;
+	vec3 col = v_w * mix(vec3(1.0), v_ins, k == 10 ? 1.0 : (k == 7 ? 0.0 : rona)); float kasar = 0.5; float logam = 0.0; float spek = 0.5; vec3 emi = vec3(0.0); vec2 dn = vec2(0.0); float lap = 0.0;
+	float kaki = 1.0 - smoothstep(0.02, 0.35, v_lok.y);
+	if (k == 0 || k == 2) {
+		vec4 a = texture(kota_dasar, vec3(uv, 3.0)); float aus = (k == 2 ? 0.10 : 0.035) + 0.05 * (1.0 - ao) + 0.05 * kaki; float kl = smoothstep(aus - 0.02, aus + 0.03, a.a);
+		col = mix(vec3(0.115, 0.060, 0.032) * (0.6 + 0.8 * d2.g), col * (0.86 + 0.24 * d1.r), kl); kasar = mix(0.88, 0.40 + 0.18 * d1.g, kl);
+		if (k == 2) { kasar += 0.10; dn = (texture(kota_rinci, vec3(uv * 1.4, 6.0)).rg * 2.0 - 1.0) * 0.6; }
+	} else if (k == 1) { logam = 0.55; kasar = 0.42 + 0.2 * d2.g; col *= 0.85 + 0.25 * d1.r; }
+	else if (k == 3) { float s = texture(derau, vec2(v_lok.x * 0.35 + v_acak, v_lok.z * 9.0 + v_lok.y * 9.0)).g; float s2 = texture(derau, vec2(v_lok.x * 1.1, v_lok.z * 41.0 + v_lok.y * 37.0)).b; col *= 0.62 + 0.55 * s + 0.22 * s2; col = mix(col, vec3(dot(col, vec3(0.4))) * vec3(1.06, 1.0, 0.92), 0.35 * d1.b); kasar = 0.62 + 0.2 * s2; }
+	else if (k == 4) { vec4 a = texture(kota_dasar, vec3(uv * 0.7, 2.0)); col *= a.rgb * 1.99; kasar = 0.88; }
+	else if (k == 5) { col *= 0.8 + 0.4 * d2.r; kasar = 0.72; spek = 0.35; }
+	else if (k == 8) { float s = 0.5 + 0.5 * sin(uv.x * 900.0) * sin(uv.y * 900.0); col *= (0.86 + 0.18 * d1.r) * mix(1.0, 0.92 + 0.12 * s, 1.0 - smoothstep(2.0, 8.0, jarak)); kasar = 0.92; spek = 0.25; }
+	else if (k == 9) { logam = 0.9; kasar = 0.16 + 0.16 * d2.g; }
+	else if (k == 11) { vec4 a = texture(kota_dasar, vec3(uv / 1.5, 6.0)); vec4 r = texture(kota_rinci, vec3(uv / 1.5, 6.0)); col *= a.rgb * 1.99 * (0.85 + 0.3 * d1.r); kasar = r.b * 0.85; dn = r.rg * 2.0 - 1.0; }
+	vec3 pantul = vec3(0.0); float naik = R_ST - length(v_dunia.xy);
+	if (k == 6 || k == 10 || k == 9) {                                       // pantulan stasiun, dengan deret gedung sebagai cakrawala gelap
+		vec3 r = reflect(-V, n); float up = dot(r, atas_di(v_dunia)); float c = clamp(dot(V, n), 0.0, 1.0);
+		vec3 env = pantulan(v_dunia, r, k == 10 ? 0.05 : 0.02); vec3 cahaya = st_garis * 0.55 + st_ambien;
+		float gd = texture(derau, vec2(atan(r.x * 0.0 + dot(r, vec3(0.0, 0.0, 1.0)), length(r.xy)) * 0.9 + v_dunia.z * 0.004, 0.31)).r; float kota = (1.0 - smoothstep(0.35 + 0.35 * gd, 0.42 + 0.35 * gd, up)) * smoothstep(-0.02, 0.03, up);
+		env = mix(env, vec3(0.24, 0.20, 0.17) * cahaya * (0.5 + 0.7 * gd), kota * 0.85); env = mix(env, vec3(0.10) * cahaya, 1.0 - smoothstep(-0.06, 0.0, up)); env *= mix(0.35, 1.0, ao);
+		if (k == 6) { float F = 0.06 + 0.94 * pow(1.0 - c, 5.0); col *= 0.8; pantul = env * F; kasar = 0.05; col += vec3(0.010) * d1.r; }
+		else if (k == 10) {                                                  // cat mobil: lapisan bening di atas cat
+			float F = 0.045 + 0.955 * pow(1.0 - c, 5.0); pantul = env * F; kasar = 0.38; col *= 0.94 + 0.08 * d1.g;
+			float debu = smoothstep(0.35, 0.8, d1.b) * 0.25 + 0.55 * (1.0 - smoothstep(0.25, 0.62, v_lok.y)) * (0.5 + 0.7 * d2.g); col = mix(col, vec3(0.20, 0.18, 0.15), debu * 0.55); pantul *= 1.0 - 0.75 * debu;
+		} else { pantul = env * v_w * 0.75; col *= 0.25; logam = 0.0; }
+	} else if (k == 7) { emi = v_w * (nyala_siang + 5.0 * st_malam); col *= 0.6; kasar = 0.35; }
+	col = mix(col, vec3(0.13, 0.115, 0.095), kaki * 0.35 * (k == 7 || k == 6 ? 0.0 : 1.0) * d1.g);
+	if (dn != vec2(0.0)) { vec3 t1 = normalize(cross(n, vec3(0.0, 0.0, 1.0) + n.yzx * 0.3)); vec3 t2 = cross(n, t1); n = normalize(n + (t1 * dn.x + t2 * dn.y) * (1.0 - smoothstep(6.0, 25.0, jarak))); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); }
+	ALBEDO = col; ROUGHNESS = kasar; METALLIC = logam; SPECULAR = spek; EMISSION = emi + pantul; v_buka = bk;
+	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * ao * 0.85, 1.0); RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * ao * (k == 6 || k == 10 || k == 9 ? 0.0 : 1.0), 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
+}
+
+#include "cahaya_kota.gdshaderinc"

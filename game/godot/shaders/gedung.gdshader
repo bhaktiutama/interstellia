@@ -1,13 +1,15 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "stasiun.gdshaderinc"
+#include "pantulan.gdshaderinc"
+#include "fasad.gdshaderinc"
+uniform float susut = 0.0;                   // kotak pembawa bayangan sedikit lebih kecil dari dindingnya
 // Fasad bangunan model sederhana (tahap peta): lantai, jendela, atap, dan lampu malam per gaya, dari parameter versi web
 // (docs/app/inventaris/copper2.md 2.9). INSTANCE_CUSTOM = (gaya, muka depan, p1, p2). UV.x = 1 untuk atap.
 varying vec3 v_dunia; varying vec3 v_lok; varying vec3 v_nl;
-varying flat vec4 v_g; varying flat vec3 v_uk; varying flat vec3 v_dd; varying flat float v_bn; varying float v_atap;
+varying flat vec4 v_g; varying flat vec3 v_uk; varying flat vec3 v_dd; varying flat float v_bn; varying flat ivec2 v_kt; varying float v_buka; varying flat vec3 v_T; varying flat vec3 v_U; varying float v_atap; varying flat float v_naik;
 
 float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float ss(float a, float b, float x) { return smoothstep(a, b, x); }
 float pita(float x, float a, float b, float f) { return clamp(min(x - a, b - x) / max(f, 1e-4) + 0.5, 0.0, 1.0); }
 
 void vertex() {
@@ -16,9 +18,49 @@ void vertex() {
 	v_lok = VERTEX * v_uk; v_nl = NORMAL; v_g = INSTANCE_CUSTOM; v_dd = COLOR.rgb; v_atap = UV.x;
 	vec3 o = floor(MODEL_MATRIX[3].xyz * 4.0);
 	v_bn = fract(sin(dot(o, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	int kd = int(COLOR.a * 1024.0 + 0.5); float naik = R_ST - length(MODEL_MATRIX[3].xy);       // a = benih / 1024, + 1 bila modul dekat sedang tampil
+	v_kt = ivec2(kd & 1023, naik > 1.0 ? 1 : 0); v_naik = naik;
+	float ks = max(susut, kd >= 1024 ? 0.42 : 0.0); if (kd >= 1024 && int(v_g.x + 0.5) == 14) VERTEX *= 0.0;
+	if (ks > 0.0 && UV.x < 0.5 && (susut > 0.0 || NORMAL.y < 0.8)) VERTEX.xz *= max(vec2(1.0) - 2.0 * ks / v_uk.xz, vec2(0.02));
+	v_T = normalize(MODEL_MATRIX[0].xyz); v_U = normalize(MODEL_MATRIX[1].xyz);
+	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+bool kota(int g) { return g == 0 || g == 1 || g == 2 || g == 8 || (g >= 11 && g <= 14); }
+
 void fragment() {
+	if (kota(int(v_g.x + 0.5)) && v_atap < 0.5 && abs(v_nl.y) < 0.8) {
+		int g = int(v_g.x + 0.5); int n = v_kt.x; bool sz = abs(v_nl.z) > abs(v_nl.x); float W = sz ? v_uk.x : v_uk.z; float H = v_uk.y;
+		vec3 T; vec3 Z = cross(v_T, v_U);
+		vec3 N = sz ? Z * sign(v_nl.z) : v_T * sign(v_nl.x); T = cross(v_U, N);
+		Fas f; f.g = g; f.n = n; f.dd = v_dd; f.W = W; f.H = H; f.T = T; f.up = v_U; f.N = N; f.p = v_dunia; f.V = normalize(CAMERA_POSITION_WORLD - v_dunia);
+		f.u = sz ? v_lok.x * sign(v_nl.z) : -v_lok.z * sign(v_nl.x); f.y = v_lok.y; f.jarak = length(v_dunia - CAMERA_POSITION_WORLD); f.ketinggian = v_naik + f.y;
+		Tata t = tata(g, n, W, H, v_g.z, floor(v_g.w * 8.0) / 8.0, v_kt.y == 1); f.fw = length(fwidth(v_dunia)) * 0.7;
+		f.bay = t.bay; f.fh = t.fh; f.bk = vec3((t.jd.y - t.jd.x) * 0.5 * t.bay, t.jd.z * t.fh, t.jd.w * t.fh); f.toko = false; f.si = 0; f.lt = 1.0; f.xt = 0.0; f.papan_uv = vec2(0.0);
+		float lantai = floor((H - puncak(g) - t.ds) / t.fh + 0.001); float yy = f.y - t.ds; int lb = -1; vec2 uv; vec2 uk; vec2 sk = vec2(1.0);
+		if (g == 14) { lb = 14 + int(acak(n, 7) * 2.0); uk = MD_UK[lb]; uv = vec2(f.u / uk.x, f.y / H); f.q = vec2(0.0); f.bi = 0; f.fi = 0; }
+		else if (f.y < t.ds) {
+			float lt = lebar_toko(g, W, v_g.z); float x = f.u + W * 0.5; int si = int(floor(x / lt)); f.xt = x - (float(si) + 0.5) * lt; si += sz ? (N.z > 0.0 ? 0 : 16) : (v_nl.x > 0.0 ? 32 : 48);
+			f.toko = true; f.si = si; f.lt = lt; f.fh = t.ds; f.bi = si; f.fi = 0; lb = muka_toko(g, n, si); uk = MD_UK[lb]; float yr = t.ds < uk.y ? f.y * uk.y / t.ds : min(f.y, uk.y - 0.02);
+			f.q = vec2(f.xt, f.y); f.papan_uv = vec2(f.xt, yr - 3.5); uv = vec2((lb == 10 && acak(n * 7 + si, 22) < 0.5 ? -1.0 : 1.0) * f.xt / lt + 0.5, yr / uk.y); f.bk = vec3(0.4, -9.0, 9.0); sk = vec2(uk.x / lt, 1.0);
+		} else if (yy < lantai * t.fh) {
+			float bx = (f.u / W + 0.5) * round(W / t.bay); f.bi = int(floor(bx)); f.fi = int(floor(yy / t.fh)); f.q = vec2((fract(bx) - 0.5) * t.bay, yy - float(f.fi) * t.fh);
+			lb = t.lapis; uk = MD_UK[lb]; vec2 r = petakan(f.q, f.bk, vec2(t.bay, t.fh), MD_BK[lb], uk); uv = r / uk + vec2(0.5, 0.0);
+		} else { f.q = vec2(9.0, 9.0); f.bi = 0; f.fi = 0; }
+		vec3 nt = vec3(0.0, 0.0, 1.0); f.ao = 1.0; f.buka = 1.0; f.b = Bagian(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+		if (lb >= 0) {
+			vec2 du = vec2(dFdx(f.u), dFdx(f.y)) * sk / uk; vec2 dv = vec2(dFdy(f.u), dFdy(f.y)) * sk / uk; vec3 c = vec3(uv.x, 1.0 - uv.y, float(lb));
+			vec4 r = textureGrad(modul_rinci, c, du, dv); vec4 m = textureGrad(modul_bagian, c, du, dv); f.b = baca_bagian(m); f.ao = r.b; f.buka = r.a;
+			vec2 q = r.rg * 2.0 - 1.0; nt = normalize(vec3(q, sqrt(max(1.0 - dot(q, q), 0.05))));
+		} else if (g == 12 || g == 13) { float yp = f.y - (H - 1.2); f.b.trim = pita(yp, 0.0, 0.25, f.fw); }
+		vec3 alb; vec3 emi; float kasar; float logam; float spek; fasad(f, nt, alb, emi, kasar, logam, spek);
+		vec3 nd = normalize(T * nt.x + v_U * nt.y + N * nt.z);
+		ALBEDO = alb; ROUGHNESS = kasar; METALLIC = logam; SPECULAR = spek; EMISSION = emi; NORMAL = normalize((VIEW_MATRIX * vec4(nd, 0.0)).xyz);
+		v_buka = f.buka * mix(0.80, 1.0, ss(0.0, 26.0, f.ketinggian)) * (1.0 - f.b.kaca);
+		IRRADIANCE = vec4(rata_kota(v_dunia, nd, f.ao, f.buka, f.ketinggian), 1.0);
+		RADIANCE = vec4(mix(pantulan(v_dunia, reflect(-f.V, nd), kasar), st_kabut, 0.2) * f.ao * (1.0 - f.b.kaca) * 0.7, 1.0);
+		FOG = vec4(st_kabut, kabut_di(f.jarak));
+	} else {
 	int g = int(v_g.x + 0.5); float H = v_uk.y; float sd = v_bn;
 	float jarak = length(v_dunia - CAMERA_POSITION_WORLD);
 	vec3 col = v_dd; float kasar = 0.85; vec3 nyala = vec3(0.0); float kc = 0.0;
@@ -27,7 +69,9 @@ void fragment() {
 	if (v_atap > 0.5 || abs(v_nl.y) > 0.8) {
 		if (g == 6) col = vec3(0.26, 0.27, 0.28);
 		else if (abs(v_nl.y) > 0.95) {
-			col = vec3(0.17) * (0.8 + 0.4 * hs(floor(v_lok.xz * 3.0)));
+			vec4 ka = texture(kota_dasar, vec3(v_lok.xz / 2.0, 4.0)); float d1 = texture(derau, v_lok.xz * 0.06 + sd).r; float d2 = texture(derau, v_lok.xz * 0.021 + sd).b;
+			vec3 krk = vec3(0.21, 0.205, 0.195) * ka.rgb * 1.99; vec3 aspal = vec3(0.045, 0.046, 0.050) * (0.8 + 0.5 * d1); vec3 putih = vec3(0.42, 0.42, 0.41) * (0.75 + 0.4 * d1);
+			col = (sd < 0.45 ? krk : sd < 0.75 ? aspal : putih) * (0.75 + 0.5 * d2); col *= 1.0 - 0.35 * ss(0.55, 0.75, d2);
 			float tp = min(v_uk.x * 0.5 - abs(v_lok.x), v_uk.z * 0.5 - abs(v_lok.z)); col = mix(col, vec3(0.34, 0.335, 0.31), step(tp, 0.45));
 		} else {
 			float q = hs(vec2(sd * 91.0, 2.0));
@@ -91,7 +135,8 @@ void fragment() {
 	vec3 nd = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	IRRADIANCE = vec4(cahaya_rata(v_dunia, nd), 1.0);
 	RADIANCE = vec4(mix(st_seberang, st_kabut, 0.45) * mix(0.4, 1.3, kc), 1.0);
-	FOG = vec4(st_kabut, kabut_di(jarak));
+	FOG = vec4(st_kabut, kabut_di(jarak)); v_buka = 1.0;
+	}
 }
 
-#include "cahaya_garis.gdshaderinc"
+#include "cahaya_kota.gdshaderinc"

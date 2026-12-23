@@ -23,11 +23,13 @@ var _mm := []                          # [jenis][lod] -> MultiMesh
 var _mat_pohon: Array = []
 var _mat_jauh: ShaderMaterial
 var _akhir := Vector3(1e9, 0, 0)
+var _hijau: PackedByteArray             # petak 16 m yang berisi rumput (peta_hijau.py), 393 x 500
 var kosong: Array[Vector4] = []
 
 
 func pasang(p: Peta) -> void:
 	peta = p
+	_hijau = FileAccess.get_file_as_bytes("res://data/hijau.bin")
 	ukuran = JSON.parse_string(FileAccess.get_file_as_string(F + "T_Pohon_Ukuran.json"))
 	var g: Node3D = load(F + "Tanaman.glb").instantiate()
 	var ambil := func(n: String) -> Mesh: return (g.find_child(n, true, false) as MeshInstance3D).mesh
@@ -103,7 +105,7 @@ func _kisi(mesh: Mesh, sh: String, sel: Vector2, pudar: Vector4, kartu := false)
 			kotak = kotak.expand(Vector3(cos(a), 0, sin(a)) * (r + 2.0))
 		n.set_meta("kotak", kotak.grow(3.0))          # di sekitar pemain; shader menulis posisi dunia, jadi kotaknya ikut dipindah
 		node.add_child(n)
-	_lapis.append({"mat": m, "sel": sel, "simpul": node})
+	_lapis.append({"mat": m, "sel": sel, "simpul": node, "r": r, "jagung": sh.begins_with("jagung")})
 	return m
 
 
@@ -229,6 +231,7 @@ func perbarui(p: Vector3) -> void:
 		_pilih_pohon(p, k)
 		var t := Stasiun.di(k.x, k.y, 0.0)
 		for l in _lapis:
+			l["simpul"].visible = _ada(k, l["r"] + 4.0, l["jagung"])
 			for n in l["simpul"].get_children():
 				n.custom_aabb = t * (n.get_meta("kotak") as AABB)
 		# persegi kosong terdekat saja yang dikirim ke shader
@@ -238,6 +241,17 @@ func perbarui(p: Vector3) -> void:
 		for l in _lapis:
 			l["mat"].set_shader_parameter("jumlah_kosong", ps.size())
 			l["mat"].set_shader_parameter("kosong", ps)
+
+
+## Lapisan disembunyikan di tempat yang pasti kosong: jagung hanya ada di za 3200..7850, rumput menurut peta petak 16 m.
+func _ada(k: Vector3, r: float, jagung: bool) -> bool:
+	if jagung:
+		return k.y + r > 3200.0 and k.y - r < 7850.0
+	for i in range(int(floor((k.x - r) / 16.0)), int(floor((k.x + r) / 16.0)) + 1):
+		for j in range(maxi(int(floor((k.y - r) / 16.0)), 0), mini(int(floor((k.y + r) / 16.0)), 499) + 1):
+			if _hijau[j * 393 + posmod(i, 393)] == 1:
+				return true
+	return false
 
 
 func _ke(q: Vector4, k: Vector3) -> float:

@@ -35,7 +35,7 @@ func _ready() -> void:
 	# tinggi tanah di 24 lokasi SPOTS dibanding groundH() versi web
 	var maks := 0.0
 	for q in pt.h["spots"]:
-		maks = maxf(maks, absf(pt.tinggi(q["s"], q["za"]) - q["h"]))
+		maks = maxf(maks, absf(pt.tinggi(q["s"], q["za"]) - KotaDekat.naik(q["s"], q["za"]) - q["h"]))      # trotoar kota sengaja 15 cm lebih tinggi
 	cek("tinggi tanah 24 lokasi sama dengan web", maks < 0.02, "selisih terbesar %.4f m" % maks)
 	# posisi bangunan pertama di data: bolak-balik koordinat
 	var k := Stasiun.koord(Stasiun.pos(5123.4, 777.7, 12.5))

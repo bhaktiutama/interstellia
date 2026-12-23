@@ -23,6 +23,9 @@ var _kol := {}                   # sel 64 m -> PackedInt32Array indeks kolisi
 var _kol_data: PackedFloat32Array
 var _kol_aktif := {}
 var _antre: Array = []
+var perabot := PerabotKota.new()
+var _sel_rinci := {}              # id sel yang perabotnya sudah terdaftar di perabot_kota.gd
+var kota: KotaDekat               # muka gedung rinci di pusat New York
 var tek_tinggi: ImageTexture
 var derau: ImageTexture
 
@@ -38,8 +41,13 @@ func muat() -> void:
 	_buat_tanah()
 	_buat_dasar()
 	_buat_set()
+	perabot.muat(derau, self)
 	_siapkan_kolisi()
 	_buat_kaca()
+	kota = KotaDekat.new()
+	kota.name = "KotaDekat"
+	add_child(kota)
+	kota.pasang(self)
 
 
 func blok(nama: String) -> PackedByteArray:
@@ -65,6 +73,8 @@ func _gambar(nama: String, mip := false) -> ImageTexture:
 func _buat_bahan() -> void:
 	for n in ["padat", "kaca", "gedung"]:
 		_mat[n] = _shader(n)
+	_mat["gedung_bayang"] = _shader("gedung")
+	_mat["gedung_bayang"].set_shader_parameter("susut", 0.42)
 	_mat["kaca"].render_priority = 1
 
 
@@ -169,6 +179,8 @@ func _buat_tanah() -> void:
 	RenderingServer.global_shader_parameter_set("st_ladang", ladang)
 	RenderingServer.global_shader_parameter_set("st_jalan", jalan)
 	derau = _derau()
+	for q in ["gedung", "gedung_bayang"]:
+		KotaDekat.isi_bahan(_mat[q], derau)
 	m.set_shader_parameter("derau", derau)
 	m.set_shader_parameter("jalan_dasar", load("res://assets/distrik_cooper/T_Jalan_Dasar.webp"))
 	m.set_shader_parameter("jalan_rinci", load("res://assets/distrik_cooper/T_Jalan_Rinci.webp"))
@@ -227,7 +239,7 @@ func tinggi(s: float, za: float) -> float:
 	var b := _pijak.decode_half((j * 1568 + i2) * 2)
 	var c := _pijak.decode_half(((j + 1) * 1568 + i) * 2)
 	var d := _pijak.decode_half(((j + 1) * 1568 + i2) * 2)
-	return lerpf(lerpf(a, b, u), lerpf(c, d, u), v)
+	return lerpf(lerpf(a, b, u), lerpf(c, d, u), v) + KotaDekat.naik(s, za)
 
 
 # ---------- geometri tetap ----------
@@ -249,10 +261,29 @@ func _buat_dasar() -> void:
 			mat = _mat[k]
 		var n := MeshInstance3D.new()
 		n.mesh = _mesh(d["nama"], mat)
+		if d["nama"] == "d_padat_0_0":
+			n.mesh = _tanpa_kolam(n.mesh)
 		n.name = d["nama"]
 		if k == "kaca" or int(d["tri"]) < 40:
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		induk.add_child(n)
+
+
+## Buang kolam air mancur sederhana dari peta; gantinya AirMancur.glb (kota_dekat.gd).
+func _tanpa_kolam(m: ArrayMesh) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var c := Stasiun.pos(KotaDekat.KOLAM.x, KotaDekat.KOLAM.y)
+	var baru := PackedInt32Array()
+	for i in range(0, ix.size(), 3):
+		if v[ix[i]].distance_squared_to(c) > 49.0:
+			baru.append_array([ix[i], ix[i + 1], ix[i + 2]])
+	a[Mesh.ARRAY_INDEX] = baru
+	var b := ArrayMesh.new()
+	b.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	b.surface_set_material(0, m.surface_get_material(0))
+	return b
 
 
 func _multi(mesh: Mesh, data: PackedFloat32Array, lebar: int) -> MultiMeshInstance3D:
@@ -277,6 +308,9 @@ func _buat_set() -> void:
 		var mat: Material = _mat["gedung"] if d["custom"] else (_mat["kaca"] if d["alfa"] < 1.0 else _mat["padat"])
 		var data := blok(nm + ".b").to_float32_array()
 		var lebar := 20 if d["custom"] else 16
+		if d["custom"]:                                # alfa warna bangunan = benih 0..1023 / 1024 (kota_dekat.gd menambah 1 saat modul dekat tampil)
+			for i in range(data.size() / 20):
+				data[i * 20 + 15] = KotaDekat.benih(data[i * 20 + 3], data[i * 20 + 7], data[i * 20 + 11]) / 1024.0
 		var mesh := _mesh(nm, mat)
 		var sel := {}
 		for q in d["sel"]:
@@ -288,6 +322,7 @@ func _buat_set() -> void:
 			n.name = nm
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			induk.add_child(n)
+			_set[nm]["jauh"] = n
 
 
 # ---------- kaca Skyway dan end cap ----------
@@ -357,6 +392,8 @@ static func jarak_sel(id: int, s: float, za: float) -> float:
 
 func perbarui(p: Vector3, semua := false) -> void:
 	var k := Stasiun.koord(p)
+	RenderingServer.global_shader_parameter_set("st_pemain", Vector2(k.x, k.y))
+	kota.perbarui(p, semua)
 	if k.z > 500.0:                                   # dekat sumbu: tidak ada potongan dekat
 		return
 	_kolisi_sekitar(k.x, k.y)
@@ -375,6 +412,40 @@ func perbarui(p: Vector3, semua := false) -> void:
 	while kerja > 0 and not _antre.is_empty():
 		kerja -= 1
 		_buat_sel(_antre.pop_front())
+	_rinci_sekitar(k.x, k.y, semua)
+
+
+## Data instans satu sel; yang berdiri di trotoar tinggi ikut naik.
+func _perabot_sel(nm: String, id: int) -> PackedFloat32Array:
+	var r: Vector2i = _set[nm]["sel"][id]
+	var data: PackedFloat32Array = _set[nm]["data"].slice(r.x * 16, (r.x + r.y) * 16)
+	for i in range(0, data.size(), 16):
+		var p := Vector3(data[i + 3], data[i + 7], data[i + 11])
+		var k := Stasiun.koord(p)
+		var t := KotaDekat.naik(k.x, k.y)
+		if t > 0.0 and (k.z < 0.5 or nm == "p_bulb"):
+			p += Stasiun.atas(p) * t
+			data[i + 3] = p.x
+			data[i + 7] = p.y
+	return data
+
+
+## Perabot tingkat rinci di sel yang dekat.
+func _rinci_sekitar(s: float, za: float, semua: bool) -> void:
+	for id in _sel_rinci.keys():
+		if jarak_sel(id, s, za) > 130.0:
+			perabot.hapus(id)
+			_sel_rinci.erase(id)
+	for id in _sel_aktif:
+		if _sel_rinci.has(id) or jarak_sel(id, s, za) > 100.0:
+			continue
+		_sel_rinci[id] = true
+		for nm in PerabotKota.GANTI:
+			if _set[nm]["sel"].has(id):
+				perabot.tambah(id, nm, _perabot_sel(nm, id))
+		if not semua:
+			break
+	perabot.pilih(s, za, semua)
 
 
 func _buat_sel(id: int) -> void:
@@ -384,14 +455,20 @@ func _buat_sel(id: int) -> void:
 	_sel_aktif[id] = induk
 	for nm in _set:
 		var d: Dictionary = _set[nm]
-		if not d["sel"].has(id):
+		if not d["sel"].has(id) or nm in PerabotKota.BUANG:
 			continue
 		var r: Vector2i = d["sel"][id]
 		var w: int = d["lebar"]
+		if PerabotKota.GANTI.has(nm):
+			var g := perabot.jauh(nm, _perabot_sel(nm, id))
+			g.visibility_range_end = d["jarak"] + 170.0
+			induk.add_child(g)
+			continue
 		var n := _multi(d["mesh"], d["data"].slice(r.x * w, (r.x + r.y) * w), w)
 		var jr: float = d["jarak"]
 		if jr <= 0.0:                                 # bangunan: gambar ada di lapis jauh, potongan ini hanya bayangannya
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			n.material_override = _mat["gedung_bayang"]
 			n.visibility_range_end = JANGKAU_BAYANG + 180.0
 		else:
 			n.visibility_range_end = jr + 170.0
