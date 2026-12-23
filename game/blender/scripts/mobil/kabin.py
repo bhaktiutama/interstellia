@@ -519,7 +519,7 @@ def kabin(b, R, R2, R3):
         jok(m, s * abs(u["dx"]), zj, y0, W[3], rebah=b.c.get("rebah", 0.30))
     for zr in u["z_jok"][1:]:
         for s in (-1, 1):
-            jok(m, s * 0.335 * b.kx, zr, y0 + 0.03, W[3], 0.64 * b.kx, *((0.56, True, 0.24) if b.ekor else (0.44, True, 0.30)))
+            jok(m, s * 0.335 * b.kx, zr, y0 + 0.03, W[3], 0.64 * b.kx, *((0.47, True, 0.26) if b.j == "hatch" else (0.56, True, 0.24) if b.ekor else (0.44, True, 0.30)))
     p0, p1 = b.c["pintu"][:2]
     pintu_dalam(b, m, u, p1 - 0.02, p0 + 0.02, ya, W)
     if b.c.get("jok_belakang", True):
