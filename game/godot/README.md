@@ -16,6 +16,7 @@ Uji ulang:
 godot --headless --path game/godot res://tests/uji_alur.tscn
 godot --headless --path game/godot res://tests/uji_jalan.tscn
 godot --headless --path game/godot res://tests/uji_kota.tscn
+godot --headless --path game/godot --fixed-fps 60 res://tests/uji_motor.tscn
 ```
 
 Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `tests/foto_peta.tscn`, argumennya di awal `tests/foto_peta.gd`.
@@ -25,6 +26,8 @@ Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `test
 | Tombol | Fungsi |
 | --- | --- |
 | W A S D, Shift, Spasi | Jalan, lari, lompat |
+| C | Naik dan turun motor; motor datang ke tempat pemain bila jauh |
+| Di atas motor | W gas, S rem lalu mundur pelan, A / D belok, Shift laju tinggi (sampai sekitar 150 km/jam), Spasi klakson, mouse menoleh |
 | X | Lari cepat 50 m/s, untuk menjelajah |
 | 0 sampai 9 | Pindah tempat: 1 Rumah Cooper, 2 puncak bukit, 3 jagung, 4 gandum, 5 Skyway, 6 lapangan bisbol, 7 New York, 8 spaceport, 9 air mancur, 0 hutan |
 | Mouse | Melihat (klik untuk menangkap mouse, Esc melepas) |
@@ -46,6 +49,7 @@ Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `test
 | `scripts/kota_dekat.gd` | Pusat New York: menyusun muka gedung dari modul di sekitar pemain, trotoar 15 cm, air mancur |
 | `scripts/perabot_kota.gd` | Perabot jalan dan mobil parkir, tingkat detail menurut jarak |
 | `shaders/fasad.gdshaderinc` | Tata letak jendela, bahan, kaca, isi ruangan, papan nama; dipakai gedung dekat dan jauh |
+| `scripts/motor.gd` | Motor pribadi: gerak, gigi, miring, suspensi, kamera pengendara, lengan, lampu, suara |
 | `scripts/tumbuhan.gd` | Rumput, jagung, dan pohon di sekitar pemain; helai ditempatkan di shader dari peta lahan dan ladang |
 | `shaders/tanah.gdshader` | Tanah, ladang, jalan tanah, aspal, beton, air |
 | `scripts/waktu_cahaya.gd` | Siang, malam, dan cahaya garis matahari |
@@ -55,6 +59,7 @@ Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `test
 | `scripts/main.gd` | Menyusun adegan, cahaya, HUD |
 | `data/peta.bin` | Peta hasil ekspor dari web, dibuat oleh `game/ekspor/` |
 | `assets/kota/` | Modul gedung, isi ruangan, perabot, mobil, trotoar, kolam; cara membuat ulang di `game/blender/scripts/kota/README.md` |
+| `assets/motor/` | Motor, muka jam, dan suara mesin; cara membuat ulang di `game/blender/scripts/motor/README.md` |
 | `data/hijau.bin` | Petak 16 m yang berisi rumput |
 | `assets/ladang/` | Jagung, tanah olahan, dan alat tani; cara membuat ulang di `game/blender/scripts/ladang/README.md` |
 | `assets/distrik_cooper/` | Aset dan tekstur distrik; cara membuat ulang di `game/blender/scripts/distrik_cooper/README.md` |

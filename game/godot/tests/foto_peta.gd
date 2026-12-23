@@ -46,6 +46,24 @@ func _ready() -> void:
 			k = q[0]
 		else:
 			main.ke_tempat(k)
+		if a.has("--motor"):                   # naik motor di titik itu; --laju m/s dan --belok hanya untuk foto
+			main.motor.terparkir = false
+			main.player.berpijak = true
+			main.motor.naik()
+			main.player.set_physics_process(true)
+			main.motor.v = float(ambil.call("--laju", "0"))
+			main.motor.belok_uji = float(ambil.call("--belok", "0"))
+			main.motor.gas_uji = 0.6 if main.motor.v > 1.0 else 0.0
+		if a.has("--parkir"):                  # motor terparkir 2,4 m di depan kamera
+			var pm = main.player
+			var arah0: float = pm.arah
+			var km := Stasiun.koord(pm.global_position)
+			main.motor.s = km.x + sin(arah0) * 2.35
+			main.motor.za = km.y + cos(arah0) * 2.35
+			main.motor.arah = arah0 + deg_to_rad(float(ambil.call("--sudut", "110")))
+			main.motor.h = main.peta.tinggi(main.motor.s, main.motor.za)
+			main.motor.visible = true
+			main.motor.parkir()
 		for i in range(8):
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(out.path_join("gd-%s%s.png" % [k, "" if jam < 18.0 else "-malam"]))

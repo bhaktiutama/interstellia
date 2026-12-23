@@ -37,7 +37,7 @@ Tiap berkas berisi tabel fitur, rumus yang bisa disalin, data peta, dan cakupan 
 
 Rumus belum diuji di Godot kecuali yang disebut di tabel status.
 
-## Status di game (23 Des 2026, tahap 4)
+## Status di game (23 Des 2026, tahap 5)
 
 | Bagian stasiun | Status |
 | --- | --- |
@@ -53,6 +53,8 @@ Rumus belum diuji di Godot kecuali yang disebut di tabel status.
 | Bertani, terminal, titik berangkat ekspedisi | Baru, tidak ada di web dalam bentuk ini. Petak dan kotak kendali di tepi ladang jagung asli; parkir KS-07S sementara |
 | Gandum, kedelai, dan sorgum 3D; awan; burung | Belum |
 | Air mancur New York | Sama letak, ukuran, dan rumus semburan; kolam baru dari Blender |
+| Motor pribadi (C) | Sama: rumus gerak, gigi, miring, suspensi, kamera pengendara, berat terasa, tabrakan, berhenti di air. Modelnya baru dari Blender, bukan model pihak ketiga versi web; suara disintesis |
+| Mobil parkir yang bisa dikemudikan (E) | Belum |
 | Pejalan kaki, mobil berjalan, trem, kereta | Belum |
 | Isi toko dan interior, lift, hub, interaksi rumah | Belum |
 | Lambung luar stasiun | Belum |

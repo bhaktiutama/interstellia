@@ -17,6 +17,7 @@ var _f: FileAccess
 var _dasar := 0
 var _set := {}                   # nama -> {mesh, data, sel, jarak, lebar}
 var _mat := {}
+var lahan_cpu: Image              # peta warna lahan, untuk jenis permukaan jalan kendaraan
 var _pijak: PackedByteArray      # tinggi pijakan (half float), dek jembatan = 0
 var _sel_aktif := {}             # id sel -> Node3D
 var _kol := {}                   # sel 64 m -> PackedInt32Array indeks kolisi
@@ -65,6 +66,8 @@ func _shader(n: String) -> ShaderMaterial:
 func _gambar(nama: String, mip := false) -> ImageTexture:
 	var im := Image.new()
 	im.load_png_from_buffer(blok(nama))
+	if nama == "lahan":
+		lahan_cpu = im.duplicate()
 	if mip:
 		im.generate_mipmaps()
 	return ImageTexture.create_from_image(im)
@@ -240,6 +243,21 @@ func tinggi(s: float, za: float) -> float:
 	var c := _pijak.decode_half(((j + 1) * 1568 + i) * 2)
 	var d := _pijak.decode_half(((j + 1) * 1568 + i2) * 2)
 	return lerpf(lerpf(a, b, u), lerpf(c, d, u), v) + KotaDekat.naik(s, za)
+
+
+## Jenis permukaan di (s, za) dari warna peta lahan, aturan sama dengan surfaceAt() versi web: keras, tanah, rumput, atau air.
+func jenis_tanah(s: float, za: float) -> String:
+	var x := clampi(int(fposmod(s, Stasiun.KEL) / Stasiun.KEL * lahan_cpu.get_width()), 0, lahan_cpu.get_width() - 1)
+	var y := clampi(int((1.0 - za / Stasiun.L) * lahan_cpu.get_height()), 0, lahan_cpu.get_height() - 1)
+	var c := lahan_cpu.get_pixel(x, y)
+	var mx := maxf(c.r, maxf(c.g, c.b))
+	var sat := (mx - minf(c.r, minf(c.g, c.b))) / maxf(mx, 0.001)
+	if za > 2250.0 and za < 2750.0:                       # sungai: alurnya turun 4 m; dek jembatan tetap 0
+		if tinggi(s, za) < -1.2:
+			return "air"
+	elif c.b > c.r * 1.25 and c.b > c.g * 0.98 and sat > 0.2:
+		return "air"
+	return "keras" if sat < 0.15 else "tanah" if c.r > c.g and sat > 0.3 else "rumput"
 
 
 # ---------- geometri tetap ----------

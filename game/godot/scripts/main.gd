@@ -19,6 +19,7 @@ var cahaya: Node3D
 var ladang: LadangTani
 var plots: Array = []
 var player  # CharacterBody3D dengan player.gd
+var motor: Motor
 var hud: Label
 var prompt_label: Label
 var log_label: Label
@@ -61,18 +62,25 @@ func _ready() -> void:
 	add_child(player)
 	player.pindah(MULAI.x, MULAI.y, MULAI.z, -4.0)
 	player.interacted.connect(_say)
+	motor = Motor.new()
+	motor.name = "Motor"
+	add_child(motor)
+	motor.pasang(peta, player)
+	motor.pesan.connect(_say)
 	cahaya.perbarui(GameState.station_hours, player.global_position, 0.0)
 	peta.perbarui(player.global_position, true)
 	_build_hud()
 	GameState.message.connect(_say)
 	GameState.time_jumped.connect(_on_jump)
-	_say("Selamat datang di Copper Corn Station. Petakmu di tepi ladang jagung: tanam (E), siram, lalu panen. Tombol 0 sampai 9: pindah tempat.")
+	_say("Selamat datang di Copper Corn Station. Petakmu di tepi ladang jagung: tanam (E), siram, lalu panen. C: naik motor. Tombol 0 sampai 9: pindah tempat.")
 
 
 ## Pindah ke lokasi versi web (kunci SPOTS).
 func ke_tempat(kunci: String) -> void:
 	for q in peta.h["spots"]:
 		if q["k"] == kunci:
+			if motor.dikendarai:                          # motor ditinggal di tempat, seperti di web
+				motor.turun(true)
 			player.pindah(q["s"], q["za"], q["hd"], q["pt"])
 			peta._antre.clear()
 			peta.perbarui(player.global_position, true)
@@ -138,6 +146,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		ke_tempat(TOMBOL[k.physical_keycode])
 		return
 	match k.physical_keycode:
+		KEY_C:
+			motor.ganti()
 		KEY_T:
 			GameState.speed = 60.0 if GameState.speed < 2.0 else 1.0
 			_say("Waktu stasiun %dx." % int(GameState.speed))
@@ -157,6 +167,8 @@ func _process(delta: float) -> void:
 		int(GameState.water_tank), int(GameState.tank_cap), GameState.materials, GameState.expeditions,
 		"   Robot panen: aktif" if GameState.has_robot else ""]
 	hud.text += "\n%s   berat %.2f g" % [peta.distrik(kk.x, kk.y), player.berat()]
+	if motor.dikendarai:
+		hud.text += "\nMotor %d km/jam   gigi %s%s" % [int(absf(motor.v) * 3.6), "N" if motor.gigi == 0 else str(motor.gigi), "   sport" if motor.sport else ""]
 	var t = player.target()
 	prompt_label.text = t.prompt() if t and t.has_method("prompt") else ""
 	if _log_t > 0.0:

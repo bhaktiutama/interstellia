@@ -20,6 +20,9 @@ var _tadi_pijak := false
 var camera: Camera3D
 var ray: RayCast3D
 var _pitch := 0.0
+var kendaraan: Node = null      # kendaraan yang sedang dinaiki (motor.gd)
+var _kapsul: CapsuleShape3D
+var _bentuk: CollisionShape3D
 
 
 func _ready() -> void:
@@ -30,6 +33,8 @@ func _ready() -> void:
 	col.shape = cap
 	col.position.y = 0.875
 	add_child(col)
+	_kapsul = cap
+	_bentuk = col
 	camera = Camera3D.new()
 	camera.position.y = 1.7
 	camera.fov = 70.0
@@ -50,6 +55,9 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var mm := event as InputEventMouseMotion
+	if mm and kendaraan and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		kendaraan.tengok(-mm.relative.x * MOUSE_SENS, -mm.relative.y * MOUSE_SENS)
+		return
 	if mm and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		arah -= mm.relative.x * MOUSE_SENS
 		_tegakkan()
@@ -62,6 +70,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo:
+		return
+	if kendaraan and k.physical_keycode != KEY_ESCAPE:
+		if k.physical_keycode == KEY_SPACE:
+			kendaraan.klakson()
 		return
 	match k.physical_keycode:
 		KEY_ESCAPE:
@@ -78,7 +90,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Objek yang sedang dilihat (petak, terminal, atau shuttle), lewat meta "plot" pada badan tabrakannya.
 func target() -> Node:
-	if not ray.is_colliding():
+	if kendaraan or not ray.is_colliding():
 		return null
 	var c = ray.get_collider()
 	if c and c.has_meta("plot"):
@@ -105,7 +117,62 @@ func _tegakkan() -> void:
 	up_direction = up
 
 
+# ---------- kendaraan ----------
+func mulai_kendara(k: Node, jari: float) -> void:
+	kendaraan = k
+	velocity = Vector3.ZERO
+	_kapsul.radius = jari
+	_bentuk.position.y = 1.05                              # ambang rendah dan rumput tidak ikut menahan
+
+
+func selesai_kendara(s: float, za: float, arah_baru: float, lihat: float) -> void:
+	kendaraan = null
+	_kapsul.radius = 0.32
+	_bentuk.position.y = 0.875
+	pindah(s, za, rad_to_deg(arah_baru), rad_to_deg(lihat))
+	camera.transform = Transform3D(Basis(Vector3.RIGHT, _pitch), Vector3(0, 1.7, 0))
+	camera.fov = 70.0
+
+
+func ikut_kendara(s: float, za: float, h: float, arah_baru: float) -> void:
+	arah = arah_baru
+	global_position = Stasiun.pos(s, za, h)
+	berpijak = true
+	_tadi_pijak = true
+	_tegakkan()
+	camera.global_transform = kendaraan.kamera()
+	camera.fov = lerpf(camera.fov, kendaraan.fov(), 0.047)
+
+
+## Geser kendaraan (ds, dz) meter di lantai; hasil = s, za baru dan normal dinding (s, za) bila tertahan.
+func geser_kendara(s: float, za: float, h: float, ds: float, dz: float) -> Vector4:
+	global_position = Stasiun.pos(s, za, h)
+	_tegakkan()
+	var gerak := Stasiun.pos(s + ds, za + dz, h) - global_position
+	var t := move_and_collide(gerak)
+	var n := Vector2.ZERO
+	if t:
+		var up := Stasiun.atas(global_position)
+		var nn := t.get_normal()
+		nn = (nn - up * nn.dot(up))
+		if nn.length() > 0.3:
+			nn = nn.normalized()
+			n = Vector2(nn.dot(Vector3(up.y, -up.x, 0.0)), nn.z)
+			move_and_collide(t.get_remainder().slide(nn))
+	var k := Stasiun.koord(global_position)
+	return Vector4(k.x, k.y, n.x, n.y)
+
+
+## Apakah jalur pendek dari p ke q (s, za) tertahan dinding.
+func terhalang(p: Vector2, q: Vector2) -> bool:
+	var h: float = peta.tinggi(p.x, p.y) + 0.1
+	return test_move(Transform3D(global_basis, Stasiun.pos(p.x, p.y, h)), Stasiun.pos(q.x, q.y, h) - Stasiun.pos(p.x, p.y, h))
+
+
 func _physics_process(delta: float) -> void:
+	if kendaraan:
+		kendaraan.langkah(delta)
+		return
 	_tegakkan()
 	var up := Stasiun.atas(global_position)
 	var v_atas := velocity.dot(up)
@@ -151,5 +218,7 @@ func _physics_process(delta: float) -> void:
 
 ## Berat terasa dalam g: berlari searah putaran lebih berat, melawan putaran lebih ringan.
 func berat() -> float:
+	if kendaraan:
+		return kendaraan.berat()
 	var up := Stasiun.atas(global_position)
 	return Stasiun.berat(global_position, velocity.dot(Vector3(up.y, -up.x, 0.0))) if berpijak else 0.0
