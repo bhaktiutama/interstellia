@@ -100,5 +100,31 @@ func _ready() -> void:
 		pl.gerak_uji = Vector2.ZERO
 		c = Stasiun.koord(pl.global_position)
 		cek(q[0] + " menahan pemain", c.y < q[4], "za %.2f" % c.y)
+	# ladang pemain: berjalan di sela baris menembus ketiga petak, sasaran pandang tetap kena, alat padat, isi peti mengikuti gudang
+	var p0: Node3D = main.plots[0]
+	for p in main.plots:
+		p.growth_h = 144.0
+		p.state = 2
+	await langkah(3)
+	pl.pindah(LadangTani.PUSAT.x + 0.38, 7277.2, 0.0)
+	pl.gerak_uji = Vector2(0, -1)
+	await langkah(110)
+	pl.gerak_uji = Vector2.ZERO
+	c = Stasiun.koord(pl.global_position)
+	cek("berjalan di sela baris petak", c.y > 7284.5 and pl.berpijak, "za %.2f" % c.y)
+	pl.pindah(LadangTani.PUSAT.x + 3.2, LadangTani.PUSAT.y + LadangTani.PETAK_Z[0], 270.0, -8.0)
+	await langkah(5)
+	cek("petak bisa dibidik dari luar baris", pl.target() == p0, str(pl.target()))
+	pl.pindah(LadangTani.TANGKI.x + 3.0, LadangTani.TANGKI.y, 270.0)
+	pl.gerak_uji = Vector2(0, -1)
+	await langkah(120)
+	pl.gerak_uji = Vector2.ZERO
+	c = Stasiun.koord(pl.global_position)
+	cek("tangki menahan pemain", c.x > LadangTani.TANGKI.x + 0.85, "s %.2f" % c.x)
+	GameState.harvested = 0
+	p0.interact()
+	await langkah(4)
+	await get_tree().process_frame
+	cek("tongkol panen tampil di peti", main.ladang._isi[0][0].visible_instance_count == 12, str(main.ladang._isi[0][0].visible_instance_count))
 	print("SELESAI: %d gagal" % gagal)
 	get_tree().quit(1 if gagal else 0)

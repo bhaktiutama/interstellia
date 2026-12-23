@@ -1,6 +1,6 @@
 # Interstellia, proyek Godot
 
-Copper Corn Station berukuran asli (radius 1.000 m, panjang 8.000 m) dengan seluruh peta dari versi web. Distrik Rumah Cooper sudah memakai aset Blender rinci; kota dan bagian lain masih model sederhana. Pemain berjalan di lantai melengkung dengan gravitasi putaran. Halaman tani (petak, terminal, KS-07S) untuk sementara ada di dekat Rumah Cooper; letak ini tidak ada di web.
+Copper Corn Station berukuran asli (radius 1.000 m, panjang 8.000 m) dengan seluruh peta dari versi web. Distrik Rumah Cooper sudah memakai aset Blender rinci; kota dan bagian lain masih model sederhana. Pemain berjalan di lantai melengkung dengan gravitasi putaran. Bertani di tiga petak di tepi ladang jagung asli, sebelah halaman Rumah Cooper; untuk itu jagung di lahan 4,9 x 8,2 m dibuka (di web penuh jagung). KS-07S masih diparkir sementara di halaman itu.
 
 ## Membuka
 
@@ -8,7 +8,7 @@ Copper Corn Station berukuran asli (radius 1.000 m, panjang 8.000 m) dengan selu
 2. Di Project Manager: Import, pilih `game/godot/project.godot`.
 3. Godot mengimpor `.glb` di `assets/` otomatis, lalu tekan F5 (Run).
 
-Status (22 Des 2026): dijalankan di Godot 4.8 stable di lingkungan cloud tanpa GPU sungguhan. `uji_alur` (tanam sampai ekspedisi) 20 dari 20 lolos, `uji_jalan` (peta, tinggi tanah, jalan, lompat, tabrakan, masuk rumah) 16 dari 16 lolos. Belum diuji: kontrol mouse dan keyboard oleh orang, performa di GTX 1060. Yang sudah dan belum sama dengan web: tabel di akhir `docs/app/inventaris-fitur-web.md`.
+Status (22 Des 2026): dijalankan di Godot 4.8 stable di lingkungan cloud tanpa GPU sungguhan. `uji_alur` (tanam sampai ekspedisi) 20 dari 20 lolos, `uji_jalan` (peta, tinggi tanah, jalan, lompat, tabrakan, masuk rumah, ladang) 20 dari 20 lolos. Belum diuji: kontrol mouse dan keyboard oleh orang, performa di GTX 1060. Yang sudah dan belum sama dengan web: tabel di akhir `docs/app/inventaris-fitur-web.md`.
 
 Uji ulang:
 
@@ -37,6 +37,7 @@ Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `test
 | Berkas | Isi |
 | --- | --- |
 | `scripts/game_state.gd` | Waktu stasiun (1 hari = 10 menit nyata), inventaris, ekspedisi dan dilatasi waktu, upgrade, simpan / muat |
+| `scripts/ladang_tani.gd` | Letak lahan pemain, petak, tangki, kotak kendali, peti panen |
 | `scripts/plot.gd` | Petak: tahap tumbuh, air, layu, busuk, irigasi, robot panen |
 | `scripts/stasiun.gd` | Ukuran silinder, koordinat, gravitasi putaran |
 | `scripts/peta.gd` | Memuat `data/peta.bin`, menyusun peta per sel, tabrakan, tinggi tanah |
@@ -45,11 +46,12 @@ Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `test
 | `shaders/tanah.gdshader` | Tanah, ladang, jalan tanah, aspal, beton, air |
 | `scripts/waktu_cahaya.gd` | Siang, malam, dan cahaya garis matahari |
 | `scripts/player.gd` | Pemain orang pertama di lantai melengkung |
-| `scripts/terminal.gd` | Terminal upgrade |
+| `scripts/terminal.gd` | Kotak kendali: upgrade, layar yang menampilkan air, bahan, dan benih |
 | `scripts/shuttle.gd` | KS-07S sebagai titik berangkat ekspedisi |
 | `scripts/main.gd` | Menyusun adegan, cahaya, HUD |
 | `data/peta.bin` | Peta hasil ekspor dari web, dibuat oleh `game/ekspor/` |
+| `assets/ladang/` | Jagung, tanah olahan, dan alat tani; cara membuat ulang di `game/blender/scripts/ladang/README.md` |
 | `assets/distrik_cooper/` | Aset dan tekstur distrik; cara membuat ulang di `game/blender/scripts/distrik_cooper/README.md` |
 | `assets/` lainnya | Salinan `.glb` dari `game/blender/` (petak, jagung 4 tahap, KS-07S v2 dengan LOD) |
 
-Petak dan jagung masih aset sementara; gaya akhir mengikuti `docs/app/panduan-visual-aset.md`.
+Gaya aset mengikuti `docs/app/panduan-visual-aset.md`.
