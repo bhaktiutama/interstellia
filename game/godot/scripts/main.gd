@@ -1,22 +1,22 @@
 extends Node3D
-## Stasiun Copper Corn seukuran aslinya, dengan halaman tani sementara di dekat Rumah Cooper.
+## Stasiun Copper Corn seukuran aslinya. Bertani di tepi ladang jagung sebelah halaman Rumah Cooper (ladang_tani.gd).
 ## Adegan dibangun lewat kode supaya mudah dibaca dan diubah bersama Claude; aset dari game/blender (.glb).
 
-const PlotScript := preload("res://scripts/plot.gd")
 const PlayerScript := preload("res://scripts/player.gd")
-const TerminalScript := preload("res://scripts/terminal.gd")
 const ShuttleScript := preload("res://scripts/shuttle.gd")
 
 const CahayaScript := preload("res://scripts/waktu_cahaya.gd")
-## Pusat halaman tani (s, za) di halaman Rumah Cooper.
-const HALAMAN := Vector2(250.0, 7272.0)
+## Tempat KS-07S diparkir (s, za) di halaman Rumah Cooper; sementara, di web pesawat ada di spaceport.
+const PARKIR := Vector2(252.0, 7282.0)
+## Tempat mulai: di halaman, menghadap ladang.
+const MULAI := Vector3(231.3, 7280.2, 270.0)
 const TOMBOL := {KEY_1: "cooper", KEY_2: "hill", KEY_3: "corn", KEY_4: "wheat", KEY_5: "skyway", KEY_6: "baseball",
 		KEY_7: "nyc", KEY_8: "spaceport", KEY_9: "fountain", KEY_0: "forest"}
 
 var peta: Peta
 var tumbuhan: Tumbuhan
 var cahaya: Node3D
-var halaman: Node3D
+var ladang: LadangTani
 var plots: Array = []
 var player  # CharacterBody3D dengan player.gd
 var hud: Label
@@ -43,43 +43,30 @@ func _ready() -> void:
 	tumbuhan.name = "Tumbuhan"
 	add_child(tumbuhan)
 	tumbuhan.kosong = cooper.kosong
-	for i in range(3):
-		tumbuhan.kosong.append(Vector4(HALAMAN.x - 5.7 + 4.0 * i, HALAMAN.x - 2.3 + 4.0 * i, HALAMAN.y - 7.7, HALAMAN.y - 4.3))
+	tumbuhan.kosong.append_array(LadangTani.kosong())
 	tumbuhan.pasang(peta)
-	# halaman tani sementara di halaman Rumah Cooper; pindah ke ladang di tahap berikutnya
-	halaman = Node3D.new()
-	halaman.name = "Halaman"
-	add_child(halaman)
-	halaman.global_transform = Stasiun.di(HALAMAN.x, HALAMAN.y, 0.0)
-	for i in range(3):
-		var p := Node3D.new()
-		p.set_script(PlotScript)
-		p.name = "P%d" % (i + 1)
-		halaman.add_child(p)
-		p.global_transform = Stasiun.di(HALAMAN.x - 4.0 + 4.0 * i, HALAMAN.y - 6.0, peta.tinggi(HALAMAN.x - 4.0 + 4.0 * i, HALAMAN.y - 6.0))
-		plots.append(p)
-	var term := Node3D.new()
-	term.set_script(TerminalScript)
-	term.name = "Terminal"
-	add_child(term)
-	term.global_transform = Stasiun.di(HALAMAN.x + 6.5, HALAMAN.y - 4.0, 0.0, -PI / 2)
+	ladang = LadangTani.new()
+	ladang.name = "LadangTani"
+	add_child(ladang)
+	ladang.pasang(peta, cooper)
+	plots = ladang.plots
 	var ship := Node3D.new()
 	ship.set_script(ShuttleScript)
 	ship.name = "KS07S"
 	add_child(ship)
-	ship.global_transform = Stasiun.di(HALAMAN.x + 2.0, HALAMAN.y + 10.0, peta.tinggi(HALAMAN.x + 2.0, HALAMAN.y + 10.0), PI * 0.15)
+	ship.global_transform = Stasiun.di(PARKIR.x, PARKIR.y, peta.tinggi(PARKIR.x, PARKIR.y), PI * 0.15)
 	player = CharacterBody3D.new() as CharacterBody3D
 	player.set_script(PlayerScript)
 	player.peta = peta
 	add_child(player)
-	player.pindah(HALAMAN.x, HALAMAN.y + 2.0, 180.0)
+	player.pindah(MULAI.x, MULAI.y, MULAI.z, -4.0)
 	player.interacted.connect(_say)
 	cahaya.perbarui(GameState.station_hours, player.global_position, 0.0)
 	peta.perbarui(player.global_position, true)
 	_build_hud()
 	GameState.message.connect(_say)
 	GameState.time_jumped.connect(_on_jump)
-	_say("Selamat datang di Copper Corn Station. Tanam jagung di petak (E), siram, lalu panen. Tombol 0 sampai 9: pindah tempat.")
+	_say("Selamat datang di Copper Corn Station. Petakmu di tepi ladang jagung: tanam (E), siram, lalu panen. Tombol 0 sampai 9: pindah tempat.")
 
 
 ## Pindah ke lokasi versi web (kunci SPOTS).

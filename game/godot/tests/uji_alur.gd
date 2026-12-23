@@ -40,7 +40,7 @@ func _ready() -> void:
 			p.interact()
 	check("tumbuh: siap panen setelah 6 hari disiram", p.state == 2, "tahap %d" % p.stage())
 	p._refresh_visual()
-	check("tahap 4 tampil 6 batang", p._plants.size() == 6)
+	check("tahap 4 tampil 12 tanaman", p._plants.size() == 12)
 
 	# panen
 	var h0 := GameState.harvested
@@ -66,7 +66,7 @@ func _ready() -> void:
 
 	# upgrade butuh bahan
 	GameState.materials = 0
-	var msg: String = main.get_node("Terminal").interact()
+	var msg: String = main.find_child("Terminal", true, false).interact()
 	check("upgrade ditolak tanpa bahan", not GameState.has_robot, msg)
 
 	# ekspedisi orbit tinggi: 5 menit = 83,3 jam
@@ -76,7 +76,7 @@ func _ready() -> void:
 		is_equal_approx(GameState.station_hours - hrs0, 5.0 / 60.0 * 1000.0) and GameState.materials == 1)
 	GameState.expedition(1)
 	check("ekspedisi orbit rendah: +3 bahan", GameState.materials == 4)
-	msg = main.get_node("Terminal").interact()
+	msg = main.find_child("Terminal", true, false).interact()
 	check("beli robot panen", GameState.has_robot and GameState.materials == 1, msg)
 
 	# robot panen selama ekspedisi orbit rendah (34,7 hari)

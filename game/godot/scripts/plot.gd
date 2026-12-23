@@ -1,5 +1,5 @@
 extends Node3D
-## Satu petak tani (bedeng 3 x 1,2 m) dengan 6 batang jagung.
+## Satu petak tani di ladang jagung stasiun: tiga baris, 12 tanaman, tanah olahan 3,0 x 1,9 m.
 ## Tahap tumbuh, air, layu, dan busuk dihitung dalam jam stasiun, jadi lompatan waktu ekspedisi ikut berlaku.
 
 enum State { EMPTY, GROWING, RIPE, DEAD }
@@ -10,8 +10,13 @@ const WATER_HOURS := 36.0      # air penuh habis dalam 36 jam
 const DRY_DEATH_HOURS := 48.0  # kering lebih lama dari ini = mati
 const ROT_HOURS := 96.0        # siap panen tidak dipetik lebih lama dari ini = busuk
 const WATER_USE := 8.0         # air tangki per siraman / per isi ulang otomatis
-const PLANT_SPOTS := [Vector3(-1.0, 0.3, -0.27), Vector3(0.0, 0.3, -0.27), Vector3(1.0, 0.3, -0.27),
-		Vector3(-1.0, 0.3, 0.27), Vector3(0.0, 0.3, 0.27), Vector3(1.0, 0.3, 0.27)]
+const TANAMAN := "res://assets/ladang/"
+## Jarak LOD tanaman (m): rinci, sedang, jauh.
+const JARAK := [0.0, 5.0, 12.0, 60.0]
+## Tiga baris berjarak 0,76 m, 4 tanaman per baris: 12 tanaman, satu tongkol tiap tanaman.
+const BARIS := [-0.76, 0.0, 0.76]
+const PER_BARIS := 4
+const SELA := 0.30
 
 var state := State.EMPTY
 var growth_h := 0.0
@@ -22,36 +27,57 @@ var auto_irrigation := false
 var death_reason := ""
 var _robot_harvests := 0
 
-var _stage_scenes: Array = []
-var _plants: Array = []
+var peta: Peta
+var _plants: Array = []                # simpul per tanaman, berisi tiga tingkat detail
+var _rupa: Array = []                  # MeshInstance3D semua tanaman, untuk nilai tumbuh dan layu
+var _tanah: Array = []
 var _shown_stage := -1
-var _dead_mat: StandardMaterial3D
+var _angka := Vector4(-1, -1, -1, -1)
+var _siram := 0.0                      # genangan sesaat setelah disiram
+var _kotak: BoxShape3D
+var _letak_kotak: CollisionShape3D
+var model: Node3D                       # Jagung.glb dan bahannya, dipakai bersama; dipasang oleh ladang_tani.gd
+var bahan: ShaderMaterial
 
 
 func _ready() -> void:
-	var base: PackedScene = load("res://assets/tani/SM_FarmPlot.glb")
-	add_child(base.instantiate())
-	for i in range(1, 5):
-		_stage_scenes.append(load("res://assets/tani/SM_Corn_S%d.glb" % i))
-	# badan tabrakan dan sasaran interaksi
+	var o: Node3D = load(TANAMAN + "Olahan.glb").instantiate()
+	add_child(o)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/olahan.gdshader")
+	m.set_shader_parameter("warna", load(TANAMAN + "T_Olahan_Warna.webp"))
+	m.set_shader_parameter("rinci", load(TANAMAN + "T_Olahan_Rinci.webp"))
+	m.set_shader_parameter("derau", peta.derau)
+	for g: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
+		var jauh := String(g.name).ends_with("1")
+		g.material_override = m
+		g.lod_bias = 100.0
+		g.visibility_range_begin = 14.0 if jauh else 0.0
+		g.visibility_range_end = 220.0 if jauh else 14.0
+		_tanah.append(g)
+	# sasaran pandangan saja (lapis 5): pemain tetap bisa berjalan di sela baris
 	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(3.0, 0.7, 1.2)
-	shape.shape = box
-	shape.position = Vector3(0, 0.35, 0)
-	body.add_child(shape)
+	body.collision_layer = 16
+	body.collision_mask = 0
+	_letak_kotak = CollisionShape3D.new()
+	_kotak = BoxShape3D.new()
+	_letak_kotak.shape = _kotak
+	body.add_child(_letak_kotak)
 	body.set_meta("plot", self)
 	add_child(body)
-	_dead_mat = StandardMaterial3D.new()
-	_dead_mat.albedo_color = Color(0.36, 0.27, 0.16)
-	_dead_mat.roughness = 0.9
+	_atur_kotak(0.25)
 	GameState.time_jumped.connect(_on_time_jumped)
+
+
+func _atur_kotak(t: float) -> void:
+	_kotak.size = Vector3(2.5, t, 1.7)
+	_letak_kotak.position = Vector3(0, t * 0.5, 0)
 
 
 func _process(delta: float) -> void:
 	var dh := delta * GameState.speed * 24.0 / GameState.DAY_REAL_S
 	simulate(dh)
+	_siram = maxf(0.0, _siram - delta / 14.0)
 	_refresh_visual()
 
 
@@ -141,6 +167,7 @@ func interact() -> String:
 				return "Tangki air kosong."
 			GameState.water_tank -= WATER_USE
 			water = 1.0
+			_siram = 1.0
 			return "Disiram."
 		State.RIPE:
 			var got := GameState.store(_yield())
@@ -164,7 +191,7 @@ func _plant() -> void:
 
 
 func _yield() -> int:
-	return PLANT_SPOTS.size() * 2
+	return BARIS.size() * PER_BARIS
 
 
 ## Laporan singkat setelah lompatan waktu, lalu hitungan diulang.
@@ -198,31 +225,67 @@ func prompt() -> String:
 
 func _refresh_visual() -> void:
 	var s := stage()
-	var key := s * 10 + (1 if state == State.DEAD else 0)
-	if key == _shown_stage:
-		return
-	_shown_stage = key
+	var rupa := s if state != State.DEAD else (5 if death_reason == "kering" else 4)
+	var key := rupa * 10 + (1 if state == State.DEAD else 0)
+	if key != _shown_stage:
+		_shown_stage = key
+		_susun(rupa)
+	# ukuran di dalam tahap ini, supaya tanaman membesar terus dan tidak melompat
+	var skala := 1.0
+	var bunga := 1.0
+	if state == State.GROWING:
+		var a: float = STAGE_HOURS[s]
+		var f := clampf((growth_h - a) / (STAGE_HOURS[s + 1] - a), 0.0, 1.0)
+		skala = lerpf([0.30, 0.36, 0.34][s - 1], 1.0, f)
+		bunga = f
+	var layu := clampf(dry_h / DRY_DEATH_HOURS, 0.0, 1.0) if state == State.GROWING else 0.0
+	var busuk := 1.0 if state == State.DEAD and death_reason == "busuk" else 0.0
+	var baru := Vector4(skala, bunga, layu, busuk)
+	if (baru - _angka).length() > 0.002:
+		_angka = baru
+		for g: MeshInstance3D in _rupa:
+			g.set_instance_shader_parameter("tumbuh", skala)
+			g.set_instance_shader_parameter("berbunga", bunga)
+			g.set_instance_shader_parameter("layu", layu)
+			g.set_instance_shader_parameter("busuk", busuk)
+		_atur_kotak(clampf([0.2, 0.25, 0.75, 2.3, 2.3, 1.0][rupa] * skala, 0.25, 2.3))
+	for g: MeshInstance3D in _tanah:
+		g.set_instance_shader_parameter("air", water)
+		g.set_instance_shader_parameter("siram", _siram)
+
+
+## Ganti model semua tanaman ke tahap k (0 = kosong, 5 = mati kering).
+func _susun(k: int) -> void:
 	for p in _plants:
 		p.queue_free()
 	_plants.clear()
-	if s == 0:
+	_rupa.clear()
+	_angka = Vector4(-1, -1, -1, -1)
+	if k == 0:
+		_atur_kotak(0.25)
 		return
-	var scene: PackedScene = _stage_scenes[s - 1]
-	for i in range(PLANT_SPOTS.size()):
-		var inst: Node3D = scene.instantiate()
-		inst.position = PLANT_SPOTS[i]
-		inst.rotation.y = float(i) * 1.9
-		add_child(inst)
-		_plants.append(inst)
-		if state == State.DEAD:
-			_override(inst, _dead_mat)
-
-
-func _override(n: Node, m: Material) -> void:
-	if n is MeshInstance3D:
-		(n as MeshInstance3D).material_override = m
-	for c in n.get_children():
-		_override(c, m)
+	var ragam := 2 if k == 5 else 3
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(name)
+	for b in range(BARIS.size()):
+		for j in range(PER_BARIS):
+			var p := Node3D.new()
+			p.position = Vector3(BARIS[b] + rng.randf_range(-0.02, 0.02), 0.034, (j - (PER_BARIS - 1) * 0.5) * SELA + rng.randf_range(-0.025, 0.025))
+			p.rotation.y = rng.randf_range(-0.55, 0.55) + (PI if rng.randf() < 0.5 else 0.0)
+			p.scale = Vector3.ONE * rng.randf_range(0.93, 1.05)
+			add_child(p)
+			var r := rng.randi_range(0, 5) % ragam
+			for l in range(3):
+				var g := MeshInstance3D.new()
+				g.mesh = (model.find_child("SM_Jagung_%d_%d_LOD%d" % [k, r, l], true, false) as MeshInstance3D).mesh
+				g.material_override = bahan
+				g.lod_bias = 100.0
+				g.visibility_range_begin = JARAK[l]
+				g.visibility_range_end = JARAK[l + 1]
+				g.extra_cull_margin = 0.6
+				p.add_child(g)
+				_rupa.append(g)
+			_plants.append(p)
 
 
 func to_dict() -> Dictionary:

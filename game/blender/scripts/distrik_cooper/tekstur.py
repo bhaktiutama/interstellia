@@ -21,7 +21,7 @@ LAPIS = {  # nama: (nomor, ukuran ubin dalam meter)
     "plester": (6, 2.0), "kain": (7, 0.5), "beton": (8, 2.0), "galvanis": (9, 1.0), "besi": (10, 1.0), "kertas": (11, 0.5),
     "karet": (12, 0.5), "kulit_alur": (13, 1.0), "kulit_halus": (14, 1.0), "cat_mobil": (15, 2.0),
 }
-TURUNAN = {"gelombang": (16, 2.0), "krom": (17, 2.0), "lensa": (18, 2.0)}           # tanpa petak sendiri: baja lapis (petak 2) dengan normal bergelombang di shader
+TURUNAN = {"gelombang": (16, 2.0), "krom": (17, 2.0), "lensa": (18, 2.0), "polietilen": (19, 2.0)}           # tanpa petak sendiri: baja lapis (petak 2) dengan normal bergelombang di shader
 
 
 # ---------- alat derau bersambung ----------

@@ -17,6 +17,9 @@ nama, keluar = sys.argv[1:3]
 arg = lambda k, d: int(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else d
 S, SC, SMP = arg("--topeng", 4096), arg("--cahaya", 2048), arg("--sampel", 64)
 t0 = time.time()
+if os.path.dirname(nama):                                    # modul dari folder lain, misalnya ../ladang/tangki
+    sys.path.insert(0, os.path.abspath(os.path.dirname(nama)))
+    nama = os.path.basename(nama)
 mod = importlib.import_module(nama)
 m = mod.buat()
 m.kemas(S)

@@ -39,6 +39,7 @@ func _ready() -> void:
 	ray = RayCast3D.new()
 	ray.target_position = Vector3(0, 0, -REACH)
 	ray.add_exception(self)
+	ray.collision_mask = 1 | 16                             # 16 = sasaran petak, tidak menahan langkah
 	camera.add_child(ray)
 	camera.make_current()
 	floor_snap_length = 0.0

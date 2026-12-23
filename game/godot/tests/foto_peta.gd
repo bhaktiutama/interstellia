@@ -22,8 +22,8 @@ func _ready() -> void:
 			if c is CanvasLayer:
 				c.visible = false
 	for k in String(ambil.call("--titik", "cooper")).split(","):
-		if k == "halaman":                     # petak tani dan KS-07S di dekat Rumah Cooper (tidak ada di web)
-			main.player.pindah(264.0, 7293.0, 215.0, -4.0)
+		if k == "halaman":                     # petak tani di tepi ladang (tidak ada di web)
+			main.player.pindah(231.3, 7280.2, 270.0, -4.0)
 			main.peta.perbarui(main.player.global_position, true)
 		elif k.contains(":"):                  # nama:s:za:h:arah:angguk, titik kamera bebas
 			var q := k.split(":")

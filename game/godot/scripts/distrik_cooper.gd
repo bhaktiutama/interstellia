@@ -37,22 +37,23 @@ func pasang(p: Peta, c: Node3D) -> void:
 	_omni(rumah, Vector3(1.18, 1.98, -5.36), 1.1, 7.0, false)
 
 
-func bahan(nama: String) -> ShaderMaterial:
+func bahan(nama: String, folder := FOLDER) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/bangunan.gdshader")
 	m.set_shader_parameter("dasar", load(FOLDER + "T_Bahan_Dasar.webp"))
 	m.set_shader_parameter("rinci", load(FOLDER + "T_Bahan_Rinci.webp"))
-	m.set_shader_parameter("topeng", load(FOLDER + "T_%s_Topeng.png" % nama))
+	m.set_shader_parameter("topeng", load(folder + "T_%s_Topeng.png" % nama))
 	m.set_shader_parameter("derau", peta.derau)
 	return m
 
 
-func aset(nama: String, s: float, za: float, yaw := 0.0) -> Node3D:
-	var n: Node3D = load(FOLDER + nama + ".glb").instantiate()
+func aset(nama: String, s: float, za: float, yaw := 0.0, folder := FOLDER) -> Node3D:
+	var n: Node3D = load(folder + nama + ".glb").instantiate()
 	n.name = nama
 	add_child(n)
 	n.global_transform = Stasiun.di(s, za, peta.tinggi(s, za), yaw)
-	var m := bahan(nama)
+	var m := bahan(nama, folder)
+	n.set_meta("bahan", m)
 	for g: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		if String(g.name).ends_with("Kaca"):
 			var k := ShaderMaterial.new()

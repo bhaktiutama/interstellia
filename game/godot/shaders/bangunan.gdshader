@@ -9,6 +9,8 @@ uniform sampler2DArray rinci : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D topeng : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 uniform float aus_umum = 1.0;
+uniform float isi_air = 1.0;            // tangki polietilen: tinggi air 0..1, terlihat samar menembus dinding
+
 varying vec3 v_dunia; varying vec3 v_lokal; varying flat int v_k; varying float v_langit;
 
 void vertex() {
@@ -23,7 +25,7 @@ void fragment() {
 	float langit = tp.r * tp.r;
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 V = normalize(CAMERA_POSITION_WORLD - v_dunia);
-	bool gelombang = k == 16; if (gelombang) k = 2; int khusus = k; if (k == 17 || k == 18) k = 15;             // baja gelombang: bahan seng dengan riak mendatar 12,5 cm
+	bool gelombang = k == 16; if (gelombang) k = 2; int khusus = k; if (k >= 17 && k <= 19) k = 15;             // baja gelombang: bahan seng dengan riak mendatar 12,5 cm
 	if (k > 18) {                                              // lampu
 		ALBEDO = vec3(0.6, 0.56, 0.5); EMISSION = COLOR.rgb * (0.05 + 7.0 * st_malam); ROUGHNESS = 0.4;
 		IRRADIANCE = vec4(cahaya_rata(v_dunia, n), 1.0); RADIANCE = vec4(0.0); FOG = vec4(st_kabut, kabut_di(jarak)); v_langit = langit;
@@ -58,6 +60,11 @@ void fragment() {
 		}
 		if (khusus == 17) { col = vec3(0.70, 0.71, 0.72); logam = 1.0; kasar = 0.10 + 0.16 * smoothstep(0.45, 0.8, dr.g) + 0.5 * step(a.a, tp.a * 0.10); kuat = 0.4; }
 		if (khusus == 18) { col = COLOR.rgb * (0.75 + 0.25 * abs(sin(v_lokal.x * 160.0))); kasar = 0.08; kuat = 0.3; }
+		if (khusus == 19) {                                         // polietilen alami: buram susu, garis air tampak dari luar
+			float ya = mix(0.17, 1.58, clamp(isi_air, 0.0, 1.0)); float dl = v_lokal.y - ya; float muka = 1.0 - smoothstep(-0.012, 0.004, dl + 0.004 * dr2);
+			col = COLOR.rgb * (0.90 + 0.14 * dr.r) * mix(vec3(1.0), vec3(0.60, 0.68, 0.66), muka) * mix(1.0, 0.86, exp(-abs(dl) * 160.0));
+			kasar = 0.42 + 0.12 * dr.g; kuat = 0.35;
+		}
 		// kotoran: cipratan tanah, lelehan, debu di permukaan yang menghadap ke atas
 		float up = dot(n, atas_di(v_dunia));
 		float ktr = clamp(tp.g * (0.35 + 1.1 * dr.b * 0.6 + 0.5 * dr2), 0.0, 1.0);
