@@ -1,5 +1,5 @@
 """Selang tetes: selang utama biru 2 inci yang pipih di tanah, lalu satu pita tetes hitam 16 mm di sisi tiap baris jagung melewati ketiga petak.
-Asal = tengah petak kedua; x melintang baris, z searah baris. Tinggi tanah olahan dibaca dari _olahan_t.npy (hasil olahan.py)."""
+Asal = tengah petak kedua; x melintang baris, z searah baris. Lantai stasiun melengkung (jari-jari 1.000 m), jadi selang utama ikut naik x^2 / 2000. Tinggi tanah olahan dibaca dari _olahan_t.npy (hasil olahan.py)."""
 import os
 
 import numpy as np
@@ -42,7 +42,7 @@ def buat():
     # selang utama: anyaman berlapis PVC, pipih dengan tepi terlipat
     x = np.linspace(-1.10, 6.05, 90)
     zz = Z0 + 0.012 * np.sin(x * 2.1) + np.where(x > 1.2, 0.05 * np.sin((x - 1.2) * 0.9), 0)
-    J = np.stack([x, np.full(90, 0.013) + 0.004 * np.sin(x * 5), zz], 1)
+    J = np.stack([x, np.full(90, 0.014) + 0.003 * np.sin(x * 5) + x * x / 2000, zz], 1)
     ang = np.linspace(0, 2 * np.pi, 13)
     m.sapu(J, 1.0, 0, "kain", (38, 82, 140), profil=np.stack([0.040 * np.cos(ang), 0.0095 * np.sin(ang) * (0.55 + 0.45 * np.abs(np.sin(ang)))], 1))
     m.kotak(DUNIA, (-1.10, 0.016, Z0), (0.022, 0.026, 0.10), "galvanis", (255, 255, 255), b=0.003)

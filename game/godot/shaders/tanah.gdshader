@@ -96,6 +96,10 @@ void fragment() {
 		col *= mix(1.0, 0.55 + 0.9 * d2, (0.2 + 0.4 * hijau) * (1.0 - smoothstep(8.0, 45.0, jarak)));
 		// rumput dari dekat: lebih gelap dan lebih hijau dari warna peta, dengan rumpun dan helai
 		if (hijau > 0.3 && (tani.b < 0.4 || jarak > 60.0)) { float r3 = texture(derau, P / 0.45).b; float rp = 1.0 - smoothstep(4.0, 30.0, jarak); col = mix(col, col * vec3(0.52, 0.66, 0.36) * (0.86 + 0.28 * d1) * mix(1.0, 0.45 + 1.1 * r3, rp), hijau * (1.0 - 0.75 * smoothstep(100.0, 900.0, jarak))); }
+		if (hijau > 0.3 && tani.b < 0.2 && v_sz.z > -0.4 && jarak < 60.0) {   // tanah dan rumput kering di pangkal helai
+			vec4 b; vec2 bn; vec2 kr; bahan(4.0, 1.3, P, d0, b, bn, kr);
+			float dr = 1.0 - smoothstep(14.0, 55.0, jarak); col = mix(col, mix(b.rgb * vec3(0.52, 0.66, 0.28) * kr.y, col * 0.60, 0.48), dr * 0.85); n = normalize(n + (T * bn.x + vec3(0.0, 0.0, 1.0) * bn.y) * dr * 0.6);
+		}
 		if (hijau > 0.3 && tani.b < 0.2 && v_sz.z > -0.4) col *= mix(0.60, 1.0, smoothstep(30.0, 78.0, jarak));   // tanah di sela helai rumput (tumbuhan.gd)
 		if (hijau > 0.3 && tani.b < 0.4) col = mix(col, col * vec3(1.12, 0.97, 0.7), smoothstep(0.45, 0.8, d0) * 0.6);
 		// jalan: aspal, garis tengah putus-putus, garis tepi

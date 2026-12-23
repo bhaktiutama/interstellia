@@ -99,11 +99,10 @@ def buat():
         m.bubut(Rangka(v((0.047 * math.cos(w), 0.034, 0.047 * math.sin(w)))), [(0.0045, 0), (0.0045, 0.004), (0.0, 0.0046)], 6, "galvanis", (255, 255, 255))
     m.lod = None
     kb = [v((0.015, 0.085, 0.012)), v((0.05, 0.09, 0.03)), v((0.085, 0.02, 0.05)), v((0.09, -0.10, 0.06)), v((0.12, -0.255, 0.07)), v((0.34, -0.272, 0.04))]
-    J = np.array(kb)
-    tt = np.linspace(0, len(J) - 1, 26)
-    m.sapu(np.stack([np.interp(tt, range(len(J)), J[:, i]) for i in range(3)], 1), 0.0042, 6, "karet", (150, 150, 152))
+    from scipy.interpolate import PchipInterpolator
+    m.sapu(PchipInterpolator(range(len(kb)), np.array(kb))(np.linspace(0, len(kb) - 1, 34)), 0.0042, 6, "karet", (150, 150, 152))
     # siku turun ke selang utama di tanah
-    p(*siku((X, yk, zs - 0.60), (X, yk, zs - 0.70), (X, yk - 0.10, zs - 0.70)), (X, 0.045, zs - 0.70))
+    p((X, yk, zs - 0.50), *siku((X, yk, zs - 0.60), (X, yk, zs - 0.70), (X, yk - 0.10, zs - 0.70)), (X, 0.045, zs - 0.70))
     m.bubut(Rangka((X, 0.0, zs - 0.70)), [(0.036, 0.0), (0.036, 0.075), (0.030, 0.085)], 16, "karet", (170, 170, 172), serat="u")
     for y in (0.045, 0.062):
         m.bubut(Rangka((X, y, zs - 0.70)), [(0.0375, 0), (0.0375, 0.008)], 16, "galvanis", (255, 255, 255), serat="u")

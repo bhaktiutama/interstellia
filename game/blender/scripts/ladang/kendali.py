@@ -56,7 +56,7 @@ def buat():
     for s in (-1, 1):
         m.kotak(DUNIA, (cx + s * (w / 2 + 0.045), cy + 0.055, 0.158), (0.003, 0.13, 0.055), "seng_cat", CAT, b=0.001, serat=1)
     # deret tombol dan lampu di pelat aluminium
-    m.kotak(DUNIA, (0, 1.105, 0.1325), (0.40, 0.120, 0.004), "galvanis", (255, 255, 255), b=0.0015)
+    m.kotak(DUNIA, (0, 1.105, 0.1325), (0.40, 0.120, 0.004), "cat_mobil", (92, 96, 97), b=0.0015)
     for i, (warna, jenis) in enumerate([((60, 200, 90), "lampu"), ((230, 170, 40), "lampu"), ((40, 130, 60), "tekan"), ((44, 46, 50), "putar"), ((190, 28, 20), "henti")]):
         x = -0.155 + i * 0.0775
         k = Rangka((x, 1.105, 0.1345), (1, 0, 0), (0, 0, 1))
@@ -77,7 +77,7 @@ def buat():
         for i in range(7):
             q = Rangka((s * 0.303, 1.00 + i * 0.020, -0.01), (0, 0, -s), (s * 0.5, 0.86, 0))
             m.kotak(q, (0, 0, 0), (0.12, 0.016, 0.0016), "seng_cat", CAT, b=0.0005)
-    m.kotak(DUNIA, (0.0, 0.945, 0.1325), (0.115, 0.055, 0.0012), "galvanis", (255, 255, 255), b=0.0004)
+    m.kotak(DUNIA, (0.0, 0.945, 0.1325), (0.115, 0.055, 0.0012), "cat_mobil", (196, 198, 196), b=0.0004)
     m.lod = None
     for i, x in enumerate((-0.17, -0.09, 0.02)):
         rr = (0.0165, 0.0135, 0.0165)[i]
