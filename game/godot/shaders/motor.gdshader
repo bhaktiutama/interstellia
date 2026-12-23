@@ -44,7 +44,7 @@ void fragment() {
 	} else if (k == 8) {
 		vec3 m = texture(jam_muka, UV2).rgb; vec2 g = (UV2 - vec2(0.5, 0.90)) / vec2(0.105, 0.105) + 0.5;
 		if (g.x > 0.0 && g.x < 1.0 && g.y > 0.0 && g.y < 1.0) { float a = texture(gigi_atlas, vec2((float(gigi) + g.x) / 7.0, g.y)).r; m = mix(m, gigi == 0 ? vec3(0.12, 0.75, 0.25) : vec3(0.85, 0.82, 0.74), a * mix(0.25, 1.0, hidup)); }
-		col = m * 0.80; kasar = 0.55; emi = m * vec3(1.0, 0.80, 0.52) * hidup * (0.02 + 0.30 * st_malam) * (1.0 - 0.5 * length(UV2 - 0.5));
+		col = m * 0.92; kasar = 0.55; ao = 0.95; emi = m * vec3(1.0, 0.80, 0.52) * hidup * (0.02 + 0.30 * st_malam) * (1.0 - 0.5 * length(UV2 - 0.5));
 	} else if (k == 9) {                                            // lensa: reflektor di balik kaca beralur
 		float r = length(UV2) / 0.083; float al = 0.5 + 0.5 * sin(UV2.x * 900.0); col = vec3(0.30, 0.31, 0.32) * (0.55 + 0.45 * al) * (0.6 + 0.4 * (1.0 - r)); kasar = 0.10; lapis = 1.0; lk = vec3(0.05 * cos(UV2.x * 900.0), 0.0, 0.0);
 		emi = vec3(1.0, 0.94, 0.82) * hidup * (1.6 + 9.0 * st_malam) * (0.35 + 1.4 * exp(-r * r * 3.0)) * (0.75 + 0.25 * al);

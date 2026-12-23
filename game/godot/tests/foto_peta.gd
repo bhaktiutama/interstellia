@@ -54,12 +54,12 @@ func _ready() -> void:
 			main.motor.v = float(ambil.call("--laju", "0"))
 			main.motor.belok_uji = float(ambil.call("--belok", "0"))
 			main.motor.gas_uji = 0.6 if main.motor.v > 1.0 else 0.0
-		if a.has("--parkir"):                  # motor terparkir 2,4 m di depan kamera
+		if a.has("--parkir"):                  # motor terparkir di depan kamera, --jarak meter
 			var pm = main.player
 			var arah0: float = pm.arah
 			var km := Stasiun.koord(pm.global_position)
-			main.motor.s = km.x + sin(arah0) * 2.35
-			main.motor.za = km.y + cos(arah0) * 2.35
+			main.motor.s = km.x + sin(arah0) * float(ambil.call("--jarak", "2.35"))
+			main.motor.za = km.y + cos(arah0) * float(ambil.call("--jarak", "2.35"))
 			main.motor.arah = arah0 + deg_to_rad(float(ambil.call("--sudut", "110")))
 			main.motor.h = main.peta.tinggi(main.motor.s, main.motor.za)
 			main.motor.visible = true
