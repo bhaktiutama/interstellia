@@ -1,6 +1,6 @@
 # Interstellia, proyek Godot
 
-Copper Corn Station berukuran asli (radius 1.000 m, panjang 8.000 m) dengan seluruh peta dari versi web. Distrik Rumah Cooper sudah memakai aset Blender rinci; kota dan bagian lain masih model sederhana. Pemain berjalan di lantai melengkung dengan gravitasi putaran. Bertani di tiga petak di tepi ladang jagung asli, sebelah halaman Rumah Cooper; untuk itu jagung di lahan 4,9 x 8,2 m dibuka (di web penuh jagung). KS-07S masih diparkir sementara di halaman itu.
+Copper Corn Station berukuran asli (radius 1.000 m, panjang 8.000 m) dengan seluruh peta dari versi web. Distrik Rumah Cooper dan pusat New York sudah memakai aset Blender rinci; bagian lain masih model sederhana. Pemain berjalan di lantai melengkung dengan gravitasi putaran. Bertani di tiga petak di tepi ladang jagung asli, sebelah halaman Rumah Cooper; untuk itu jagung di lahan 4,9 x 8,2 m dibuka (di web penuh jagung). KS-07S masih diparkir sementara di halaman itu.
 
 ## Membuka
 
@@ -8,13 +8,14 @@ Copper Corn Station berukuran asli (radius 1.000 m, panjang 8.000 m) dengan selu
 2. Di Project Manager: Import, pilih `game/godot/project.godot`.
 3. Godot mengimpor `.glb` di `assets/` otomatis, lalu tekan F5 (Run).
 
-Status (22 Des 2026): dijalankan di Godot 4.8 stable di lingkungan cloud tanpa GPU sungguhan. `uji_alur` (tanam sampai ekspedisi) 20 dari 20 lolos, `uji_jalan` (peta, tinggi tanah, jalan, lompat, tabrakan, masuk rumah, ladang) 20 dari 20 lolos. Belum diuji: kontrol mouse dan keyboard oleh orang, performa di GTX 1060. Yang sudah dan belum sama dengan web: tabel di akhir `docs/app/inventaris-fitur-web.md`.
+Status (23 Des 2026): dijalankan di Godot 4.8 stable di lingkungan cloud tanpa GPU sungguhan. `uji_alur` (tanam sampai ekspedisi) 20 dari 20 lolos, `uji_jalan` (peta, tinggi tanah, jalan, lompat, tabrakan, masuk rumah, ladang) 20 dari 20 lolos, `uji_kota` (gedung, trotoar, kolam, perabot) 9 dari 9 lolos. Belum diuji: kontrol mouse dan keyboard oleh orang, performa di GTX 1060. Yang sudah dan belum sama dengan web: tabel di akhir `docs/app/inventaris-fitur-web.md`.
 
 Uji ulang:
 
 ```
 godot --headless --path game/godot res://tests/uji_alur.tscn
 godot --headless --path game/godot res://tests/uji_jalan.tscn
+godot --headless --path game/godot res://tests/uji_kota.tscn
 ```
 
 Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `tests/foto_peta.tscn`, argumennya di awal `tests/foto_peta.gd`.
@@ -42,6 +43,9 @@ Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `test
 | `scripts/stasiun.gd` | Ukuran silinder, koordinat, gravitasi putaran |
 | `scripts/peta.gd` | Memuat `data/peta.bin`, menyusun peta per sel, tabrakan, tinggi tanah |
 | `scripts/distrik_cooper.gd` | Rumah, lumbung, silo, truk, plakat: letak, tingkat detail, lantai, lampu malam |
+| `scripts/kota_dekat.gd` | Pusat New York: menyusun muka gedung dari modul di sekitar pemain, trotoar 15 cm, air mancur |
+| `scripts/perabot_kota.gd` | Perabot jalan dan mobil parkir, tingkat detail menurut jarak |
+| `shaders/fasad.gdshaderinc` | Tata letak jendela, bahan, kaca, isi ruangan, papan nama; dipakai gedung dekat dan jauh |
 | `scripts/tumbuhan.gd` | Rumput, jagung, dan pohon di sekitar pemain; helai ditempatkan di shader dari peta lahan dan ladang |
 | `shaders/tanah.gdshader` | Tanah, ladang, jalan tanah, aspal, beton, air |
 | `scripts/waktu_cahaya.gd` | Siang, malam, dan cahaya garis matahari |
@@ -50,6 +54,8 @@ Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `test
 | `scripts/shuttle.gd` | KS-07S sebagai titik berangkat ekspedisi |
 | `scripts/main.gd` | Menyusun adegan, cahaya, HUD |
 | `data/peta.bin` | Peta hasil ekspor dari web, dibuat oleh `game/ekspor/` |
+| `assets/kota/` | Modul gedung, isi ruangan, perabot, mobil, trotoar, kolam; cara membuat ulang di `game/blender/scripts/kota/README.md` |
+| `data/hijau.bin` | Petak 16 m yang berisi rumput |
 | `assets/ladang/` | Jagung, tanah olahan, dan alat tani; cara membuat ulang di `game/blender/scripts/ladang/README.md` |
 | `assets/distrik_cooper/` | Aset dan tekstur distrik; cara membuat ulang di `game/blender/scripts/distrik_cooper/README.md` |
 | `assets/` lainnya | Salinan `.glb` dari `game/blender/` (petak, jagung 4 tahap, KS-07S v2 dengan LOD) |

@@ -52,6 +52,11 @@ void fragment() {
 			vec2 du = vec2(dFdx(f.u), dFdx(f.y)) * sk / uk; vec2 dv = vec2(dFdy(f.u), dFdy(f.y)) * sk / uk; vec3 c = vec3(uv.x, 1.0 - uv.y, float(lb));
 			vec4 r = textureGrad(modul_rinci, c, du, dv); vec4 m = textureGrad(modul_bagian, c, du, dv); f.b = baca_bagian(m); f.ao = r.b; f.buka = r.a;
 			vec2 q = r.rg * 2.0 - 1.0; nt = normalize(vec3(q, sqrt(max(1.0 - dot(q, q), 0.05))));
+			if (lb == 8 || lb == 9) {                               // sirip tegak menutup kaca di sampingnya bila dilihat serong
+				float vx = dot(f.V, T); float jk = (lb == 9 ? 0.36 : 0.10) * abs(vx) / max(dot(f.V, N), 0.05); float dx = t.bay * 0.5 - f.q.x * sign(vx); float fu = length(vec2(dFdx(f.u), dFdy(f.u)));
+				float tt = mix(clamp((jk - dx) / max(fu, 1e-3) + 0.5, 0.0, 1.0), min(jk / t.bay, 1.0), ss(0.35, 1.0, fu / t.bay)); float s1 = 1.0 - tt;
+				f.b = Bagian(f.b.kaca * s1, f.b.kusen * s1 + tt, f.b.trim * s1, f.b.panel * s1, f.b.logam * s1, 0.0); nt = normalize(mix(nt, vec3(sign(vx), 0.0, 0.3), tt)); f.ao = mix(f.ao, 0.8, tt); f.buka = mix(f.buka, 0.6, tt);
+			}
 		} else if (g == 12 || g == 13) { float yp = f.y - (H - 1.2); f.b.trim = pita(yp, 0.0, 0.25, f.fw); }
 		vec3 alb; vec3 emi; float kasar; float logam; float spek; fasad(f, nt, alb, emi, kasar, logam, spek);
 		vec3 nd = normalize(T * nt.x + v_U * nt.y + N * nt.z);

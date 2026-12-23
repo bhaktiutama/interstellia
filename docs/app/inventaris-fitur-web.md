@@ -37,12 +37,12 @@ Tiap berkas berisi tabel fitur, rumus yang bisa disalin, data peta, dan cakupan 
 
 Rumus belum diuji di Godot kecuali yang disebut di tabel status.
 
-## Status di game (23 Des 2026, tahap 3)
+## Status di game (23 Des 2026, tahap 4)
 
 | Bagian stasiun | Status |
 | --- | --- |
 | Ukuran silinder, tata letak, tinggi tanah, ladang, jalan | Sama; tinggi tanah di 24 titik uji berselisih paling besar 0,0089 m |
-| Bangunan (22.288), pohon (21.910), perabot kota (252.915) | Posisi dan jumlah sama. Pohon ditingkatkan (sembilan bentuk Blender); bangunan kota dan perabot masih sederhana |
+| Bangunan (22.288), pohon (21.910), perabot kota (252.915) | Posisi dan jumlah sama. Pohon ditingkatkan (sembilan bentuk Blender). Gedung kota memakai muka baru dari modul Blender, rinci penuh di pusat New York; 24 jenis perabot jalan dan mobil parkir memakai model Blender. Halte, kafe, taman bermain, dan perabot rumah masih sederhana |
 | Rumah Cooper (luar dan dalam), lumbung, silo, truk, plakat | Ditingkatkan (aset Blender rinci); bisa masuk rumah |
 | Rumput, jalan tanah, aspal, beton | Ditingkatkan |
 | Jagung ladang | Ditingkatkan, model rinci dalam jarak 16 m |
@@ -52,7 +52,8 @@ Rumus belum diuji di Godot kecuali yang disebut di tabel status.
 | Pesawat KS-07S | Ditingkatkan (model Blender v2); belum bisa diterbangkan |
 | Bertani, terminal, titik berangkat ekspedisi | Baru, tidak ada di web dalam bentuk ini. Petak dan kotak kendali di tepi ladang jagung asli; parkir KS-07S sementara |
 | Gandum, kedelai, dan sorgum 3D; awan; burung | Belum |
-| Air mancur, pejalan kaki, mobil berjalan, trem, kereta | Belum |
+| Air mancur New York | Sama letak, ukuran, dan rumus semburan; kolam baru dari Blender |
+| Pejalan kaki, mobil berjalan, trem, kereta | Belum |
 | Isi toko dan interior, lift, hub, interaksi rumah | Belum |
 | Lambung luar stasiun | Belum |
 | Gargantua dan Millar | Belum |

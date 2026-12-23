@@ -396,6 +396,18 @@ def siluet(jenis):
     """Tingkat terjauh (di atas 85 m): badan, kabin berkaca, dan roda dengan sekitar 200 segitiga; garis luarnya sama."""
     c = J[jenis]
     m = Benda(jenis, False)
+
+    def luar(P, k, halus=False):                               # tiap segi empat dihadapkan menjauhi sumbu badan
+        P = np.asarray(P, float)
+        for j in range(P.shape[0] - 1):
+            for i in range(P.shape[1] - 1):
+                p = np.array([P[j, i], P[j, i + 1], P[j + 1, i + 1], P[j + 1, i]])
+                n = np.cross(p[2] - p[0], p[3] - p[1])
+                if np.linalg.norm(n) < 1e-8:
+                    continue
+                q = p.mean(0)
+                m.segi(p if np.dot(n, q - (0, 0.55, 0.85 * q[2])) > 0 else p[::-1], k)
+
     h2, W = c["L"] / 2, c["W"] / 2
     zb = [-h2, -h2 + 0.12] + [z for z, _ in c["kap"][1:-1] if abs(z) < h2 - 0.2] + [h2 - 0.12, h2]
     G = []
@@ -407,10 +419,10 @@ def siluet(jenis):
         G.append([(-q * 0.95, c["bawah"], z), (-q, ys * 0.62, z), (-q * 0.95, yk - 0.02, z), (-q * 0.80, yk, z), (q * 0.80, yk, z), (q * 0.95, yk - 0.02, z), (q, ys * 0.62, z), (q * 0.95, c["bawah"], z)])
     m.warna = (255, 255, 255)
     G = np.array(G)
-    m.grid(G.transpose(1, 0, 2), CATMOBIL, halus=False, balik=True)
-    for i, b in ((0, False), (-1, True)):                       # muka depan dan belakang
+    luar(G.transpose(1, 0, 2), CATMOBIL, halus=False)
+    for i in (0, -1):                       # muka depan dan belakang
         r = G[i]
-        m.grid(np.stack([r[:4], r[7:3:-1]]), CATMOBIL, halus=False, balik=b)
+        luar(np.stack([r[:4], r[7:3:-1]]), CATMOBIL, halus=False)
         for sg in (-1, 1):
             m.warna = (150, 18, 14) if i == 0 else (205, 205, 196)
             y = float(kurva(c["sabuk"], r[0][2])) * 0.80
@@ -428,16 +440,16 @@ def siluet(jenis):
     for a, b in ((0, 2), (4, 6)):
         m.warna = (12, 14, 15)
         P = K[:, a:b] if jenis != "van" else K[-2:, a:b]
-        m.grid(P.transpose(1, 0, 2), KACA, halus=False, balik=True)
+        luar(P.transpose(1, 0, 2), KACA, halus=False)
         if jenis == "van":
             m.warna = (255, 255, 255)
-            m.grid(K[:-1, a:b].transpose(1, 0, 2), CATMOBIL, halus=False, balik=True)
+            luar(K[:-1, a:b].transpose(1, 0, 2), CATMOBIL, halus=False)
     for i in range(len(at) - 1):                                # kaca depan dan belakang, atap di tengah
         miring = abs(at[i + 1][1] - at[i][1]) / (at[i + 1][0] - at[i][0]) > 0.45
         m.warna = (12, 14, 15) if miring else (255, 255, 255)
-        m.grid(K[i:i + 2, 1:5].transpose(1, 0, 2), KACA if miring else CATMOBIL, halus=False, balik=True)
+        luar(K[i:i + 2, 1:5].transpose(1, 0, 2), KACA if miring else CATMOBIL, halus=False)
     if jenis == "van":
-        m.grid(np.stack([K[0][:3], K[0][5:2:-1]]), CATMOBIL, halus=False)
+        luar(np.stack([K[0][:3], K[0][5:2:-1]]), CATMOBIL, halus=False)
     for zc in c["por"]:
         for sg in (-1, 1):
             m.di((sg * (W - 0.10), c["rr"], zc), yaw=0 if sg > 0 else math.pi)

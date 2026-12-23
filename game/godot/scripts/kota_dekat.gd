@@ -36,6 +36,8 @@ var _kerja := {}                                          # sel -> id tugas
 var _kunci := Mutex.new()
 var _mesh := {}                                           # nama -> [LOD0, LOD1]
 var _bahan := {}
+var _hadap := Vector3(1e9, 0, 0)
+var _hadap_n := -1
 
 
 static func acak(n: int, k: int) -> float:
@@ -434,12 +436,15 @@ func perbarui(p: Vector3, tunggu := false) -> void:
 			_tandai(q, false)
 	if jauh:
 		return
-	# kamera di pesawat atau tangga tetap memakai posisi yang sama; lantai melengkung, jadi beri kelonggaran menurut tinggi
-	var lg := 1.0 + k.z * 0.12
-	for q in _aktif:
-		for n: MultiMeshInstance3D in _aktif[q].get_children():
-			var hd: Vector2 = n.get_meta("hadap")
-			n.visible = [k.y, -k.y, s, -s, 0.0][int(hd.x)] + lg > hd.y
+	# muka gedung yang membelakangi kamera disembunyikan; lantai melengkung, jadi beri kelonggaran menurut tinggi
+	if _aktif.size() != _hadap_n or Vector3(s, k.y, k.z).distance_to(_hadap) > 0.4:
+		_hadap = Vector3(s, k.y, k.z)
+		_hadap_n = _aktif.size()
+		var lg := 1.4 + k.z * 0.12
+		for q in _aktif:
+			for n: MultiMeshInstance3D in _aktif[q].get_children():
+				var hd: Vector2 = n.get_meta("hadap")
+				n.visible = [k.y, -k.y, s, -s, 0.0][int(hd.x)] + lg > hd.y
 	var a := int(floor(s / SEL))
 	var b := int(floor(k.y / SEL))
 	for i in range(-4, 5):

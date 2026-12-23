@@ -12,7 +12,7 @@ void vertex() {
 	vec3 p = vec3(c.x + OM * (v0 * t * t - G * t * t * t / 3.0) + cos(a1) * sb, ns + v0 * t - 0.5 * G * t * t, c.y + sin(a1) * sb); vec3 v = vec3(OM * (2.0 * v0 * t - G * t * t), v0 - G * t, 0.0);
 	float uk = mix(0.022, 0.062, fract(INSTANCE_CUSTOM.w * 7.3)) * (j == 0 ? 1.25 : 0.9) * (0.75 + 0.5 * u); float pj = uk + 0.030 * length(v) * (1.0 - 0.45 * u);
 	vec3 w = (MODEL_MATRIX * vec4(p, 1.0)).xyz; vec3 dv = normalize((MODEL_MATRIX * vec4(v, 0.0)).xyz + 1e-4); vec3 V = normalize(CAMERA_POSITION_WORLD - w); vec3 s = normalize(cross(dv, V));
-	w += s * VERTEX.x * uk + dv * VERTEX.y * pj; v_u = VERTEX.xy * 2.0; v_d = w; v_a = (j == 0 ? 0.50 : 0.55) * smoothstep(0.0, 0.03, u) * (1.0 - 0.35 * u) * (1.0 - smoothstep(60.0, 220.0, length(CAMERA_POSITION_WORLD - w))); v_cepat = INSTANCE_CUSTOM.z;
+	w += s * VERTEX.x * uk + dv * VERTEX.y * pj; v_u = VERTEX.xy * 2.0; v_d = w; v_a = (j == 0 ? 0.50 : 0.55) * smoothstep(0.0, 0.03, u) * (1.0 - 0.35 * u) * (1.0 - smoothstep(60.0, 220.0, length(CAMERA_POSITION_WORLD - w))) * smoothstep(0.4, 1.8, length(CAMERA_POSITION_WORLD - w)); v_cepat = INSTANCE_CUSTOM.z;
 	POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(w, 1.0)); VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 }
 void fragment() {
