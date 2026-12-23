@@ -68,7 +68,7 @@ c = Image.new("RGB", (W, H), (0, 0, 0))
 PX, PY = W / 8, H
 for i, t in enumerate("PR123456"):
     k = Image.new("L", (W // 8, H), 0)
-    ImageDraw.Draw(k).text((k.width / 2, H / 2), t, font=ImageFont.truetype(HURUF, int(H * 0.40)), fill=255, anchor="mm")
+    ImageDraw.Draw(k).text((k.width / 2, H / 2), t, font=ImageFont.truetype(HURUF, int(H * 0.145)), fill=255, anchor="mm")
     c.paste(Image.merge("RGB", (k, k, k)), (i * (W // 8), 0))
 im = Image.new("RGB", (2 * W, 2 * H), (0, 0, 0))
 im.paste(a, (0, 0)); im.paste(b, (W, H)); im.paste(c, (0, H))

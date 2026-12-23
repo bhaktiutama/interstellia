@@ -14,6 +14,7 @@ uniform float rem = 0.0;
 uniform int gigi = 0;                     // 0 P, 1 R, 2.. = gigi 1..
 uniform bool ada_spion = false;
 uniform vec3 di_peta = vec3(0.0);         // s, za, arah untuk layar peta
+uniform float kabin = 0.0;                 // 1 = mesh kabin mobil yang dikemudikan: cahaya jendela dipantulkan lapisan dalam
 uniform float roda = 0.0;                 // 1 = mesh roda yang berputar (titik nol di porosnya)
 varying vec3 v_dunia; varying vec3 v_lok; varying vec3 v_nl; varying vec3 v_w; varying float v_buka; varying flat int v_k; varying flat vec3 v_ins; varying flat float v_acak;
 
@@ -58,7 +59,7 @@ void fragment() {
 		vec3 m;
 		if (UV2.x < 0.5) {
 			m = texture(panel, UV2).rgb; vec2 g = (UV2 - vec2(0.25 - 0.017, 0.25 - 0.045)) / vec2(0.034, 0.075);
-			if (g.x > 0.0 && g.x < 1.0 && g.y > 0.0 && g.y < 1.0) m += vec3(0.80, 0.82, 0.78) * texture(panel, vec2((float(gigi) + 0.12 + g.x * 0.76) / 16.0, 0.5 + (0.15 + g.y * 0.70) * 0.5)).r;
+			if (g.x > 0.0 && g.x < 1.0 && g.y > 0.0 && g.y < 1.0) m += vec3(0.80, 0.82, 0.78) * texture(panel, vec2((float(gigi) + 0.12 + g.x * 0.76) / 16.0, 0.5 + (0.405 + g.y * 0.19) * 0.5)).r;
 			emi = m * hidup * mix(0.85, 0.30, st_malam); col = m * 0.35 + 0.004;
 		} else {                                                    // layar peta: denah lahan stasiun di sekitar mobil, haluan ke atas
 			vec2 p = (UV2 - 0.5) * 2.0; vec4 bk2 = texture(panel, UV2); vec2 d = (p - vec2(0.5, 0.62)) * vec2(1.83, 1.0) * 420.0; float sa = sin(di_peta.z); float ca = cos(di_peta.z);
@@ -73,6 +74,7 @@ void fragment() {
 	else if (k == 13) { kasar = 0.14; lapis = 0.8; luar = true; bool l = v_w.r > 0.5; col *= 0.9; if (l) emi = vec3(1.0, 0.035, 0.015) * (hidup * (0.10 + 0.9 * st_malam) + rem * 4.5); }
 	else if (k == 14) { kasar = 0.20; lapis = 0.6; luar = true; if (v_w.g < 0.03) { emi = vec3(1.0, 0.09, 0.03) * hidup * (0.8 + 0.3 * st_malam); } }
 	else if (k == 15) { logam = 0.75; kasar = 0.42 + 0.16 * d2; col *= (0.8 + 0.3 * d1) * (1.0 - 0.5 * alur); }
+	float kb = k >= 7 && k <= 10 ? 1.0 : (k < 90 ? kabin : 0.0); ao = mix(ao, 0.42 + 0.58 * ao, kb); bk = mix(bk, 0.30 + 0.70 * bk, kb);
 	if (lk != vec3(0.0)) n = normalize(n + (MODEL_MATRIX * vec4(lk, 0.0)).xyz);
 	if (k < 7 && k != 5 && k > 0) { float kt = (1.0 - smoothstep(0.05, 0.45, v_lok.y)) * 0.35 * d1 * (1.0 - roda); col = mix(col, vec3(0.16, 0.14, 0.115), kt); kasar = mix(kasar, 0.9, kt); }
 	float kabur = min(length(fwidth(n)) * 1.6, 0.6); vec3 r = reflect(-V, n); vec3 env; float buka = mix(0.12 + 0.88 * bk, 1.0, 0.15) * mix(0.25, 1.0, ao);
@@ -80,6 +82,6 @@ void fragment() {
 	if (lapis > 0.0) { float c = clamp(dot(V, n), 0.0, 1.0); vec3 e2 = min(langit_kota(r, 0.015 + kabur, up), vec3(4.0)) * buka; emi += e2 * (0.043 + 0.957 * pow(1.0 - c, 5.0)) * lapis; env *= 0.45; }
 	ALBEDO = col; ROUGHNESS = clamp(kasar, 0.05, 1.0); METALLIC = logam; SPECULAR = spek; EMISSION = emi; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); v_buka = bk;
 	vec3 pantul = textureLod(st_lahan, vec2(atan(v_dunia.y, v_dunia.x) * R_ST / KEL, 1.0 - (v_dunia.z + 4000.0) / 8000.0), 3.0).rgb * (st_garis * 0.55 + st_ambien * 0.4) * clamp(0.5 - 0.5 * dot(n, up), 0.0, 1.0);
-	IRRADIANCE = vec4((cahaya_rata(v_dunia, n) * 0.9 + pantul * 0.6) * mix(ao, sqrt(max(ao, 0.0)), 0.25), 1.0); RADIANCE = vec4(env, 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
+	IRRADIANCE = vec4((cahaya_rata(v_dunia, n) * (0.9 + 1.1 * kb) + pantul * 0.6) * mix(ao, sqrt(max(ao, 0.0)), 0.25), 1.0); RADIANCE = vec4(env, 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
 }
 #include "cahaya_kota.gdshaderinc"

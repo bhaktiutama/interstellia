@@ -26,6 +26,7 @@ var _roda := []                                           # [simpul poros, depan
 var _putar := 0.0
 var _bh: ShaderMaterial
 var _bh_roda: ShaderMaterial
+var _bh_kabin: ShaderMaterial
 var _kc: ShaderMaterial
 var _isi: Node3D                                          # semua mesh mobil yang sedang dipakai
 var _spion: SubViewport
@@ -44,6 +45,8 @@ func pasang(p: Peta, pl) -> void:
 	_bh = MobilAset.bahan(peta.derau)
 	_bh_roda = MobilAset.bahan(peta.derau)
 	_bh_roda.set_shader_parameter("roda", 1.0)
+	_bh_kabin = MobilAset.bahan(peta.derau)
+	_bh_kabin.set_shader_parameter("kabin", 1.0)
 	_kc = MobilAset.bahan_kaca(peta.derau)
 	_kc.render_priority = 2
 	_spion = SubViewport.new()
@@ -57,7 +60,8 @@ func pasang(p: Peta, pl) -> void:
 	_kamera_spion.far = 900.0
 	_kamera_spion.cull_mask = 0xFFFFF & ~LAPIS
 	_spion.add_child(_kamera_spion)
-	_bh.set_shader_parameter("spion", _spion.get_texture())
+	for q: ShaderMaterial in [_bh, _bh_kabin]:
+		q.set_shader_parameter("spion", _spion.get_texture())
 	_lampu = SpotLight3D.new()
 	_lampu.spot_range = 90.0
 	_lampu.spot_angle = 40.0
@@ -234,17 +238,17 @@ func _susun() -> void:
 	var c := Color(_warna[0], _warna[1], _warna[2])
 	_bh.set_shader_parameter("warna", Vector3(c.r, c.g, c.b))
 	_bh_roda.set_shader_parameter("warna", Vector3(c.r, c.g, c.b))
-	for nm in ["badan", "kabin"]:
-		_pasang(k[nm], _bh, _isi)
+	_pasang(k["badan"], _bh, _isi)
+	_pasang(k["kabin"], _bh_kabin, _isi)
 	var ky := _pasang(k["kaca"], _kc, _isi)
 	ky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var b := _pasang(k["p2"], _bh, _isi)                      # bayangan memakai mesh ringan
 	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	_setir = _pasang(k["setir"], _bh, _isi)
+	_setir = _pasang(k["setir"], _bh_kabin, _isi)
 	_setir.position = _t["setir"]
 	_jarum = []
 	for sg in [1.0, -1.0]:
-		var j := _pasang(k["jarum"], _bh, _isi)
+		var j := _pasang(k["jarum"], _bh_kabin, _isi)
 		j.position = _t["jam"] + Vector3(0.086 * sg, 0, 0)
 		_jarum.append(j)
 	_roda = []
@@ -423,11 +427,12 @@ func _process(delta: float) -> void:
 	_suara(delta)
 	var ngerem := 1.0 if (acc < -1.5 and v > 0.2) or gigi == 0 else 0.0
 	var malam: float = pemain.get_parent().cahaya.malam
-	_bh.set_shader_parameter("hidup", 1.0)
-	_bh.set_shader_parameter("rem", ngerem)
-	_bh.set_shader_parameter("gigi", 1 if v < -0.1 else (0 if gigi == 0 else gigi + 1))
-	_bh.set_shader_parameter("di_peta", Vector3(s, za, arah))
-	_bh.set_shader_parameter("ada_spion", not belakang)
+	for q: ShaderMaterial in [_bh, _bh_kabin]:
+		q.set_shader_parameter("hidup", 1.0)
+		q.set_shader_parameter("rem", ngerem)
+		q.set_shader_parameter("ada_spion", not belakang)
+	_bh_kabin.set_shader_parameter("gigi", 1 if v < -0.1 else (0 if gigi == 0 else gigi + 1))
+	_bh_kabin.set_shader_parameter("di_peta", Vector3(s, za, arah))
 	_kc.set_shader_parameter("dalam", 0.0 if belakang else 1.0)
 	_lampu.visible = malam > 0.02
 	_lampu.light_energy = 110.0 * malam
