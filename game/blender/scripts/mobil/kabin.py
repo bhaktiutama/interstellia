@@ -7,7 +7,12 @@ from bentuk import kotak, lurus, panel, pjg, poligon, putarx, satuan, sdf, smax,
 from badan import CAT, KROM, VELG, KILAP, PLASTIK, SEGEL, JOK, DASBOR, PLAFON, KARPET, LAYAR, LAMPU, REM, SEIN, LOGAM
 
 ATAS, BAWAH, SISIP = (30, 31, 33), (74, 70, 65), (104, 82, 60)       # dasbor atas gelap, bawah abu hangat, sisipan kayu
-KREM, JOK_W, JAHIT = (168, 162, 150), (62, 58, 54), (150, 140, 124)
+KREM, JOK_W = (168, 162, 150), (62, 58, 54)
+WARNA = {     # dasbor bawah, sisipan, plafon, jok
+    "sedan": ((74, 70, 65), (104, 82, 60), (168, 162, 150), (62, 58, 54)), "hatch": ((52, 54, 57), (96, 100, 106), (150, 152, 152), (46, 48, 52)),
+    "suv": ((92, 82, 70), (84, 60, 42), (176, 168, 154), (104, 90, 74)), "van": ((66, 68, 70), (90, 94, 98), (160, 162, 160), (70, 74, 80)),
+    "pikap": ((48, 47, 46), (70, 70, 72), (146, 143, 136), (58, 54, 49)),
+}
 
 
 def ukuran(b):
@@ -18,7 +23,7 @@ def ukuran(b):
     dx = -0.37 * wx
     atap = float(b.atap(c1 - 1.0)) - 0.055
     ey = min(ct - 0.25, bt + 0.27 + 0.25 * max(0, ct - bt - 0.52), atap - 0.17)
-    return dict(dx=dx, bt=bt, c0=c0, c1=c1, atap=atap, mata=np.array([dx, ey, c1 - 1.15]), setir=np.array([dx, bt - 0.14, c1 - 0.72]), hw=0.80 * wx, lantai=c["bawah"] + 0.10)
+    return dict(dx=dx, bt=bt, c0=c0, c1=c1, atap=atap, mata=np.array([dx, ey, c1 - 1.15]), setir=np.array([dx, bt - 0.14, c1 - 0.72]), hw=0.80 * wx, lantai=c["bawah"] + 0.10, dy=c["bawah"] + 0.10 + c.get("jok_naik", 0) - 0.295)
 
 
 def dinding(b, y, z, masuk=0.075):
@@ -28,7 +33,7 @@ def dinding(b, y, z, masuk=0.075):
     return (P[:, 0] - masuk).reshape(y.shape)
 
 
-def dasbor(b, m, u):
+def dasbor(b, m, u, W):
     c1, bt, dx, hw = u["c1"], u["bt"], u["dx"], u["hw"]
     ya = bt + 0.012                                                 # permukaan atas dasbor
     xw = hw + 0.03
@@ -56,10 +61,10 @@ def dasbor(b, m, u):
     # muka tengah: sisipan kayu lebar
     ys = np.linspace(ya - 0.150, ya - 0.082, 5)
     xs = np.linspace(-xw + 0.01, xw - 0.01, m.n(40, 8))
-    m.warna = SISIP
+    m.warna = W[1]
     G = np.array([[(x, y, c1 - 0.398 + tek(x) + 0.010 * math.cos((y - ys[2]) / 0.034 * 1.2)) for x in xs] for y in ys])
     G[..., 2] = c1 - 0.385 + tek(G[..., 0]) - 0.018 * (1 - ((G[..., 1] - ys[2]) / 0.036) ** 2)
-    kisi_datar(m, G, KILAP + 0 if False else 7 - 7 + CAT + 2 if False else KILAP, (0, 0, -1))
+    kisi_datar(m, G, KILAP, (0, 0, -1))
     # panel bawah dengan laci dan lutut
     T2 = [(c1 - 0.05, ya - 0.155), (c1 - 0.375, ya - 0.155), (c1 - 0.390, ya - 0.175), (c1 - 0.355, ya - 0.34), (c1 - 0.25, ya - 0.43), (c1 - 0.05, ya - 0.44)]
 
@@ -72,7 +77,7 @@ def dasbor(b, m, u):
         g = np.maximum(lx, ly)
         d = d + 0.004 * gauss(g, 0.0028) * (z < c1 - 0.2)
         return d
-    m.warna = BAWAH
+    m.warna = W[0]
     sdf(m, f2, (-xw, ya - 0.46, c1 - 0.42), (xw, ya - 0.14, c1 + 0.03), 0.0135, DASBOR, 0.55)
     m.warna = (28, 28, 30)
     m.balok(-dx * 1.02 - 0.045, -dx * 1.02 + 0.045, ya - 0.205, ya - 0.190, c1 - 0.402, c1 - 0.385, KILAP, 0.004)
@@ -193,7 +198,7 @@ def setir(m):
         m.balok(s * 0.108 - 0.021, s * 0.108 + 0.021, -0.004, 0.034, -0.0115, -0.004, KILAP, 0.004)
         m.warna = (150, 152, 155)
         for dy in (0.004, 0.015, 0.026):
-            m.balok(s * 0.108 - 0.007, s * 0.108 + 0.007, dy - 0.0022, dy + 0.0022, -0.0122, -0.011, LAMPU + 3, 0.0006)
+            m.balok(s * 0.108 - 0.007, s * 0.108 + 0.007, dy - 0.0022, dy + 0.0022, -0.0122, -0.011, LOGAM, 0.0006)
     m.warna = (185, 188, 192)
     t = np.linspace(0, 2 * np.pi, 31)
     m.pipa(np.stack([0.013 * np.cos(t), -0.002 + 0.013 * np.sin(t), np.full(31, -0.0285)], -1), 0.0016, KROM, 6, titik=44)
@@ -216,26 +221,27 @@ def tuas(m, u):
 
 def konsol(b, m, u, ya, manual=False):
     c1, y0 = u["c1"], u["lantai"]
+    dy = u["dy"]                                                    # lantai dan jok lebih tinggi daripada sedan
     z0, z1 = c1 - 1.62, c1 - 0.33
 
     def f(P):
         x, y, z = P[..., 0], P[..., 1], P[..., 2]
         t = np.clip((z - (c1 - 0.62)) / 0.25, 0, 1)
-        h = 0.555 + 0.13 * t * t - y0 + 0.0
+        h = 0.555 + dy + 0.13 * t * t - y0 + 0.0
         d = kotak(P, (0, y0, (z0 + z1) / 2), (0.118, 1, (z1 - z0) / 2), 0.02)
         d = smax(d, y - (y0 + h) , 0.022, 2)
-        d = smin(d, kotak(P, (0, 0.62, c1 - 1.36), (0.098, 0.055, 0.17), 0.030), 0.004, 2)            # sandaran tangan
+        d = smin(d, kotak(P, (0, 0.62 + dy, c1 - 1.36), (0.098, 0.055, 0.17), 0.030), 0.004, 2)            # sandaran tangan
         for zc in (c1 - 0.985, c1 - 1.085):                                                            # tempat gelas
-            d = smax(d, -np.maximum(np.sqrt((x + 0.028) ** 2 + (z - zc) ** 2) - 0.038, 0.50 - y), 0.004, 2)
-        d = smax(d, -kotak(P, (0, 0.585, c1 - 0.545), (0.078, 0.06, 0.055), 0.015), 0.006, 2)           # baki ponsel
-        d = smax(d, -np.maximum(np.maximum(np.abs(x) - 0.055, np.abs(z - (c1 - 0.77)) - 0.098), 0.551 - y), 0.003, 2)
+            d = smax(d, -np.maximum(np.sqrt((x + 0.028) ** 2 + (z - zc) ** 2) - 0.038, 0.50 + dy - y), 0.004, 2)
+        d = smax(d, -kotak(P, (0, 0.585 + dy, c1 - 0.545), (0.078, 0.06, 0.055), 0.015), 0.006, 2)           # baki ponsel
+        d = smax(d, -np.maximum(np.maximum(np.abs(x) - 0.055, np.abs(z - (c1 - 0.77)) - 0.098), 0.551 + dy - y), 0.003, 2)
         return d
     m.warna = (36, 36, 38)
-    sdf(m, f, (-0.13, y0, z0), (0.13, 0.72, z1), 0.0115, DASBOR, 0.6)
+    sdf(m, f, (-0.13, y0, z0), (0.13, 0.72 + dy, z1), 0.0115, DASBOR, 0.6)
     m.warna = (13, 13, 14)
-    m.balok(-0.056, 0.056, 0.545, 0.552, c1 - 0.869, c1 - 0.671, KILAP, 0.002)
+    m.balok(-0.056, 0.056, 0.545 + dy, 0.552 + dy, c1 - 0.869, c1 - 0.671, KILAP, 0.002)
     # tuas transmisi
-    o = np.array([0.004, 0.552, c1 - 0.765])
+    o = np.array([0.004, 0.552 + dy, c1 - 0.765])
     m.warna = (24, 24, 25)
     m.putar([(0.040, 0.0), (0.034, 0.010), (0.022, 0.030), (0.013, 0.048)], JOK, 24, o, (0, 1, -0.10))
     m.warna = (176, 179, 183)
@@ -249,9 +255,9 @@ def konsol(b, m, u, ya, manual=False):
     sdf(m, k, o + [-0.03, 0.07, -0.05], o + [0.03, 0.155, 0.03], 0.0048, JOK)
     m.warna = (225, 225, 225)
     for i in range(4):
-        m.balok(-0.047, -0.040, 0.552, 0.5525, c1 - 0.72 - i * 0.026 - 0.004, c1 - 0.72 - i * 0.026 + 0.004, LAMPU, 0)
+        m.balok(-0.047, -0.040, 0.552 + dy, 0.5525 + dy, c1 - 0.72 - i * 0.026 - 0.004, c1 - 0.72 - i * 0.026 + 0.004, LAMPU, 0)
     m.warna = (150, 152, 156)
-    m.balok(-0.018, 0.018, 0.548, 0.560, c1 - 0.915, c1 - 0.885, KROM, 0.004)                          # sakelar rem parkir
+    m.balok(-0.018, 0.018, 0.548 + dy, 0.560 + dy, c1 - 0.915, c1 - 0.885, KROM, 0.004)                          # sakelar rem parkir
 
 
 def pedal(m, u):
@@ -273,7 +279,7 @@ def pedal(m, u):
     m.di()
 
 
-def jok(m, x, z, y0, lebar=0.49, sandaran=0.62, belakang=False, rebah=0.30, kepala=True):
+def jok(m, x, z, y0, warna, lebar=0.49, sandaran=0.62, belakang=False, rebah=0.30, kepala=True):
     """Jok berbentuk: dudukan dan sandaran bersayap, lekuk jahitan, sandaran kepala bertiang. z = letak panggul."""
     w = lebar / 2
     yd = y0 + 0.30                                                    # muka dudukan
@@ -294,16 +300,17 @@ def jok(m, x, z, y0, lebar=0.49, sandaran=0.62, belakang=False, rebah=0.30, kepa
         bd = bd - (0.034 * tangga((X - w * 0.58) / (w * 0.28)) * tangga((sandaran * 0.80 - sy) / 0.12) + 0.016 * gauss(sy - 0.17, 0.10) * (X < w * 0.6)) * dp
         bd = bd + (0.006 * gauss(X - w * 0.56, 0.006) + 0.004 * (gauss(sy - sandaran * 0.36, 0.006) + gauss(sy - sandaran * 0.72, 0.006)) * (X < w * 0.56)) * dp
         return smin(d, bd, 0.02, 2)
-    m.warna = JOK_W
+    m.warna = warna
     sdf(m, f, (x - w - 0.02, y0 + 0.05, z - 0.42 if not belakang else z - 0.40), (x + w + 0.02, yd + sandaran * 0.98, z + 0.46), 0.0150, JOK, 0.45)
     if kepala:
         R = lambda v: np.array([x, yd - 0.02, z - 0.115]) + [v[0], v[1] * math.cos(rebah) + v[2] * math.sin(rebah), -v[1] * math.sin(rebah) + v[2] * math.cos(rebah)]
-        o = R((0, sandaran + 0.115, 0.012))
+        hk = 0.092 if sandaran > 0.5 else 0.058
+        o = R((0, sandaran + 0.023 + hk, 0.012))
 
         def g(P):
             q = putarx(P, o, rebah * 0.6)
-            return kotak(q, (0, 0, 0.012 * (1 - (0) ** 2)), (0.132, 0.092, 0.050), 0.042) + 0.003 * gauss(np.abs(q[..., 0]) - 0.085, 0.006)
-        m.warna = JOK_W
+            return kotak(q, (0, 0, 0.012 * (1 - (0) ** 2)), (0.132, hk, 0.050), 0.042) + 0.003 * gauss(np.abs(q[..., 0]) - 0.085, 0.006)
+        m.warna = warna
         sdf(m, g, o - [0.15, 0.12, 0.09], o + [0.15, 0.12, 0.09], 0.0125, JOK, 0.6)
         m.warna = (160, 162, 166)
         for s in (-1, 1):
@@ -313,7 +320,7 @@ def jok(m, x, z, y0, lebar=0.49, sandaran=0.62, belakang=False, rebah=0.30, kepa
         m.balok(x - w + 0.02, x + w - 0.02, y0, y0 + 0.135, z - 0.08, z + 0.36, PLASTIK, 0.02)
 
 
-def pintu_dalam(b, m, u, z0, z1, ya, depan=True):
+def pintu_dalam(b, m, u, z0, z1, ya, W, depan=True):
     """Panel pintu: dua warna, sandaran lengan, gagang, kantong, dan tombol jendela."""
     sb = b.c["sabuk"]
     y0, y1 = u["lantai"] + 0.02, sb + 0.012
@@ -321,11 +328,11 @@ def pintu_dalam(b, m, u, z0, z1, ya, depan=True):
     ys, zs = np.linspace(y0, y1, ny), np.linspace(z0, z1, nz)
     Y, Z = np.meshgrid(ys, zs, indexing="ij")
     X = dinding(b, np.minimum(Y, sb - 0.03), Z, 0.085)
-    X = np.minimum(X, dinding(b, np.full_like(Y, sb - 0.02), Z, 0.048)) + 0.030 * tangga((0.36 - Y) / 0.10) * 0
+    X = np.minimum(X, dinding(b, np.full_like(Y, sb - 0.02), Z, 0.048))
     lk = 0.022 * gauss(Y - (ya - 0.215), 0.045) * tangga((z1 - 0.10 - Z) / 0.12) * tangga((Z - z0 - 0.02) / 0.10)             # tonjolan sandaran lengan
     X = X - lk
     for s in (1, -1):
-        for lo, hi, w, k in ((0, 0.42, BAWAH, DASBOR), (0.42, 0.74, JOK_W, JOK), (0.74, 1.0, ATAS, DASBOR)):
+        for lo, hi, w, k in ((0, 0.42, W[0], DASBOR), (0.42, 0.74, W[3], JOK), (0.74, 1.0, ATAS, DASBOR)):
             i0, i1 = int(round(lo * (ny - 1))), int(round(hi * (ny - 1)))
             m.warna = w
             kisi_datar(m, np.stack([s * X, Y, Z], -1)[i0:i1 + 1], k, (-s, 0, 0))
@@ -354,32 +361,44 @@ def pintu_dalam(b, m, u, z0, z1, ya, depan=True):
             m.balok(xx_ - 0.012, xx_ + 0.012, ym + 0.034, ym + 0.043, q - 0.014, q + 0.014, KILAP, 0.003)
         # kisi pelantang di depan bawah
         zs_ = z1 - 0.15
-        xs_ = s * (float(dinding(b, 0.50, zs_, 0.085)) - 0.003)
+        xs_ = s * (float(dinding(b, u["lantai"] + 0.205, zs_, 0.085)) - 0.003)
         m.warna = (18, 18, 19)
-        m.putar([(0.078, -0.01), (0.078, 0.003), (0.072, 0.005), (0.0, 0.004)], PLASTIK, 30, (xs_, 0.50, zs_), (-s, 0, 0))
+        m.putar([(0.078, -0.01), (0.078, 0.003), (0.072, 0.005), (0.0, 0.004)], PLASTIK, 30, (xs_, u["lantai"] + 0.205, zs_), (-s, 0, 0))
 
 
-def lapisan(b, m, u):
+def lapisan(b, m, u, W):
     """Plafon, pilar dalam, karpet, dinding depan: permukaan badan digeser ke dalam dan dibalik."""
-    med = b.med
+    med, kx = b.med, b.kx
     c1, c0 = u["c1"], u["c0"]
     # plafon: dari kaca depan ke kaca belakang
-    zz = np.linspace(b.c["kd"][1][0] - 0.02, b.c["kb"][1][0] + 0.06, m.n(16, 5))
-    xs = np.linspace(-1, 1, m.n(19, 7))
+    zz = np.linspace(b.c["kd"][1][0] + 0.056, b.c["kb"][1][0] + (0.06 if b.ekor is None else 0.02), m.n(18, 6))
+    xs = np.linspace(-1, 1, m.n(21, 7))
+    lb = float(med.samping([(zz[len(zz) // 2], float(b.atap(-0.2)) - 0.12)])[0, 0]) - 0.055
     G = []
-    for z in zz:
-        P = med.atas(np.stack([np.abs(xs) * 0.60, np.full(len(xs), z)], -1))
+    for i, z in enumerate(zz):
+        P = med.atas(np.stack([np.abs(xs) * (lb if i > 1 else min(lb, 0.60 * kx)), np.full(len(xs), z)], -1))
         P[:, 0] *= np.sign(xs)
-        N = med.normal(P * [1, 1, 1])
-        P = P - N * 0.034
+        N = med.normal(P)
+        P = P - N * (0.006 if i == 0 else 0.034)
         P[:, 1] -= 0.012 * np.abs(xs) ** 6
         G.append(P)
-    m.warna = KREM
+    m.warna = W[2]
     kisi_datar(m, np.array(G), PLAFON, (0, -1, 0))
     # karpet: lantai, terowongan tengah sudah tertutup konsol, dinding depan miring, naik ke jok belakang
     y0, hw = u["lantai"], b.hw - 0.12
     zb = c0 + 0.20
-    T = [(c1 + 0.12, y0 + 0.36), (c1 - 0.10, y0 + 0.13), (c1 - 0.24, y0 + 0.01), (c1 - 0.45, y0), (c1 - 1.55, y0), (zb, y0 + (0.0 if b.c.get("datar") else 0.10))]
+    T = [(c1 + 0.12, y0 + 0.36), (c1 - 0.10, y0 + 0.13), (c1 - 0.24, y0 + 0.01), (c1 - 0.45, y0)]
+    if b.ekor == "tegak":                                          # lantai bagasi di belakang jok terakhir
+        zr = u["z_jok"][-1] - 0.36
+        yg = y0 + (0.30 if b.j != "van" else 0.16)
+        T += [(zr + 0.02, y0), (zr, yg), (-b.h2 + 0.17, yg)]
+    elif b.ekor == "bak":
+        T += [(-0.40, y0), (-0.43, y0 + 0.75)]
+    else:
+        T += [(c1 - 1.55, y0), (zb, y0 + 0.10)]
+        m.warna = (30, 30, 32)                                     # rak di bawah kaca belakang
+        zt = b.c["kb"][0][0]
+        m.balok(-0.62, 0.62, 0.90, 0.945, zt + 0.02, zt + 0.62, KARPET, 0.015)
     P = np.array([[(x, y, z) for x in np.linspace(-hw, hw, 9)] for z, y in lurus(T, 0.25)])
     m.warna = (34, 34, 36)
     kisi_datar(m, P, KARPET, (0, 1, 0))
@@ -391,13 +410,15 @@ def lapisan(b, m, u):
     zt, yt = b.c["kd"][1]
     for s in (-1, 1):
         x = s * abs(u["dx"])
-        P = med.atas([(abs(x), zt - 0.13)])[0]
-        m.warna = KREM
-        m.ke((x, P[1] - 0.062, zt - 0.115), (0, 1, 0.14), (1, 0, 0))
-        m.balok(-0.185, 0.185, -0.008, 0.008, -0.075, 0.075, PLAFON, 0.007)
-        m.di()
+        P = med.atas([(abs(x), zt - 0.075)])
+        N = med.normal(P)[0] * [s, 1, 1]
+        P = P[0] * [s, 1, 1] - N * 0.050
+        m.warna = W[2]
+        m.ke(P, N, (1, 0, 0))
+        m.balok(-0.180, 0.180, -0.007, 0.007, -0.075, 0.075, PLAFON, 0.0065)
         m.warna = (120, 118, 112)
-        m.pipa([(x + s * 0.18, P[1] - 0.052, zt - 0.045), (x - s * 0.185, P[1] - 0.052, zt - 0.045)], 0.0055, PLASTIK, 8)
+        m.pipa([(s * 0.178, 0.008, 0.066), (-s * 0.183, 0.008, 0.066)], 0.0050, PLASTIK, 8)
+        m.di()
     P = med.atas([(0, zt + 0.08)])[0]
     o = np.array([0, P[1] - 0.115, zt + 0.045])
     m.warna = (17, 17, 18)
@@ -418,25 +439,32 @@ def lapisan(b, m, u):
     m.balok(-0.07, 0.07, yp - 0.014, yp + 0.01, zt - 0.40, zt - 0.27, PLASTIK, 0.010)
     m.warna = (225, 222, 212)
     for s in (-1, 1):
-        m.balok(s * 0.034 - 0.024, s * 0.034 + 0.024, yp - 0.0165, yp - 0.012, zt - 0.375, zt - 0.32, LAMPU + 3 if False else PLASTIK, 0.003)
+        m.balok(s * 0.034 - 0.024, s * 0.034 + 0.024, yp - 0.0165, yp - 0.012, zt - 0.375, zt - 0.32, PLASTIK, 0.003)
     for s in (-1, 1):
-        for z in ((zt - 0.55,) if s < 0 else (zt - 0.55,)):
+        for z in (zt - 0.55,):
             Pz = med.samping([(z, float(b.atap(z)) - 0.115)])[0]
             x = s * (Pz[0] - 0.040)
             m.warna = (140, 135, 126)
             m.pipa([(x + s * 0.004, Pz[1], z - 0.085), (x - s * 0.020, Pz[1] - 0.006, z - 0.065), (x - s * 0.022, Pz[1] - 0.008, z + 0.065), (x + s * 0.004, Pz[1], z + 0.085)], 0.008, PLASTIK, 10, titik=22)
 
 
-def lapisan_panel(b, m, R, R2):
+def lapisan_panel(b, m, R, R2, R3):
     """Sisi dalam rangka jendela, pilar, dan bibir hitam kaca, dari panel luar yang digeser ke dalam."""
     med = b.med
     m.warna = (122, 118, 110)
-    for nm, t in (("bingkai1", 0.030), ("bingkai2", 0.030), ("samping_b", 0.045)):
+    for nm, t in (("bingkai1", 0.030), ("bingkai2", 0.030), ("samping_b", 0.045), ("kabin_b", 0.045), ("bagasi_b", 0.040)):
+        if nm not in R or nm == "bagasi_b" and b.ekor != "tegak" or nm == "samping_b" and b.ekor == "bak":
+            continue
         panel(m, med.samping, med.dari_samping, med, R[nm], PLASTIK, sel=0.07, turun=t, celah=0.0, tepi=0.0004, dalam=0.0004, tutup_celah=False, balik_n=True)
     panel(m, med.atas, med.dari_atas, med, R2["rangka_a"], PLASTIK, sel=0.07, turun=0.040, celah=0.0, tepi=0.0004, dalam=0.0004, tutup_celah=False, balik_n=True)
     m.warna = (10, 10, 11)
-    for nm in ("bingkai_d", "bingkai_b"):
-        panel(m, med.atas, med.dari_atas, med, R2[nm], PLASTIK, sel=0.08, turun=0.006, celah=0.0, tepi=0.0004, dalam=0.0004, tutup_celah=False, balik_n=True)
+    if "dinding_b" in R3:
+        m.warna = (90, 88, 84)
+        panel(m, b.med2.muka, med.dari_muka, b.med2, R3["dinding_b"], PLASTIK, sel=0.08, turun=0.035, celah=0.0, tepi=0.0004, dalam=0.0004, tutup_celah=False, balik_n=True)
+        m.warna = (10, 10, 11)
+    for D, A, Di, md, nm in ((R2, med.atas, med.dari_atas, med, "bingkai_d"), (R2, med.atas, med.dari_atas, med, "bingkai_b"), (R, med.samping, med.dari_samping, med, "bingkai_b"), (R3, b.med2.muka, med.dari_muka, b.med2, "bingkai_b")):
+        if nm in D:
+            panel(m, A, Di, md, D[nm], PLASTIK, sel=0.08, turun=0.006, celah=0.0, tepi=0.0004, dalam=0.0004, tutup_celah=False, balik_n=True)
     # bibir jendela: jembatan antara muka luar dan lapisan dalam di sekeliling kaca
     for D, A, daftar in ((R, med.samping, ("kaca1", "kaca2", "kaca3")),):
         for nm in daftar:
@@ -463,9 +491,9 @@ def sabuk(b, m, u):
     for s in (-1, 1):
         ya = u["atap"] - 0.20
         x0 = s * (float(dinding(b, ya, zb, 0.050)))
-        x1 = s * (float(dinding(b, 0.45, zb, 0.13)))
+        x1 = s * (float(dinding(b, u["lantai"] + 0.155, zb, 0.13)))
         m.warna = (30, 30, 32)
-        P = [(x0, ya, zb), (x1, 0.42, zb - 0.01)]
+        P = [(x0, ya, zb), (x1, u["lantai"] + 0.125, zb - 0.01)]
         d = np.array([0, 0, 0.024])
         q = np.array([P[0] - d, P[0] + d, P[1] + d, P[1] - d])
         for nn in (1, -1):
@@ -475,34 +503,35 @@ def sabuk(b, m, u):
         m.balok(x0 - 0.012, x0 + 0.012, ya - 0.03, ya + 0.045, zb - 0.032, zb + 0.032, PLASTIK, 0.008)
 
 
-def kabin(b, R, R2):
+def kabin(b, R, R2, R3):
     """Seluruh kabin kecuali setir dan jarum. Hasil: (Mo kabin, Mo setir, Mo jarum, ukuran)."""
     u = ukuran(b)
+    W = WARNA[b.j]
+    zj = u["mata"][2] + 0.06
+    u["z_jok"] = [zj] + ([zj - q for q in b.c.get("baris", (0.84 if b.ekor else 0.77,))] if b.c.get("jok_belakang", True) else [])
     m = Mo("kabin", b.tk)
-    ya = dasbor(b, m, u)
+    ya = dasbor(b, m, u, W)
     tuas(m, u)
     konsol(b, m, u, ya)
     pedal(m, u)
-    zj = u["mata"][2] + 0.06
-    y0 = u["lantai"]
+    y0 = u["lantai"] + b.c.get("jok_naik", 0.0)
     for s in (-1, 1):
-        jok(m, s * abs(u["dx"]), zj, y0 + b.c.get("jok_naik", 0.0))
-    if b.c.get("jok_belakang", True):
-        zr = b.c.get("z_jok_b", zj - 0.86)
+        jok(m, s * abs(u["dx"]), zj, y0, W[3], rebah=b.c.get("rebah", 0.30))
+    for zr in u["z_jok"][1:]:
         for s in (-1, 1):
-            jok(m, s * 0.335, zr, y0 + 0.03 + b.c.get("jok_naik", 0.0), 0.64, 0.56, True, 0.36)
-    p0, p1, p2 = b.c["pintu"][:3]
-    pintu_dalam(b, m, u, p1 - 0.02, p0 + 0.02, ya)
+            jok(m, s * 0.335 * b.kx, zr, y0 + 0.03, W[3], 0.64 * b.kx, *((0.56, True, 0.24) if b.ekor else (0.44, True, 0.30)))
+    p0, p1 = b.c["pintu"][:2]
+    pintu_dalam(b, m, u, p1 - 0.02, p0 + 0.02, ya, W)
     if b.c.get("jok_belakang", True):
-        pintu_dalam(b, m, u, p2 + 0.02, p1 - 0.03, ya, False)
-    lapisan(b, m, u)
-    lapisan_panel(b, m, R, R2)
+        pintu_dalam(b, m, u, b.c["pintu"][2] + 0.02, p1 - 0.03, ya, W, False)
+    lapisan(b, m, u, W)
+    lapisan_panel(b, m, R, R2, R3)
     sabuk(b, m, u)
     st = Mo("setir", b.tk)
     setir(st)
     jr = Mo("jarum", b.tk)
     jr.warna = (235, 40, 24)
-    jr.balok(-0.0013, 0.0013, -0.010, 0.050, -0.0010, 0.0010, LAMPU + 3 if False else SEIN, 0.0004)
+    jr.balok(-0.0013, 0.0013, -0.010, 0.050, -0.0010, 0.0010, SEIN, 0.0004)
     jr.warna = (18, 18, 19)
     jr.putar([(0.009, -0.001), (0.009, 0.004), (0.006, 0.006), (0, 0.006)], PLASTIK, 18, (0, 0, 0), (0, 0, -1))
     return m, st, jr, u
