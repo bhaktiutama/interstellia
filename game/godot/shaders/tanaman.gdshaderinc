@@ -9,7 +9,9 @@ uniform vec2 pusat;                // sel tempat pemain berdiri
 uniform vec2 sel;                  // jarak sel (m)
 uniform vec4 pudar;                // masuk0, masuk1, keluar0, keluar1
 uniform vec2 mata;                 // s, za pemain
+#ifndef TANPA_V_DUNIA
 varying vec3 v_dunia;
+#endif
 
 float acak(vec2 p) { uvec2 q = uvec2(ivec2(floor(p)) + 32768); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n = (n ^ (n >> 15u)) * 2246822519u; n ^= n >> 13u; return float(n) / 4294967295.0; }
 float ting(ivec2 q) { return texelFetch(st_tinggi, ivec2(((q.x % 1568) + 1568) % 1568, clamp(q.y, 0, 2000)), 0).r; }

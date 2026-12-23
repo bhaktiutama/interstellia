@@ -34,8 +34,18 @@ func pasang(p: Peta) -> void:
 	_kisi(ambil.call("SM_Rumput_LOD0"), "rumput", Vector2(0.21, 0.21), Vector4(-2, -1, 8.0, 10.5))
 	_kisi(ambil.call("SM_Rumput_LOD1"), "rumput", Vector2(0.36, 0.36), Vector4(8.0, 10.5, 24.0, 28.0))
 	_kisi(ambil.call("SM_Rumput_LOD2"), "rumput", Vector2(0.80, 0.80), Vector4(24.0, 28.0, 62.0, 78.0))
-	_kisi(ambil.call("SM_Jagung_LOD0"), "jagung", Vector2(0.76, 0.25), Vector4(-2, -1, 7.5, 9.5))
-	_kisi(ambil.call("SM_Jagung_LOD1"), "jagung", Vector2(0.76, 0.25), Vector4(7.5, 9.5, 24.0, 30.0))
+	# jagung rinci (assets/ladang) sampai 16 m, lalu model sederhana, lalu kartu baris
+	var j: Node3D = load("res://assets/ladang/Jagung.glb").instantiate()
+	for r in range(2):
+		var pudar := [Vector4(-2, -1, 2.8, 3.6), Vector4(2.8, 3.6, 7.0, 8.5), Vector4(7.0, 8.5, 14.0, 17.0)]
+		for l in range(3):
+			var ms: Mesh = (j.find_child("SM_Jagung_3_%d_LOD%d" % [r, l], true, false) as MeshInstance3D).mesh
+			var m := _kisi(ms, "jagung_dekat", Vector2(0.76, 0.25), pudar[l])
+			m.set_shader_parameter("ragam", float(r))
+			m.set_shader_parameter("warna", load("res://assets/ladang/T_Jagung_Warna.webp"))
+			m.set_shader_parameter("rinci", load("res://assets/ladang/T_Jagung_Rinci.webp"))
+	j.queue_free()
+	_kisi(ambil.call("SM_Jagung_LOD1"), "jagung", Vector2(0.76, 0.25), Vector4(14.0, 17.0, 24.0, 30.0))
 	_kisi(_kartu(), "jagung", Vector2(0.76, 2.0), Vector4(24.0, 30.0, 150.0, 185.0), true)
 	g.queue_free()
 	_pohon()
@@ -52,7 +62,7 @@ func _kartu() -> ArrayMesh:
 
 
 ## Satu lapis tanaman: sel terdekat dibagi 8 juring supaya yang di belakang kamera tidak digambar.
-func _kisi(mesh: Mesh, sh: String, sel: Vector2, pudar: Vector4, kartu := false) -> void:
+func _kisi(mesh: Mesh, sh: String, sel: Vector2, pudar: Vector4, kartu := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/%s.gdshader" % sh)
 	m.set_shader_parameter("derau", peta.derau)
@@ -86,7 +96,7 @@ func _kisi(mesh: Mesh, sh: String, sel: Vector2, pudar: Vector4, kartu := false)
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
 		n.material_override = m
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sh == "jagung" and r < 40.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sh.begins_with("jagung") and r < 40.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var kotak := AABB(Vector3(0, -14, 0), Vector3(0, 34, 0))
 		for k in range(5):
 			var a := (i + k / 4.0) / JURING * TAU
@@ -94,6 +104,7 @@ func _kisi(mesh: Mesh, sh: String, sel: Vector2, pudar: Vector4, kartu := false)
 		n.set_meta("kotak", kotak.grow(3.0))          # di sekitar pemain; shader menulis posisi dunia, jadi kotaknya ikut dipindah
 		node.add_child(n)
 	_lapis.append({"mat": m, "sel": sel, "simpul": node})
+	return m
 
 
 # ---------- pohon ----------
