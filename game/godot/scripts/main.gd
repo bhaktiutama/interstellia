@@ -20,6 +20,7 @@ var ladang: LadangTani
 var plots: Array = []
 var player  # CharacterBody3D dengan player.gd
 var motor: Motor
+var mobil: Mobil
 var hud: Label
 var prompt_label: Label
 var log_label: Label
@@ -67,6 +68,12 @@ func _ready() -> void:
 	add_child(motor)
 	motor.pasang(peta, player)
 	motor.pesan.connect(_say)
+	mobil = Mobil.new()
+	mobil.name = "Mobil"
+	add_child(mobil)
+	mobil.pasang(peta, player)
+	mobil.pesan.connect(_say)
+	player.mobil = mobil
 	cahaya.perbarui(GameState.station_hours, player.global_position, 0.0)
 	peta.perbarui(player.global_position, true)
 	_build_hud()
@@ -81,6 +88,8 @@ func ke_tempat(kunci: String) -> void:
 		if q["k"] == kunci:
 			if motor.dikendarai:                          # motor ditinggal di tempat, seperti di web
 				motor.turun(true)
+			if mobil.dikendarai:
+				mobil.turun(true)
 			player.pindah(q["s"], q["za"], q["hd"], q["pt"])
 			peta._antre.clear()
 			peta.perbarui(player.global_position, true)
@@ -147,7 +156,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match k.physical_keycode:
 		KEY_C:
-			motor.ganti()
+			if mobil.dikendarai:
+				mobil.turun()
+			else:
+				motor.ganti()
 		KEY_T:
 			GameState.speed = 60.0 if GameState.speed < 2.0 else 1.0
 			_say("Waktu stasiun %dx." % int(GameState.speed))
@@ -169,6 +181,8 @@ func _process(delta: float) -> void:
 	hud.text += "\n%s   berat %.2f g" % [peta.distrik(kk.x, kk.y), player.berat()]
 	if motor.dikendarai:
 		hud.text += "\nMotor %d km/jam   gigi %s%s" % [int(absf(motor.v) * 3.6), "N" if motor.gigi == 0 else str(motor.gigi), "   sport" if motor.sport else ""]
+	if mobil.dikendarai:
+		hud.text += "\nMobil %d km/jam   gigi %s%s" % [int(absf(mobil.v) * 3.6), mobil.huruf_gigi(), "   sport" if mobil.sport else ""]
 	var t = player.target()
 	prompt_label.text = t.prompt() if t and t.has_method("prompt") else ""
 	if _log_t > 0.0:

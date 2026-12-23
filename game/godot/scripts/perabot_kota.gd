@@ -12,10 +12,14 @@ const GANTI := {
 	"p_signal": ["Perabot", "sinyal", [35.0], 1.0, true], "p_r22fireA": ["Perabot", "tangga_a", [32.0], 0.0, true], "p_r22fireB": ["Perabot", "tangga_b", [32.0], 0.0, true], "p_r22fireT": ["Perabot", "tangga_t", [32.0], 0.0, true],
 	"p_r22ladder": ["Perabot", "tangga_turun", [32.0], 0.0, false], "p_r22ac": ["Perabot", "ac", [26.0], 0.0, false], "p_r22awning": ["Perabot", "awning", [26.0], 1.0, true], "p_r22blade": ["Perabot", "papan_gantung", [26.0], 1.0, false],
 	"p_bulbPole": ["Perabot", "tiang_bohlam", [20.0], 0.0, true], "p_bulb": ["Perabot", "bohlam", [14.0], 0.0, false],
-	"p_r22carP": ["Mobil", "sedan", [11.0, 32.0, 85.0], 0.0, true], "p_r24carP1": ["Mobil", "hatch", [11.0, 32.0, 85.0], 0.0, true], "p_r24carP2": ["Mobil", "suv", [11.0, 32.0, 85.0], 0.0, true], "p_r24carP3": ["Mobil", "van", [11.0, 32.0, 85.0], 0.0, true],
-	"p_r24carP4": ["Mobil", "pikap", [11.0, 32.0, 85.0], 0.0, true], "p_r24carL5": ["Mobil", "taksi", [11.0, 32.0, 85.0], 0.0, false]}
+	"p_r22carP": ["Mobil", "sedan", [7.0, 26.0, 85.0], 0.0, true], "p_r24carP1": ["Mobil", "hatch", [7.0, 26.0, 85.0], 0.0, true], "p_r24carP2": ["Mobil", "suv", [7.0, 26.0, 85.0], 0.0, true], "p_r24carP3": ["Mobil", "van", [7.0, 26.0, 85.0], 0.0, true],
+	"p_r24carP4": ["Mobil", "pikap", [7.0, 26.0, 85.0], 0.0, true], "p_r24carL5": ["Mobil", "taksi", [7.0, 26.0, 85.0], 0.0, false]}
 ## Bagian mobil web yang sudah menyatu di model baru.
 const BUANG := ["p_r22carT", "p_r22carW", "p_r22carL", "p_r24carT1", "p_r24carW1", "p_r24carL1", "p_r24carT2", "p_r24carW2", "p_r24carL2", "p_r24carT3", "p_r24carW3", "p_r24carL3", "p_r24carT4", "p_r24carW4", "p_r24carL4", "p_r24carT5", "p_r24carW5"]
+## Jenis model baru tiap set mobil (assets/mobil/<jenis>.bin); taksi = badan sedan dengan lampu atap.
+const MOBIL := {"p_r22carP": "sedan", "p_r24carP1": "hatch", "p_r24carP2": "suv", "p_r24carP3": "van", "p_r24carP4": "pikap"}
+const LAMPU_TAKSI := "p_r24carL5"
+const PINDAHAN := -1                                      # id sel semu untuk mobil yang ditinggal di tempat baru
 const UBIN := 20.0
 const LANGKAH := 2.5
 
@@ -26,6 +30,10 @@ var _isi := {}                                            # nama set -> { id sel
 var _simpul := {}                                         # nama set -> Array[MultiMeshInstance3D]: tiap tingkat rinci, lalu bayangan
 var _acu := {}                                            # nama set -> Vector2 tempat pemilihan terakhir
 var _giliran := 0
+var _ikut := {}                                           # nama set mobil -> Array per tingkat: MultiMesh yang memakai data yang sama (kabin, roda, kaca)
+var _diambil := {}                                        # kunci mobil yang sudah dipakai dan tidak lagi di tempat asalnya
+var _induk: Node3D
+var _jauh_pindah := {}                                    # nama set -> MultiMeshInstance3D tingkat jauh untuk mobil pindahan
 
 
 static func mesh_custom(m: Mesh) -> ArrayMesh:
@@ -70,6 +78,9 @@ func muat(derau: Texture2D, induk: Node3D) -> void:
 			if n == null:
 				break
 			l.append(mesh_custom(n.mesh))
+		if MOBIL.has(nm):                                       # tiga tingkat terdekat dari model baru; siluet jauh tetap yang lama
+			var k := MobilAset.ambil(MOBIL[nm])
+			l = [k["badan"], k["p1"], k["p2"], l[-1]]
 		_mesh[nm] = l
 		_bahan[nm] = bahan(derau, q[3])
 		_bahan_jauh[nm] = bahan(derau, q[3])
@@ -85,8 +96,28 @@ func muat(derau: Texture2D, induk: Node3D) -> void:
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if bayang else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_simpul[nm].append(n)
 			induk.add_child(n)
+		if MOBIL.has(nm):
+			_pasang_mobil(nm, derau, induk)
 	for f in g:
 		g[f].free()
+
+
+func _pasang_mobil(nm: String, derau: Texture2D, induk: Node3D) -> void:
+	var k := MobilAset.ambil(MOBIL[nm])
+	var bh := MobilAset.bahan(derau)
+	var kc := MobilAset.bahan_kaca(derau)
+	for n in _simpul[nm]:
+		n.material_override = bh
+	_ikut[nm] = []
+	for q in [[["isi0", bh], ["kaca", kc]], [["k1", kc]], []]:
+		var l := []
+		for x in q:
+			var n := _multi(k[x[0]], PackedFloat32Array(), x[1])
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			induk.add_child(n)
+			l.append(n)
+		_ikut[nm].append(l)
+	_induk = induk
 
 
 func _multi(mesh: Mesh, data: PackedFloat32Array, m: Material) -> MultiMeshInstance3D:
@@ -105,13 +136,16 @@ func _multi(mesh: Mesh, data: PackedFloat32Array, m: Material) -> MultiMeshInsta
 
 ## Tingkat terjauh, satu simpul per sel.
 func jauh(nm: String, data: PackedFloat32Array) -> MultiMeshInstance3D:
-	var n := _multi(_mesh[nm][-1], data, _bahan_jauh[nm])
+	var n := _multi(_mesh[nm][-1], _tanpa_diambil(nm, data), _bahan_jauh[nm])
+	n.set_meta("set", nm)
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if GANTI[nm][4] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
 
 ## Daftarkan benda satu sel, dipilah per ubin 20 m supaya pemilihan hanya memeriksa ubin di sekitar pemain.
 func tambah(id: int, nm: String, data: PackedFloat32Array) -> void:
+	if id != PINDAHAN:
+		data = _tanpa_diambil(nm, data)
 	var ubin := {}
 	for i in range(0, data.size(), 16):
 		var k := Stasiun.koord(Vector3(data[i + 3], data[i + 7], data[i + 11]))
@@ -173,3 +207,97 @@ func pilih(s: float, za: float, semua: bool) -> void:
 			if mm.instance_count > 0:
 				mm.buffer = buf[l]
 			_simpul[nm][l].visible = mm.instance_count > 0
+			if _ikut.has(nm) and l < _ikut[nm].size():
+				for n: MultiMeshInstance3D in _ikut[nm][l]:
+					n.multimesh.instance_count = mm.instance_count
+					if mm.instance_count > 0:
+						n.multimesh.buffer = buf[l]
+					n.visible = mm.instance_count > 0
+
+
+# ---------- mobil yang dikemudikan pergi dan ditinggal ----------
+static func kunci(nm: String, p: Vector3) -> String:
+	return "%s %d %d %d" % [nm, roundi(p.x * 10.0), roundi(p.y * 10.0), roundi(p.z * 10.0)]
+
+
+func _tanpa_diambil(nm: String, data: PackedFloat32Array) -> PackedFloat32Array:
+	if _diambil.is_empty() or not (MOBIL.has(nm) or nm == LAMPU_TAKSI):
+		return data
+	var r := PackedFloat32Array()
+	for i in range(0, data.size(), 16):
+		if not _diambil.has(kunci(nm, Vector3(data[i + 3], data[i + 7], data[i + 11]))):
+			r.append_array(data.slice(i, i + 16))
+	return r
+
+
+## Mobil terdekat yang dihadapi pemain dalam 2,8 m (di belakang sudut 60 derajat tidak dihitung), sama dengan versi web. Kosong bila tidak ada.
+func mobil_dekat(s: float, za: float, arah: float) -> Dictionary:
+	var pilih_ := {}
+	var dekat := 2.8
+	for nm in MOBIL:
+		for id in _isi[nm]:
+			for u: Vector2i in _isi[nm][id]:
+				if absf(Stasiun.bungkus((u.x + 0.5) * UBIN - s)) > UBIN * 0.5 + 3.0 or absf((u.y + 0.5) * UBIN - za) > UBIN * 0.5 + 3.0:
+					continue
+				var q: Array = _isi[nm][id][u]
+				for i in range(q[1].size()):
+					var d := Vector2(Stasiun.bungkus(q[1][i].x - s), q[1][i].y - za)
+					var j := d.length()
+					if j >= dekat or (j > 0.05 and d.normalized().dot(Vector2(sin(arah), cos(arah))) < 0.5):
+						continue
+					dekat = j
+					pilih_ = {"nm": nm, "id": id, "jenis": MOBIL[nm], "s": q[1][i].x, "za": q[1][i].y, "data": q[0].slice(i * 16, i * 16 + 16)}
+	return pilih_
+
+
+## Angkat satu mobil dari daftar parkir. Hasil: true bila ia taksi.
+func ambil(m: Dictionary) -> bool:
+	var p := Vector3(m["data"][3], m["data"][7], m["data"][11])
+	var taksi := false
+	for nm: String in [m["nm"], LAMPU_TAKSI]:
+		var ada := false
+		for id in _isi[nm]:
+			for u in _isi[nm][id]:
+				var q: Array = _isi[nm][id][u]
+				for i in range(q[1].size() - 1, -1, -1):
+					var o := Vector3(q[0][i * 16 + 3], q[0][i * 16 + 7], q[0][i * 16 + 11])
+					if o.distance_to(p) > 0.4:
+						continue
+					ada = true
+					if id != PINDAHAN:
+						_diambil[kunci(nm, o)] = true
+					q[1].remove_at(i)
+					var b: PackedFloat32Array = q[0].slice(0, i * 16)
+					b.append_array(q[0].slice(i * 16 + 16))
+					q[0] = b
+		if not ada:
+			continue
+		if nm == LAMPU_TAKSI:
+			taksi = true
+		_acu[nm] = Vector2(1e7, 0)
+		for n in _induk.find_children("*", "MultiMeshInstance3D", true, false):      # tingkat jauh di sel itu
+			if n.get_meta("set", "") == nm:
+				for i in range(n.multimesh.instance_count):
+					var t: Transform3D = n.multimesh.get_instance_transform(i)
+					if t.origin.distance_to(p) < 0.4:
+						n.multimesh.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), t.origin))
+	return taksi
+
+
+## Letakkan mobil di tempat baru; ia kembali menjadi mobil parkir biasa.
+func taruh(nm: String, t: Transform3D, warna: PackedFloat32Array, taksi: bool) -> void:
+	for x: String in ([nm, LAMPU_TAKSI] if taksi else [nm]):
+		var data := PackedFloat32Array()
+		for u in _isi[x].get(PINDAHAN, {}):
+			data.append_array(_isi[x][PINDAHAN][u][0])
+		var b := t.basis
+		data.append_array([b.x.x, b.y.x, b.z.x, t.origin.x, b.x.y, b.y.y, b.z.y, t.origin.y, b.x.z, b.y.z, b.z.z, t.origin.z])
+		data.append_array(warna)
+		tambah(PINDAHAN, x, data)
+		if _jauh_pindah.has(x):
+			_jauh_pindah[x].queue_free()
+		var n := jauh(x, data)
+		n.remove_meta("set")
+		n.set_meta("set", x)
+		_induk.add_child(n)
+		_jauh_pindah[x] = n

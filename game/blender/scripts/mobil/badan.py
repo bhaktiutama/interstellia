@@ -8,6 +8,7 @@ from bentuk import (CELAH, Medan, Mo, Sp, gauss, halus, kotak, lurus, panel, pet
 
 CAT, KROM, VELG, KILAP, PLASTIK, BAN, SEGEL, JOK, DASBOR, PLAFON, KARPET, LAYAR, LAMPU, REM, SEIN, LOGAM = range(16)
 HITAM = (14, 14, 15)
+KACA_JAUH = (0.0018, 0.0022, 0.0024)                             # kaca mobil jauh: hitam mengilap, warna linear
 
 J = {
     "sedan": dict(h2=2.2, hw=0.89, por=(-1.35, 1.35), rr=0.316, bawah=0.195, crown=0.055, r_bahu=0.07,
@@ -749,7 +750,8 @@ def spion(b, m, g):
         m.warna = (175, 182, 188)
         E = np.stack([o[0] + 0.0925 * s_(np.cos(a)), o[1] + 0.0565 * s_(np.sin(a)) + 0.0, np.full(len(a), o[2] - 0.0235)], -1)
         n = len(a)
-        tambah(m, np.concatenate([E, [o + [0, 0, -0.0235]]]), np.tile([0, 0, -1.0], (n + 1, 1)), [(i, (i + 1) % n, n) for i in range(n)], KROM)
+        cermin = np.array([(0.5 + sg * 0.33 + (q[0] - o[0]) * 1.65, 0.52 - (q[1] - o[1]) * 3.1) for q in E] + [(0.5 + sg * 0.33, 0.52)])       # potongan gambar kamera belakang
+        tambah(m, np.concatenate([E, [o + [0, 0, -0.0235]]]), np.tile([0, 0, -1.0], (n + 1, 1)), [(i, (i + 1) % n, n) for i in range(n)], KROM, cermin)
         m.warna = HITAM
         m.pipa([(sg * (P[0] - 0.01), y - 0.085, zc + 0.01), (sg * (P[0] + 0.05), y - 0.062, zc + 0.005), (sg * (P[0] + 0.115), y - 0.045, zc - 0.005)], [0.024, 0.019, 0.022], KILAP, 14, titik=12)
         m.warna = (225, 110, 24)

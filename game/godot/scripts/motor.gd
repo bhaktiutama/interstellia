@@ -11,7 +11,9 @@ const V_MUNDUR := 1.6
 const GIGI := [11.0, 17.0, 24.0, 31.0, 37.0, 43.5]
 const MATA := Vector3(0, 1.381, -0.253)
 const PARKIR_MIRING := -0.10
-const SUARA_RPM := [1100, 1900, 3000, 4500, 6500]
+
+var SUARA_RPM := [1100, 1900, 3000, 4500, 6500]
+var folder_suara := F + "suara/"
 
 signal pesan(teks: String)
 
@@ -188,7 +190,7 @@ func _pasang_suara() -> void:
 
 func _pemutar(nama: String, ulang: bool) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
-	var w: AudioStreamWAV = load(F + "suara/" + nama + ".wav")
+	var w: AudioStreamWAV = load(folder_suara + nama + ".wav")
 	if ulang:
 		w = w.duplicate()
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -298,6 +300,14 @@ func _tampil_orang(ya: bool) -> void:
 				m.visible = ya
 			elif nm == "standar":
 				m.visible = not ya
+
+
+## Tombol saat berkendara; true bila dipakai.
+func tombol(k: int) -> bool:
+	if k == KEY_SPACE:
+		klakson()
+		return true
+	return false
 
 
 func klakson() -> void:

@@ -20,6 +20,7 @@ var _tadi_pijak := false
 var camera: Camera3D
 var ray: RayCast3D
 var _pitch := 0.0
+var mobil: Node = null          # mobil parkir yang bisa dikemudikan (mobil.gd)
 var kendaraan: Node = null      # kendaraan yang sedang dinaiki (motor.gd)
 var _kapsul: CapsuleShape3D
 var _bentuk: CollisionShape3D
@@ -72,8 +73,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if k == null or not k.pressed or k.echo:
 		return
 	if kendaraan and k.physical_keycode != KEY_ESCAPE:
-		if k.physical_keycode == KEY_SPACE:
-			kendaraan.klakson()
+		kendaraan.tombol(k.physical_keycode)
 		return
 	match k.physical_keycode:
 		KEY_ESCAPE:
@@ -90,12 +90,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Objek yang sedang dilihat (petak, terminal, atau shuttle), lewat meta "plot" pada badan tabrakannya.
 func target() -> Node:
-	if kendaraan or not ray.is_colliding():
+	if kendaraan:
 		return null
-	var c = ray.get_collider()
+	var c = ray.get_collider() if ray.is_colliding() else null
 	if c and c.has_meta("plot"):
 		return c.get_meta("plot")
-	return null
+	return mobil.dekat() if mobil else null
 
 
 ## Letakkan pemain di (s, za) menghadap arah derajat versi web (0 = +za, 90 = +s).

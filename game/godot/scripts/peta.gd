@@ -23,6 +23,7 @@ var _sel_aktif := {}             # id sel -> Node3D
 var _kol := {}                   # sel 64 m -> PackedInt32Array indeks kolisi
 var _kol_data: PackedFloat32Array
 var _kol_aktif := {}
+var _kol_buang := {}              # indeks kolisi mobil yang sudah pergi dari tempat asalnya
 var _antre: Array = []
 var perabot := PerabotKota.new()
 var _sel_rinci := {}              # id sel yang perabotnya sudah terdaftar di perabot_kota.gd
@@ -528,6 +529,8 @@ func _kolisi_sekitar(s: float, za: float) -> void:
 		var b := StaticBody3D.new()
 		b.collision_layer = LAPIS
 		for i in _kol[q]:
+			if _kol_buang.has(i):
+				continue
 			var t := _kol_data[i * 5 + 4]
 			var ss := _kol_data[i * 5]
 			var zz := _kol_data[i * 5 + 1]
@@ -536,9 +539,22 @@ func _kolisi_sekitar(s: float, za: float) -> void:
 			bx.size = Vector3(_kol_data[i * 5 + 2] * 2.0, t + 1.0, _kol_data[i * 5 + 3] * 2.0)
 			sh.shape = bx
 			sh.transform = Stasiun.di(ss, zz, tinggi(ss, zz) + t * 0.5 - 0.5)
+			sh.set_meta("no", i)
 			b.add_child(sh)
 		_kol_aktif[q] = b
 		add_child(b)
+
+
+## Buang kotak tabrakan mobil parkir yang pusatnya di (s, za).
+func buang_kolisi(s: float, za: float) -> void:
+	for i in _kol.get(Vector2i(posmod(int(floor(s / SEL_KOL)), 98), int(za / SEL_KOL)), PackedInt32Array()):
+		if absf(Stasiun.bungkus(_kol_data[i * 5] - s)) < 0.5 and absf(_kol_data[i * 5 + 1] - za) < 0.5 and maxf(_kol_data[i * 5 + 2], _kol_data[i * 5 + 3]) < 3.2:
+			_kol_buang[i] = true
+	for q in _kol_aktif:
+		for c in _kol_aktif[q].get_children():
+			if _kol_buang.has(c.get_meta("no", -1)):
+				c.disabled = true
+				c.queue_free()
 
 
 func distrik(s: float, za: float) -> String:
