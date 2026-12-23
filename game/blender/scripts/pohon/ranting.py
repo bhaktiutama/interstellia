@@ -12,7 +12,7 @@ from PIL import Image
 # jenis: panjang ranting, jumlah daun, susunan, sudut tangkai dari ranting (derajat), kulai (0..1), ukuran daun (min, maks), lipat, lengkung
 R = {
     "oak": dict(L=0.30, n=15, s="spiral", a=58, kulai=0.30, uk=(0.70, 1.10), lipat=0.16, lk=0.55, ujung=0.6), "elm": dict(L=0.42, n=17, s="dua", a=58, kulai=0.22, uk=(0.62, 1.10), lipat=0.22, lk=0.35),
-    "maple": dict(L=0.32, n=14, s="hadap", a=55, kulai=0.50, uk=(0.70, 1.12), lipat=0.12, lk=0.50, ujung=0.3), "poplar": dict(L=0.34, n=18, s="spiral", a=50, kulai=0.35, uk=(0.75, 1.15), lipat=0.10, lk=0.25),
+    "maple": dict(L=0.32, n=14, s="hadap", a=55, kulai=0.50, uk=(0.70, 1.12), lipat=0.12, lk=0.50, ujung=0.3), "poplar": dict(L=0.46, n=24, s="spiral", a=50, kulai=0.35, uk=(0.75, 1.15), lipat=0.10, lk=0.25),
     "birch": dict(L=0.40, n=18, s="dua", a=52, kulai=0.55, uk=(0.65, 1.12), lipat=0.14, lk=0.35), "aspen": dict(L=0.28, n=16, s="spiral", a=48, kulai=0.45, uk=(0.80, 1.15), lipat=0.06, lk=0.15),
     "beech": dict(L=0.38, n=16, s="dua", a=55, kulai=0.15, uk=(0.65, 1.08), lipat=0.14, lk=0.25), "basswood": dict(L=0.38, n=11, s="dua", a=55, kulai=0.50, uk=(0.65, 1.12), lipat=0.12, lk=0.35),
     "chestnut": dict(L=0.38, n=13, s="spiral", a=60, kulai=0.35, uk=(0.70, 1.12), lipat=0.20, lk=0.50), "willow": dict(L=0.90, n=44, s="spiral", a=28, kulai=0.10, uk=(0.65, 1.08), lipat=0.10, lk=0.35),
@@ -20,9 +20,13 @@ R = {
     "ash": dict(L=0.28, n=8, s="hadap", a=55, kulai=0.35, uk=(0.75, 1.08), lipat=0.10, lk=0.45), "walnut": dict(L=0.32, n=7, s="spiral", a=58, kulai=0.35, uk=(0.70, 1.05), lipat=0.12, lk=0.60),
     "hickory": dict(L=0.26, n=7, s="spiral", a=58, kulai=0.45, uk=(0.75, 1.08), lipat=0.12, lk=0.45, ujung=0.4), "blacklocust": dict(L=0.34, n=9, s="spiral", a=60, kulai=0.40, uk=(0.70, 1.08), lipat=0.10, lk=0.45),
     "honeylocust": dict(L=0.32, n=13, s="spiral", a=60, kulai=0.30, uk=(0.70, 1.10), lipat=0.14, lk=0.40),
-    "pine": dict(L=0.20, n=20, s="tajam", uk=(0.80, 1.10)), "fir": dict(L=0.40, n=0, s="semprot", uk=(0.9, 1.1)), "hemlock": dict(L=0.34, n=0, s="semprot", uk=(0.9, 1.1)),
-    "arborvitae": dict(L=0.30, n=15, s="kipas", uk=(0.8, 1.15)), "redcedar": dict(L=0.28, n=22, s="rimbun", uk=(0.7, 1.1)),
+    "pine": dict(L=0.20, n=20, s="tajam", uk=(0.80, 1.10)), "fir": dict(L=0.66, n=0, s="semprot", uk=(0.9, 1.1)), "hemlock": dict(L=0.66, n=0, s="semprot", uk=(0.9, 1.1)),
+    "arborvitae": dict(L=0.46, n=26, s="kipas", uk=(0.8, 1.15)), "redcedar": dict(L=0.42, n=40, s="rimbun", uk=(0.7, 1.1)),
 }
+# pohon besar di hutan (akhiran _b) memakai ranting lebih panjang dengan daun berukuran sama
+for _j in ("oak", "elm", "birch", "pine", "fir", "hemlock"):
+    R[_j + "_b"] = {**R[_j], "L": round(R[_j]["L"] * 1.6, 3), "n": int(R[_j]["n"] * 2.4)}
+dasar = lambda j: j[:-2] if j.endswith("_b") else j
 KAYU = {"maple": (116, 92, 72), "birch": (92, 62, 48), "beech": (112, 102, 92), "willow": (150, 142, 74), "bunga": (104, 74, 64), "pine": (128, 92, 62), "fir": (118, 104, 88), "hemlock": (128, 100, 74), "poplar": (142, 132, 100), "aspen": (118, 96, 74),
         "arborvitae": (120, 96, 66), "redcedar": (110, 80, 56)}
 
@@ -141,14 +145,15 @@ def batang(m, J, r0, r1, seg=4):
 
 def ranting(j, h, v):
     """Ranting varian v. Hasil: (V, N, T, U, K, F) siap diekspor; K.x = 1 daun, 0 kayu."""
-    c = R[j]
+    c, kunci = R[j], j
+    j = dasar(j)
     rng = np.random.default_rng(90 + v * 7 + sum(map(ord, j)))
     m = Jala()
     L = c["L"] * (1.0 if v == 0 else 0.90)
     n = 9
     b = rng.normal(0, 0.16, 2)
     t = np.linspace(0, 1, n)
-    zig = 0.012 * L / 0.3 * np.where(np.arange(n) % 2, 1, -1) if c["s"] == "dua" else 0 * t
+    zig = 0.0045 * L / 0.3 * np.where(np.arange(n) % 2, 1, -1) if c["s"] == "dua" else 0 * t
     U = np.stack([b[0] * L * t ** 2 + zig * (t > 0), L * t, (b[1] * 0.6 - 0.10) * L * t ** 2], 1)
     tk = lambda f: np.array([np.interp(f, t, U[:, q]) for q in range(3)])
     ar = lambda f: satuan(tk(min(f + 0.05, 1.0)) - tk(max(f - 0.05, 0.0)))
@@ -211,8 +216,9 @@ def ranting(j, h, v):
             helai(m, h, 1, tk(f), e, up + rng.normal(0, 0.3, 3), rng.uniform(0.7, 1.3), 0.25, 0.3, rng)
     elif s == "tajam":                                           # pinus: berkas jarum keliling ujung ranting
         batang(m, U, 0.0050, 0.0030, 5)
+        f0 = 0.30 if kunci == j else 0.42
         for i in range(c["n"]):
-            f = 0.30 + 0.66 * i / (c["n"] - 1)
+            f = f0 + (0.96 - f0) * i / (c["n"] - 1)
             d = ar(f)
             fi = i * 2.39996
             x = satuan(np.cross(d, up))
@@ -239,7 +245,8 @@ def ranting(j, h, v):
         nu = int(round(L / ln))
         batang(m, U, 0.0040, 0.0016, 4)
         ruas((0, 0, 0), ar(0.1), nu, -0.02 if j == "hemlock" else 0.02)
-        m2 = 5 if j == "fir" else 7
+        m2 = (7 if j == "fir" else 9) * (1 if kunci == j else 1.45)
+        m2 = int(m2)
         for i in range(m2):
             f = 0.08 + 0.74 * i / (m2 - 1)
             for sg in (-1, 1):

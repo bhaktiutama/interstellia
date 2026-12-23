@@ -8,32 +8,49 @@ import math
 import numpy as np
 from scipy.spatial import cKDTree
 
-from ranting import R as RANTING, satuan
+from ranting import R as RANTING, dasar, satuan
 
 # jenis: tinggi, jari-jari tajuk (tengah pohon di peta web), pangkal tajuk / tinggi, jari-jari batang, bentuk amplop, cara tumbuh, dan sifatnya
 P = {
-    "oak": dict(H=10.05, W=4.35, cb=0.24, rb=0.34, s="oval", titik=1500, gugus=34, pucuk=0.45, naik=0.10, kisut=0.22, rapat=1.0),
-    "elm": dict(H=15.2, W=5.9, cb=0.28, rb=0.36, s="vas", titik=1900, gugus=44, pucuk=0.30, naik=0.34, kisut=0.10, rapat=1.0, kulai=0.30),
-    "maple": dict(H=8.6, W=4.0, cb=0.22, rb=0.33, s="oval", titik=1500, gugus=30, pucuk=0.50, naik=0.22, kisut=0.10, rapat=1.1),
-    "poplar": dict(H=19.5, W=2.5, cb=0.07, rb=0.30, s="kolom", cara="karang", jarak=0.36, isi=2, el=(1.18, 1.28), panjang=2.5, anak=0.30, naik=0.10, rapat=1.0),
-    "birch": dict(H=18.8, W=4.55, cb=0.28, rb=0.21, s="oval", titik=1500, gugus=44, pucuk=0.94, naik=0.30, kisut=0.08, rapat=0.9, kulai=0.45),
-    "pine": dict(H=15.5, W=4.9, cb=0.42, rb=0.32, s="payung", titik=900, gugus=26, pucuk=0.90, naik=0.10, kisut=0.14, rapat=1.0, tunas=True),
+    "oak": dict(H=10.05, W=4.35, cb=0.24, rb=0.34, s="oval", titik=1700, gugus=30, pucuk=0.45, naik=0.10, kisut=0.24, rapat=1.05),
+    "elm": dict(H=15.2, W=5.9, cb=0.28, rb=0.36, s="vas", titik=1900, gugus=44, pucuk=0.30, naik=0.34, kisut=0.10, rapat=2.0, kulai=0.30),
+    "maple": dict(H=8.6, W=4.0, cb=0.22, rb=0.33, s="oval", titik=1900, gugus=30, pucuk=0.50, naik=0.22, kisut=0.10, rapat=1.35),
+    "poplar": dict(H=19.5, W=2.5, cb=0.07, rb=0.30, s="kolom", cara="karang", jarak=0.42, isi=2, el=(1.05, 1.22), panjang=2.5, anak=0.30, naik=0.10, rapat=1.0),
+    "birch": dict(H=18.8, W=4.55, cb=0.28, rb=0.21, s="oval", titik=1500, gugus=44, pucuk=0.94, naik=0.30, kisut=0.08, rapat=2.0, kulai=0.45),
+    "pine": dict(H=15.5, W=4.9, cb=0.30, rb=0.30, s="pinus", cara="karang", jarak=0.62, isi=5, el=(-0.04, 0.80), panjang=1.0, anak=0.50, naik=0.26, rapat=0.52),
     "willow": dict(H=12.35, W=6.5, cb=0.24, rb=0.42, s="kubah", titik=700, gugus=30, pucuk=0.40, naik=0.25, kisut=0.14, rapat=1.0, juntai=True),
     "bunga": dict(H=6.7, W=3.5, cb=0.26, rb=0.22, s="vas", titik=900, gugus=26, pucuk=0.30, naik=0.25, kisut=0.14, rapat=1.0),
-    "aspen": dict(H=14.2, W=3.2, cb=0.34, rb=0.19, s="oval", titik=1000, gugus=30, pucuk=0.94, naik=0.24, kisut=0.09, rapat=1.0),
-    "beech": dict(H=14.2, W=5.5, cb=0.14, rb=0.36, s="oval", titik=1900, gugus=46, pucuk=0.70, naik=0.18, kisut=0.09, rapat=1.0, kulai=0.10),
+    "aspen": dict(H=14.2, W=3.2, cb=0.34, rb=0.19, s="oval", titik=1000, gugus=30, pucuk=0.94, naik=0.24, kisut=0.09, rapat=1.5),
+    "beech": dict(H=14.2, W=5.5, cb=0.14, rb=0.36, s="oval", titik=1900, gugus=46, pucuk=0.70, naik=0.18, kisut=0.09, rapat=1.6, kulai=0.10),
     "basswood": dict(H=14.3, W=5.0, cb=0.14, rb=0.32, s="oval", titik=1500, gugus=38, pucuk=0.80, naik=0.14, kisut=0.10, rapat=1.0, kulai=0.15),
-    "chestnut": dict(H=12.7, W=6.5, cb=0.20, rb=0.42, s="oval", titik=1700, gugus=40, pucuk=0.45, naik=0.14, kisut=0.14, rapat=0.9),
-    "ash": dict(H=14.4, W=5.7, cb=0.28, rb=0.31, s="oval", titik=950, gugus=36, pucuk=0.60, naik=0.34, kisut=0.09, rapat=0.9),
-    "walnut": dict(H=12.4, W=6.2, cb=0.27, rb=0.37, s="kubah", titik=800, gugus=34, pucuk=0.45, naik=0.22, kisut=0.13, rapat=0.8),
+    "chestnut": dict(H=12.7, W=6.5, cb=0.20, rb=0.42, s="oval", titik=1700, gugus=40, pucuk=0.45, naik=0.14, kisut=0.14, rapat=1.4),
+    "ash": dict(H=14.4, W=5.7, cb=0.28, rb=0.31, s="oval", titik=950, gugus=36, pucuk=0.60, naik=0.34, kisut=0.09, rapat=1.2),
+    "walnut": dict(H=12.4, W=6.2, cb=0.27, rb=0.37, s="kubah", titik=800, gugus=34, pucuk=0.45, naik=0.22, kisut=0.13, rapat=1.15),
     "hickory": dict(H=15.0, W=5.0, cb=0.28, rb=0.29, s="oval", titik=950, gugus=34, pucuk=0.88, naik=0.12, kisut=0.15, rapat=0.9),
-    "blacklocust": dict(H=13.4, W=5.5, cb=0.36, rb=0.29, s="oval", titik=850, gugus=28, pucuk=0.60, naik=0.34, kisut=0.22, rapat=0.85),
-    "honeylocust": dict(H=11.5, W=6.2, cb=0.32, rb=0.29, s="payung", titik=1000, gugus=30, pucuk=0.40, naik=0.10, kisut=0.14, rapat=0.8),
-    "fir": dict(H=16.05, W=4.1, cb=0.05, rb=0.24, s="kerucut", cara="karang", jarak=0.36, isi=5, el=(-0.12, 0.70), panjang=1.0, anak=0.62, naik=0.16, rapat=1.0),
-    "hemlock": dict(H=14.95, W=5.1, cb=0.06, rb=0.26, s="kerucut", cara="karang", jarak=0.30, isi=3, el=(-0.02, 0.75), panjang=1.0, anak=0.60, naik=-0.26, rapat=1.0),
-    "arborvitae": dict(H=9.15, W=2.0, cb=0.03, rb=0.17, s="kolom", cara="karang", jarak=0.115, isi=3, el=(0.42, 0.95), panjang=1.25, anak=0.46, naik=0.42, rapat=1.0),
-    "redcedar": dict(H=11.0, W=2.9, cb=0.05, rb=0.21, s="kerucut", cara="karang", jarak=0.14, isi=3, el=(0.35, 1.05), panjang=1.05, anak=0.52, naik=0.36, rapat=1.0, lebat=0.75),
+    "blacklocust": dict(H=13.4, W=5.5, cb=0.36, rb=0.29, s="oval", titik=850, gugus=28, pucuk=0.60, naik=0.34, kisut=0.22, rapat=1.35),
+    "honeylocust": dict(H=11.5, W=6.2, cb=0.32, rb=0.29, s="payung", titik=1000, gugus=30, pucuk=0.40, naik=0.10, kisut=0.14, rapat=1.6),
+    "fir": dict(H=16.05, W=4.1, cb=0.05, rb=0.24, s="kerucut", cara="karang", jarak=0.46, isi=5, el=(-0.12, 0.70), panjang=1.0, anak=0.62, naik=0.16, rapat=1.0),
+    "hemlock": dict(H=14.95, W=5.1, cb=0.06, rb=0.26, s="kerucut", cara="karang", jarak=0.46, isi=3, el=(-0.02, 0.75), panjang=1.0, anak=0.60, naik=-0.26, rapat=1.0),
+    "arborvitae": dict(H=9.15, W=2.0, cb=0.03, rb=0.17, s="kolom", cara="karang", jarak=0.17, isi=3, el=(0.42, 0.95), panjang=1.25, anak=0.46, naik=0.42, rapat=1.0),
+    "redcedar": dict(H=11.0, W=2.9, cb=0.05, rb=0.21, s="kerucut", cara="karang", jarak=0.17, isi=3, el=(0.35, 1.05), panjang=1.05, anak=0.52, naik=0.36, rapat=1.0, lebat=0.75),
 }
+
+
+# skala nyata di peta web: tengah skala pohon kota, lalu pohon hutan (akhiran _b) untuk jenis yang ada di hutan
+SKALA = {"oak": (0.68, 2.75), "elm": (0.68, 1.86), "poplar": (0.83,), "maple": (1.25,), "birch": (0.66, 1.53), "pine": (0.90, 1.84), "willow": (0.84,), "bunga": (1.08,), "aspen": (0.73,), "beech": (0.76,), "basswood": (0.65,), "chestnut": (1.05,),
+         "ash": (0.66,), "walnut": (1.05,), "hickory": (1.0,), "blacklocust": (0.95,), "honeylocust": (0.71,), "fir": (0.95, 1.80), "hemlock": (1.10, 1.95), "arborvitae": (0.77,), "redcedar": (0.80,)}
+for _j, _a in list(P.items()):
+    for _i, _s in enumerate(SKALA[_j]):
+        _c = dict(_a)
+        _c["skala"] = _s
+        for _k in ("H", "W", "rb"):
+            _c[_k] = round(_c[_k] * _s, 3)
+        if "titik" in _c:
+            _c["titik"] = int(_c["titik"] * (_s ** 1.25 if not _i else _s ** 0.85))
+            _c["gugus"] = int(_c["gugus"] * (_s ** 0.6 if not _i else _s ** 0.5))
+        elif _i:
+            _c["jarak"] = _c["jarak"] * 1.5
+        P[_j + "_b" * _i] = _c
 
 
 def amplop(b, t):
@@ -41,7 +58,7 @@ def amplop(b, t):
     u = lambda c: np.where(t < c, (t - c) / c, (t - c) / (1 - c))
     k = lambda c: np.sqrt(np.clip(1 - u(c) ** 2, 0, 1))
     return {"oval": lambda: np.clip(1 - np.abs(2 * t - 0.92) ** 2.4 * 0.98, 0, 1) ** 0.55, "kubah": lambda: k(0.38), "vas": lambda: k(0.66), "payung": lambda: k(0.60) * (0.55 + 0.45 * np.minimum(1, 2 * t)),
-            "kolom": lambda: (1 - np.abs(2 * np.minimum(t * 0.9 + 0.1, 1) - 1) ** 4) ** 0.25 * (1 - 0.42 * t), "kerucut": lambda: (1 - t) ** 0.92 * np.minimum(1, 0.55 + 6 * t)}[b]()
+            "kolom": lambda: (1 - np.abs(2 * np.minimum(t * 0.9 + 0.1, 1) - 1) ** 4) ** 0.25 * (1 - 0.42 * t), "pinus": lambda: np.minimum(1, 0.62 + 2.6 * t) * np.clip(1 - t, 0, 1) ** 0.62, "kerucut": lambda: (1 - t) ** 0.92 * np.minimum(1, 0.55 + 6 * t)}[b]()
 
 
 class Pohon:
@@ -61,15 +78,16 @@ class Pohon:
     # ---------- koloni ruang ----------
     def koloni(s):
         c, rng = s.c, s.rng
-        ds = 0.17 if s.H > 9 else 0.13
+        ds = (0.27 if s.j.endswith("_b") else 0.17 if s.H > 9 else 0.13)
         # titik cahaya: menggumpal di gugus daun, lebih rapat di kulit tajuk, dengan celah di antara gugus
         n = c["titik"]
         S = rng.random((n * 60, 3)) * [2 * s.W, s.T, 2 * s.W] + [-s.W, s.y0, -s.W]
         rh = np.hypot(S[:, 0], S[:, 2]) / np.maximum(s.r(S[:, 1]), 1e-6)
         a = np.arctan2(S[:, 2], S[:, 0])
         ph = rng.uniform(0, 6.283, 4)
-        lbh = 1 + 0.10 * np.sin(2 * a + ph[0] + S[:, 1] * 0.5) + 0.09 * np.sin(3 * a + ph[1] - S[:, 1] * 0.8) + 0.05 * np.sin(5 * a + ph[2])   # siluet tidak bulat rata
-        rh = rh / np.minimum(lbh, 1.12) * 1.02
+        yh = (S[:, 1] - s.y0) / s.T * 6.283
+        lbh = 0.90 + 0.13 * np.sin(2 * a + ph[0] + yh * 0.55) + 0.12 * np.sin(3 * a + ph[1] - yh * 0.85) + 0.09 * np.sin(5 * a + ph[2] + yh * 1.7) + 0.06 * np.sin(yh * 2.3 + ph[3])   # siluet berlekuk, tidak bulat rata
+        rh = rh / np.clip(lbh, 0.55, 1.10) * 1.02
         t = (S[:, 1] - s.y0) / s.T
         k = rh < 1
         S, rh, t = S[k], rh[k], t[k]
@@ -77,7 +95,7 @@ class Pohon:
         G = G[cKDTree(G).query(G, 4)[0][:, 1:].mean(1).argsort()[::-1][:c["gugus"]]]      # pilih yang berjauhan
         d = cKDTree(G).query(S)[0]
         sg = (s.W ** 2 * s.T / c["gugus"]) ** (1 / 3) * 0.62
-        w = np.exp(-(d / sg) ** 2) * (0.25 + 0.75 * np.clip(np.maximum(rh, np.abs(2 * t - 1)), 0, 1) ** 1.5) + 0.03
+        w = np.exp(-(d / sg) ** 2) * (0.32 + 0.68 * np.clip(np.maximum(rh, np.abs(2 * t - 1)), 0, 1) ** 1.5) + 0.03
         A = S[rng.choice(len(S), min(n, len(S)), replace=False, p=w / w.sum())]
         # batang utama
         yp = s.H * (c["pucuk"] if c["pucuk"] > 0.6 else max(c["cb"] + 0.10, c["pucuk"]))
@@ -153,14 +171,14 @@ class Pohon:
             luar = satuan((s.X[i] - ps) / [s.W, s.T * 0.6, s.W])
             if c.get("juntai"):
                 if jauh[i] <= 5:
-                    for _ in range(2):
+                    for _ in range(1 + (rng.random() < 0.4)):
                         s.juntai(s.X[i] + rng.normal(0, 0.06, 3), satuan(luar * [1, 0.2, 1] + u * 0.5 + rng.normal(0, 0.45, 3)))
                 continue
             if jauh[i] == 0:
                 s.pasang(s.X[i], u + rng.normal(0, 0.12, 3), luar)
             if c.get("tunas"):                                   # pinus: ranting mengelompok di ujung, menghadap atas
-                if jauh[i] <= 3:
-                    for q in range(2):
+                if jauh[i] <= 4:
+                    for q in range(3 if jauh[i] <= 2 else 2):
                         s.pasang(s.X[i] - u * ds * q * 0.5, u * 0.7 + luar * 0.25 + rng.normal(0, 0.55, 3) + [0, 0.45, 0], luar)
                 continue
             m = c["rapat"] * ds / (Lr * 0.42) * (1.15 if jauh[i] <= 4 else 0.7)
@@ -225,6 +243,8 @@ class Pohon:
                     L = (R * lb * rng.uniform(0.84, 1.04) / max(math.cos(el), 0.45) * (c["panjang"] if tegak else 1.0) + 0.10) * (0.92 if not tegak else 0.80)
                     if s.j == "redcedar":
                         L *= rng.uniform(0.72, 1.12)
+                    if dasar(s.j) == "pine":                     # dahan pinus tidak sama panjang, sebagian patah atau pendek
+                        L *= rng.choice([0.55, 0.85, 1.0, 1.12], p=[0.16, 0.26, 0.34, 0.24])
                 i0 = min(int(yb / yy[-1] * (n - 1)), n - 1)
                 s.dahan(X, I, i0, a, el, L, c, luar=np.array([math.cos(a), 0.2, math.sin(a)]), t=t)
             y += c["jarak"] * (0.75 + 0.25 * (1 - t))
@@ -250,9 +270,9 @@ class Pohon:
         lebat = c.get("lebat", 1.0)
         # ujung
         s.pasang(X[J[-1]] - d * Lr * 0.55, d, luar, None, 1.6)
-        pipih = s.j in ("fir", "hemlock")
-        jr = Lr * (0.42 if pipih else 0.36) / max(c["rapat"], 0.1) / lebat
-        z0 = (0.16 if pipih else 0.24) * L
+        pipih = dasar(s.j) in ("fir", "hemlock")
+        jr = Lr * ((0.56 if s.j.startswith("hemlock") else 0.46) if pipih else 0.50) / max(c["rapat"], 0.1) / lebat
+        z0 = (0.16 if pipih else 0.40 if dasar(s.j) == "pine" else 0.24) * L
         m = max(1, int((L - z0) / jr))
         for q in range(m):
             f = (z0 + (L - z0) * (q + 0.5) / m) / L
@@ -260,9 +280,9 @@ class Pohon:
             pp = X[J[i - 1]] + (X[J[i]] - X[J[i - 1]]) * (f * k - int(f * k))
             u = satuan(X[J[i]] - X[J[i - 1]])
             for sg in (-1, 1):
-                Ls = min(c["anak"] * L * (1 - f) + 0.12, 1.9)    # anak dahan mendatar
+                Ls = min(c["anak"] * L * (1 - f) + 0.12, (2.4 if s.j.endswith("_b") else 1.4) if pipih else 0.9)    # anak dahan mendatar
                 if pipih:
-                    e = satuan(u * 0.62 + sam * sg * 0.80 + rng.normal(0, 0.06, 3) + [0, -0.05 if s.j == "hemlock" else 0.0, 0])
+                    e = satuan(u * 0.62 + sam * sg * 0.80 + rng.normal(0, 0.06, 3) + [0, -0.05 if dasar(s.j) == "hemlock" else 0.0, 0])
                 else:
                     w = rng.uniform(0, 6.283)
                     e = satuan(u * 0.85 + (sam * math.cos(w) + np.cross(sam, u) * math.sin(w)) * rng.uniform(0.35, 0.75) + [0, 0.15, 0])
@@ -278,7 +298,7 @@ class Pohon:
                             for s2 in ((-1, 1) if pipih else (rng.choice([-1, 1]),)):
                                 s.pasang(pq, satuan(e * 0.6 + s2 * satuan(np.cross(e, [0, 1, 0])) * 0.8 + rng.normal(0, 0.08, 3)), luar, 0.85, 1.6 if pipih else 0.4)
                         pq = pq + e * Lr * 0.80
-                        e = satuan(e + [0, -0.06 if s.j == "hemlock" else 0.05, 0])
+                        e = satuan(e + [0, -0.06 if dasar(s.j) == "hemlock" else 0.05, 0])
                         X.append(pq.copy()), I.append(j0)
                         j0 = len(X) - 1
 
@@ -297,7 +317,7 @@ class Pohon:
             for i in range(n - 1, 0, -1):
                 q[I[i]] += q[i] + (0.02 * r0 ** e)
             return q ** (1 / e)
-        a, b = 1.4, 4.0
+        a, b = 1.05, 4.0
         for _ in range(24):
             m = (a + b) / 2
             if hitung(m)[0] > s.c["rb"] * 0.86:

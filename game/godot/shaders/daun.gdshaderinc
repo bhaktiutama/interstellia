@@ -5,4 +5,6 @@ vec3 goyang(vec3 akar, vec3 lokal, float lentur, float fase, float daun) {
 	float p = fase * 6.28 + dot(lokal, vec3(1.3, 0.7, 1.1));
 	return b + daun * vec3(sin(1.7 * TIME + p), 0.6 * sin(2.3 * TIME + 1.3 * p), cos(1.9 * TIME + p)) * (0.012 + 0.035 * gu) * (0.3 + lentur);
 }
-vec3 musim(vec3 daun, vec4 w) { float l = dot(daun, vec3(0.3, 0.6, 0.1)); return mix(daun, w.rgb * l * 5.0, clamp(w.a, 0.0, 1.0)); }
+vec3 musim(vec3 daun, vec4 w) { float l = dot(daun, vec3(0.3, 0.6, 0.1)); return mix(daun, w.rgb * l * 3.8, clamp(w.a, 0.0, 1.0)); }
+// Hijau daun asli tidak sejenuh cat: tarik sedikit ke luminansnya.
+vec3 kalem(vec3 c) { float l = dot(c, vec3(0.3, 0.6, 0.1)); return mix(c, vec3(l) * vec3(0.98, 1.02, 0.80), 0.20 * smoothstep(1.15, 2.2, c.g / max(c.r, 0.004))); }

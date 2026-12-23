@@ -28,6 +28,9 @@ var _antre: Array = []
 var perabot := PerabotKota.new()
 var _sel_rinci := {}              # id sel yang perabotnya sudah terdaftar di perabot_kota.gd
 var kota: KotaDekat               # muka gedung rinci di pusat New York
+var rumah: RumahDekat             # rumah dan garasi rinci di seluruh stasiun
+var gudang: GudangDekat           # kompleks utilitas dan spaceport rinci
+var monumen := Monumen.new()      # masjid, gereja, dan balai distrik
 var tek_tinggi: ImageTexture
 var derau: ImageTexture
 
@@ -41,8 +44,10 @@ func muat() -> void:
 	_dasar = _f.get_position()
 	_buat_bahan()
 	_buat_tanah()
-	_buat_dasar()
 	_buat_set()
+	monumen.kumpulkan_lapak(blok("kolisi").to_float32_array())
+	_buat_dasar()
+	monumen.daftarkan_lapak(self)
 	perabot.muat(derau, self)
 	_siapkan_kolisi()
 	_buat_kaca()
@@ -50,6 +55,17 @@ func muat() -> void:
 	kota.name = "KotaDekat"
 	add_child(kota)
 	kota.pasang(self)
+	rumah = RumahDekat.new()
+	rumah.name = "RumahDekat"
+	add_child(rumah)
+	rumah.pasang(self)
+	gudang = GudangDekat.new()
+	gudang.name = "GudangDekat"
+	add_child(gudang)
+	gudang.pasang(self)
+	monumen.name = "Monumen"
+	add_child(monumen)
+	monumen.pasang(self)
 
 
 func blok(nama: String) -> PackedByteArray:
@@ -282,6 +298,8 @@ func _buat_dasar() -> void:
 		n.mesh = _mesh(d["nama"], mat)
 		if d["nama"] == "d_padat_0_0":
 			n.mesh = _tanpa_kolam(n.mesh)
+		if k == "padat":
+			n.mesh = monumen.buang(n.mesh)
 		n.name = d["nama"]
 		if k == "kaca" or int(d["tri"]) < 40:
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -330,6 +348,7 @@ func _buat_set() -> void:
 		if d["custom"]:                                # alfa warna bangunan = benih 0..1023 / 1024 (kota_dekat.gd menambah 1 saat modul dekat tampil)
 			for i in range(data.size() / 20):
 				data[i * 20 + 15] = KotaDekat.benih(data[i * 20 + 3], data[i * 20 + 7], data[i * 20 + 11]) / 1024.0
+			data = monumen.kumpulkan(nm, data, _jenis_distrik)
 		var mesh := _mesh(nm, mat)
 		var sel := {}
 		for q in d["sel"]:
@@ -413,6 +432,8 @@ func perbarui(p: Vector3, semua := false) -> void:
 	var k := Stasiun.koord(p)
 	RenderingServer.global_shader_parameter_set("st_pemain", Vector2(k.x, k.y))
 	kota.perbarui(p, semua)
+	rumah.perbarui(p, semua)
+	gudang.perbarui(p, semua)
 	if k.z > 500.0:                                   # dekat sumbu: tidak ada potongan dekat
 		return
 	_kolisi_sekitar(k.x, k.y)
@@ -555,6 +576,14 @@ func buang_kolisi(s: float, za: float) -> void:
 			if _kol_buang.has(c.get_meta("no", -1)):
 				c.disabled = true
 				c.queue_free()
+
+
+func _jenis_distrik(s: float, za: float) -> String:
+	var nm := distrik(s, za)
+	for d in h["distrik"]:
+		if d["name"] == nm:
+			return d["kind"]
+	return ""
 
 
 func distrik(s: float, za: float) -> String:

@@ -12,10 +12,17 @@ const GANTI := {
 	"p_signal": ["Perabot", "sinyal", [35.0], 1.0, true], "p_r22fireA": ["Perabot", "tangga_a", [32.0], 0.0, true], "p_r22fireB": ["Perabot", "tangga_b", [32.0], 0.0, true], "p_r22fireT": ["Perabot", "tangga_t", [32.0], 0.0, true],
 	"p_r22ladder": ["Perabot", "tangga_turun", [32.0], 0.0, false], "p_r22ac": ["Perabot", "ac", [26.0], 0.0, false], "p_r22awning": ["Perabot", "awning", [26.0], 1.0, true], "p_r22blade": ["Perabot", "papan_gantung", [26.0], 1.0, false],
 	"p_bulbPole": ["Perabot", "tiang_bohlam", [20.0], 0.0, true], "p_bulb": ["Perabot", "bohlam", [14.0], 0.0, false],
+	"p_t32porch": ["Halaman", "beranda", [22.0], 0.0, true], "p_t32canopy": ["Halaman", "kanopi", [18.0], 0.0, true], "p_t32pergola": ["Halaman", "pergola", [22.0], 0.0, true], "p_t32terrace": ["Halaman", "teras", [14.0], 0.0, false],
+	"p_t32stone": ["Halaman", "pijakan", [10.0], 0.0, false], "p_t32deck": ["Halaman", "dek", [18.0], 0.0, true], "p_t32table": ["Halaman", "meja", [18.0], 0.0, true], "p_t32umbrella": ["Halaman", "payung", [24.0], 1.0, true],
+	"p_t32grill": ["Halaman", "panggangan", [16.0], 0.0, true], "p_t32swing": ["Halaman", "ayunan", [16.0], 0.0, true], "p_t32tramp": ["Halaman", "trampolin", [20.0], 0.0, true],
+	"p_o36shutter": ["Halaman", "daun_jendela", [18.0], 1.0, false], "p_o36fboxA": ["Halaman", "kotak_bunga_a", [16.0], 0.0, false], "p_o36fboxB": ["Halaman", "kotak_bunga_b", [16.0], 0.0, false], "p_o36gutter": ["Halaman", "talang", [18.0], 1.0, false],
+	"p_o36pipe": ["Halaman", "pipa_turun", [18.0], 1.0, false], "p_o36elbow": ["Halaman", "siku_talang", [16.0], 1.0, false], "p_o36mailbox": ["Halaman", "kotak_surat_rumah", [18.0], 1.0, true],
+	"lapak_sayur": ["lapak_sayur", "lapak_sayur", [22.0], 0.0, true], "lapak_buah": ["lapak_buah", "lapak_buah", [22.0], 0.0, true], "lapak_roti": ["lapak_roti", "lapak_roti", [22.0], 0.0, true],
+	"lapak_bunga": ["lapak_bunga", "lapak_bunga", [22.0], 0.0, true], "lapak_barang": ["lapak_barang", "lapak_barang", [22.0], 0.0, true],
 	"p_r22carP": ["Mobil", "sedan", [7.0, 26.0, 85.0], 0.0, true], "p_r24carP1": ["Mobil", "hatch", [7.0, 26.0, 85.0], 0.0, true], "p_r24carP2": ["Mobil", "suv", [7.0, 26.0, 85.0], 0.0, true], "p_r24carP3": ["Mobil", "van", [7.0, 26.0, 85.0], 0.0, true],
 	"p_r24carP4": ["Mobil", "pikap", [7.0, 26.0, 85.0], 0.0, true], "p_r24carL5": ["Mobil", "taksi", [7.0, 26.0, 85.0], 0.0, false]}
 ## Bagian mobil web yang sudah menyatu di model baru.
-const BUANG := ["p_r22carT", "p_r22carW", "p_r22carL", "p_r24carT1", "p_r24carW1", "p_r24carL1", "p_r24carT2", "p_r24carW2", "p_r24carL2", "p_r24carT3", "p_r24carW3", "p_r24carL3", "p_r24carT4", "p_r24carW4", "p_r24carL4", "p_r24carT5", "p_r24carW5"]
+const BUANG := ["p_o36garage", "p_r22carT", "p_r22carW", "p_r22carL", "p_r24carT1", "p_r24carW1", "p_r24carL1", "p_r24carT2", "p_r24carW2", "p_r24carL2", "p_r24carT3", "p_r24carW3", "p_r24carL3", "p_r24carT4", "p_r24carW4", "p_r24carL4", "p_r24carT5", "p_r24carW5"]
 ## Jenis model baru tiap set mobil (assets/mobil/<jenis>.bin); taksi = badan sedan dengan lampu atap.
 const MOBIL := {"p_r22carP": "sedan", "p_r24carP1": "hatch", "p_r24carP2": "suv", "p_r24carP3": "van", "p_r24carP4": "pikap"}
 const LAMPU_TAKSI := "p_r24carL5"
@@ -68,8 +75,8 @@ static func bahan(derau: Texture2D, rona := 1.0) -> ShaderMaterial:
 
 func muat(derau: Texture2D, induk: Node3D) -> void:
 	var g := {}
-	for f in ["Perabot", "Mobil"]:
-		g[f] = load(FOLDER + f + ".glb").instantiate()
+	for f in ["Perabot", "Mobil", "Halaman", "lapak_sayur", "lapak_buah", "lapak_roti", "lapak_bunga", "lapak_barang"]:
+		g[f] = load(("res://assets/rumah/" if f == "Halaman" else "res://assets/monumen/" if f.begins_with("lapak") else FOLDER) + f + ".glb").instantiate()
 	for nm in GANTI:
 		var q: Array = GANTI[nm]
 		var l: Array[ArrayMesh] = []

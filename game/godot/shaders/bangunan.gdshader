@@ -9,6 +9,7 @@ uniform sampler2DArray rinci : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D topeng : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 uniform float aus_umum = 1.0;
+uniform vec3 rona = vec3(1.0);              // pengali warna cat, untuk ragam lumbung
 uniform float isi_air = 1.0;            // tangki polietilen: tinggi air 0..1, terlihat samar menembus dinding
 
 varying vec3 v_dunia; varying vec3 v_lokal; varying flat int v_k; varying float v_langit;
@@ -42,7 +43,7 @@ void fragment() {
 			float aus = clamp(tp.a * (0.55 + 0.9 * dr2) - 0.018, 0.0, 1.0) * aus_umum;
 			float lapis = smoothstep(aus - 0.03, aus + 0.03, a.a);     // 1 = cat masih utuh
 			float tipis = smoothstep(aus + 0.16, aus, a.a) * lapis;
-			vec3 w = COLOR.rgb * (0.90 + 0.20 * dr.r);
+			vec3 w = COLOR.rgb * rona * (0.90 + 0.20 * dr.r);
 			w = mix(w, w * (k == 0 ? vec3(0.93, 0.915, 0.86) : vec3(1.18, 1.12, 1.10)), smoothstep(0.35, 0.75, dr.g) * 0.8);
 			w = mix(w, mix(w, a.rgb, 0.45), tipis * (k == 0 ? 0.8 : 0.45));
 			w *= k == 0 ? 0.94 + 0.10 * dot(a.rgb, vec3(1.4)) * 0.6 : 1.0;

@@ -1,6 +1,6 @@
 # Interstellia, proyek Godot
 
-Copper Corn Station berukuran asli (radius 1.000 m, panjang 8.000 m) dengan seluruh peta dari versi web. Distrik Rumah Cooper dan pusat New York sudah memakai aset Blender rinci; bagian lain masih model sederhana. Pemain berjalan di lantai melengkung dengan gravitasi putaran. Bertani di tiga petak di tepi ladang jagung asli, sebelah halaman Rumah Cooper; untuk itu jagung di lahan 4,9 x 8,2 m dibuka (di web penuh jagung). KS-07S masih diparkir sementara di halaman itu.
+Copper Corn Station berukuran asli (radius 1.000 m, panjang 8.000 m) dengan seluruh peta dari versi web. Distrik Rumah Cooper, gedung, rumah, gudang, bangunan umum, dan semua pohon memakai aset Blender rinci; stasiun kereta, halte, dan rumah pemain masih model sederhana. Pemain berjalan di lantai melengkung dengan gravitasi putaran. Bertani di tiga petak di tepi ladang jagung asli, sebelah halaman Rumah Cooper; untuk itu jagung di lahan 4,9 x 8,2 m dibuka (di web penuh jagung). KS-07S masih diparkir sementara di halaman itu.
 
 ## Membuka
 
@@ -20,7 +20,7 @@ godot --headless --path game/godot --fixed-fps 60 res://tests/uji_motor.tscn
 godot --headless --path game/godot --fixed-fps 60 res://tests/uji_mobil.tscn
 ```
 
-Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `tests/foto_peta.tscn`, argumennya di awal `tests/foto_peta.gd`.
+Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `tests/foto_peta.tscn`, argumennya di awal `tests/foto_peta.gd`. Foto pohon satu per satu: `tests/foto_pohon.tscn`. Rincian beban adegan per kelompok: `tests/ukur_beban.tscn`.
 
 ## Tombol
 
@@ -49,12 +49,16 @@ Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `test
 | `scripts/stasiun.gd` | Ukuran silinder, koordinat, gravitasi putaran |
 | `scripts/peta.gd` | Memuat `data/peta.bin`, menyusun peta per sel, tabrakan, tinggi tanah |
 | `scripts/distrik_cooper.gd` | Rumah, lumbung, silo, truk, plakat: letak, tingkat detail, lantai, lampu malam |
-| `scripts/kota_dekat.gd` | Pusat New York: menyusun muka gedung dari modul di sekitar pemain, trotoar 15 cm, air mancur |
+| `scripts/kota_dekat.gd` | Gedung kota di seluruh stasiun: menyusun muka gedung dari modul di sekitar pemain; trotoar 15 cm dan air mancur di pusat New York |
+| `scripts/rumah_dekat.gd` | 11.700 rumah dan garasi: dinding, jendela, pintu, atap, dan cerobong dari modul di sekitar pemain |
+| `scripts/gudang_dekat.gd` | Gudang, tangki, dan hanggar kompleks utilitas dan spaceport |
+| `scripts/monumen.gd` | Masjid, gereja, balai distrik, atap pasar, lapak, lumbung, dan silo rumah tani |
+| `scripts/pohon_nyata.gd` | 21.910 pohon: daun satu per satu di dekat kamera, versi ringan menurut jarak dan kelebatan hutan |
 | `scripts/perabot_kota.gd` | Perabot jalan dan mobil parkir, tingkat detail menurut jarak |
 | `shaders/fasad.gdshaderinc` | Tata letak jendela, bahan, kaca, isi ruangan, papan nama; dipakai gedung dekat dan jauh |
 | `scripts/motor.gd` | Motor pribadi: gerak, gigi, miring, suspensi, kamera pengendara, lengan, lampu, suara |
 | `scripts/mobil.gd`, `scripts/mobil_aset.gd` | Mobil parkir yang dikemudikan: gerak, kabin, spion hidup, kamera belakang, lampu, suara; pembaca model mobil |
-| `scripts/tumbuhan.gd` | Rumput, jagung, dan pohon di sekitar pemain; helai ditempatkan di shader dari peta lahan dan ladang |
+| `scripts/tumbuhan.gd` | Rumput dan jagung di sekitar pemain; helai ditempatkan di shader dari peta lahan dan ladang |
 | `shaders/tanah.gdshader` | Tanah, ladang, jalan tanah, aspal, beton, air |
 | `scripts/waktu_cahaya.gd` | Siang, malam, dan cahaya garis matahari |
 | `scripts/player.gd` | Pemain orang pertama di lantai melengkung |
@@ -65,6 +69,7 @@ Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `test
 | `assets/kota/` | Modul gedung, isi ruangan, perabot, mobil, trotoar, kolam; cara membuat ulang di `game/blender/scripts/kota/README.md` |
 | `assets/motor/` | Motor, muka jam, dan suara mesin; cara membuat ulang di `game/blender/scripts/motor/README.md` |
 | `assets/mobil/` | Lima mobil beserta kabin, panel instrumen, dan suaranya; cara membuat ulang di `game/blender/scripts/mobil/README.md` |
+| `assets/pohon/`, `assets/rumah/`, `assets/industri/`, `assets/monumen/` | Pohon, modul rumah, modul gudang, bangunan umum; cara membuat ulang di `game/blender/scripts/<nama>/README.md` |
 | `data/hijau.bin` | Petak 16 m yang berisi rumput |
 | `assets/ladang/` | Jagung, tanah olahan, dan alat tani; cara membuat ulang di `game/blender/scripts/ladang/README.md` |
 | `assets/distrik_cooper/` | Aset dan tekstur distrik; cara membuat ulang di `game/blender/scripts/distrik_cooper/README.md` |

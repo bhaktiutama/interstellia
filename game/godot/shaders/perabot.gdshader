@@ -3,7 +3,7 @@ render_mode cull_back;
 #include "stasiun.gdshaderinc"
 #include "pantulan.gdshaderinc"
 // Perabot jalan dan mobil dari Blender (game/blender/scripts/kota/benda.py). CUSTOM0 titik = (akar warna linear, bahan x 16 / 255); UV = (AO, keterbukaan).
-// Warna instans mewarnai cat mobil saja, atau semuanya bila rona = 1 (bangku, tenda). Bahan: 0 cat, 1 baja, 2 besi tuang, 3 kayu, 4 beton, 5 karet, 6 kaca, 7 nyala, 8 kain, 9 krom, 10 cat mobil, 11 granit.
+// Warna instans mewarnai cat mobil saja, atau semuanya bila rona = 1 (bangku, tenda). Bahan: 0 cat, 1 baja, 2 besi tuang, 3 kayu, 4 beton, 5 karet, 6 kaca, 7 nyala, 8 kain, 9 krom, 10 cat mobil, 11 granit, 12 kain berwarna instans, 13 hasil bumi.
 uniform sampler2DArray kota_dasar : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray kota_rinci : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
@@ -25,7 +25,7 @@ void fragment() {
 	float ao = UV.x; float bk = UV.y; vec3 b = abs(v_nl);
 	vec2 uv = b.y > 0.6 ? v_lok.xz : (b.x > b.z ? v_lok.zy : v_lok.xy); uv += v_acak * 3.7;
 	vec3 d1 = texture(derau, uv * 0.33).rgb; vec3 d2 = texture(derau, uv * 2.1).rgb;
-	vec3 col = v_w * mix(vec3(1.0), v_ins, k == 10 ? 1.0 : (k == 7 ? 0.0 : rona)); float kasar = 0.5; float logam = 0.0; float spek = 0.5; vec3 emi = vec3(0.0); vec2 dn = vec2(0.0); float lap = 0.0;
+	vec3 col = v_w * mix(vec3(1.0), v_ins, k == 10 || k == 12 ? 1.0 : (k == 7 ? 0.0 : rona)); float kasar = 0.5; float logam = 0.0; float spek = 0.5; vec3 emi = vec3(0.0); vec2 dn = vec2(0.0); float lap = 0.0;
 	float kaki = 1.0 - smoothstep(0.02, 0.35, v_lok.y);
 	if (k == 0 || k == 2) {
 		vec4 a = texture(kota_dasar, vec3(uv, 3.0)); float aus = (k == 2 ? 0.10 : 0.035) + 0.05 * (1.0 - ao) + 0.05 * kaki; float kl = smoothstep(aus - 0.02, aus + 0.03, a.a);
@@ -35,7 +35,8 @@ void fragment() {
 	else if (k == 3) { float s = texture(derau, vec2(v_lok.x * 0.35 + v_acak, v_lok.z * 9.0 + v_lok.y * 9.0)).g; float s2 = texture(derau, vec2(v_lok.x * 1.1, v_lok.z * 41.0 + v_lok.y * 37.0)).b; col *= 0.62 + 0.55 * s + 0.22 * s2; col = mix(col, vec3(dot(col, vec3(0.4))) * vec3(1.06, 1.0, 0.92), 0.35 * d1.b); kasar = 0.62 + 0.2 * s2; }
 	else if (k == 4) { vec4 a = texture(kota_dasar, vec3(uv * 0.7, 2.0)); col *= a.rgb * 1.99; kasar = 0.88; }
 	else if (k == 5) { col *= 0.8 + 0.4 * d2.r; kasar = 0.72; spek = 0.35; }
-	else if (k == 8) { float s = 0.5 + 0.5 * sin(uv.x * 900.0) * sin(uv.y * 900.0); col *= (0.86 + 0.18 * d1.r) * mix(1.0, 0.92 + 0.12 * s, 1.0 - smoothstep(2.0, 8.0, jarak)); kasar = 0.92; spek = 0.25; }
+	else if (k == 8 || k == 12) { float s = 0.5 + 0.5 * sin(uv.x * 900.0) * sin(uv.y * 900.0); col *= (0.86 + 0.18 * d1.r) * mix(1.0, 0.92 + 0.12 * s, 1.0 - smoothstep(2.0, 8.0, jarak)); kasar = 0.92; spek = 0.25; }
+	else if (k == 13) { col *= 0.80 + 0.40 * d2.g; col += vec3(0.02, 0.015, 0.005) * d2.b; kasar = 0.38 + 0.25 * d2.r; spek = 0.45; }
 	else if (k == 9) { logam = 0.9; kasar = 0.16 + 0.16 * d2.g; }
 	else if (k == 11) { vec4 a = texture(kota_dasar, vec3(uv / 1.5, 6.0)); vec4 r = texture(kota_rinci, vec3(uv / 1.5, 6.0)); col *= a.rgb * 1.99 * (0.85 + 0.3 * d1.r); kasar = r.b * 0.85; dn = r.rg * 2.0 - 1.0; }
 	vec3 pantul = vec3(0.0); float naik = R_ST - length(v_dunia.xy);

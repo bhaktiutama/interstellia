@@ -198,6 +198,7 @@ func parkir() -> void:
 	peta.add_child(b)
 	b.global_transform = t
 	_pindahan[_kunci(t.origin)] = b
+	PohonNyata.segala_arah = false
 	_spion.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
@@ -431,6 +432,7 @@ func _process(delta: float) -> void:
 		q.set_shader_parameter("hidup", 1.0)
 		q.set_shader_parameter("rem", ngerem)
 		q.set_shader_parameter("ada_spion", not belakang)
+	PohonNyata.segala_arah = not belakang
 	_bh_kabin.set_shader_parameter("gigi", 1 if v < -0.1 else (0 if gigi == 0 else gigi + 1))
 	_bh_kabin.set_shader_parameter("di_peta", Vector3(s, za, arah))
 	_kc.set_shader_parameter("dalam", 0.0 if belakang else 1.0)

@@ -237,9 +237,9 @@ SEL = {
     "ash": dict(n=2, L=0.27, atas=(74, 102, 40), bawah=(136, 154, 114), kilap=0.44), "walnut": dict(n=4, L=0.42, atas=(86, 112, 40), bawah=(122, 142, 82), kilap=0.48),
     "hickory": dict(n=2, L=0.30, atas=(78, 106, 36), bawah=(118, 140, 78), kilap=0.44), "blacklocust": dict(n=4, L=0.24, atas=(76, 104, 60), bawah=(124, 144, 104), kilap=0.50),
     "honeylocust": dict(n=4, L=0.17, atas=(92, 122, 42), bawah=(128, 150, 82), kilap=0.42),
-    "pine": dict(n=4, L=0.150, atas=(62, 84, 44), bawah=(74, 96, 58), kilap=0.44), "fir": dict(n=4, L=0.095, atas=(44, 70, 42), bawah=(120, 142, 130), kilap=0.36),
-    "hemlock": dict(n=4, L=0.075, atas=(48, 74, 40), bawah=(116, 138, 122), kilap=0.40), "arborvitae": dict(n=4, L=0.110, atas=(78, 100, 44), bawah=(96, 118, 66), kilap=0.46),
-    "redcedar": dict(n=4, L=0.100, atas=(62, 82, 50), bawah=(74, 94, 64), kilap=0.52),
+    "pine": dict(n=4, L=0.150, atas=(84, 108, 58), bawah=(96, 118, 72), kilap=0.44), "fir": dict(n=4, L=0.095, atas=(60, 88, 52), bawah=(128, 150, 136), kilap=0.36),
+    "hemlock": dict(n=4, L=0.075, atas=(66, 94, 52), bawah=(126, 148, 132), kilap=0.40), "arborvitae": dict(n=4, L=0.110, atas=(78, 100, 44), bawah=(96, 118, 66), kilap=0.46),
+    "redcedar": dict(n=4, L=0.100, atas=(76, 96, 58), bawah=(88, 108, 72), kilap=0.52),
 }
 
 

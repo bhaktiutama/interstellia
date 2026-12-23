@@ -1,11 +1,11 @@
 class_name KotaDekat
 extends Node3D
-## Pusat New York dari dekat: tiap muka gedung disusun dari modul Blender (assets/kota/Modul.glb) di atas kotak bangunan versi web.
+## Gedung kota di seluruh stasiun dari dekat (kantor, menara, apartemen, bata, batu, podium, sekolah, pasar): tiap muka gedung disusun dari modul Blender (assets/kota/Modul.glb) di atas kotak bangunan versi web.
 ## Letak, ukuran, gaya, jumlah lantai, dan jumlah petak jendela tetap milik peta; rumusnya sama dengan shaders/fasad.gdshaderinc.
 ## Di luar JANGKAU gedung kembali jadi satu kotak dengan lembar gambar dari modul yang sama.
 
 const FOLDER := "res://assets/kota/"
-const BATAS := Rect2(-430.0, 240.0, 860.0, 525.0)          # s, za: inti kota New York
+const BATAS := Rect2(-3200.0, -100.0, 6400.0, 8200.0)       # s, za: seluruh stasiun (tahap 4 hanya inti New York)
 const SEL := 40.0
 const PITA := 26.0                                        # pita tinggi untuk tingkat detail
 const JANGKAU := 72.0
@@ -69,6 +69,8 @@ static func naik(s: float, za: float) -> float:
 static func isi_bahan(m: ShaderMaterial, derau: Texture2D) -> void:
 	for q in [["kota_dasar", "T_Kota_Dasar.webp"], ["kota_rinci", "T_Kota_Rinci.webp"], ["modul_rinci", "T_Modul_Rinci.webp"], ["modul_bagian", "T_Modul_Bagian.webp"], ["ruang", "T_Ruang.webp"], ["papan", "T_Papan.png"]]:
 		m.set_shader_parameter(q[0], load(FOLDER + q[1]))
+	for q in [["rumah_dasar", "T_Rumah_Dasar.webp"], ["rumah_rinci", "T_Rumah_Rinci.webp"], ["rumah_modul_rinci", "T_Rumah_Modul_Rinci.webp"], ["rumah_modul_bagian", "T_Rumah_Modul_Bagian.webp"]]:
+		m.set_shader_parameter(q[0], load(RumahDekat.F + q[1]))
 	m.set_shader_parameter("derau", derau)
 
 
@@ -83,6 +85,8 @@ func pasang(p: Peta) -> void:
 		var k := Stasiun.koord(o)
 		var s := Stasiun.bungkus(k.x)
 		if not BATAS.has_point(Vector2(s, k.y)):
+			continue
+		if data[i * 20] == 0.0 and data[i * 20 + 4] == 0.0 and data[i * 20 + 8] == 0.0:       # diganti monumen.gd
 			continue
 		var x := Gd.new()
 		x.i = i; x.s = s; x.za = k.y; x.naik = k.z
