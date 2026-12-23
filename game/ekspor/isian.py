@@ -203,6 +203,11 @@ def deret_pagar(nm, p, q):
     return jadi
 
 
+# jalan masuk garasi, setapak, dan teras rumah tapak pemain (lrect di blok 38h versi web)
+for x0, x1, z0, z1 in ((8.25, 11.75, -14.0, -5.5), (-3.2, -1.8, -14.0, -5.5), (-7.5, 5.0, 5.5, 9.5)):
+    s_, za_ = 2097.571, 382.590
+    TANAH[int(round(za_ + z0)):int(round(za_ + z1)), int(round(s_ + x0)):int(round(s_ + x1))] = 1
+
 # ---- 1. halaman belakang ----
 urut = rng.permutation(len(RUMAH))
 halaman = 0

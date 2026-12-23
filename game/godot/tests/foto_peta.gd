@@ -37,6 +37,18 @@ func _ready() -> void:
 		if k == "halaman":                     # petak tani di tepi ladang (tidak ada di web)
 			main.player.pindah(231.3, 7280.2, 270.0, -4.0)
 			main.peta.perbarui(main.player.global_position, true)
+		elif k.contains(":R:"):                # nama:R:apt|tapak:lantai:x:z:arah:angguk, di dalam rumah pemain
+			var rq := k.split(":")
+			k = rq[0]
+			for HH in main.rumah.daftar:
+				if HH.id == rq[2]:
+					main.rumah.masuk_ke(HH, int(rq[3]), float(rq[4]), float(rq[5]))
+					HH.tv = int(ambil.call("--tv", "1"))
+			main.player.arah = deg_to_rad(float(rq[6]))
+			main.player._tegakkan()
+			main.player.angguk(deg_to_rad(float(rq[7])))
+			main.peta._antre.clear()
+			main.peta.perbarui(main.player.global_position, true)
 		elif k.contains(":"):                  # nama:s:za:h:arah:angguk, titik kamera bebas
 			var q := k.split(":")
 			main.player.pindah(float(q[1]), float(q[2]), float(q[4]), float(q[5]))

@@ -47,26 +47,28 @@ static func _ss(a: float, b: float, x: float) -> float:
 	return smoothstep(a, b, x)
 
 
-func perbarui(h: float, p: Vector3, dt: float) -> void:
+func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	jam = fposmod(h, 24.0)
 	var x := jam
 	var day := _ss(5.5, 7.5, x) * (1.0 - _ss(17.5, 19.5, x))
 	var senja := minf(1.0, exp(-pow((x - 18.2) / 1.1, 2.0)) + 0.6 * exp(-pow((x - 6.6) / 0.9, 2.0)))
-	var kuat := 0.04 + 0.9 * day
+	var kuat := (0.04 + 0.9 * day) * (1.0 - 0.5 * ov)          # mendung meredupkan garis matahari, cahaya jadi rata
 	var warna := Vector3(1.0, 0.97 - 0.14 * senja, 0.92 - 0.32 * senja)
-	var amb := Vector3(0.02, 0.025, 0.045).lerp(Vector3(0.196, 0.202, 0.149), day).lerp(Vector3(0.2, 0.14, 0.09), senja * 0.6)
-	var cap := 0.05 + 0.25 * day + 1.1 * senja
+	var amb := Vector3(0.02, 0.025, 0.045).lerp(Vector3(0.196, 0.202, 0.149), day).lerp(Vector3(0.2, 0.14, 0.09), senja * 0.6 * (1.0 - 0.6 * ov))
+	amb = amb.lerp(Vector3(0.16, 0.17, 0.19) * (0.15 + day), 0.6 * ov)
+	var cap := 0.05 + 0.25 * day + 1.1 * senja * (1.0 - 0.35 * ov)
 	malam = 1.0 - _ss(5.8, 7.2, x) * (1.0 - _ss(17.8, 19.4, x))
-	var kb := Vector3(0.05, 0.06, 0.09).lerp(Vector3(0.68, 0.76, 0.86), day).lerp(Vector3(0.86, 0.66, 0.46), minf(1.0, senja * 0.75))
+	var kb := Vector3(0.05, 0.06, 0.09).lerp(Vector3(0.68, 0.76, 0.86), day).lerp(Vector3(0.86, 0.66, 0.46), minf(1.0, senja * 0.75) * (1.0 - 0.5 * ov))
+	kb = kb.lerp(Vector3(0.08 + 0.5 * day, 0.085 + 0.52 * day, 0.1 + 0.53 * day), 0.7 * ov)
 	var kabut := Color(kb.x, kb.y, kb.z).srgb_to_linear()
-	var pagi := _ss(4.8, 6.0, x) * (1.0 - _ss(7.2, 9.5, x))
+	var pagi := _ss(4.8, 6.0, x) * (1.0 - _ss(7.2, 9.5, x)) * (1.0 - ov)
 	var g := warna * kuat
-	var seberang := (g + amb + Vector3(1.0, 0.7, 0.36) * cap * 0.35) * Vector3(0.310, 0.350, 0.139)
+	var seberang := (g * (1.0 - 0.35 * tutup) + amb + Vector3(1.0, 0.7, 0.36) * cap * 0.35) * Vector3(0.310, 0.350, 0.139)
 	var rs := RenderingServer
 	rs.global_shader_parameter_set("st_garis", g)
 	rs.global_shader_parameter_set("st_ambien", amb)
 	rs.global_shader_parameter_set("st_kabut", Vector3(kabut.r, kabut.g, kabut.b))
-	rs.global_shader_parameter_set("st_kabut_k", 0.00015 * (1.0 + 4.0 * pagi))
+	rs.global_shader_parameter_set("st_kabut_k", 0.00015 * (1.0 + 0.25 * tutup + 0.9 * ov + 4.0 * pagi))
 	rs.global_shader_parameter_set("st_cap", cap)
 	rs.global_shader_parameter_set("st_malam", malam)
 	rs.global_shader_parameter_set("st_seberang", seberang)

@@ -70,6 +70,12 @@ func expedition(i: int) -> float:
 	return hours
 
 
+## Lompatan waktu tanpa ekspedisi (tidur di rumah).
+func jump(hours: float, place: String) -> void:
+	time_jumped.emit(hours, place)
+	station_hours += hours
+
+
 ## Simpan n tongkol ke gudang; mengembalikan jumlah yang masuk.
 func store(n: int) -> int:
 	var ok: int = clamp(storage_cap - harvested, 0, n)
@@ -125,8 +131,10 @@ func from_dict(d: Dictionary) -> void:
 	upgrade_index = int(d.get("upgrade_index", upgrade_index))
 
 
-func save_game(plots: Array) -> void:
+func save_game(plots: Array, rumah: RumahPemain = null) -> void:
 	var data := {"state": to_dict(), "plots": []}
+	if rumah:
+		data["rumah"] = rumah.data_simpan()
 	for p in plots:
 		data["plots"].append(p.to_dict())
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -135,7 +143,7 @@ func save_game(plots: Array) -> void:
 		message.emit("Tersimpan.")
 
 
-func load_game(plots: Array) -> void:
+func load_game(plots: Array, rumah: RumahPemain = null) -> void:
 	if not FileAccess.file_exists(SAVE_PATH):
 		message.emit("Belum ada simpanan.")
 		return
@@ -147,4 +155,6 @@ func load_game(plots: Array) -> void:
 	var arr: Array = parsed.get("plots", [])
 	for i in range(min(arr.size(), plots.size())):
 		plots[i].from_dict(arr[i])
+	if rumah and parsed.has("rumah"):
+		rumah.pulihkan(parsed["rumah"])
 	message.emit("Simpanan dimuat.")

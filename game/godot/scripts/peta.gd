@@ -16,6 +16,7 @@ var h := {}                      # header
 var _f: FileAccess
 var _dasar := 0
 var isian := IsianKota.new()
+var rumah_pemain := RumahPemain.new()
 var _set := {}                   # nama -> {mesh, data, sel, jarak, lebar}
 var _mat := {}
 var lahan_cpu: Image              # peta warna lahan, untuk jenis permukaan jalan kendaraan
@@ -303,6 +304,7 @@ func _buat_dasar() -> void:
 			n.mesh = _tanpa_kolam(n.mesh)
 		if k == "padat":
 			n.mesh = monumen.buang(n.mesh)
+		n.mesh = rumah_pemain.buang(n.mesh)
 		n.name = d["nama"]
 		if k == "kaca" or int(d["tri"]) < 40:
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

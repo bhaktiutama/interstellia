@@ -147,7 +147,7 @@ def panggang(m, nr=64, tanah=True):
             c = G @ n
             ada = [(q, x + 0.1) for q, x in zip(G, c) if x > 0]
             bk = sum(x for q, x in ada if bv.ray_cast(p, Vector(q), 6.0)[0] is None) / max(sum(x for q, x in ada), 1e-6) if ada else 0.0
-            kunci[kk] = (min(ao * 1.15, 1), bk)
+            kunci[kk] = (max(min(ao * 1.15, 1), getattr(m, "ao_min", 0.0)), bk)
         hasil[i] = kunci[kk]
     return hasil
 

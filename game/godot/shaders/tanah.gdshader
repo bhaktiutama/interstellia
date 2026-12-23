@@ -5,6 +5,7 @@ shader_type spatial;
 instance uniform vec4 petak;
 uniform sampler2D tinggi : filter_nearest, repeat_enable;
 uniform sampler2D lahan : source_color, filter_linear, repeat_enable;
+global uniform float st_basah;
 global uniform sampler2D st_isian : filter_nearest;
 uniform sampler2D jalan : filter_linear, repeat_enable;
 uniform sampler2D ladang : filter_nearest, repeat_disable;
@@ -191,6 +192,10 @@ void fragment() {
 		// tebing sungai
 		
 		col = mix(col, vec3(0.20, 0.185, 0.16) * (0.6 + 0.8 * d1), smoothstep(0.2, 1.2, -v_sz.z));
+	}
+	if (st_basah > 0.0 && !air) {                                             // tanah basah dan genangan sesudah hujan (hujan.gd)
+		vec2 pb = v_sz.xy; float ge = smoothstep(0.62, 0.72, texture(derau, pb / 6.0).g * 0.6 + texture(derau, pb / 1.7).b * 0.4) * smoothstep(0.45, 0.9, st_basah) * step(0.55, kasar);
+		col *= 1.0 - st_basah * mix(0.25, 0.45, smoothstep(0.55, 0.8, kasar)); kasar = mix(kasar, 0.05, ge); kasar = mix(kasar, min(kasar, 0.38), st_basah * 0.7); n = normalize(mix(n, atas_di(v_dunia), ge));
 	}
 	ALBEDO = col; ROUGHNESS = kasar;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

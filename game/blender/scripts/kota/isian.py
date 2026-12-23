@@ -731,7 +731,16 @@ def patung(r):
 
 
 SEMUA = [pagar_kayu, pagar_piket, semak, kebun, gudang_kebun, meja_piknik, gazebo, bermain, basket, lapangan, parkir, aspal, jalur, rak_sepeda, kios, bak_bunga, wadah_sampah, kontainer, jemuran, rumah_kaca, tong_hujan, patung]
+def lembut(f):
+    """Titik cuplik bayangan ditarik ke tengah muka; tingkat jauh tidak boleh lebih gelap dari 0,6 karena mukanya besar."""
+    def g(r):
+        m = f(r)
+        m.geser, m.ao_min = 0.5, 0.0 if r else 0.6
+        return m
+    return g
+
+
 if __name__ == "__main__":
     for f in SEMUA:
         if len(sys.argv) < 3 or f.__name__ in sys.argv[2:]:
-            simpan(sys.argv[1], "isian_" + f.__name__, [f], 20)
+            simpan(sys.argv[1], "isian_" + f.__name__, [lembut(f)], 20)

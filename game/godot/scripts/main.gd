@@ -21,6 +21,9 @@ var plots: Array = []
 var player  # CharacterBody3D dengan player.gd
 var motor: Motor
 var mobil: Mobil
+var rumah: RumahPemain
+var awan: Awan
+var hujan: Hujan
 var hud: Label
 var prompt_label: Label
 var log_label: Label
@@ -74,6 +77,19 @@ func _ready() -> void:
 	mobil.pasang(peta, player)
 	mobil.pesan.connect(_say)
 	player.mobil = mobil
+	awan = Awan.new()
+	awan.name = "Awan"
+	awan.add_to_group("awan")
+	add_child(awan)
+	hujan = Hujan.new()
+	hujan.name = "Hujan"
+	add_child(hujan)
+	rumah = peta.rumah_pemain
+	rumah.name = "RumahPemain"
+	add_child(rumah)
+	rumah.pasang(peta, player)
+	rumah.pesan.connect(_say)
+	player.rumah = rumah
 	cahaya.perbarui(GameState.station_hours, player.global_position, 0.0)
 	peta.perbarui(player.global_position, true)
 	_build_hud()
@@ -90,6 +106,7 @@ func ke_tempat(kunci: String) -> void:
 				motor.turun(true)
 			if mobil.dikendarai:
 				mobil.turun(true)
+			rumah._keluar()
 			player.pindah(q["s"], q["za"], q["hd"], q["pt"])
 			peta._antre.clear()
 			peta.perbarui(player.global_position, true)
@@ -160,31 +177,38 @@ func _unhandled_input(event: InputEvent) -> void:
 				mobil.turun()
 			else:
 				motor.ganti()
+		KEY_N:
+			_say(awan.ganti())
 		KEY_T:
 			GameState.speed = 60.0 if GameState.speed < 2.0 else 1.0
 			_say("Waktu stasiun %dx." % int(GameState.speed))
 		KEY_F5:
-			GameState.save_game(plots)
+			GameState.save_game(plots, rumah)
 		KEY_F9:
-			GameState.load_game(plots)
+			GameState.load_game(plots, rumah)
 
 
 func _process(delta: float) -> void:
-	cahaya.perbarui(GameState.station_hours, player.global_position, delta)
+	awan.perbarui(delta, GameState.speed * 24.0 / GameState.DAY_REAL_S)
+	cahaya.perbarui(GameState.station_hours, player.global_position, delta, awan.tutup, awan.pekat)
+	hujan.perbarui(delta, awan, player, GameState.station_hours)
 	peta.perbarui(player.global_position)
 	tumbuhan.perbarui(player.global_position)
+	rumah.sudut_putar = cahaya._sudut
+	rumah.perbarui(delta)
 	var kk := Stasiun.koord(player.global_position)
 	hud.text = "%s  (waktu %dx, T)\nBenih: %d paket   Gudang: %d/%d tongkol   Air: %d/%d   Bahan: %d   Ekspedisi: %d%s" % [
 		GameState.clock_text(), int(GameState.speed), GameState.seeds, GameState.harvested, GameState.storage_cap,
 		int(GameState.water_tank), int(GameState.tank_cap), GameState.materials, GameState.expeditions,
 		"   Robot panen: aktif" if GameState.has_robot else ""]
-	hud.text += "\n%s   berat %.2f g" % [peta.distrik(kk.x, kk.y), player.berat()]
+	hud.text += "\n%s   berat %.2f g   cuaca: %s (N)" % [peta.distrik(kk.x, kk.y), player.berat(), awan.teks()]
 	if motor.dikendarai:
 		hud.text += "\nMotor %d km/jam   gigi %s%s" % [int(absf(motor.v) * 3.6), "N" if motor.gigi == 0 else str(motor.gigi), "   sport" if motor.sport else ""]
 	if mobil.dikendarai:
 		hud.text += "\nMobil %d km/jam   gigi %s%s" % [int(absf(mobil.v) * 3.6), mobil.huruf_gigi(), "   sport" if mobil.sport else ""]
 	var t = player.target()
-	prompt_label.text = t.prompt() if t and t.has_method("prompt") else ""
+	var ar := rumah.aksi()
+	prompt_label.text = ("" if ar[0] == "" else "E  ") + ar[1] if not ar.is_empty() else t.prompt() if t and t.has_method("prompt") else ""
 	if _log_t > 0.0:
 		_log_t -= delta
 		if _log_t <= 0.0:

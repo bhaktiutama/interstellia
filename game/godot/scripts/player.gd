@@ -21,6 +21,7 @@ var camera: Camera3D
 var ray: RayCast3D
 var _pitch := 0.0
 var mobil: Node = null          # mobil parkir yang bisa dikemudikan (mobil.gd)
+var rumah: RumahPemain = null   # rumah pemain: gerak di dalam dan aksi E
 var kendaraan: Node = null      # kendaraan yang sedang dinaiki (motor.gd)
 var _kapsul: CapsuleShape3D
 var _bentuk: CollisionShape3D
@@ -79,6 +80,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_ESCAPE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		KEY_E:
+			if rumah and rumah.lakukan():
+				return
 			var t = target()
 			if t and t.has_method("interact"):
 				interacted.emit(t.interact())
@@ -96,6 +99,11 @@ func target() -> Node:
 	if c and c.has_meta("plot"):
 		return c.get_meta("plot")
 	return mobil.dekat() if mobil else null
+
+
+func angguk(a: float) -> void:
+	_pitch = a
+	camera.rotation.x = a
 
 
 ## Letakkan pemain di (s, za) menghadap arah derajat versi web (0 = +za, 90 = +s).
@@ -176,21 +184,18 @@ func _physics_process(delta: float) -> void:
 	_tegakkan()
 	var up := Stasiun.atas(global_position)
 	var v_atas := velocity.dot(up)
+	if rumah and rumah.kini:
+		var jalan := WALK if Input.is_physical_key_pressed(KEY_SHIFT) else 2.6
+		if rumah.langkah(delta, global_basis * arah_tombol() * jalan):
+			_tadi_pijak = true
+			_tegakkan()
+			return
 	if berpijak:
-		var dir := Vector3.ZERO
-		if Input.is_physical_key_pressed(KEY_W):
-			dir.z -= 1.0
-		if Input.is_physical_key_pressed(KEY_S):
-			dir.z += 1.0
-		if Input.is_physical_key_pressed(KEY_A):
-			dir.x -= 1.0
-		if Input.is_physical_key_pressed(KEY_D):
-			dir.x += 1.0
-		dir += Vector3(gerak_uji.x, 0, gerak_uji.y)
+		var dir := arah_tombol()
 		var kec := WALK if Input.is_physical_key_pressed(KEY_SHIFT) else RUN
 		if Input.is_physical_key_pressed(KEY_X):
 			kec = TURBO
-		var tuju := global_basis * dir.normalized() * kec
+		var tuju := global_basis * dir * kec
 		var datar := (velocity - up * v_atas).move_toward(tuju, 40.0 * delta)
 		velocity = datar + up * minf(v_atas, 0.0)
 		if Input.is_physical_key_pressed(KEY_SPACE) or lompat_uji:
@@ -214,6 +219,20 @@ func _physics_process(delta: float) -> void:
 			global_position = Stasiun.pos(k.x, clampf(k.y, 1.0, 7999.0), k.z)
 	_tadi_pijak = berpijak
 	_tegakkan()
+
+
+## Arah tombol gerak di kerangka badan, panjang 0 atau 1.
+func arah_tombol() -> Vector3:
+	var dir := Vector3(gerak_uji.x, 0, gerak_uji.y)
+	if Input.is_physical_key_pressed(KEY_W):
+		dir.z -= 1.0
+	if Input.is_physical_key_pressed(KEY_S):
+		dir.z += 1.0
+	if Input.is_physical_key_pressed(KEY_A):
+		dir.x -= 1.0
+	if Input.is_physical_key_pressed(KEY_D):
+		dir.x += 1.0
+	return dir.normalized()
 
 
 ## Berat terasa dalam g: berlari searah putaran lebih berat, melawan putaran lebih ringan.
