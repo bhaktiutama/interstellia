@@ -26,7 +26,7 @@ void dinding_rumah(int n, vec3 dd, float u, float y, vec2 dux, vec2 duy, vec3 dr
 		vec4 a = textureGrad(rumah_dasar, q, dux / ub, duy / ub); r = textureGrad(rumah_rinci, q, dux / ub, duy / ub);
 		bool polos = d == 2 && acak(n, 35) < 0.45;                                // sirap aras tanpa cat: kelabu perak sampai cokelat
 		vec3 cat = polos ? mix(vec3(0.22, 0.195, 0.165), vec3(0.27, 0.155, 0.085), acak(n, 36)) * (0.8 + 0.5 * dr.g) : dd;
-		float tua = acak(n, 37); float aus = clamp((0.02 + 0.13 * tua * tua) * (0.4 + 1.1 * dr.b) + 0.05 * (1.0 - smoothstep(0.2, 1.2, y)) * tua, 0.0, 0.3);
+		float tua = acak(n, 37); float aus = clamp((0.02 + 0.08 * tua * tua) * (0.4 + 1.1 * dr.b) + 0.05 * (1.0 - smoothstep(0.2, 1.2, y)) * tua, 0.0, 0.3);
 		float utuh = polos ? 1.0 : smoothstep(aus - 0.015, aus + 0.02, a.a);
 		wd = mix(vec3(0.20, 0.175, 0.145) * (0.8 + 0.4 * dr2), cat, utuh) * mix(vec3(1.0), a.rgb * 4.6, 0.95); l = polos ? 11 : 10; r.b += (1.0 - utuh) * 0.2;
 	} else {
@@ -53,9 +53,9 @@ vec3 pantul_perumahan(vec3 jauh, vec3 rl, float u, float y, int n, float kasar) 
 	if (rl.z < 0.02) return jauh;
 	float t = 21.0 / rl.z; float hh = y + rl.y * t; float a = u + rl.x * t; vec3 cahaya = st_garis * 0.62 + st_ambien;
 	if (hh < 0.0) return (abs(t * rl.z - 10.0) < 0.0 ? vec3(0.1) : vec3(0.075, 0.095, 0.045)) * cahaya;
-	int b = int(floor(a / 12.0)) + n * 3; float lk = fract(a / 12.0); float h = acak(b, 54) < 0.5 ? 5.6 : 8.5; float puncak_ = h + 2.4 * (1.0 - abs(lk - 0.45) / 0.45); float tepi = 0.3 + kasar * 4.0;
+	int b = int(floor(a / 12.0)) + n * 3; float lk = fract(a / 12.0); float h = acak(b, 54) < 0.5 ? 5.6 : 8.5; float puncak_ = h + 2.4 * (1.0 - abs(lk - 0.45) / 0.45); float tepi = 0.7 + kasar * 9.0;
 	float rumah = (1.0 - smoothstep(puncak_ - tepi, puncak_ + tepi, hh)) * step(lk, 0.9); float poh = acak(b, 55) < 0.7 ? 1.0 - smoothstep(2.0, 2.0 + tepi * 1.5, length(vec2(a - (floor(a / 12.0) + 0.92) * 12.0, (hh - 5.0) * 0.8))) : 0.0;
-	vec3 w = hh > h ? vec3(0.13, 0.12, 0.12) : vec3(0.50, 0.47, 0.41) * (0.7 + 0.5 * acak(b, 56)); vec2 f = abs(fract(vec2(a / 3.0, hh / 2.9)) - 0.5); if (hh < h) w = mix(w, vec3(0.06), (1.0 - smoothstep(0.17, 0.23, f.x)) * (1.0 - smoothstep(0.22, 0.28, f.y)));
+	vec3 w = hh > h ? vec3(0.13, 0.12, 0.12) : vec3(0.50, 0.47, 0.41) * (0.7 + 0.5 * acak(b, 56)); vec2 f = abs(fract(vec2(a / 3.0, hh / 2.9)) - 0.5); if (hh < h) w = mix(w, vec3(0.10, 0.11, 0.12), 0.75 * (1.0 - smoothstep(0.10, 0.30, f.x)) * (1.0 - smoothstep(0.14, 0.36, f.y)));
 	vec3 c = mix(jauh, w * cahaya * 0.8, rumah); return mix(c, vec3(0.045, 0.085, 0.022) * cahaya, poh);
 }
 

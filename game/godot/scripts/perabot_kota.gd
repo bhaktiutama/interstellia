@@ -19,6 +19,15 @@ const GANTI := {
 	"p_o36pipe": ["Halaman", "pipa_turun", [18.0], 1.0, false], "p_o36elbow": ["Halaman", "siku_talang", [16.0], 1.0, false], "p_o36mailbox": ["Halaman", "kotak_surat_rumah", [18.0], 1.0, true],
 	"lapak_sayur": ["lapak_sayur", "lapak_sayur", [22.0], 0.0, true], "lapak_buah": ["lapak_buah", "lapak_buah", [22.0], 0.0, true], "lapak_roti": ["lapak_roti", "lapak_roti", [22.0], 0.0, true],
 	"lapak_bunga": ["lapak_bunga", "lapak_bunga", [22.0], 0.0, true], "lapak_barang": ["lapak_barang", "lapak_barang", [22.0], 0.0, true],
+	# isian lahan kosong (isian_kota.gd)
+	"isian_pagar_kayu": ["isian_pagar_kayu", "isian_pagar_kayu", [14.0], 0.0, true], "isian_pagar_piket": ["isian_pagar_piket", "isian_pagar_piket", [12.0], 0.0, true], "isian_semak": ["isian_semak", "isian_semak", [22.0], 0.0, true],
+	"isian_kebun": ["isian_kebun", "isian_kebun", [12.0], 0.0, true], "isian_gudang_kebun": ["isian_gudang_kebun", "isian_gudang_kebun", [20.0], 0.0, true], "isian_meja_piknik": ["isian_meja_piknik", "isian_meja_piknik", [18.0], 0.0, true],
+	"isian_gazebo": ["isian_gazebo", "isian_gazebo", [30.0], 0.0, true], "isian_bermain": ["isian_bermain", "isian_bermain", [28.0], 0.0, true], "isian_basket": ["isian_basket", "isian_basket", [26.0], 0.0, true],
+	"isian_lapangan": ["isian_lapangan", "isian_lapangan", [30.0], 0.0, false], "isian_parkir": ["isian_parkir", "isian_parkir", [20.0], 0.0, false], "isian_aspal": ["isian_aspal", "isian_aspal", [20.0], 0.0, false],
+	"isian_jalur": ["isian_jalur", "isian_jalur", [12.0], 0.0, false], "isian_rak_sepeda": ["isian_rak_sepeda", "isian_rak_sepeda", [16.0], 0.0, true], "isian_kios": ["isian_kios", "isian_kios", [28.0], 0.0, true],
+	"isian_bak_bunga": ["isian_bak_bunga", "isian_bak_bunga", [14.0], 0.0, true], "isian_kontainer": ["isian_kontainer", "isian_kontainer", [26.0], 0.0, true], "isian_kontainer_atas": ["isian_kontainer", "isian_kontainer", [26.0], 0.0, true],
+	"isian_jemuran": ["isian_jemuran", "isian_jemuran", [18.0], 0.0, true], "isian_rumah_kaca": ["isian_rumah_kaca", "isian_rumah_kaca", [24.0], 0.0, true], "isian_tong_hujan": ["isian_tong_hujan", "isian_tong_hujan", [16.0], 0.0, true],
+	"isian_patung": ["isian_patung", "isian_patung", [24.0], 0.0, true],
 	"p_r22carP": ["Mobil", "sedan", [7.0, 26.0, 85.0], 0.0, true], "p_r24carP1": ["Mobil", "hatch", [7.0, 26.0, 85.0], 0.0, true], "p_r24carP2": ["Mobil", "suv", [7.0, 26.0, 85.0], 0.0, true], "p_r24carP3": ["Mobil", "van", [7.0, 26.0, 85.0], 0.0, true],
 	"p_r24carP4": ["Mobil", "pikap", [7.0, 26.0, 85.0], 0.0, true], "p_r24carL5": ["Mobil", "taksi", [7.0, 26.0, 85.0], 0.0, false]}
 ## Bagian mobil web yang sudah menyatu di model baru.
@@ -75,8 +84,10 @@ static func bahan(derau: Texture2D, rona := 1.0) -> ShaderMaterial:
 
 func muat(derau: Texture2D, induk: Node3D) -> void:
 	var g := {}
-	for f in ["Perabot", "Mobil", "Halaman", "lapak_sayur", "lapak_buah", "lapak_roti", "lapak_bunga", "lapak_barang"]:
-		g[f] = load(("res://assets/rumah/" if f == "Halaman" else "res://assets/monumen/" if f.begins_with("lapak") else FOLDER) + f + ".glb").instantiate()
+	for nm in GANTI:
+		var f: String = GANTI[nm][0]
+		if not g.has(f):
+			g[f] = load(("res://assets/rumah/" if f == "Halaman" else "res://assets/monumen/" if f.begins_with("lapak") else "res://assets/isian/" if f.begins_with("isian") else FOLDER) + f + ".glb").instantiate()
 	for nm in GANTI:
 		var q: Array = GANTI[nm]
 		var l: Array[ArrayMesh] = []

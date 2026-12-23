@@ -3,7 +3,7 @@ render_mode cull_back;
 #include "stasiun.gdshaderinc"
 #include "pantulan.gdshaderinc"
 // Perabot jalan dan mobil dari Blender (game/blender/scripts/kota/benda.py). CUSTOM0 titik = (akar warna linear, bahan x 16 / 255); UV = (AO, keterbukaan).
-// Warna instans mewarnai cat mobil saja, atau semuanya bila rona = 1 (bangku, tenda). Bahan: 0 cat, 1 baja, 2 besi tuang, 3 kayu, 4 beton, 5 karet, 6 kaca, 7 nyala, 8 kain, 9 krom, 10 cat mobil, 11 granit, 12 kain berwarna instans, 13 hasil bumi.
+// Warna instans mewarnai cat mobil saja, atau semuanya bila rona = 1 (bangku, tenda). Bahan: 0 cat, 1 baja, 2 besi tuang, 3 kayu, 4 beton, 5 karet, 6 kaca, 7 nyala, 8 kain, 9 krom, 10 cat mobil, 11 granit, 12 kain berwarna instans, 13 hasil bumi, 14 semak rapat.
 uniform sampler2DArray kota_dasar : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray kota_rinci : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
@@ -37,6 +37,7 @@ void fragment() {
 	else if (k == 5) { col *= 0.8 + 0.4 * d2.r; kasar = 0.72; spek = 0.35; }
 	else if (k == 8 || k == 12) { float s = 0.5 + 0.5 * sin(uv.x * 900.0) * sin(uv.y * 900.0); col *= (0.86 + 0.18 * d1.r) * mix(1.0, 0.92 + 0.12 * s, 1.0 - smoothstep(2.0, 8.0, jarak)); kasar = 0.92; spek = 0.25; }
 	else if (k == 13) { col *= 0.80 + 0.40 * d2.g; col += vec3(0.02, 0.015, 0.005) * d2.b; kasar = 0.38 + 0.25 * d2.r; spek = 0.45; }
+	else if (k == 14) { float l1 = texture(derau, uv * 5.3).g; float l2 = texture(derau, uv * 15.7 + 0.37).b; float l3 = texture(derau, uv * 1.3).r; float g = smoothstep(0.34, 0.62, l1 * 0.55 + l2 * 0.45); col *= mix(0.22, 1.35, g) * (0.75 + 0.5 * l3); col = mix(col, col * vec3(1.35, 1.12, 0.6), smoothstep(0.55, 0.75, l3) * 0.5); dn = vec2(l1 - 0.5, l2 - 0.5) * 3.2; kasar = 0.62; spek = 0.35; }
 	else if (k == 9) { logam = 0.9; kasar = 0.16 + 0.16 * d2.g; }
 	else if (k == 11) { vec4 a = texture(kota_dasar, vec3(uv / 1.5, 6.0)); vec4 r = texture(kota_rinci, vec3(uv / 1.5, 6.0)); col *= a.rgb * 1.99 * (0.85 + 0.3 * d1.r); kasar = r.b * 0.85; dn = r.rg * 2.0 - 1.0; }
 	vec3 pantul = vec3(0.0); float naik = R_ST - length(v_dunia.xy);

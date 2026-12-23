@@ -125,12 +125,22 @@ def panggang(m, nr=64, tanah=True):
     D /= np.linalg.norm(D, axis=1, keepdims=True)
     th = np.linspace(0.05, math.pi - 0.05, 14)
     G = np.concatenate([np.stack([np.cos(th), np.sin(th), 0 * th], 1), np.stack([0 * th, np.sin(th), np.cos(th)], 1)])
+    S = V                                                      # titik cuplik; m.geser (meter) menariknya ke tengah muka supaya sudut yang tertanam di balok lain tidak hitam
+    gs = getattr(m, "geser", 0.0)
+    if gs > 0:
+        C, nc = np.zeros_like(V), np.zeros(len(V))
+        for k in range(3):
+            np.add.at(C, F[:, k], V[F].mean(1))
+            np.add.at(nc, F[:, k], 1)
+        d = C / np.maximum(nc, 1)[:, None] - V
+        j = np.linalg.norm(d, axis=1, keepdims=True)
+        S = V + d * np.minimum(gs / np.maximum(j, 1e-9), 0.6)
     kunci, hasil = {}, np.zeros((len(V), 2))
     for i in range(len(V)):
-        kk = (tuple(np.round(V[i], 3)), tuple(np.round(N[i], 1)))
+        kk = (tuple(np.round(S[i], 3)), tuple(np.round(N[i], 1)))
         if kk not in kunci:
             n = N[i] / max(np.linalg.norm(N[i]), 1e-9)
-            p = Vector(V[i] + n * 0.004)
+            p = Vector(S[i] + n * 0.004)
             d = D * np.where(D @ n < 0, -1, 1)[:, None]
             w = d @ n
             ao = sum(c for q, c in zip(d, w) if bv.ray_cast(p, Vector(q), 2.5)[0] is None) / w.sum()

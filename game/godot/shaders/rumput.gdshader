@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "stasiun.gdshaderinc"
 #include "tanaman.gdshaderinc"
+global uniform sampler2D st_isian : filter_nearest;
 global uniform sampler2D st_lahan : source_color, filter_linear_mipmap, repeat_enable;
 // Rumput helai demi helai: pendek di halaman dan taman, tinggi di bukit. Mesh: tinggi 1, jari-jari 1; COLOR = (acak, kering, 0, tinggi).
 varying vec3 v_warna; varying float v_t; varying float v_ao;
@@ -18,6 +19,7 @@ void vertex() {
 	float mx = max(lahan.r, max(lahan.g, lahan.b)); float mn = min(lahan.r, min(lahan.g, lahan.b));
 	float veg = smoothstep(0.15, 0.3, (mx - mn) / max(mx, 1e-3)) * step(lahan.r, 1.06 * lahan.g) * (1.0 - smoothstep(0.7, 0.9, lahan.b / max(lahan.g, 1e-3)));
 	vec2 jl = textureLod(st_jalan, uv, 0.0).rg; veg *= 1.0 - smoothstep(0.22, 0.34, max(jl.r, jl.g));
+	if (texelFetch(st_isian, ivec2(P), 0).r > 0.0) veg = 0.0;                  // alas taman, parkir, dan kebun (isian_kota.gd)
 	// jalan tanah ladang: rumput pendek di punggung tengah dan di tepinya yang tidak rata
 	float kt = round(P.x / ART); float dt = abs(P.x - kt * ART); float pendek = 1.0;
 	if (P.y > 3200.0 && P.y < 7850.0 && !(P.y > 6400.0 && P.y < 6900.0) && mod(kt, 2.0) < 0.5 && mod(kt, 26.0) > 0.5 && dt < 3.6) {

@@ -33,7 +33,7 @@ var _ranting := {}                     # "pohon_sel" -> RID
 
 
 func pasang(peta: Peta) -> void:
-	pasang_data(peta.blok("pohon.b").to_float32_array())
+	pasang_data(peta.isian.pohon(peta.blok("pohon.b").to_float32_array(), peta))
 
 
 ## `data` = 20 angka per pohon seperti blok pohon.b di peta (matriks 3 x 4, warna musim, templat, tinggi, jari-jari tajuk, hutan). `hanya` = model yang dimuat (untuk uji).

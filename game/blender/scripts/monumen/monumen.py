@@ -18,6 +18,8 @@ TP = 2 * math.pi
 
 
 class Mon(Benda):
+    geser = 0.5
+
     def di2(s, x=0, y=0, z=0, yaw=0.0):
         return s.di((x, y, z), yaw)
 

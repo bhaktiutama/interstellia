@@ -5,6 +5,7 @@ shader_type spatial;
 instance uniform vec4 petak;
 uniform sampler2D tinggi : filter_nearest, repeat_enable;
 uniform sampler2D lahan : source_color, filter_linear, repeat_enable;
+global uniform sampler2D st_isian : filter_nearest;
 uniform sampler2D jalan : filter_linear, repeat_enable;
 uniform sampler2D ladang : filter_nearest, repeat_disable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
@@ -102,6 +103,12 @@ void fragment() {
 		}
 		if (hijau > 0.3 && tani.b < 0.2 && v_sz.z > -0.4) col *= mix(0.60, 1.0, smoothstep(30.0, 78.0, jarak));   // tanah di sela helai rumput (tumbuhan.gd)
 		if (hijau > 0.3 && tani.b < 0.4) col = mix(col, col * vec3(1.12, 0.97, 0.7), smoothstep(0.45, 0.8, d0) * 0.6);
+		// alas isian lahan kosong (isian_kota.gd): 1 ubin, 2 aspal, 3 lapangan, 4 tanah
+		float alas = texelFetch(st_isian, ivec2(P), 0).r * 255.0;
+		if (alas > 0.5) {
+			vec3 ca = alas < 1.5 ? vec3(0.27, 0.255, 0.23) : alas < 2.5 ? vec3(0.085, 0.087, 0.09) : alas < 3.5 ? vec3(0.10, 0.17, 0.13) : vec3(0.13, 0.092, 0.06);
+			col = ca * (0.75 + 0.3 * d0 + 0.3 * d2 * dekat); kasar = 0.9;
+		}
 		// jalan: aspal, garis tengah putus-putus, garis tepi
 		vec3 asp = vec3(0.075, 0.078, 0.083) * (0.75 + 0.35 * d0 + 0.3 * d2 * dekat);
 		if (aspal > 0.0) {

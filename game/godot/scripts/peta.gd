@@ -15,6 +15,7 @@ const LAPIS := 1
 var h := {}                      # header
 var _f: FileAccess
 var _dasar := 0
+var isian := IsianKota.new()
 var _set := {}                   # nama -> {mesh, data, sel, jarak, lebar}
 var _mat := {}
 var lahan_cpu: Image              # peta warna lahan, untuk jenis permukaan jalan kendaraan
@@ -48,6 +49,8 @@ func muat() -> void:
 	monumen.kumpulkan_lapak(blok("kolisi").to_float32_array())
 	_buat_dasar()
 	monumen.daftarkan_lapak(self)
+	if isian.muat():
+		isian.gabung(self)
 	perabot.muat(derau, self)
 	_siapkan_kolisi()
 	_buat_kaca()
@@ -481,7 +484,7 @@ func _rinci_sekitar(s: float, za: float, semua: bool) -> void:
 			continue
 		_sel_rinci[id] = true
 		for nm in PerabotKota.GANTI:
-			if _set[nm]["sel"].has(id):
+			if _set.has(nm) and _set[nm]["sel"].has(id):
 				perabot.tambah(id, nm, _perabot_sel(nm, id))
 		if not semua:
 			break
@@ -521,6 +524,7 @@ func _buat_sel(id: int) -> void:
 # ---------- tabrakan ----------
 func _siapkan_kolisi() -> void:
 	_kol_data = blok("kolisi").to_float32_array()
+	_kol_data.append_array(isian.kolisi())
 	for i in range(_kol_data.size() / 5):
 		var s := _kol_data[i * 5]
 		var za := _kol_data[i * 5 + 1]
