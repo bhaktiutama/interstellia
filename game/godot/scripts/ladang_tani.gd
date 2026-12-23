@@ -5,11 +5,11 @@ extends Node3D
 
 const F := "res://assets/ladang/"
 const PUSAT := Vector2(223.44, 7281.0)                 # petak kedua (s, za)
-const PETAK_Z := [-4.0, 0.0, 4.0]                      # sama dengan selang.py
-const RELUNG := Vector4(220.95, 227.10, 7274.4, 7287.8)
-const TANGKI := Vector2(229.19, 7276.13)
-const KENDALI := Vector2(229.0, 7283.0)
-const PETI := Vector2(228.7, 7285.3)
+const PETAK_Z := [-2.4, 0.0, 2.4]                      # sama dengan selang.py
+const RELUNG := Vector4(222.20, 227.10, 7276.7, 7284.9)
+const TANGKI := Vector2(229.79, 7275.92)
+const KENDALI := Vector2(228.7, 7285.6)
+const PETI := Vector2(228.3, 7287.1)
 const PlotScript := preload("res://scripts/plot.gd")
 const TerminalScript := preload("res://scripts/terminal.gd")
 
@@ -20,12 +20,13 @@ var _tampil := -1
 
 
 static func kosong() -> Array[Vector4]:
-	return [RELUNG, Vector4(TANGKI.x - 0.85, TANGKI.x + 0.85, TANGKI.y - 1.5, TANGKI.y + 0.85),
+	return [RELUNG, Vector4(TANGKI.x - 0.85, TANGKI.x + 0.85, TANGKI.y - 0.85, TANGKI.y + 1.5),
 		Vector4(KENDALI.x - 0.32, KENDALI.x + 0.32, KENDALI.y - 0.52, KENDALI.y + 0.52), Vector4(PETI.x - 0.24, PETI.x + 0.24, PETI.y - 0.34, PETI.y + 1.02),
-		Vector4(227.0, 229.6, 7274.75, 7275.05)]
+		Vector4(227.0, 229.6, 7277.05, 7277.35)]
 
 
 func pasang(peta: Peta, distrik: DistrikCooper) -> void:
+	(peta._mat["tanah"] as ShaderMaterial).set_shader_parameter("relung", RELUNG)
 	_model = load(F + "Jagung.glb").instantiate()
 	var bj := ShaderMaterial.new()
 	bj.shader = load("res://shaders/jagung_petak.gdshader")
@@ -44,7 +45,7 @@ func pasang(peta: Peta, distrik: DistrikCooper) -> void:
 		p.global_transform = Stasiun.di(PUSAT.x, za, peta.tinggi(PUSAT.x, za))
 		plots.append(p)
 	distrik.aset("Selang", PUSAT.x, PUSAT.y, 0.0, F)
-	var t := distrik.aset("Tangki", TANGKI.x, TANGKI.y, 0.0, F)
+	var t := distrik.aset("Tangki", TANGKI.x, TANGKI.y, PI, F)
 	_bahan_tangki = t.get_meta("bahan")
 	var sil := CylinderShape3D.new()
 	sil.radius = 0.63

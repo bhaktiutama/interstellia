@@ -20,6 +20,7 @@ void fragment() {
 	// jarak ke pita tetes; penetes tiap 30 cm
 	float x = v_l.x - 0.085; float bx = min(min(abs(x + 0.76), abs(x)), abs(x - 0.76));
 	float bz = abs(fract(v_l.y / 0.30) - 0.5) * 0.30; float jt = length(vec2(bx, bz * 0.55)) + (d1 - 0.5) * 0.14 + (d2 - 0.5) * 0.03;
+	jt += max(abs(v_l.y) - 0.60, 0.0) * 0.8;                        // di luar baris tanam pita tidak berlubang
 	float jr = mix(-0.08, 0.34, sqrt(clamp(air, 0.0, 1.0)));
 	float basah = 1.0 - smoothstep(jr - 0.05, jr + 0.05, jt - (0.5 - a.a) * 0.05);
 	vec3 col = a.rgb * mix(vec3(1.0), vec3(0.44, 0.41, 0.38), basah);

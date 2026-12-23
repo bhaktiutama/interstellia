@@ -8,7 +8,8 @@ uniform sampler2D lahan : source_color, filter_linear, repeat_enable;
 uniform sampler2D jalan : filter_linear, repeat_enable;
 uniform sampler2D ladang : filter_nearest, repeat_disable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
-// permukaan jalan (tekstur_jalan.py): 0 kerikil, 1 tanah padat, 2 aspal, 3 beton
+uniform vec4 relung = vec4(-10.0, -9.0, 0.0, 0.0);   // lahan pemain (s0, s1, za0, za1): tanah olahan tanpa serasah
+// permukaan (tekstur_jalan.py): 0 kerikil, 1 tanah padat, 2 aspal, 3 beton, 4 tanah olahan, 5 tanah berserasah daun jagung
 uniform sampler2DArray jalan_dasar : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray jalan_rinci : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 v_dunia; varying vec3 v_sz;
@@ -70,7 +71,8 @@ void fragment() {
 		// ladang: arah dan jenis baris dari peta ladang
 		vec3 tani = vec3(0.0);
 		if (P.y > 3200.0 && P.y < 7850.0 && aspal < 0.5) {
-			tani = texture(ladang, vec2(uv.x, 1.0 - (P.y - 3200.0) / 4650.0)).rgb;
+			vec2 gs = (vec2(texture(derau, P / 6.1).g, texture(derau, P.yx / 5.3).g) - 0.5) * 0.9 * dekat;   // batas ladang tidak setajam penggaris
+			tani = texture(ladang, vec2(uv.x + gs.x / KEL, 1.0 - (P.y + gs.y - 3200.0) / 4650.0)).rgb;
 			if (tani.b > 0.4) {
 				float a = tani.r * 3.14159; float x = dot(P, vec2(sin(a), cos(a)));
 				float jr = tani.b < 0.56 ? 1.2 : 0.76; float lj = fwidth(x);
@@ -81,11 +83,12 @@ void fragment() {
 				// dari dekat: tanah gembur di sela tanaman
 				float dkt = (1.0 - smoothstep(25.0, 90.0, jarak)) * smoothstep(0.45, 0.6, tani.b);
 				if (dkt > 0.0) {
-					vec4 b; vec2 bn; vec2 kr; bahan(1.0, 2.0, P, d1, b, bn, kr);
-					col = mix(col, b.rgb * vec3(0.50, 0.44, 0.40) * (0.6 + 0.8 * d1) * (0.75 + 0.5 * brs) * kr.y, dkt);
-					n = normalize(n + (T * (bn.x * 1.6 + 0.25 * sin(x / jr * 6.28318) * sin(a)) + vec3(0.0, 0.0, 1.0) * (bn.y * 1.6 + 0.25 * sin(x / jr * 6.28318) * cos(a))) * dkt);
+					bool milik = P.x > relung.x && P.x < relung.y && P.y > relung.z && P.y < relung.w; bool jg = abs(tani.b - 0.784) < 0.05 && !milik;
+					vec4 b; vec2 bn; vec2 kr; bahan(jg ? 5.0 : 4.0, 2.0, P, texture(derau, P / 4.3).g, b, bn, kr);
+					col = mix(col, b.rgb * (0.78 + 0.44 * d0) * (jg ? 0.72 : 0.95) * kr.y, dkt);
+					n = normalize(n + (T * (bn.x + 0.16 * sin(x / jr * 6.28318) * sin(a)) + vec3(0.0, 0.0, 1.0) * (bn.y + 0.16 * sin(x / jr * 6.28318) * cos(a))) * dkt);
 				}
-				col *= 0.9 + 0.2 * step(0.5, fract(x / 24.0));  // jejak lajur mesin
+				col *= mix(0.9 + 0.2 * step(0.5, fract(x / 24.0)), 1.0, dkt);  // jejak lajur mesin
 			}
 		}
 		col *= mix(1.0, 0.72 + 0.56 * d0, 0.55 + 0.25 * hijau);

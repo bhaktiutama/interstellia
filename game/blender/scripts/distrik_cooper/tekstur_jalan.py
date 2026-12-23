@@ -1,8 +1,8 @@
-"""Tekstur ubin permukaan jalan, dihitung dari nol: kerikil lepas, tanah padat, aspal, beton. Bersambung di keempat sisi.
+"""Tekstur ubin permukaan jalan, dihitung dari nol: kerikil lepas, tanah padat, aspal, beton, tanah olahan, dan tanah berserasah daun jagung. Bersambung di keempat sisi.
 
 python -I tekstur_jalan.py <folder keluaran>
 
-Keluaran: lembar 2 x 2 petak 1024 x 1024 (urutan dan ukuran ubin dalam meter di LAPIS; dibaca shaders/tanah.gdshader):
+Keluaran: lembar 3 x 2 petak 1024 x 1024 (urutan dan ukuran ubin dalam meter di LAPIS; dibaca shaders/tanah.gdshader):
   T_Jalan_Dasar.webp  RGB = warna (sRGB), A = tinggi 0..1 (batu menonjol di atas tanah saat dua lapis dicampur)
   T_Jalan_Rinci.webp  RG = normal, B = kekasaran, A = rongga
 """
@@ -14,7 +14,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tekstur import N, buram, campur, halus, normal, rongga, spektral, urut, warna  # noqa: E402
 
-LAPIS = {"kerikil": (0, 1.5), "tanah": (1, 2.0), "aspal": (2, 1.5), "beton": (3, 3.0)}
+LAPIS = {"kerikil": (0, 1.5), "tanah": (1, 2.0), "aspal": (2, 1.5), "beton": (3, 3.0), "olah": (4, 2.0), "serasah": (5, 2.0)}
 PALET = np.array([[150, 140, 122], [124, 116, 104], [168, 156, 134], [134, 120, 100], [112, 108, 102], [158, 138, 112], [186, 178, 162]], np.float32) / 255
 
 
@@ -106,15 +106,74 @@ def beton(rng):
     return c, urut(a), nx, ny, np.clip(0.86 + 0.03 * a, 0, 1), np.clip(rongga(t, 5), 0, 1)
 
 
+def _olah(rng, bongkah, rmaks):
+    """Tanah lempung garapan: bongkah tak beraturan, butiran halus, celah gelap."""
+    a = spektral(rng, 2.8, lo=1)
+    b = spektral(rng, 1.8, lo=8)
+    butir = spektral(rng, 0.7, lo=80)
+    t0 = a * 0.0060 + b * 0.0024 + butir * 0.0004
+    t, no, k = batu(rng, bongkah, 0.0035, rmaks, 2.0, t0)
+    bj = buram(spektral(rng, 1.3, lo=14), 1.0)
+    t = t + np.where(no >= 0, bj * 0.0026, 0)                                       # bongkah kasar, bukan batu licin
+    c = campur(warna(88, 66, 46), warna(122, 95, 68), halus(-1.3, 1.5, a + 0.3 * butir))
+    cb = campur(warna(90, 68, 48), warna(120, 94, 67), k[no, 2] * 0.9)
+    c = np.where((no >= 0)[..., None], cb, c) * (1 + 0.05 * butir)[..., None]
+    lok = t - buram(t, 14)
+    c = campur(c, warna(50, 36, 26), halus(0.0004, 0.006, -lok) * 0.75)
+    c = campur(c, warna(142, 114, 84), halus(0.002, 0.012, lok) * 0.35)
+    return t, c
+
+
+def _keping(rng, t, c, n, pj, lb, pal, tebal):
+    """Tebar helai kering (daun, serpih batang) di atas tanah, bersambung."""
+    px = N / 2.0
+    y, x = np.mgrid[0:N, 0:N].astype(np.float32)
+    for i in range(n):
+        cx, cy, th = rng.random() * N, rng.random() * N, rng.random() * np.pi
+        L, w = rng.uniform(*pj) * px, rng.uniform(*lb) * px
+        m = int(L / 2) + 8
+        yy, xx = np.mgrid[-m:m + 1, -m:m + 1].astype(np.float32)
+        u, v = xx * np.cos(th) + yy * np.sin(th), -xx * np.sin(th) + yy * np.cos(th)
+        v = v + rng.normal() * 0.35 * u * u / L + rng.normal() * 0.03 * L * np.sin(u / L * 7)
+        q = np.abs(u) / L * 2
+        prof = np.clip(1 - q ** rng.uniform(1.6, 4), 0, 1) ** 0.7 * w / 2
+        k = np.abs(v) < prof
+        ix, iy = (int(cx) + xx.astype(int)) % N, (int(cy) + yy.astype(int)) % N
+        ds = buram(t[iy, ix], 9) + tebal * (0.5 + 0.8 * np.abs(np.sin(u / L * 5 + i))) + 0.0012 * (np.abs(v) / np.maximum(prof, 0.5))
+        k &= ds > t[iy, ix] - 0.003
+        t[iy[k], ix[k]] = np.maximum(ds, t[iy, ix])[k]
+        g = 1 + 0.10 * np.sin(v * 1.9) - 0.12 * (np.abs(v) < 1.2)
+        c[iy[k], ix[k]] = (pal[rng.integers(len(pal))] * rng.uniform(0.75, 1.12) * g[..., None])[k]
+    return t, c
+
+
+def olah(rng):
+    t, c = _olah(rng, 5200, 0.030)
+    t, c = _keping(rng, t, c, 90, (0.015, 0.09), (0.003, 0.009), np.array([[172, 146, 102], [140, 112, 74]], np.float32) / 255, 0.001)
+    nx, ny = normal(buram(t, 0.8), 2.0)
+    return c, np.clip((t + 0.012) / 0.05, 0, 1), nx, ny, np.full((N, N), 0.94), np.clip(rongga(t, 9, 1.3), 0.1, 1)
+
+
+def serasah(rng):
+    t, c = _olah(rng, 1400, 0.022)
+    p = np.array([[186, 160, 116], [160, 132, 90], [128, 100, 66], [198, 178, 138], [104, 80, 54]], np.float32) / 255
+    t, c = _keping(rng, t, c, 240, (0.012, 0.07), (0.003, 0.010), p, 0.001)
+    t, c = _keping(rng, t, c, 80, (0.16, 0.52), (0.022, 0.058), p, 0.003)
+    lok = t - buram(t, 12)
+    c = campur(c, warna(46, 34, 25), halus(0.0008, 0.007, -lok) * 0.7)
+    nx, ny = normal(buram(t, 0.8), 2.0)
+    return c, np.clip((t + 0.012) / 0.05, 0, 1), nx, ny, np.full((N, N), 0.88), np.clip(rongga(t, 8, 1.4), 0.1, 1)
+
+
 def main(keluar):
     from PIL import Image
     os.makedirs(keluar, exist_ok=True)
-    A = np.zeros((2 * N, 2 * N, 4), np.uint8)
+    A = np.zeros((2 * N, 3 * N, 4), np.uint8)
     B = np.zeros_like(A)
     q = lambda x: (np.clip(np.asarray(x, np.float32), 0, 1) * 255 + 0.5).astype(np.uint8)
     for nama, (k, _) in LAPIS.items():
         c, f, nx, ny, ks, ro = globals()[nama](np.random.default_rng(300 + k))
-        j, i = divmod(k, 2)
+        j, i = divmod(k, 3)
         s = np.s_[j * N:(j + 1) * N, i * N:(i + 1) * N]
         A[s] = np.dstack([q(c), q(f)])
         B[s] = np.dstack([q(nx), q(ny), q(ks), q(ro)])

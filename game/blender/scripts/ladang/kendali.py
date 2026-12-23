@@ -7,13 +7,13 @@ import numpy as np
 from rangka import DUNIA, Model, Rangka
 
 NAMA = "Kendali"
-CAT = (176, 178, 174)
+CAT = (150, 154, 150)
 LAYAR = (0.0, 1.34, 0.136, 0.235, 0.150)                  # pusat x, y, z, lebar, tinggi (dipakai terminal.gd)
 
 
 def buat():
     m = Model(71)
-    m.aus = 0.10
+    m.aus = 0.03
     m.kotak(DUNIA, (0, 0.0, 0), (0.95, 0.20, 0.55), "beton", (230, 226, 218), b=0.014, tanpa="y")
     # dua tiang siku dengan pelat dasar dan baut jangkar
     for s in (-1, 1):
@@ -47,7 +47,7 @@ def buat():
         m.bubut(k, [(0.0165, 0), (0.0165, 0.005), (0.014, 0.008), (0.0, 0.008)], 20, "krom", (255, 255, 255), serat="u")
         m.kotak(Rangka((0.255, y0 + y, 0.140), (1, 0, 0)), (0, 0, 0), (0.007, 0.022, 0.006), "krom", (255, 255, 255), b=0.0015)
     # pelat depan, bingkai layar menonjol, tudung silau
-    m.aus = 0.05
+    m.aus = 0.02
     cx, cy, cz, w, t = LAYAR
     m.kotak(DUNIA, (cx, cy + 0.0, 0.1325), (w + 0.075, t + 0.075, 0.007), "cat_mobil", (38, 40, 43), b=0.003)
     for (px, py, ux, uy) in ((0, (t + 0.022) / 2, w + 0.044, 0.022), (0, -(t + 0.022) / 2, w + 0.044, 0.022), ((w + 0.022) / 2, 0, 0.022, t), (-(w + 0.022) / 2, 0, 0.022, t)):

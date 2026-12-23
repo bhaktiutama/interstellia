@@ -21,6 +21,18 @@ func _ready() -> void:
 		for c in main.get_children():
 			if c is CanvasLayer:
 				c.visible = false
+	# --petak a,b,c: umur tiap petak dalam jam tumbuh (k = mati kering, b = busuk, 0 = kosong); --panen n: isi gudang
+	var umur := String(ambil.call("--petak", "")).split(",", false)
+	for i in range(mini(umur.size(), main.plots.size())):
+		var p = main.plots[i]
+		p.water = 0.8
+		if umur[i] == "k" or umur[i] == "b":
+			p.state = 3
+			p.death_reason = "kering" if umur[i] == "k" else "busuk"
+		elif float(umur[i]) > 0.0:
+			p.growth_h = float(umur[i])
+			p.state = 2 if p.growth_h >= 144.0 else 1
+	GameState.harvested = int(ambil.call("--panen", "0"))
 	for k in String(ambil.call("--titik", "cooper")).split(","):
 		if k == "halaman":                     # petak tani di tepi ladang (tidak ada di web)
 			main.player.pindah(231.3, 7280.2, 270.0, -4.0)

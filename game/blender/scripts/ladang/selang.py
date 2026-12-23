@@ -7,8 +7,8 @@ import numpy as np
 from rangka import DUNIA, Model, Rangka
 
 NAMA = "Selang"
-PETAK_Z = (-4.0, 0.0, 4.0)                                              # sama dengan LADANG_Z di main.gd
-Z0, Z1 = -6.05, 5.25
+PETAK_Z = (-2.4, 0.0, 2.4)                                              # sama dengan PETAK_Z di ladang_tani.gd
+Z0, Z1 = -3.80, 3.45
 T = np.load(os.path.join(os.environ.get("LADANG_KELUAR", "/tmp/ld"), "_olahan_t.npy"))
 
 
