@@ -1,0 +1,86 @@
+class_name Setelan
+## Pilihan pemain: kualitas gambar, suara, bahasa, gerak kepala, tampilan layar. Disimpan di user://setelan.json.
+
+const BERKAS := "user://setelan.json"
+const MUTU := ["Ultra", "Tinggi", "Sedang", "Rendah", "Hemat"]
+## Skala gambar, ukuran bayangan, SSAO, cahaya mekar, MSAA, kepadatan mobil, jarak rumput dan pohon (pengali).
+const PRESET := [[1.0, 4096, true, true, 2, 1.0, 1.0], [1.0, 4096, true, true, 1, 1.0, 1.0], [0.85, 2048, true, true, 0, 0.6, 0.85], [0.75, 2048, false, true, 0, 0.35, 0.7], [0.6, 1024, false, false, 0, 0.25, 0.55]]
+
+static var isi := {"mutu": 1, "otomatis": true, "skala_dinamis": true, "suara": 0.9, "bahasa": "id", "kepala": 1.0, "tikus": 1.0, "hud": true, "pejalan": 1.0, "daun": "campur", "layar_penuh": false}
+static var skala := 1.0                                   # skala dinamis saat ini
+static var _t_turun := 0.0
+static var _t_jendela := 0.0
+static var _n := 0
+static var _jeda := 0.0
+
+
+static func muat() -> void:
+	if FileAccess.file_exists(BERKAS):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(BERKAS))
+		if d is Dictionary:
+			for k in d:
+				if isi.has(k):
+					isi[k] = d[k]
+	isi["mutu"] = clampi(int(isi["mutu"]), 0, 4)
+
+
+static func simpan() -> void:
+	var f := FileAccess.open(BERKAS, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(isi, "\t"))
+
+
+static func baris() -> Array:
+	return PRESET[int(isi["mutu"])]
+
+
+static func terapkan(main) -> void:
+	var q := baris()
+	var vp: Viewport = main.get_viewport()
+	skala = 1.0
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q[0] < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = q[0]
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q[4]]
+	RenderingServer.directional_shadow_atlas_set_size(q[1], true)
+	main.cahaya.env.ssao_enabled = q[2]
+	main.cahaya.env.glow_enabled = q[3]
+	main.lalu.pengali = q[5]
+	main.tumbuhan.atur(q[6])
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(float(isi["suara"]), 0.0001)))
+	AudioServer.set_bus_mute(0, float(isi["suara"]) < 0.01)
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if isi["layar_penuh"] else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+## Skala gambar turun bila di bawah 50 FPS dan naik lagi di atas 57; preset turun satu bila di bawah 30 FPS selama 4 detik.
+static func pantau(main, dt: float) -> String:
+	if DisplayServer.get_name() == "headless" or dt <= 0.0:
+		return ""
+	_jeda -= dt
+	_n += 1
+	_t_jendela += dt
+	if _t_jendela < 2.0:
+		return ""
+	var fps := _n / _t_jendela
+	_n = 0
+	_t_jendela = 0.0
+	if isi["skala_dinamis"]:
+		var s := skala
+		if fps < 50.0:
+			skala = maxf(0.6, skala - 0.08)
+		elif fps > 57.0:
+			skala = minf(1.0, skala + 0.04)
+		if s != skala:
+			main.get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if baris()[0] * skala < 0.999 else Viewport.SCALING_3D_MODE_BILINEAR
+			main.get_viewport().scaling_3d_scale = baris()[0] * skala
+	if isi["otomatis"] and fps < 30.0 and _jeda <= 0.0 and int(isi["mutu"]) < 4:
+		_t_turun += 2.0
+		if _t_turun >= 4.0:
+			_t_turun = 0.0
+			_jeda = 6.0
+			isi["mutu"] = int(isi["mutu"]) + 1
+			terapkan(main)
+			return Bahasa.t("Kualitas diturunkan ke %s supaya tetap lancar.") % Bahasa.t(MUTU[isi["mutu"]])
+	else:
+		_t_turun = 0.0
+	return ""

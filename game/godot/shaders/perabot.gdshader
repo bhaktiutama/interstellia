@@ -12,10 +12,14 @@ uniform float nyala_siang = 0.06;
 uniform vec2 rentang = vec2(0.0, 1e6);      // jarak tempat tingkat detail ini tampil
 uniform bool ikut = true;                    // true = diukur dari pemain, false = dari titik pemilihan terakhir (perabot_kota.gd)
 uniform vec2 acu = vec2(0.0);
+uniform vec4 jalan = vec4(0.0);              // mobil lalu lintas: setengah panjang, setengah lebar, tinggi bodi, 1 = bergerak
+global uniform float st_lalu;
+varying flat float v_rem;
 varying vec3 v_dunia; varying vec3 v_lok; varying vec3 v_nl; varying vec3 v_w; varying float v_buka; varying flat int v_k; varying flat vec3 v_ins; varying flat float v_acak;
 
 void vertex() {
-	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_lok = VERTEX; v_nl = NORMAL; v_w = CUSTOM0.rgb * CUSTOM0.rgb; v_k = int(CUSTOM0.a * 255.0 / 16.0 + 0.5); v_ins = COLOR.rgb;
+	v_lok = VERTEX; v_rem = 0.0; if (jalan.w > 0.5) { VERTEX.z += INSTANCE_CUSTOM.x * st_lalu + INSTANCE_CUSTOM.w * st_lalu * st_lalu; v_rem = INSTANCE_CUSTOM.z; }
+	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_nl = NORMAL; v_w = CUSTOM0.rgb * CUSTOM0.rgb; v_k = int(CUSTOM0.a * 255.0 / 16.0 + 0.5); v_ins = COLOR.rgb;
 	vec2 pt = ikut ? st_pemain : acu; vec2 sz = vec2(bungkus(atan(MODEL_MATRIX[3].y, MODEL_MATRIX[3].x) * R_ST - pt.x), MODEL_MATRIX[3].z + 4000.0 - pt.y); float jr = length(sz); if (jr < rentang.x || jr >= rentang.y) VERTEX = vec3(0.0);
 	v_acak = fract(sin(dot(floor(MODEL_MATRIX[3].xyz * 3.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
@@ -53,6 +57,7 @@ void fragment() {
 		} else { pantul = env * v_w * 0.75; col *= 0.25; logam = 0.0; }
 	} else if (k == 7) { emi = v_w * (nyala_siang + 5.0 * st_malam); col *= 0.6; kasar = 0.35; }
 	col = mix(col, vec3(0.13, 0.115, 0.095), kaki * 0.35 * (k == 7 || k == 6 ? 0.0 : 1.0) * d1.g);
+	if (jalan.w > 0.5 && jalan.y > 0.0 && v_lok.y > jalan.z * 0.56 && v_lok.y < jalan.z * 0.86 && abs(v_lok.x) > jalan.y * 0.45) { if (v_lok.z > jalan.x - 0.35) emi += vec3(1.0, 0.95, 0.86) * (0.35 + 7.0 * st_malam); else if (v_lok.z < 0.30 - jalan.x) emi += vec3(1.0, 0.03, 0.015) * (0.10 + 1.3 * st_malam + 3.0 * v_rem); }
 	if (dn != vec2(0.0)) { vec3 t1 = normalize(cross(n, vec3(0.0, 0.0, 1.0) + n.yzx * 0.3)); vec3 t2 = cross(n, t1); n = normalize(n + (t1 * dn.x + t2 * dn.y) * (1.0 - smoothstep(6.0, 25.0, jarak))); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); }
 	ALBEDO = col; ROUGHNESS = kasar; METALLIC = logam; SPECULAR = spek; EMISSION = emi + pantul; v_buka = bk;
 	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * ao * 0.85, 1.0); RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * ao * (k == 6 || k == 10 || k == 9 ? 0.0 : 1.0), 1.0); FOG = vec4(st_kabut, kabut_di(jarak));

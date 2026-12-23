@@ -19,7 +19,7 @@ func _ready() -> void:
 	GameState.station_hours = jam
 	if a.has("--tanpa-hud"):
 		for c in main.get_children():
-			if c is CanvasLayer:
+			if c is CanvasLayer and not a.has("--layar"):
 				c.visible = false
 	# --petak a,b,c: umur tiap petak dalam jam tumbuh (k = mati kering, b = busuk, 0 = kosong); --panen n: isi gudang
 	var umur := String(ambil.call("--petak", "")).split(",", false)
@@ -94,6 +94,18 @@ func _ready() -> void:
 			main.motor.h = main.peta.tinggi(main.motor.s, main.motor.za)
 			main.motor.visible = true
 			main.motor.parkir()
+		if a.has("--layar"):                   # jeda, setelan, bantuan, peta; peta:tab atau peta:tab:zoom
+			var ql := String(ambil.call("--layar", "peta")).split(":")
+			if ql.size() > 1:
+				main.layar._tab = ql[1]
+			if ql[0] == "mulai":
+				main.buka_menu()
+			else:
+				main.layar.buka(ql[0])
+			if ql.size() > 2:
+				main.layar.peta_m.ke_saya()
+				main.layar.peta_m.zoom = float(ql[2])
+			k += "-" + ql[0]
 		for i in range(int(ambil.call("--bingkai", "8"))):
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(out.path_join("gd-%s%s.png" % [k, "" if jam < 18.0 else "-malam"]))

@@ -304,11 +304,52 @@ func _buat_dasar() -> void:
 			n.mesh = _tanpa_kolam(n.mesh)
 		if k == "padat":
 			n.mesh = monumen.buang(n.mesh)
-		n.mesh = rumah_pemain.buang(n.mesh)
+		n.mesh = _tanpa_gerak(rumah_pemain.buang(n.mesh))
 		n.name = d["nama"]
 		if k == "kaca" or int(d["tri"]) < 40:
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		induk.add_child(n)
+
+
+## Buang benda yang di game bergerak sendiri: trem di halte New York, kabin lift di tanah, serta tiang dan palang perlintasan.
+func _tanpa_gerak(m: ArrayMesh) -> ArrayMesh:
+	if m.get_surface_count() == 0:
+		return m
+	var a := m.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var buang := PackedByteArray()
+	buang.resize(v.size())
+	var ada := false
+	for i in range(v.size()):
+		if v[i].x < 850.0 or v[i].z > -1400.0:                     # semuanya di za < 2.600 dekat s = 0
+			continue
+		var k := Stasiun.koord(v[i])
+		var s := Stasiun.bungkus(k.x)
+		if absf(s) < 1.45 and absf(k.y - 625.0) < 9.5 and k.z > -0.05 and k.z < 3.6:
+			buang[i] = 1
+		elif absf(s - 60.0) < 1.62 and absf(k.y - 4.0) < 1.62 and k.z > -0.3 and k.z < 3.3:
+			buang[i] = 2
+		elif absf(absf(s) - 21.7) < 1.5 and k.z < 14.5:
+			for g in Trem.PALANG:
+				if absf(absf(k.y - g * 250.0) - 13.5) < 1.45:
+					buang[i] = 3
+		ada = ada or buang[i] > 0
+	if not ada:
+		return m
+	var baru := PackedInt32Array()
+	for i in range(0, ix.size(), 3):
+		var q := buang[ix[i]]
+		if q == 0 or buang[ix[i + 1]] != q or buang[ix[i + 2]] != q:
+			baru.append_array([ix[i], ix[i + 1], ix[i + 2]])
+	if baru.size() == ix.size():
+		return m
+	a[Mesh.ARRAY_INDEX] = baru
+	var b := ArrayMesh.new()
+	if baru.size() > 0:
+		b.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		b.surface_set_material(0, m.surface_get_material(0))
+	return b
 
 
 ## Buang kolam air mancur sederhana dari peta; gantinya AirMancur.glb (kota_dekat.gd).
@@ -493,6 +534,14 @@ func _rinci_sekitar(s: float, za: float, semua: bool) -> void:
 	perabot.pilih(s, za, semua)
 
 
+func _lampu_lalin() -> ShaderMaterial:
+	if not _mat.has("lampu_lalin"):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/lampu_lalin.gdshader")
+		_mat["lampu_lalin"] = m
+	return _mat["lampu_lalin"]
+
+
 func _buat_sel(id: int) -> void:
 	if _sel_aktif.has(id):
 		return
@@ -517,6 +566,8 @@ func _buat_sel(id: int) -> void:
 			n.visibility_range_end = JANGKAU_BAYANG + 180.0
 		else:
 			n.visibility_range_end = jr + 170.0
+			if nm == "p_signalLamp":
+				n.material_override = _lampu_lalin()
 			if jr < 130.0:
 				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		induk.add_child(n)

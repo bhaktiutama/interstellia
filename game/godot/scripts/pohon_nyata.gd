@@ -18,6 +18,7 @@ const RAPAT := [1.0, 0.88, 0.77, 0.67, 0.58, 0.5]
 const BAYANG := 46.0
 
 static var segala_arah := false        # benar selama spion mobil hidup: pohon di belakang kamera ikut digambar
+var pengali := 1.0                                       # kualitas gambar (setelan.gd)
 var _k := 1.0                          # pengali jarak detail saat ini
 var _arah := Vector3.ZERO
 var _data: PackedFloat32Array
@@ -207,7 +208,7 @@ func _pilih(p: Vector3) -> void:
 						if d < DAHAN * RAPAT[a]:
 							biaya[a] += m["tri1"] if d < m["rinci"] * RAPAT[a] else m["tri2"]
 	var a := 0
-	while a < RAPAT.size() - 1 and biaya[a] > ANGGARAN:
+	while a < RAPAT.size() - 1 and biaya[a] > ANGGARAN * pengali:
 		a += 1
 	_k = move_toward(_k, RAPAT[a], 0.06) if _akhir_r.x < 1e8 else RAPAT[a]   # berubah bertahap supaya pergantiannya tidak terlihat meloncat
 	for m in _model:

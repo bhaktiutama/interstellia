@@ -20,7 +20,9 @@ var _tadi_pijak := false
 var camera: Camera3D
 var ray: RayCast3D
 var _pitch := 0.0
+var kunci := false              # layar peta atau menu terbuka: gerak dan tengok berhenti
 var mobil: Node = null          # mobil parkir yang bisa dikemudikan (mobil.gd)
+var aksi: AksiStasiun = null    # trem, bus, bangku, lift, dek, plakat
 var rumah: RumahPemain = null   # rumah pemain: gerak di dalam dan aksi E
 var kendaraan: Node = null      # kendaraan yang sedang dinaiki (motor.gd)
 var _kapsul: CapsuleShape3D
@@ -56,31 +58,36 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if kunci:
+		return
 	var mm := event as InputEventMouseMotion
 	if mm and kendaraan and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		kendaraan.tengok(-mm.relative.x * MOUSE_SENS, -mm.relative.y * MOUSE_SENS)
+		kendaraan.tengok(-mm.relative.x * MOUSE_SENS * Setelan.isi["tikus"], -mm.relative.y * MOUSE_SENS * Setelan.isi["tikus"])
 		return
 	if mm and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		arah -= mm.relative.x * MOUSE_SENS
+		arah -= mm.relative.x * MOUSE_SENS * Setelan.isi["tikus"]
 		_tegakkan()
-		_pitch = clamp(_pitch - mm.relative.y * MOUSE_SENS, -1.45, 1.45)
+		_pitch = clamp(_pitch - mm.relative.y * MOUSE_SENS * Setelan.isi["tikus"], -1.45, 1.45)
 		camera.rotation.x = _pitch
 		return
 	var mb := event as InputEventMouseButton
-	if mb and mb.pressed:
+	if mb and mb.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo:
 		return
+	if kendaraan and k.physical_keycode == KEY_E and kendaraan is Hub:
+		aksi.lakukan()
+		return
 	if kendaraan and k.physical_keycode != KEY_ESCAPE:
 		kendaraan.tombol(k.physical_keycode)
 		return
 	match k.physical_keycode:
-		KEY_ESCAPE:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		KEY_E:
 			if rumah and rumah.lakukan():
+				return
+			if aksi and aksi.lakukan():
 				return
 			var t = target()
 			if t and t.has_method("interact"):
@@ -198,7 +205,7 @@ func _physics_process(delta: float) -> void:
 		var tuju := global_basis * dir * kec
 		var datar := (velocity - up * v_atas).move_toward(tuju, 40.0 * delta)
 		velocity = datar + up * minf(v_atas, 0.0)
-		if Input.is_physical_key_pressed(KEY_SPACE) or lompat_uji:
+		if (Input.is_physical_key_pressed(KEY_SPACE) and not kunci) or lompat_uji:
 			lompat_uji = false
 			velocity += up * JUMP
 			berpijak = false
@@ -224,6 +231,8 @@ func _physics_process(delta: float) -> void:
 ## Arah tombol gerak di kerangka badan, panjang 0 atau 1.
 func arah_tombol() -> Vector3:
 	var dir := Vector3(gerak_uji.x, 0, gerak_uji.y)
+	if kunci:
+		return dir.normalized()
 	if Input.is_physical_key_pressed(KEY_W):
 		dir.z -= 1.0
 	if Input.is_physical_key_pressed(KEY_S):

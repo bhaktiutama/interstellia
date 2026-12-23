@@ -1,0 +1,708 @@
+class_name Antarmuka
+extends CanvasLayer
+## Tampilan layar: HUD, kartu paspor, menu jeda, setelan, bantuan, dan peta M dengan hologram.
+## Semua dibangun lewat kode dengan satu tema (huruf Inter, panel gelap, aksen kuning gandum). Diproses juga saat permainan dijeda.
+
+const AKSEN := Color("e8b765")
+const BIRU := Color("6fe3ff")
+const TEKS := Color("e8edf2")
+const REDUP := Color("9fb0bf")
+const DASAR := Color(0.030, 0.042, 0.058, 0.90)
+
+const BANTUAN := [
+	["Dasar", [["Mouse", "Melihat"], ["W A S D", "Lari 5 m/s"], ["Shift", "Tahan: jalan pelan 1,4 m/s"], ["Spasi", "Lompat"], ["E", "Aksi: naik, duduk, buka, baca, panen"], ["M", "Peta stasiun, klik untuk pindah"], ["1 sampai 0", "Pindah ke sepuluh tempat utama"],
+		["X", "Tahan: bergerak 50 m/s untuk menjelajah"], ["H", "Sembunyikan keterangan di layar"], ["Esc", "Menu"], ["? atau F1", "Bantuan ini"]]],
+	["Kendaraan", [["C", "Panggil, naik, atau turun motor"], ["E", "Masuk atau keluar mobil yang diparkir, naik trem dan bus"], ["W S A D", "Gas, rem, belok"], ["Shift", "Mode sport"], ["Spasi", "Klakson"], ["V", "Kamera kursi atau belakang"],
+		["L", "Lampu depan"], ["Lift", "E di lift alun-alun: 1 km naik ke hub tanpa berat, di sana W A S D melayang"]]],
+	["Bertani", [["E", "Tanam, siram, panen di petak yang dilihat"], ["G", "Irigasi tetes hidup atau mati"], ["Kotak kendali", "Upgrade dari bahan ekspedisi"], ["KS-07S", "E di pesawat: berangkat ekspedisi"]]],
+	["Waktu dan cuaca", [["[ dan ]", "Mundur atau maju 1 jam"], ["Z", "Kecepatan waktu"], ["N", "Cuaca: otomatis, cerah, berawan, mendung"], ["Hujan", "Jatuh miring sekitar 8 derajat karena putaran stasiun"]]],
+	["Grafik dan suara", [["Q", "Ganti kualitas gambar"], ["U", "Suara nyala atau mati"], ["F5 dan F9", "Simpan dan muat"]]]]
+
+var main
+var tema: Theme
+var hud: Control
+var layar := ""                                            # "", jeda, setelan, bantuan, peta
+var peta_m: PetaM
+var _tirai: ColorRect
+var _halaman := {}
+var _kini: Dictionary = {}                                 # label HUD
+var _pesan: VBoxContainer
+var _prompt: PanelContainer
+var _kartu: PanelContainer
+var _kartu_t := 0.0
+var _kolom: Control
+var _tab := "tempat"
+var _holo: SubViewport
+var _holo_putar: Node3D
+var _holo_saya: MeshInstance3D
+var _h_reg: Font
+var _h_med: Font
+var _h_semi: Font
+var _h_judul: Font
+
+
+func pasang(m) -> void:
+	main = m
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_buat_tema()
+	_buat_hud()
+	_tirai = ColorRect.new()
+	_tirai.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tirai.color = Color(0.01, 0.015, 0.022, 0.62)
+	_tirai.visible = false
+	add_child(_tirai)
+	_buat_kartu()
+	GameState.message.connect(pesan)
+
+
+func _exit_tree() -> void:
+	get_tree().paused = false
+
+
+# ---------- tema ----------
+func _kotak(w: Color, r := 10, tepi := Color(0, 0, 0, 0), isi := Vector2(14, 9)) -> StyleBoxFlat:
+	var b := StyleBoxFlat.new()
+	b.bg_color = w
+	b.set_corner_radius_all(r)
+	b.content_margin_left = isi.x
+	b.content_margin_right = isi.x
+	b.content_margin_top = isi.y
+	b.content_margin_bottom = isi.y
+	if tepi.a > 0.0:
+		b.set_border_width_all(1)
+		b.border_color = tepi
+	return b
+
+
+func _buat_tema() -> void:
+	_h_reg = load("res://assets/huruf/Inter-Regular.otf")
+	_h_med = load("res://assets/huruf/Inter-Medium.otf")
+	_h_semi = load("res://assets/huruf/Inter-SemiBold.otf")
+	_h_judul = load("res://assets/huruf/InterDisplay-SemiBold.otf")
+	tema = Theme.new()
+	tema.default_font = _h_reg
+	tema.default_font_size = 16
+	for k in ["Label", "Button", "CheckButton", "OptionButton"]:
+		tema.set_color("font_color", k, TEKS)
+	tema.set_font("font", "Button", _h_med)
+	tema.set_stylebox("normal", "Button", _kotak(Color(1, 1, 1, 0.055), 8))
+	tema.set_stylebox("hover", "Button", _kotak(Color(0.91, 0.72, 0.40, 0.20), 8, Color(AKSEN, 0.55)))
+	tema.set_stylebox("pressed", "Button", _kotak(Color(AKSEN, 0.92), 8))
+	tema.set_stylebox("focus", "Button", _kotak(Color(0, 0, 0, 0), 8, Color(AKSEN, 0.8)))
+	tema.set_color("font_hover_color", "Button", Color.WHITE)
+	tema.set_color("font_pressed_color", "Button", Color(0.05, 0.05, 0.05))
+	tema.set_color("font_hover_pressed_color", "Button", Color(0.05, 0.05, 0.05))
+	tema.set_color("font_focus_color", "Button", Color.WHITE)
+	tema.set_stylebox("panel", "PanelContainer", _kotak(DASAR, 12, Color(1, 1, 1, 0.09), Vector2(16, 12)))
+	var g := _kotak(Color(1, 1, 1, 0.16), 3, Color(0, 0, 0, 0), Vector2(0, 3))
+	tema.set_stylebox("slider", "HSlider", g)
+	var ga := _kotak(AKSEN, 3, Color(0, 0, 0, 0), Vector2(0, 3))
+	tema.set_stylebox("grabber_area", "HSlider", ga)
+	tema.set_stylebox("grabber_area_highlight", "HSlider", ga)
+	tema.set_stylebox("scroll", "VScrollBar", _kotak(Color(1, 1, 1, 0.04), 4, Color(0, 0, 0, 0), Vector2(4, 0)))
+	for k in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		tema.set_stylebox(k, "VScrollBar", _kotak(Color(1, 1, 1, 0.22), 4, Color(0, 0, 0, 0), Vector2(4, 0)))
+
+
+func _label(s: String, u := 16, w := TEKS, f: Font = null) -> Label:
+	var l := Label.new()
+	l.text = s
+	l.add_theme_font_size_override("font_size", u)
+	l.add_theme_color_override("font_color", w)
+	if f:
+		l.add_theme_font_override("font", f)
+	return l
+
+
+func _tombol(s: String, aksi: Callable, lebar := 0.0, rata := HORIZONTAL_ALIGNMENT_CENTER) -> Button:
+	var b := Button.new()
+	b.text = s
+	b.alignment = rata
+	b.custom_minimum_size = Vector2(lebar, 0)
+	b.pressed.connect(aksi)
+	return b
+
+
+# ---------- HUD ----------
+func _buat_hud() -> void:
+	hud = Control.new()
+	hud.theme = tema
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hud)
+	var kiri := PanelContainer.new()
+	kiri.position = Vector2(18, 16)
+	kiri.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kiri.add_theme_stylebox_override("panel", _kotak(Color(0.03, 0.042, 0.058, 0.66), 12, Color(1, 1, 1, 0.07), Vector2(16, 11)))
+	hud.add_child(kiri)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 1)
+	kiri.add_child(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	v.add_child(h)
+	_kini["jam"] = _label("", 26, Color.WHITE, _h_judul)
+	h.add_child(_kini["jam"])
+	_kini["hari"] = _label("", 14, REDUP)
+	_kini["hari"].size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(_kini["hari"])
+	_kini["tempat"] = _label("", 16, AKSEN, _h_med)
+	v.add_child(_kini["tempat"])
+	_kini["berat"] = _label("", 14, TEKS)
+	v.add_child(_kini["berat"])
+	_kini["tani"] = _label("", 14, REDUP)
+	v.add_child(_kini["tani"])
+	_kini["laju"] = _label("", 40, Color.WHITE, _h_judul)
+	var kan := VBoxContainer.new()
+	kan.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	kan.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	kan.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	kan.position -= Vector2(26, 22)
+	kan.add_theme_constant_override("separation", -4)
+	hud.add_child(kan)
+	_kini["laju"].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	kan.add_child(_kini["laju"])
+	_kini["gigi"] = _label("", 15, REDUP, _h_med)
+	_kini["gigi"].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	kan.add_child(_kini["gigi"])
+	for k in ["laju", "gigi"]:
+		_bayang(_kini[k])
+	var t := Panel.new()                                    # titik bidik
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.75)
+	sb.set_corner_radius_all(3)
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 2
+	t.add_theme_stylebox_override("panel", sb)
+	t.set_anchors_preset(Control.PRESET_CENTER)
+	t.offset_left = -2
+	t.offset_right = 2
+	t.offset_top = -2
+	t.offset_bottom = 2
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(t)
+	_kini["bidik"] = t
+	_prompt = PanelContainer.new()
+	_prompt.add_theme_stylebox_override("panel", _kotak(Color(0.03, 0.042, 0.058, 0.78), 9, Color(1, 1, 1, 0.08), Vector2(12, 7)))
+	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_prompt.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_prompt.offset_bottom = -92
+	_prompt.offset_top = -92
+	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(_prompt)
+	var ph := HBoxContainer.new()
+	ph.add_theme_constant_override("separation", 10)
+	_prompt.add_child(ph)
+	var kp := PanelContainer.new()
+	kp.add_theme_stylebox_override("panel", _kotak(AKSEN, 5, Color(0, 0, 0, 0), Vector2(8, 1)))
+	kp.add_child(_label("E", 15, Color(0.05, 0.05, 0.05), _h_semi))
+	ph.add_child(kp)
+	_kini["kunci"] = kp
+	_kini["prompt"] = _label("", 16, Color.WHITE, _h_med)
+	ph.add_child(_kini["prompt"])
+	_pesan = VBoxContainer.new()
+	_pesan.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_pesan.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_pesan.offset_left = 20
+	_pesan.offset_bottom = -22
+	_pesan.offset_top = -22
+	_pesan.add_theme_constant_override("separation", 6)
+	_pesan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(_pesan)
+
+
+func _bayang(l: Label) -> void:
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	l.add_theme_constant_override("shadow_outline_size", 5)
+
+
+func pesan(s: String) -> void:
+	if s == "" or _pesan == null:
+		return
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", _kotak(Color(0.03, 0.042, 0.058, 0.66), 8, Color(0, 0, 0, 0), Vector2(12, 7)))
+	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := _label(s, 15)
+	if s.length() > 62:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 460
+	p.add_child(l)
+	_pesan.add_child(p)
+	while _pesan.get_child_count() > 4:
+		var a := _pesan.get_child(0)
+		_pesan.remove_child(a)
+		a.queue_free()
+	var tw := p.create_tween()
+	tw.tween_property(p, "modulate:a", 1.0, 0.18).from(0.0)
+	tw.tween_interval(5.0 + s.length() * 0.05)
+	tw.tween_property(p, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(p.queue_free)
+
+
+func _buat_kartu() -> void:
+	_kartu = PanelContainer.new()
+	_kartu.theme = tema
+	_kartu.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_kartu.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_kartu.offset_right = -20
+	_kartu.offset_left = -20
+	_kartu.offset_top = 18
+	_kartu.visible = false
+	_kartu.add_theme_stylebox_override("panel", _kotak(DASAR, 12, Color(AKSEN, 0.55), Vector2(18, 13)))
+	add_child(_kartu)
+	var v := VBoxContainer.new()
+	v.custom_minimum_size.x = 330
+	_kartu.add_child(v)
+	v.add_child(_label(Bahasa.t("Cap paspor").to_upper(), 12, AKSEN, _h_semi))
+	_kini["cap"] = _label("", 19, Color.WHITE, _h_semi)
+	v.add_child(_kini["cap"])
+	_kini["fakta"] = _label("", 14, REDUP)
+	_kini["fakta"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_kini["fakta"])
+	_kini["cacah"] = _label("", 13, REDUP)
+	v.add_child(_kini["cacah"])
+
+
+func cap(q: Array) -> void:
+	_kini["cap"].text = Bahasa.t(q[1])
+	_kini["fakta"].text = Bahasa.t(q[2])
+	_kini["cacah"].text = Bahasa.t("%d dari %d cap") % [Paspor.dapat.size(), Paspor.DAFTAR.size()]
+	_kartu.visible = true
+	_kartu.modulate.a = 1.0
+	_kartu_t = 7.0
+
+
+# ---------- tiap bingkai ----------
+func perbarui(dt: float, prompt: Array) -> void:
+	var k := Stasiun.koord(main.player.global_position)
+	var g := GameState
+	var j := fmod(g.station_hours, 24.0)
+	_kini["jam"].text = "%02d:%02d" % [int(j), int(fmod(j, 1.0) * 60.0)]
+	_kini["hari"].text = "%s %d   %s%s" % [Bahasa.t("Hari"), g.day(), Bahasa.t(main.awan.teks().capitalize()), "" if is_equal_approx(g.speed, 1.0) else "   %s" % main.teks_laju()]
+	_kini["tempat"].text = main.nama_tempat(k)
+	_kini["berat"].text = "%s %.2f g   %.0f m" % [Bahasa.t("Berat"), main.player.berat(), k.z]
+	var dekat: bool = Vector2(Stasiun.bungkus(k.x - 231.0), k.y - 7281.0).length() < 260.0
+	_kini["tani"].visible = dekat
+	if dekat:
+		_kini["tani"].text = "Benih %d   Gudang %d/%d   Air %d/%d   Bahan %d" % [g.seeds, g.harvested, g.storage_cap, int(g.water_tank), int(g.tank_cap), g.materials]
+	var l := ""
+	var gg := ""
+	if main.motor.dikendarai:
+		l = "%d" % int(absf(main.motor.v) * 3.6)
+		gg = "km/jam   gigi %s%s" % ["N" if main.motor.gigi == 0 else str(main.motor.gigi), "   sport" if main.motor.sport else ""]
+	elif main.mobil.dikendarai:
+		l = "%d" % int(absf(main.mobil.v) * 3.6)
+		gg = "km/jam   gigi %s%s" % [main.mobil.huruf_gigi(), "   sport" if main.mobil.sport else ""]
+	elif main.trem.naik:
+		l = "%d" % int(absf(main.trem.laju) * 3.6)
+		gg = "km/jam   trem"
+	elif main.aksi.naik_bus:
+		l = "%d" % int(absf(main.aksi.naik_bus.kini[2]) * 3.6)
+		gg = "km/jam   bus"
+	_kini["laju"].text = l
+	_kini["gigi"].text = gg
+	_kini["bidik"].visible = main.player.kendaraan == null
+	_prompt.visible = not prompt.is_empty() and prompt[1] != "" and layar == ""
+	if _prompt.visible:
+		_kini["kunci"].visible = prompt[0] != ""
+		_kini["prompt"].text = Bahasa.t(prompt[1])
+	if _kartu_t > 0.0:
+		_kartu_t -= dt
+		_kartu.modulate.a = clampf(_kartu_t / 0.6, 0.0, 1.0)
+		_kartu.visible = _kartu_t > 0.0
+
+
+func _process(dt: float) -> void:
+	if layar == "peta" and _holo_putar:
+		_holo_putar.rotate_object_local(Vector3(0, 0, 1), 0.18 * dt)
+		var k := Stasiun.koord(main.player.global_position)
+		var a := k.x / Stasiun.R
+		_holo_saya.position = Vector3(sin(a), -cos(a), 0.0) * 0.985 + Vector3(0, 0, (k.y - 4000.0) / 1000.0)
+
+
+# ---------- layar ----------
+func buka(nama: String) -> void:
+	for q in _halaman.values():
+		q.queue_free()
+	_halaman.clear()
+	peta_m = null
+	_holo_putar = null
+	layar = nama
+	_tirai.visible = nama != ""
+	hud.visible = Setelan.isi["hud"] and nama != "peta" and nama != "mulai"
+	get_tree().paused = nama in ["jeda", "setelan", "bantuan"] and not main.di_menu
+	main.player.kunci = nama != ""
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if nama == "" else Input.MOUSE_MODE_VISIBLE
+	match nama:
+		"jeda": _halaman[nama] = _buat_jeda()
+		"setelan": _halaman[nama] = _buat_setelan()
+		"bantuan": _halaman[nama] = _buat_bantuan()
+		"peta": _halaman[nama] = _buat_peta()
+		"mulai": _halaman[nama] = _buat_mulai()
+
+
+func kembali() -> void:
+	if main.di_menu:
+		buka("mulai")
+	elif layar in ["setelan", "bantuan"]:
+		buka("jeda")
+	else:
+		buka("")
+
+
+func _dasar_halaman() -> Control:
+	var c := Control.new()
+	c.theme = tema
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(c)
+	return c
+
+
+func _panel_tengah(judul: String, lebar: float) -> Array:
+	var c := _dasar_halaman()
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.add_child(cc)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", _kotak(DASAR, 16, Color(1, 1, 1, 0.10), Vector2(28, 24)))
+	cc.add_child(p)
+	var v := VBoxContainer.new()
+	v.custom_minimum_size.x = lebar
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	v.add_child(_label(judul, 28, Color.WHITE, _h_judul))
+	return [c, v]
+
+
+func _buat_jeda() -> Control:
+	var q := _panel_tengah(Bahasa.t("Jeda"), 300.0)
+	var v: VBoxContainer = q[1]
+	for b in [["Kembali bermain", func(): buka("")], ["Peta", func(): buka("peta")], ["Simpan", func(): main.simpan(); buka("")], ["Setelan", func(): buka("setelan")], ["Bantuan", func(): buka("bantuan")], ["Keluar", func(): main.simpan(); get_tree().quit()]]:
+		v.add_child(_tombol(Bahasa.t(b[0]), b[1], 300.0))
+	(v.get_child(1) as Button).grab_focus()
+	return q[0]
+
+
+func _buat_mulai() -> Control:
+	_tirai.visible = false
+	var c := _dasar_halaman()
+	var gr := TextureRect.new()                             # gelap di kiri supaya tulisan terbaca
+	var gt := GradientTexture2D.new()
+	gt.gradient = Gradient.new()
+	gt.gradient.set_color(0, Color(0.01, 0.015, 0.022, 0.86))
+	gt.gradient.set_color(1, Color(0.01, 0.015, 0.022, 0.0))
+	gt.fill_to = Vector2(0.62, 0)
+	gr.texture = gt
+	gr.stretch_mode = TextureRect.STRETCH_SCALE
+	gr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	gr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.add_child(gr)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	v.grow_vertical = Control.GROW_DIRECTION_BOTH
+	v.offset_left = 92
+	v.add_theme_constant_override("separation", 10)
+	c.add_child(v)
+	v.add_child(_label("INTERSTELLIA", 60, Color.WHITE, _h_judul))
+	v.add_child(_label("Copper Corn Station", 21, AKSEN, _h_med))
+	var s := Control.new()
+	s.custom_minimum_size.y = 26
+	v.add_child(s)
+	var isi: Array = [["Lanjutkan", func(): main.mulai(true)]] if main.ada_simpanan() else []
+	isi.append_array([["Mulai baru" if main.ada_simpanan() else "Mulai", func(): main.mulai(false)], ["Setelan", func(): buka("setelan")], ["Bantuan", func(): buka("bantuan")], ["Keluar", func(): get_tree().quit()]])
+	var satu: Button = null
+	for b in isi:
+		var t := _tombol(Bahasa.t(b[0]), b[1], 300.0, HORIZONTAL_ALIGNMENT_LEFT)
+		t.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		t.add_theme_font_size_override("font_size", 19)
+		v.add_child(t)
+		if satu == null:
+			satu = t
+	satu.grab_focus()
+	return c
+
+
+func _buat_setelan() -> Control:
+	var q := _panel_tengah(Bahasa.t("Setelan"), 560.0)
+	var v: VBoxContainer = q[1]
+	var S := Setelan.isi
+	var ubah := func(k: String, x) -> void:
+		S[k] = x
+		Setelan.simpan()
+		Setelan.terapkan(main)
+		if k == "bahasa":
+			buka.call_deferred("setelan")
+	var baris := func(nama: String, n: Control) -> void:
+		var h := HBoxContainer.new()
+		var l := _label(Bahasa.t(nama), 16)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+		h.add_child(n)
+		v.add_child(h)
+	var pilih := func(nilai: Array, tulis: Array, k: String) -> HBoxContainer:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 4)
+		for i in range(nilai.size()):
+			var b := _tombol(Bahasa.t(tulis[i]), func(): ubah.call(k, nilai[i]); buka.call_deferred("setelan"))
+			b.toggle_mode = true
+			b.set_pressed_no_signal(S[k] == nilai[i])
+			b.add_theme_font_size_override("font_size", 14)
+			h.add_child(b)
+		return h
+	var geser := func(k: String, a: float, b: float) -> HSlider:
+		var s := HSlider.new()
+		s.min_value = a
+		s.max_value = b
+		s.step = 0.05
+		s.value = S[k]
+		s.custom_minimum_size = Vector2(230, 22)
+		s.value_changed.connect(func(x: float): ubah.call(k, x))
+		return s
+	S["mutu"] = int(S["mutu"])
+	baris.call("Kualitas gambar", pilih.call([0, 1, 2, 3, 4], Setelan.MUTU, "mutu"))
+	for k in [["Skala gambar menyesuaikan", "skala_dinamis"], ["Turun otomatis bila berat", "otomatis"], ["Layar penuh", "layar_penuh"], ["Keterangan di layar", "hud"]]:
+		baris.call(k[0], pilih.call([true, false], ["Ya", "Tidak"], k[1]))
+	baris.call("Suara", geser.call("suara", 0.0, 1.0))
+	baris.call("Kepekaan mouse", geser.call("tikus", 0.3, 2.5))
+	baris.call("Gerak kepala saat jalan", geser.call("kepala", 0.0, 1.5))
+	baris.call("Bahasa", pilih.call(["id", "en"], ["Indonesia", "English"], "bahasa"))
+	v.add_child(_tombol(Bahasa.t("Kembali"), kembali))
+	return q[0]
+
+
+func _buat_bantuan() -> Control:
+	var q := _panel_tengah(Bahasa.t("Bantuan"), 720.0)
+	var v: VBoxContainer = q[1]
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	v.add_child(h)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size.y = 430
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 26)
+	g.add_theme_constant_override("v_separation", 11)
+	sc.add_child(g)
+	var isi := func(i: int) -> void:
+		for c in g.get_children():
+			c.queue_free()
+		for r in BANTUAN[i][1]:
+			var l := _label(r[0], 15, AKSEN, _h_semi)
+			l.custom_minimum_size.x = 130
+			g.add_child(l)
+			var t := _label(r[1], 15)
+			t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			t.custom_minimum_size.x = 530
+			g.add_child(t)
+	var gr := ButtonGroup.new()
+	for i in range(BANTUAN.size()):
+		var b := _tombol(Bahasa.t(BANTUAN[i][0]), func(): isi.call(i))
+		b.toggle_mode = true
+		b.button_group = gr
+		b.set_pressed_no_signal(i == 0)
+		h.add_child(b)
+	isi.call(0)
+	v.add_child(_tombol(Bahasa.t("Kembali"), kembali))
+	return q[0]
+
+
+# ---------- peta ----------
+func _buat_peta() -> Control:
+	var c := _dasar_halaman()
+	var p := PanelContainer.new()
+	p.set_anchors_preset(Control.PRESET_FULL_RECT)
+	p.offset_left = 34
+	p.offset_right = -34
+	p.offset_top = 28
+	p.offset_bottom = -28
+	p.add_theme_stylebox_override("panel", _kotak(DASAR, 16, Color(1, 1, 1, 0.10), Vector2(20, 16)))
+	c.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	p.add_child(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	v.add_child(h)
+	h.add_child(_label("Copper Corn Station", 22, Color.WHITE, _h_judul))
+	var ket := _label(Bahasa.t("Klik di peta untuk pindah. Roda mouse memperbesar, seret untuk menggeser."), 13, REDUP)
+	ket.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ket.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h.add_child(ket)
+	h.add_child(_tombol("-", func(): peta_m.perbesar(1.0 / 1.6), 38.0))
+	h.add_child(_tombol("+", func(): peta_m.perbesar(1.6), 38.0))
+	h.add_child(_tombol(Bahasa.t("Kamu di sini"), func(): peta_m.ke_saya()))
+	h.add_child(_tombol(Bahasa.t("Kembali"), func(): buka("")))
+	var b := HBoxContainer.new()
+	b.add_theme_constant_override("separation", 16)
+	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(b)
+	peta_m = PetaM.new()
+	peta_m.main = main
+	peta_m.huruf = _h_med
+	peta_m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	peta_m.pindah.connect(func(s: float, za: float): buka(""); main.ke_titik(s, za))
+	peta_m.ke.connect(func(k: String): buka(""); main.ke_tempat(k))
+	b.add_child(peta_m)
+	var kn := VBoxContainer.new()
+	kn.custom_minimum_size.x = 330
+	kn.add_theme_constant_override("separation", 10)
+	b.add_child(kn)
+	kn.add_child(_hologram())
+	var ht := HBoxContainer.new()
+	ht.add_theme_constant_override("separation", 3)
+	kn.add_child(ht)
+	var gr := ButtonGroup.new()
+	for q in [["tempat", "Tempat"], ["fisika", "Fisika"], ["distrik", "Distrik"], ["legenda", "Legenda"], ["paspor", "Paspor"]]:
+		var t := _tombol(Bahasa.t(q[1]), func(): _isi_kolom(q[0]))
+		t.toggle_mode = true
+		t.button_group = gr
+		t.set_pressed_no_signal(q[0] == _tab)
+		t.add_theme_font_size_override("font_size", 12)
+		for st in ["normal", "hover", "pressed"]:
+			var sb: StyleBoxFlat = tema.get_stylebox(st, "Button").duplicate()
+			sb.content_margin_left = 8
+			sb.content_margin_right = 8
+			t.add_theme_stylebox_override(st, sb)
+		ht.add_child(t)
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	kn.add_child(sc)
+	_kolom = VBoxContainer.new()
+	_kolom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_kolom.add_theme_constant_override("separation", 5)
+	sc.add_child(_kolom)
+	_isi_kolom(_tab)
+	return c
+
+
+func _butir(kunci: String, nama: String, ket: String, w: Color, aksi: Callable, masuk := Callable()) -> void:
+	var b := Button.new()
+	b.custom_minimum_size.y = 34.0 if ket == "" else 54.0
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if aksi.is_valid():
+		b.pressed.connect(aksi)
+	else:
+		b.disabled = true
+	if masuk.is_valid():
+		b.mouse_entered.connect(masuk)
+	var h := HBoxContainer.new()
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 8
+	h.offset_right = -8
+	h.add_theme_constant_override("separation", 10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(30, 22)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.add_theme_stylebox_override("panel", _kotak(w, 11, Color(0, 0, 0, 0), Vector2(4, 1)))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := _label(kunci, 12, Color(0.04, 0.05, 0.06), _h_semi)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	h.add_child(p)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	v.add_child(_label(nama, 14, TEKS if aksi.is_valid() else REDUP, _h_med))
+	if ket != "":
+		var k := _label(ket, 12, REDUP)
+		k.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		k.max_lines_visible = 2
+		v.add_child(k)
+	_kolom.add_child(b)
+
+
+func _isi_kolom(t: String) -> void:
+	_tab = t
+	for c in _kolom.get_children():
+		c.queue_free()
+	match t:
+		"tempat", "fisika":
+			for i in range(PetaM.TANDA.size()):
+				var q: Array = PetaM.TANDA[i]
+				if (q[5] == 1) == (t == "fisika"):
+					var ket := ""
+					if q[5] == 1:
+						for p in Paspor.DAFTAR:
+							if p[1] == q[1] or (p[0] == "capB" and q[0] == "B"):
+								ket = p[2]
+					_butir(q[0], Bahasa.t(q[1]), Bahasa.t(ket), BIRU if q[5] else AKSEN, func(): peta_m.pilih(i), func(): peta_m.sorot = i)
+		"distrik":
+			for d in main.peta.h["distrik"]:
+				if d.get("c") is Dictionary:
+					_butir(" ", d["name"], "", Color("8fae6a") if d["kind"] in ["tani", "farm", "taman"] else Color("a9b8c8"), func(): peta_m.pindah.emit(d["c"]["s"], d["c"]["za"]))
+		"legenda":
+			for q in [["Trem", AKSEN], ["Ekspres Skyway", Color("3fc6ff")], ["Lingkar Nol-G", Color("f2994a")], ["Bus kota 1", LaluLintas.JALUR_BUS[0][1]], ["Bus kota 2", LaluLintas.JALUR_BUS[1][1]], ["Bus kota 3", LaluLintas.JALUR_BUS[2][1]], ["Kamu di sini", Color("ff5a3c")]]:
+				_butir(" ", Bahasa.t(q[0]), "", Color(q[1]), Callable())
+			for q in [["Nama distrik", "distrik"], ["Fasilitas", "fasilitas"]]:
+				var b := CheckButton.new()
+				b.text = Bahasa.t(q[0])
+				b.button_pressed = peta_m.get(q[1])
+				b.toggled.connect(func(x: bool): peta_m.set(q[1], x))
+				_kolom.add_child(b)
+		"paspor":
+			_kolom.add_child(_label(Bahasa.t("%d dari %d cap") % [Paspor.dapat.size(), Paspor.DAFTAR.size()], 15, AKSEN, _h_semi))
+			for q in Paspor.DAFTAR:
+				var ada := Paspor.dapat.has(q[0])
+				_butir("ok" if ada else " ", Bahasa.t(q[1]), Bahasa.t(q[2]) if ada else "", AKSEN if ada else Color(1, 1, 1, 0.12), (func(): peta_m.ke.emit(q[3])) if q[3] != "" else Callable())
+
+
+## Hologram kecil: silinder lahan yang berputar, dibelah supaya dalamnya terlihat, dengan titik pemain.
+func _hologram() -> Control:
+	var sc := SubViewportContainer.new()
+	sc.stretch = true
+	sc.custom_minimum_size = Vector2(330, 190)
+	_holo = SubViewport.new()
+	_holo.own_world_3d = true
+	_holo.transparent_bg = true
+	_holo.msaa_3d = Viewport.MSAA_4X
+	sc.add_child(_holo)
+	var cam := Camera3D.new()
+	cam.fov = 34.0
+	cam.position = Vector3(12.2, 5.4, 0.0)
+	_holo.add_child(cam)
+	cam.look_at_from_position(cam.position, Vector3.ZERO)
+	var e := Node3D.new()
+	e.rotation = Vector3(0.0, 0.28, 0.0)
+	_holo.add_child(e)
+	_holo_putar = Node3D.new()
+	e.add_child(_holo_putar)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 96
+	for i in range(n):
+		for q in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+			var a: float = TAU * (i + q[0]) / n
+			st.set_uv(Vector2(a / TAU, q[1]))
+			st.set_normal(Vector3(-sin(a), cos(a), 0))
+			st.add_vertex(Vector3(sin(a), -cos(a), q[1] * 8.0 - 4.0))
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	var b := ShaderMaterial.new()
+	b.shader = load("res://shaders/hologram.gdshader")
+	m.material_override = b
+	_holo_putar.add_child(m)
+	_holo_saya = MeshInstance3D.new()
+	var bola := SphereMesh.new()
+	bola.radius = 0.09
+	bola.height = 0.18
+	_holo_saya.mesh = bola
+	var bb := StandardMaterial3D.new()
+	bb.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bb.albedo_color = Color("ff5a3c")
+	bb.no_depth_test = true
+	_holo_saya.material_override = bb
+	_holo_putar.add_child(_holo_saya)
+	return sc

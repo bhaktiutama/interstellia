@@ -131,8 +131,8 @@ func from_dict(d: Dictionary) -> void:
 	upgrade_index = int(d.get("upgrade_index", upgrade_index))
 
 
-func save_game(plots: Array, rumah: RumahPemain = null) -> void:
-	var data := {"state": to_dict(), "plots": []}
+func save_game(plots: Array, rumah: RumahPemain = null, lain := {}) -> void:
+	var data := {"state": to_dict(), "plots": [], "lain": lain}
 	if rumah:
 		data["rumah"] = rumah.data_simpan()
 	for p in plots:
@@ -140,17 +140,16 @@ func save_game(plots: Array, rumah: RumahPemain = null) -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data, "\t"))
-		message.emit("Tersimpan.")
 
 
-func load_game(plots: Array, rumah: RumahPemain = null) -> void:
+func load_game(plots: Array, rumah: RumahPemain = null) -> Dictionary:
 	if not FileAccess.file_exists(SAVE_PATH):
 		message.emit("Belum ada simpanan.")
-		return
+		return {}
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		message.emit("Simpanan rusak.")
-		return
+		return {}
 	from_dict(parsed.get("state", {}))
 	var arr: Array = parsed.get("plots", [])
 	for i in range(min(arr.size(), plots.size())):
@@ -158,3 +157,4 @@ func load_game(plots: Array, rumah: RumahPemain = null) -> void:
 	if rumah and parsed.has("rumah"):
 		rumah.pulihkan(parsed["rumah"])
 	message.emit("Simpanan dimuat.")
+	return parsed.get("lain", {})

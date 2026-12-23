@@ -2,6 +2,9 @@ extends Node3D
 ## Stasiun Copper Corn seukuran aslinya. Bertani di tepi ladang jagung sebelah halaman Rumah Cooper (ladang_tani.gd).
 ## Adegan dibangun lewat kode supaya mudah dibaca dan diubah bersama Claude; aset dari game/blender (.glb).
 
+signal kemajuan(k: float)
+signal selesai
+
 const PlayerScript := preload("res://scripts/player.gd")
 const ShuttleScript := preload("res://scripts/shuttle.gd")
 
@@ -23,33 +26,65 @@ var motor: Motor
 var mobil: Mobil
 var rumah: RumahPemain
 var awan: Awan
+var trem: Trem
+var lalu: LaluLintas
+var hub: Hub
+var aksi: AksiStasiun
 var hujan: Hujan
-var hud: Label
-var prompt_label: Label
-var log_label: Label
-var _log: Array = []
-var _log_t := 0.0
+var cooper: DistrikCooper
+var layar: Antarmuka
+var bertahap := false                                     # diisi layar muat
+var siap := false
+var di_menu := false
+var _kamera_menu: Camera3D
+var _menu_t := 0.0
+var _simpan_t := 0.0
+var _bisu := false
 
 
+## Penyusunan adegan bertahap: layar muat (mulai.gd) menampilkan kemajuannya; uji dan foto menyusun sekaligus.
 func _ready() -> void:
+	Setelan.muat()
+	Paspor.muat()
+	var langkah := [_susun_peta, _susun_kota, _susun_tumbuhan, _susun_ladang, _susun_pemain, _susun_langit, _susun_angkutan, _susun_layar]
+	for i in range(langkah.size()):
+		langkah[i].call()
+		if bertahap:
+			kemajuan.emit(float(i + 1) / langkah.size())
+			await get_tree().process_frame
+			await get_tree().process_frame
+	siap = true
+	selesai.emit()
+
+
+func _susun_peta() -> void:
 	peta = Peta.new()
 	peta.name = "Peta"
 	add_child(peta)
 	peta.muat()
+
+
+func _susun_kota() -> void:
 	cahaya = Node3D.new()
 	cahaya.set_script(CahayaScript)
 	cahaya.name = "Cahaya"
 	add_child(cahaya)
-	var cooper := DistrikCooper.new()
+	cooper = DistrikCooper.new()
 	cooper.name = "DistrikCooper"
 	add_child(cooper)
 	cooper.pasang(peta, cahaya)
+
+
+func _susun_tumbuhan() -> void:
 	tumbuhan = Tumbuhan.new()
 	tumbuhan.name = "Tumbuhan"
 	add_child(tumbuhan)
 	tumbuhan.kosong = cooper.kosong
 	tumbuhan.kosong.append_array(LadangTani.kosong())
 	tumbuhan.pasang(peta)
+
+
+func _susun_ladang() -> void:
 	ladang = LadangTani.new()
 	ladang.name = "LadangTani"
 	add_child(ladang)
@@ -60,6 +95,9 @@ func _ready() -> void:
 	ship.name = "KS07S"
 	add_child(ship)
 	ship.global_transform = Stasiun.di(PARKIR.x, PARKIR.y, peta.tinggi(PARKIR.x, PARKIR.y), PI * 0.15)
+
+
+func _susun_pemain() -> void:
 	player = CharacterBody3D.new() as CharacterBody3D
 	player.set_script(PlayerScript)
 	player.peta = peta
@@ -77,6 +115,9 @@ func _ready() -> void:
 	mobil.pasang(peta, player)
 	mobil.pesan.connect(_say)
 	player.mobil = mobil
+
+
+func _susun_langit() -> void:
 	awan = Awan.new()
 	awan.name = "Awan"
 	awan.add_to_group("awan")
@@ -90,16 +131,52 @@ func _ready() -> void:
 	rumah.pasang(peta, player)
 	rumah.pesan.connect(_say)
 	player.rumah = rumah
+
+
+func _susun_angkutan() -> void:
+	trem = Trem.new()
+	trem.name = "Trem"
+	add_child(trem)
+	trem.pasang(peta)
+	hub = Hub.new()
+	hub.name = "Hub"
+	add_child(hub)
+	hub.pasang(peta, player)
+	hub.pesan.connect(_say)
+	lalu = LaluLintas.new()
+	lalu.name = "LaluLintas"
+	add_child(lalu)
+	lalu.pasang(peta, player, trem)
+	aksi = AksiStasiun.new()
+	aksi.name = "Aksi"
+	add_child(aksi)
+	aksi.pasang(peta, player, trem, lalu, hub)
+	aksi.pesan.connect(_say)
+	player.aksi = aksi
+
+
+func _susun_layar() -> void:
 	cahaya.perbarui(GameState.station_hours, player.global_position, 0.0)
 	peta.perbarui(player.global_position, true)
-	_build_hud()
-	GameState.message.connect(_say)
+	layar = Antarmuka.new()
+	layar.name = "Layar"
+	add_child(layar)
+	layar.pasang(self)
+	Setelan.terapkan(self)
 	GameState.time_jumped.connect(_on_jump)
-	_say("Selamat datang di Copper Corn Station. Petakmu di tepi ladang jagung: tanam (E), siram, lalu panen. C: naik motor. Tombol 0 sampai 9: pindah tempat.")
+	_say("Selamat datang di Copper Corn Station. Petakmu di tepi ladang jagung. Tekan M untuk peta, ? untuk bantuan.")
 
 
 ## Pindah ke lokasi versi web (kunci SPOTS).
 func ke_tempat(kunci: String) -> void:
+	if kunci.begins_with("@"):                            # penanda peta tanpa SPOTS: dek menara dan hub
+		ke_titik(Hub.DEK.x, Hub.DEK.y)
+		if kunci == "@dek":
+			hub.ke_dek(true)
+		else:
+			ke_titik(Hub.S, 7.0)
+			hub.ke_hub()
+		return
 	for q in peta.h["spots"]:
 		if q["k"] == kunci:
 			if motor.dikendarai:                          # motor ditinggal di tempat, seperti di web
@@ -107,49 +184,30 @@ func ke_tempat(kunci: String) -> void:
 			if mobil.dikendarai:
 				mobil.turun(true)
 			rumah._keluar()
+			aksi.lepas()
 			player.pindah(q["s"], q["za"], q["hd"], q["pt"])
 			peta._antre.clear()
 			peta.perbarui(player.global_position, true)
-			_say("Pindah ke %s." % q["name"])
+			_say(Bahasa.t("Pindah ke %s.") % Bahasa.t(q["name"]))
 			return
 
 
-func _build_hud() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	hud = Label.new()
-	hud.position = Vector2(16, 12)
-	hud.add_theme_font_size_override("font_size", 18)
-	hud.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-	layer.add_child(hud)
-	var cross := Label.new()
-	cross.text = "+"
-	cross.set_anchors_preset(Control.PRESET_CENTER)
-	cross.add_theme_font_size_override("font_size", 22)
-	layer.add_child(cross)
-	prompt_label = Label.new()
-	prompt_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	prompt_label.position.y -= 110
-	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt_label.add_theme_font_size_override("font_size", 18)
-	prompt_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-	layer.add_child(prompt_label)
-	log_label = Label.new()
-	log_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	log_label.position += Vector2(16, -150)
-	log_label.add_theme_font_size_override("font_size", 16)
-	log_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-	layer.add_child(log_label)
+## Klik di peta atau halte: pindah ke titik bebas, mata ke arah semula.
+func ke_titik(s: float, za: float) -> void:
+	if motor.dikendarai:
+		motor.turun(true)
+	if mobil.dikendarai:
+		mobil.turun(true)
+	rumah._keluar()
+	aksi.lepas()
+	player.pindah(s, clampf(za, 2.0, 7998.0), rad_to_deg(player.arah), 0.0)
+	peta._antre.clear()
+	peta.perbarui(player.global_position, true)
 
 
 func _say(text: String) -> void:
-	if text == "":
-		return
-	_log.append(text)
-	while _log.size() > 5:
-		_log.pop_front()
-	log_label.text = "\n".join(_log)
-	_log_t = 12.0
+	if layar:
+		layar.pesan(text)
 
 
 func _on_jump(_hours: float, _place: String) -> void:
@@ -164,9 +222,30 @@ func _on_jump(_hours: float, _place: String) -> void:
 		_say("Selama pergi: " + ", ".join(parts) + ".")
 
 
+func _input(event: InputEvent) -> void:
+	var k := event as InputEventKey
+	if k == null or not k.pressed or k.echo or not siap or di_menu:
+		return
+	match k.physical_keycode:
+		KEY_ESCAPE:
+			if layar.layar == "":
+				layar.buka("jeda")
+			else:
+				layar.kembali()
+			get_viewport().set_input_as_handled()
+		KEY_M:
+			if layar.layar in ["", "peta"]:
+				layar.buka("peta" if layar.layar == "" else "")
+				get_viewport().set_input_as_handled()
+		KEY_F1, KEY_SLASH:
+			if layar.layar in ["", "bantuan"]:
+				layar.buka("bantuan" if layar.layar == "" else "")
+				get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
-	if k == null or not k.pressed or k.echo:
+	if k == null or not k.pressed or k.echo or not siap or di_menu or layar.layar != "":
 		return
 	if TOMBOL.has(k.physical_keycode):
 		ke_tempat(TOMBOL[k.physical_keycode])
@@ -179,38 +258,141 @@ func _unhandled_input(event: InputEvent) -> void:
 				motor.ganti()
 		KEY_N:
 			_say(awan.ganti())
-		KEY_T:
-			GameState.speed = 60.0 if GameState.speed < 2.0 else 1.0
-			_say("Waktu stasiun %dx." % int(GameState.speed))
+		KEY_Z:
+			_laju_i = (_laju_i + 1) % LAJU.size()
+			GameState.speed = LAJU[_laju_i][0]
+			_say("Waktu: " + LAJU[_laju_i][1])
+		KEY_BRACKETRIGHT:
+			GameState.jump(1.0, "waktu maju")
+		KEY_BRACKETLEFT:
+			GameState.station_hours = maxf(GameState.station_hours - 1.0, 0.0)
+		KEY_H:
+			Setelan.isi["hud"] = not Setelan.isi["hud"]
+			Setelan.simpan()
+			layar.hud.visible = Setelan.isi["hud"]
+		KEY_Q:
+			Setelan.isi["mutu"] = (int(Setelan.isi["mutu"]) + 1) % 5
+			Setelan.simpan()
+			Setelan.terapkan(self)
+			_say("%s: %s" % [Bahasa.t("Kualitas gambar"), Bahasa.t(Setelan.MUTU[Setelan.isi["mutu"]])])
+		KEY_U:
+			_bisu = not _bisu
+			AudioServer.set_bus_mute(0, _bisu)
+			_say("Suara mati." if _bisu else "Suara nyala.")
 		KEY_F5:
-			GameState.save_game(plots, rumah)
+			simpan()
+			_say("Tersimpan.")
 		KEY_F9:
-			GameState.load_game(plots, rumah)
+			muat()
+
+
+## Kecepatan jam stasiun: permainan 1 hari = 10 menit; pilihan lain sama dengan versi web.
+const LAJU := [[1.0, "biasa, 1 hari = 10 menit"], [2.4, "1 jam = 10 detik"], [24.0, "1 jam = 1 detik"], [0.0, "berhenti"]]
+var _laju_i := 0
+
+
+func teks_laju() -> String:
+	return "waktu berhenti" if GameState.speed == 0.0 else "waktu %.1fx" % GameState.speed
+
+
+func nama_tempat(k: Vector3) -> String:
+	var b := ""
+	var bd := 60.0
+	for q in peta.h["spots"]:
+		var d := Vector2(Stasiun.bungkus(k.x - q["s"]), k.y - q["za"]).length()
+		if d < bd:
+			bd = d
+			b = q["name"]
+	var ds: String = peta.distrik(k.x, k.y)
+	return ds if b == "" else "%s, %s" % [Bahasa.t(b), ds] if ds != "" else Bahasa.t(b)
+
+
+# ---------- menu mulai, simpan, muat ----------
+func ada_simpanan() -> bool:
+	return FileAccess.file_exists(GameState.SAVE_PATH)
+
+
+## Layar mulai: kamera melayang pelan di atas Rumah Cooper sampai pemain memilih.
+func buka_menu() -> void:
+	di_menu = true
+	_kamera_menu = Camera3D.new()
+	_kamera_menu.fov = 52.0
+	_kamera_menu.near = 0.3
+	_kamera_menu.far = 9500.0
+	add_child(_kamera_menu)
+	_kamera_menu.make_current()
+	player.set_physics_process(false)
+	layar.buka("mulai")
+
+
+func mulai(lanjut: bool) -> void:
+	di_menu = false
+	_kamera_menu.queue_free()
+	player.camera.make_current()
+	player.set_physics_process(true)
+	layar.buka("")
+	if lanjut:
+		muat()
+
+
+func simpan() -> void:
+	var d := {"cuaca": awan.mode, "keadaan": awan.keadaan}
+	if player.kendaraan == null and rumah.kini == null and not hub.di_dek:
+		var k := Stasiun.koord(player.global_position)
+		d["pos"] = [k.x, k.y, rad_to_deg(player.arah)]
+	GameState.save_game(plots, rumah, d)
+
+
+func muat() -> void:
+	var d := GameState.load_game(plots, rumah)
+	if d.has("cuaca"):
+		awan.mode = d["cuaca"]
+		awan.keadaan = d["keadaan"]
+	if d.has("pos") and rumah.kini == null:
+		ke_titik(d["pos"][0], d["pos"][1])
+		player.arah = deg_to_rad(d["pos"][2])
+		player._tegakkan()
+
+
+func _notification(w: int) -> void:
+	if w == NOTIFICATION_WM_CLOSE_REQUEST and siap and not di_menu:
+		simpan()
 
 
 func _process(delta: float) -> void:
+	if not siap:
+		return
+	var p: Vector3 = player.global_position
+	if di_menu:
+		_menu_t += delta
+		var a := 0.55 + 0.10 * sin(_menu_t * 0.045)
+		_kamera_menu.global_transform = Stasiun.di(268.0 + 6.0 * sin(_menu_t * 0.03), 7246.0, peta.tinggi(268.0, 7246.0) + 9.0 + 1.2 * sin(_menu_t * 0.05), a + PI) * Transform3D(Basis(Vector3.RIGHT, 0.05), Vector3.ZERO)
+		p = _kamera_menu.global_position
 	awan.perbarui(delta, GameState.speed * 24.0 / GameState.DAY_REAL_S)
-	cahaya.perbarui(GameState.station_hours, player.global_position, delta, awan.tutup, awan.pekat)
+	cahaya.perbarui(GameState.station_hours, p, delta, awan.tutup, awan.pekat)
 	hujan.perbarui(delta, awan, player, GameState.station_hours)
-	peta.perbarui(player.global_position)
-	tumbuhan.perbarui(player.global_position)
+	trem.perbarui(delta)
+	hub.perbarui(delta)
+	lalu.perbarui(delta)
+	peta.perbarui(p)
+	tumbuhan.perbarui(p)
 	rumah.sudut_putar = cahaya._sudut
 	rumah.perbarui(delta)
-	var kk := Stasiun.koord(player.global_position)
-	hud.text = "%s  (waktu %dx, T)\nBenih: %d paket   Gudang: %d/%d tongkol   Air: %d/%d   Bahan: %d   Ekspedisi: %d%s" % [
-		GameState.clock_text(), int(GameState.speed), GameState.seeds, GameState.harvested, GameState.storage_cap,
-		int(GameState.water_tank), int(GameState.tank_cap), GameState.materials, GameState.expeditions,
-		"   Robot panen: aktif" if GameState.has_robot else ""]
-	hud.text += "\n%s   berat %.2f g   cuaca: %s (N)" % [peta.distrik(kk.x, kk.y), player.berat(), awan.teks()]
-	if motor.dikendarai:
-		hud.text += "\nMotor %d km/jam   gigi %s%s" % [int(absf(motor.v) * 3.6), "N" if motor.gigi == 0 else str(motor.gigi), "   sport" if motor.sport else ""]
-	if mobil.dikendarai:
-		hud.text += "\nMobil %d km/jam   gigi %s%s" % [int(absf(mobil.v) * 3.6), mobil.huruf_gigi(), "   sport" if mobil.sport else ""]
+	if di_menu:
+		return
 	var t = player.target()
 	var ar := rumah.aksi()
-	prompt_label.text = ("" if ar[0] == "" else "E  ") + ar[1] if not ar.is_empty() else t.prompt() if t and t.has_method("prompt") else ""
-	if _log_t > 0.0:
-		_log_t -= delta
-		if _log_t <= 0.0:
-			log_label.text = ""
-			_log.clear()
+	if ar.is_empty():
+		ar = aksi.aksi()
+	if ar.is_empty() and t and t.has_method("prompt"):
+		ar = ["", t.prompt()]
+	layar.perbarui(delta, ar)
+	var c := Paspor.periksa(self, delta)
+	if not c.is_empty():
+		layar.cap(c)
+	_say(Setelan.pantau(self, delta))
+	if bertahap:
+		_simpan_t += delta
+		if _simpan_t > 10.0:
+			_simpan_t = 0.0
+			simpan()

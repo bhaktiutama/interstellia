@@ -15,12 +15,21 @@ uniform int gigi = 0;                     // 0 P, 1 R, 2.. = gigi 1..
 uniform bool ada_spion = false;
 uniform vec3 di_peta = vec3(0.0);         // s, za, arah untuk layar peta
 uniform float kabin = 0.0;                 // 1 = mesh kabin mobil yang dikemudikan: cahaya jendela dipantulkan lapisan dalam
+uniform bool jalan = false;               // mobil lalu lintas yang digeser shader (lalu_lintas.gd)
+uniform vec4 roda_par = vec4(0.0);        // z poros belakang, z poros depan, jari-jari roda, x terdalam roda
+global uniform float st_lalu;
+varying flat float v_hid; varying flat float v_rem;
 uniform float roda = 0.0;                 // 1 = mesh roda yang berputar (titik nol di porosnya)
 varying vec3 v_dunia; varying vec3 v_lok; varying vec3 v_nl; varying vec3 v_w; varying float v_buka; varying flat int v_k; varying flat vec3 v_ins; varying flat float v_acak;
 
 void vertex() {
-	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_lok = VERTEX; v_nl = NORMAL; v_w = CUSTOM0.rgb * CUSTOM0.rgb; v_k = int(CUSTOM0.a * 255.0 / 16.0 + 0.5); v_ins = COLOR.rgb * warna;
-	v_acak = fract(sin(dot(floor(MODEL_MATRIX[3].xyz * 3.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	v_k = int(CUSTOM0.a * 255.0 / 16.0 + 0.5); v_hid = hidup; v_rem = rem; v_lok = VERTEX;
+	if (jalan) {                                                    // mobil lalu lintas: INSTANCE_CUSTOM = laju, jarak gulir, rem, percepatan
+		for (int i = 0; i < 2; i++) { vec2 d = VERTEX.yz - vec2(roda_par.z, i == 0 ? roda_par.x : roda_par.y); if ((v_k == 2 || v_k == 5 || v_k == 15) && abs(VERTEX.x) > roda_par.w && length(d) < roda_par.z + 0.012) { float a = -(INSTANCE_CUSTOM.y + INSTANCE_CUSTOM.x * st_lalu) / roda_par.z; float c = cos(a); float s = sin(a); VERTEX.yz = vec2(c * d.x - s * d.y, s * d.x + c * d.y) * vec2(1.0) + vec2(roda_par.z, i == 0 ? roda_par.x : roda_par.y); NORMAL.yz = vec2(c * NORMAL.y - s * NORMAL.z, s * NORMAL.y + c * NORMAL.z); } }
+		VERTEX.z += INSTANCE_CUSTOM.x * st_lalu + INSTANCE_CUSTOM.w * st_lalu * st_lalu; v_hid = 1.0; v_rem = INSTANCE_CUSTOM.z;
+	}
+	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_nl = NORMAL; v_w = CUSTOM0.rgb * CUSTOM0.rgb; v_ins = COLOR.rgb * warna;
+	v_acak = jalan ? fract(COLOR.r * 7.3 + COLOR.g * 3.1 + COLOR.b * 5.7) : fract(sin(dot(floor(MODEL_MATRIX[3].xyz * 3.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
 
 float tri(vec3 p, vec3 b, int c) { vec2 u = b.x > b.y && b.x > b.z ? p.zy : (b.y > b.z ? p.xz : p.xy); return texture(derau, u)[c]; }      // satu bidang saja: polanya acak, jadi sambungannya tidak terlihat
@@ -60,19 +69,19 @@ void fragment() {
 		if (UV2.x < 0.5) {
 			m = texture(panel, UV2).rgb; vec2 g = (UV2 - vec2(0.25 - 0.017, 0.25 - 0.045)) / vec2(0.034, 0.075);
 			if (g.x > 0.0 && g.x < 1.0 && g.y > 0.0 && g.y < 1.0) m += vec3(0.80, 0.82, 0.78) * texture(panel, vec2((float(gigi) + 0.12 + g.x * 0.76) / 16.0, 0.5 + (0.405 + g.y * 0.19) * 0.5)).r;
-			emi = m * hidup * mix(0.85, 0.30, st_malam); col = m * 0.35 + 0.004;
+			emi = m * v_hid * mix(0.85, 0.30, st_malam); col = m * 0.35 + 0.004;
 		} else {                                                    // layar peta: denah lahan stasiun di sekitar mobil, haluan ke atas
 			vec2 p = (UV2 - 0.5) * 2.0; vec4 bk2 = texture(panel, UV2); vec2 d = (p - vec2(0.5, 0.62)) * vec2(1.83, 1.0) * 420.0; float sa = sin(di_peta.z); float ca = cos(di_peta.z);
 			vec2 w = di_peta.xy + vec2(sa, ca) * (-d.y) + vec2(-ca, sa) * d.x; m = textureLod(st_lahan, vec2(w.x / KEL, 1.0 - w.y / 8000.0), 1.0).rgb; float t = dot(m, vec3(0.3, 0.6, 0.1)); m = mix(vec3(t), m, 0.65) * 0.55 + vec3(0.004, 0.007, 0.011);
 			vec2 a = (p - vec2(0.5, 0.62)) * vec2(1.83, 1.0); float pn = max(abs(a.x) * 2.1 + a.y * 0.9, -a.y * 1.0 - 0.02) ; float ps = step(abs(a.x) * 1.9, a.y + 0.045) * step(a.y, 0.028 - abs(0.0) - 0.022 * (1.0 - abs(a.x) / 0.04)); m = mix(m, vec3(0.05, 0.42, 0.95), clamp(ps, 0.0, 1.0));
 			float lingkar = 1.0 - smoothstep(0.003, 0.006, abs(length(a) - 0.075)); m += vec3(0.05, 0.30, 0.65) * lingkar * 0.5;
 			m = mix(m, vec3(0.010, 0.013, 0.017), smoothstep(0.05, 0.09, bk2.g)); m = mix(m, vec3(0.75, 0.78, 0.80), bk2.r);
-			emi = m * hidup * mix(1.3, 0.45, st_malam); col = vec3(0.006); 
+			emi = m * v_hid * mix(1.3, 0.45, st_malam); col = vec3(0.006); 
 		}
 		kasar = 0.12; lapis = 0.35; ao = 0.9;
-	} else if (k == 12) { kasar = 0.12; lapis = 0.8; luar = true; bool kecil = v_w.g > 0.80; col *= 0.75; emi = vec3(1.0, 0.95, 0.86) * hidup * (kecil ? 1.6 + 2.0 * st_malam : 0.05 + 9.0 * st_malam); if (v_lok.z < 1.6 && v_lok.y > 0.5 && !(v_lok.z < -1.0) && !kecil) emi *= 0.0; }
-	else if (k == 13) { kasar = 0.14; lapis = 0.8; luar = true; bool l = v_w.r > 0.5; col *= 0.9; if (l) emi = vec3(1.0, 0.035, 0.015) * (hidup * (0.10 + 0.9 * st_malam) + rem * 4.5); }
-	else if (k == 14) { kasar = 0.20; lapis = 0.6; luar = true; if (v_w.g < 0.03) { emi = vec3(1.0, 0.09, 0.03) * hidup * (0.8 + 0.3 * st_malam); } }
+	} else if (k == 12) { kasar = 0.12; lapis = 0.8; luar = true; bool kecil = v_w.g > 0.80; col *= 0.75; emi = vec3(1.0, 0.95, 0.86) * v_hid * (kecil ? 1.6 + 2.0 * st_malam : 0.05 + 9.0 * st_malam); if (v_lok.z < 1.6 && v_lok.y > 0.5 && !(v_lok.z < -1.0) && !kecil) emi *= 0.0; }
+	else if (k == 13) { kasar = 0.14; lapis = 0.8; luar = true; bool l = v_w.r > 0.5; col *= 0.9; if (l) emi = vec3(1.0, 0.035, 0.015) * (v_hid * (0.10 + 0.9 * st_malam) + v_rem * 4.5); }
+	else if (k == 14) { kasar = 0.20; lapis = 0.6; luar = true; if (v_w.g < 0.03) { emi = vec3(1.0, 0.09, 0.03) * v_hid * (0.8 + 0.3 * st_malam); } }
 	else if (k == 15) { logam = 0.75; kasar = 0.42 + 0.16 * d2; col *= (0.8 + 0.3 * d1) * (1.0 - 0.5 * alur); }
 	float kb = k >= 7 && k <= 10 ? 1.0 : (k < 90 ? kabin : 0.0); ao = mix(ao, 0.42 + 0.58 * ao, kb); bk = mix(bk, 0.30 + 0.70 * bk, kb);
 	if (lk != vec3(0.0)) n = normalize(n + (MODEL_MATRIX * vec4(lk, 0.0)).xyz);

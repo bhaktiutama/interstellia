@@ -75,6 +75,15 @@ func _kisi(mesh: Mesh, sh: String, sel: Vector2, pudar: Vector4, kartu := false)
 			if d > r + 1.0 or d < pudar.x - 1.0 - sel.length():
 				continue
 			juring[int(fposmod(c.angle(), TAU) / TAU * JURING) % JURING].append_array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, i, j, 0, 0])
+	for q in range(JURING):                              # urut dari yang terdekat supaya jangkauan bisa dipendekkan (atur)
+		var urut := []
+		for x in range(0, juring[q].size(), 16):
+			urut.append([Vector2(juring[q][x + 12], juring[q][x + 13]).length_squared() if sel.x == sel.y else Vector2(juring[q][x + 12] * sel.x, juring[q][x + 13] * sel.y).length_squared(), x])
+		urut.sort_custom(func(u: Array, v: Array) -> bool: return u[0] < v[0])
+		var baru := []
+		for e in urut:
+			baru.append_array(juring[q].slice(e[1], e[1] + 16))
+		juring[q] = baru
 	var node := Node3D.new()
 	node.name = sh + str(_lapis.size())
 	add_child(node)
@@ -95,8 +104,21 @@ func _kisi(mesh: Mesh, sh: String, sel: Vector2, pudar: Vector4, kartu := false)
 			kotak = kotak.expand(Vector3(cos(a), 0, sin(a)) * (r + 2.0))
 		n.set_meta("kotak", kotak.grow(3.0))          # di sekitar pemain; shader menulis posisi dunia, jadi kotaknya ikut dipindah
 		node.add_child(n)
-	_lapis.append({"mat": m, "sel": sel, "simpul": node, "r": r, "jagung": sh.begins_with("jagung")})
+	_lapis.append({"mat": m, "sel": sel, "simpul": node, "r": r, "pudar": pudar, "jagung": sh.begins_with("jagung")})
 	return m
+
+
+## Kualitas gambar: jangkauan lapis terjauh rumput dan jagung, dan anggaran segitiga pohon (setelan.gd).
+func atur(m: float) -> void:
+	pohon.pengali = m
+	for l in _lapis:
+		var q: Vector4 = l["pudar"]
+		if q.w < 60.0:
+			continue
+		l["mat"].set_shader_parameter("pudar", Vector4(q.x, q.y, q.z * m, q.w * m))
+		for n in l["simpul"].get_children():
+			var mm: MultiMesh = n.multimesh
+			mm.visible_instance_count = -1 if m >= 1.0 else int(mm.instance_count * m * m)
 
 
 func perbarui(p: Vector3) -> void:
