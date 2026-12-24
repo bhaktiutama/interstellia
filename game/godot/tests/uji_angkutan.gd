@@ -143,6 +143,58 @@ func _ready() -> void:
 	pl.kendaraan.tombol(KEY_V)
 	main.aksi.lepas()
 	cek("turun dari bus", pl.kendaraan == null)
+	# penumpang lain: penunggu halte naik, yang sampai tujuan turun, lalu bus jalan lagi
+	var pb: PenumpangBus = main.penumpang
+	GameState.station_hours = 8.0
+	l.orang.pengali = 1.0
+	for hl in pb.halte:
+		hl["wr"] = 1.0
+	B = null
+	var naik0: int = pb.pernah["naik"]
+	for i in range(3000):
+		l._langkah_semua(0.12, l.waktu, true)
+		for b in l.bus:
+			if b.tunggu > 14.0:
+				B = b
+		if B:
+			break
+	l._hasil = l._susun()
+	l._catat_bus()
+	var hq: Array = B.lajur.halte[B.si]
+	pb._ganti(null)
+	pl.pindah(hq[2] - 12.0 * B.dir, hq[3] - 1.5 * B.dir)
+	pb.perbarui(0.0)
+	pb._ganti(B)
+	for q in pb.isi[B]:
+		q["ke"] = B.si if pb.isi[B].find(q) < 3 else q["ke"] + 2
+	var isi0: int = pb.isi[B].size()
+	var tunggu0 := 0
+	var hd: Dictionary = pb.halte[pb._halte_bus[B.lajur][B.si]]
+	while hd["w"].size() < 3:
+		var q := pb._baru()
+		pb._tunggu(hd, q)
+		hd["w"].append(q)
+	tunggu0 = hd["w"].size()
+	B.pintu = 1.0
+	var sisi := true
+	for i in range(1500):
+		B.kini[4] = 5.0
+		pb._halte(hd, 1.0 / 30.0)
+		pb._bus(B, 1.0 / 30.0)
+		for q in pb.isi[B]:
+			if q["f"] == "b" and (absf(q["x"]) > 2.6 or absf(q["z"]) > 6.0):
+				sisi = false
+		if i > 60 and not B.sibuk:
+			break
+	cek("bus berisi penumpang dan sopir", isi0 >= 8 and pb._sopir["simpul"] != null, str(isi0))
+	cek("penunggu naik satu per satu ke kursi", pb.pernah["naik"] - naik0 >= mini(tunggu0 - 1, 2), "%d dari %d" % [pb.pernah["naik"] - naik0, tunggu0])
+	cek("tiga penumpang turun lalu pergi", pb.pernah["turun"] >= 3, str(pb.pernah["turun"]))
+	cek("semua tetap di dalam badan bus atau trotoar", sisi)
+	var kotor := {}
+	for q in pb.isi[B]:
+		kotor[q["kursi"]] = kotor.get(q["kursi"], 0) + 1
+	cek("tidak ada dua orang di satu kursi", kotor.values().all(func(x): return x == 1), str(kotor.size()))
+	pb._ganti(null)
 	# lift dan hub
 	pl.pindah(Hub.S, 14.0 - 4.0, 180.0)
 	await get_tree().physics_frame

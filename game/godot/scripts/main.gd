@@ -46,6 +46,7 @@ var bola: Bola
 var pelabuhan: Pelabuhan
 var sipil: Sipil
 var aksi: AksiStasiun
+var penumpang: PenumpangBus
 var hujan: Hujan
 var cooper: DistrikCooper
 var layar: Antarmuka
@@ -200,6 +201,10 @@ func _susun_angkutan() -> void:
 	add_child(aksi)
 	aksi.pasang(peta, player, trem, lalu, hub)
 	aksi.rel = rel
+	penumpang = PenumpangBus.new()
+	penumpang.name = "Penumpang"
+	add_child(penumpang)
+	penumpang.pasang(self)
 	pelabuhan = Pelabuhan.new()
 	pelabuhan.name = "Pelabuhan"
 	add_child(pelabuhan)
@@ -602,6 +607,7 @@ func _process(delta: float) -> void:
 	terminal.perbarui(delta, pelabuhan.papan(), player.global_position.distance_squared_to(Stasiun.pos(110.0, 196.0)) < 40000.0)
 	orang.hujan_k = hujan.k
 	lalu.perbarui(delta)
+	penumpang.perbarui(delta)
 	if papan_halte:
 		papan_halte.perbarui(delta)
 	peta.perbarui(p)
