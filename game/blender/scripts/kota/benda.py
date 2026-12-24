@@ -135,6 +135,29 @@ def panggang(m, nr=64, tanah=True):
         d = C / np.maximum(nc, 1)[:, None] - V
         j = np.linalg.norm(d, axis=1, keepdims=True)
         S = V + d * np.minimum(gs / np.maximum(j, 1e-9), 0.6)
+    if getattr(m, "gali", True):                              # titik yang tertanam di benda lain (sinarnya kena sisi dalam) dicuplik dari tengah segitiganya
+        arah = [Vector(q) for q in D[:14]]
+        def tertanam(p, n):
+            q0 = Vector(p + n * 0.004)
+            dlm = 0
+            for q in arah:
+                if q @ Vector(n) < 0:
+                    q = -q
+                h = bv.ray_cast(q0, q, 60.0)
+                dlm += h[0] is not None and h[1] @ q > 0
+            return dlm >= 5
+        S, buta = S.copy(), np.zeros(len(V), bool)
+        for f in F:
+            c = V[f].mean(0)
+            for i in f:
+                if tertanam(S[i], N[i]):
+                    for t in (0.25, 0.5, 0.8, 1.0):
+                        p = V[i] + (c - V[i]) * t
+                        if not tertanam(p, N[i]):
+                            S[i] = p
+                            break
+                    else:
+                        buta[i] = True
     kunci, hasil = {}, np.zeros((len(V), 2))
     for i in range(len(V)):
         kk = (tuple(np.round(S[i], 3)), tuple(np.round(N[i], 1)))
@@ -149,6 +172,15 @@ def panggang(m, nr=64, tanah=True):
             bk = sum(x for q, x in ada if bv.ray_cast(p, Vector(q), 6.0)[0] is None) / max(sum(x for q, x in ada), 1e-6) if ada else 0.0
             kunci[kk] = (max(min(ao * 1.15, 1), getattr(m, "ao_min", 0.0)), bk)
         hasil[i] = kunci[kk]
+    if getattr(m, "gali", True):                               # yang tetap tertutup (di balik bingkai jendela) ikut tetangganya yang terlihat
+        jml, n = np.zeros((len(V), 2)), np.zeros(len(V))
+        for f in F:
+            lihat = [i for i in f if not buta[i]]
+            for i in f:
+                if buta[i] and lihat:
+                    jml[i] += hasil[lihat].sum(0)
+                    n[i] += len(lihat)
+        hasil[n > 0] = jml[n > 0] / n[n > 0][:, None]
     return hasil
 
 

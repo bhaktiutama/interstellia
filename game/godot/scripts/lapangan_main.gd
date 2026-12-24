@@ -108,12 +108,20 @@ func _buat(u: float, v: float, tim: int, pose: int, hd := 0.0, naik := 0.0) -> D
 	return {"u": u, "v": v, "hu": u, "hv": v, "hd": hd, "pose": pose, "laju": 0.0, "fase": _rn.randf(), "tokoh": _rn.randi() % 14, "benih": tim * 4 + _rn.randi() % 4, "naik": naik}
 
 
+## Pemain dan wasit: orang bercelana panjang saja, warna bajunya seragam tim (0 tuan rumah, 1 tamu, 2 wasit).
+func _pemain(u: float, v: float, tim: int, pose: int, hd := 0.0) -> Dictionary:
+	var f := _buat(u, v, tim, pose, hd)
+	f["tokoh"] = 1 if tim == 2 else [1, 2, 13, 8][f["tokoh"] % 4]
+	f["benih"] = 256 + tim
+	return f
+
+
 func _susun_orang() -> void:
-	_pelempar = _buat(LEMPAR, 0, 0, 1, -PI / 2)
-	_pemukul = _buat(0.3, -1.1, 1, 1, PI / 2)
-	_org = [_pelempar, _buat(-1.0, 0, 0, 1, PI / 2), _buat(-2.2, 0, 2, 1, PI / 2)]
+	_pelempar = _pemain(LEMPAR, 0, 0, 1, -PI / 2)
+	_pemukul = _pemain(0.3, -1.1, 1, 1, PI / 2)
+	_org = [_pelempar, _pemain(-1.0, 0, 0, 1, PI / 2), _pemain(-2.2, 0, 2, 1, PI / 2)]
 	for q in [Vector2(22, 17), Vector2(32, 9), Vector2(32, -9), Vector2(22, -17), Vector2(68, -38), Vector2(82, 0), Vector2(68, 38)]:
-		var f := _buat(q.x, q.y, 0, 1, -PI / 2)
+		var f := _pemain(q.x, q.y, 0, 1, -PI / 2)
 		_luar.append(f)
 		_org.append(f)
 	for sg in [-1.0, 1.0]:                                  # bangku cadangan dan penonton di tribun
@@ -122,7 +130,7 @@ func _susun_orang() -> void:
 		var hd := atan2(-nn.x, -nn.y)
 		for k in range(4):
 			var p := d * (10.5 + k * 2.2) + nn * 8.8
-			_org.append(_buat(p.x, p.y, 0 if sg > 0 else 1, 2, hd))
+			_org.append(_pemain(p.x, p.y, 0 if sg > 0 else 1, 2, hd))
 		for k in range(9):
 			var st := _rn.randi() % 5
 			var p := d * (22.0 + _rn.randf() * 12.0) + nn * (12.0 + st * 0.75)
@@ -354,7 +362,7 @@ func _pukul() -> void:
 	_pemukul["basis"] = 0
 	_pemukul["ke"] = 1
 	_pelari.append(_pemukul)
-	_pemukul = _buat(0.3, -1.1, 1, 1, PI / 2)
+	_pemukul = _pemain(0.3, -1.1, 1, 1, PI / 2)
 
 
 # ---------- layang-layang ----------

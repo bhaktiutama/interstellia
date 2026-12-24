@@ -152,6 +152,7 @@ void fragment() {
 				float trk = lonceng((abs(dl - 2.75) - 0.8) / 0.3) + lonceng((abs(dl - 8.25) - 0.8) / 0.3);
 				float oli = (lonceng((dl - 2.75) / 0.35) + lonceng((dl - 8.25) / 0.35)) * smoothstep(0.45, 0.7, texture(derau, P / 19.0).g);
 				float usang = smoothstep(0.42, 0.66, texture(derau, P / 53.0).r); b.rgb = mix(vec3(0.078, 0.077, 0.075), b.rgb, 0.40 + 0.60 * usang); bn *= 0.45 + 0.55 * usang;      // retak bahan hanya kuat di ruas yang tua
+				float lembut = smoothstep(2.0, 9.0, jarak); b.rgb = max(b.rgb, vec3(mix(0.040, 0.066, lembut))); kr.y = max(kr.y, mix(0.35, 0.88, lembut)); bn *= 1.0 - 0.65 * lembut;      // retak yang lebih tipis dari piksel tidak lagi jadi garis putus hitam
 				vec3 a2 = b.rgb * (0.82 + 0.4 * d0) * (1.0 - 0.14 * trk) * (1.0 - 0.3 * oli);
 				vec2 sl = floor(P / 7.0); float tamb = 0.0; float las = 0.0;
 				if (acak2(sl + 41.0) < 0.10) {

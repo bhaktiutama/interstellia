@@ -11,6 +11,9 @@ func _ready() -> void:
 	var out: String = ambil.call("--out", "user://")
 	var jam := float(ambil.call("--jam", "10"))
 	var t0 := Time.get_ticks_msec()
+	Setelan.isi["otomatis"] = false                      # mutu dikunci: tanpa ini mesin foto yang lambat menurunkan mutu dan skala gambar sendiri
+	Setelan.isi["skala_dinamis"] = false
+	Setelan.isi["mutu"] = int(ambil.call("--mutu", "1"))
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	print("muat ", Time.get_ticks_msec() - t0, " ms")

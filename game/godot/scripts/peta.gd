@@ -72,6 +72,10 @@ func muat() -> void:
 	monumen.name = "Monumen"
 	add_child(monumen)
 	monumen.pasang(self)
+	var mahkota := Mahkota.new()
+	mahkota.name = "Mahkota"
+	add_child(mahkota)
+	mahkota.pasang(self)
 
 
 func blok(nama: String) -> PackedByteArray:
@@ -471,6 +475,8 @@ func _buat_set() -> void:
 			for i in range(data.size() / 20):
 				data[i * 20 + 15] = KotaDekat.benih(data[i * 20 + 3], data[i * 20 + 7], data[i * 20 + 11]) / 1024.0
 			data = monumen.kumpulkan(nm, data, _jenis_distrik)
+			if nm == "gedung_flat":
+				data = Mahkota.saring(data)
 		if nm == "i585":                                  # bangku polos terminal, diganti kursi terminal_dalam.gd
 			data.fill(0.0)
 		var mesh := _mesh(nm, mat)

@@ -67,7 +67,9 @@ void vertex() {
 		ujung = mix(ujung, lahan * vec3(1.9, 1.45, 0.95), max(COLOR.g * 0.45, padang * 0.35 * h2));
 		v_warna = mix(dasar, ujung, smoothstep(0.0, 0.9, t)) * (0.82 + 0.36 * COLOR.r);
 		v_warna = mix(v_warna, lahan * vec3(0.60, 0.74, 0.34), 0.75 * smoothstep(6.0, 26.0, d) * (1.0 - padang));      // dari jauh helai menyatu dengan tanahnya, bukan bintik terang
-		v_t = t; v_ao = mix(0.50, 1.0, smoothstep(0.0, 0.7, t)) ;
+		v_warna = mix(v_warna, lahan * vec3(0.70, 0.80, 0.42), 0.30 * (1.0 - padang)); v_warna = mix(v_warna, vec3(dot(v_warna, vec3(0.3, 0.6, 0.1))) * vec3(1.02, 1.05, 0.72), 0.24);      // hijau rumput asli lebih kusam dan tidak sekontras itu dengan tanahnya
+		if (main_bola) v_warna = mix(v_warna, lahan * vec3(0.86, 0.98, 0.56), 0.45);      // rumput potong: helainya hampir sewarna hamparannya
+		v_t = t; v_ao = mix(main_bola ? 0.70 : 0.50, 1.0, smoothstep(0.0, 0.7, t));
 	}
 	v_dunia = VERTEX;
 }

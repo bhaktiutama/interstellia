@@ -12,6 +12,9 @@ varying float v_buka;
 void vertex() {
 	vec4 c = INSTANCE_CUSTOM; v_c = COLOR; v_benih = floor(c.x / 16.0); v_kulit = gerakkan(c, CUSTOM0, CUSTOM1, VERTEX, NORMAL); v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	int b = int(v_benih); v_atas_w = texelFetch(palet, ivec2(b % 16, 0), 0).rgb; v_bawah_w = texelFetch(palet, ivec2((b / 16) % 16, 1), 0).rgb;
+	if (b >= 256) {                                          // seragam baseball: tuan rumah krem, tamu biru tua, wasit hitam (lapangan_main.gd)
+		int t = b - 256; v_atas_w = t == 0 ? vec3(0.76, 0.74, 0.68) : (t == 1 ? vec3(0.075, 0.125, 0.27) : vec3(0.035)); v_bawah_w = t == 0 ? vec3(0.72, 0.70, 0.64) : (t == 1 ? vec3(0.44, 0.45, 0.47) : vec3(0.16));
+	}
 }
 
 void fragment() {

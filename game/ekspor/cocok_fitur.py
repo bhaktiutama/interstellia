@@ -2,7 +2,7 @@ import re
 D='docs/app/inventaris/copper%d.md'
 S={ # sebagian: catatan ; B: belum ; L: diganti cara lain
 1:{'S':{8:'SSAO dan keterbukaan per model, bukan peta bakar',104:'SMAA, pendar, rona, vignette, dan noda lensa (mutu Ultra) ada; pantulan layar dihitung per bahan'},'L':{12:'bayangan memakai peta bayangan Godot dua lapis',32:'peta awan buatan sendiri (langit/jupiter.py), tanpa peta foto'}},
-2:{'S':{8:'kolam lampu trem hanya lampu biasa di dekat trem',84:'bentuk dari peta, belum dimodel ulang di Blender',85:'bentuk dari peta, belum dimodel ulang di Blender',86:'bentuk dari peta dengan fasad baru; dek pandang bisa dinaiki',119:'pantulan daratan dan langit ada, deret rumah di seberang jalan belum'},'L':{10:'bayangan pohon jauh ditiru lewat gelap tanah di bawah tajuk'}},
+2:{'S':{8:'kolam lampu trem hanya lampu biasa di dekat trem',119:'pantulan daratan dan langit ada, deret rumah di seberang jalan belum'},'L':{10:'bayangan pohon jauh ditiru lewat gelap tanah di bawah tajuk'}},
 3:{'B':{},'S':{75:'garis sumbu dianggap satu arah cahaya di sekitar pemain'}},
 4:{'L':{8:'tanah satu jala besar dengan tinggi dari shader'}},
 5:{'B':{},'S':{4:'celah panel dan kotor bawah ada, pelat nomor tanpa ruas huruf penuh',29:'hanya di hutan dan menurut jam'},'L':{35:'pantulan stasiun dihitung per bahan'}},

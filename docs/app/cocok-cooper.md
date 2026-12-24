@@ -12,9 +12,9 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 
 | Keadaan | Jumlah baris |
 |---|---|
-| jadi | 673 |
+| jadi | 676 |
 | cara lain | 5 |
-| sebagian | 10 |
+| sebagian | 7 |
 | belum | 0 |
 | khusus web | 45 |
 
@@ -219,9 +219,9 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 81 | Menara batu bertingkat | jadi |  |
 | 82 | Lis atap | jadi |  |
 | 83 | Gedung menengah dan bata | jadi |  |
-| 84 | 31 menara kaca di atas atap | sebagian | bentuk dari peta, belum dimodel ulang di Blender |
-| 85 | 11 mahkota menara | sebagian | bentuk dari peta, belum dimodel ulang di Blender |
-| 86 | Menara ikon, dek pandang, antena | sebagian | bentuk dari peta dengan fasad baru; dek pandang bisa dinaiki |
+| 84 | 31 menara kaca di atas atap | jadi |  |
+| 85 | 11 mahkota menara | jadi |  |
+| 86 | Menara ikon, dek pandang, antena | jadi |  |
 | 87 | Lampu penanda pesawat | jadi |  |
 | 88 | Alun-alun New York | jadi |  |
 | 89 | 14 balai distrik | jadi |  |
