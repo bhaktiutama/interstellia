@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "stasiun.gdshaderinc"
 #include "pantulan.gdshaderinc"
+#include "tumpah_toko.gdshaderinc"
 // Trotoar beton lempeng 5 kaki dan kanstin granit (game/blender/scripts/kota/alunalun.py). COLOR.r = 1 untuk kanstin; UV lempeng = (s, za - 600), kanstin = (panjang, y - d).
 uniform sampler2DArray kota_dasar : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray kota_rinci : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -43,7 +44,7 @@ void fragment() {
 		n = normalize(n + (T * dn.x - Z * dn.y) * dkt * 0.9);
 	}
 	ALBEDO = col * mix(1.0, rong, 0.7); ROUGHNESS = clamp(kasar, 0.1, 1.0); SPECULAR = 0.4; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); v_buka = 1.0;
-	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * 0.85, 1.0); RADIANCE = vec4(mix(pantulan(v_dunia, reflect(-V, n), kasar), st_kabut, 0.3) * 0.7, 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
+	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * 0.85 + tumpah_toko(vec2(atan(v_dunia.y, v_dunia.x) * R_ST, v_dunia.z + 4000.0)), 1.0); RADIANCE = vec4(mix(pantulan(v_dunia, reflect(-V, n), kasar), st_kabut, 0.3) * 0.7, 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
 }
 
 #include "cahaya_kota.gdshaderinc"

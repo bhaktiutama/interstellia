@@ -48,7 +48,7 @@ void fragment() {
 				float h = R_ST - length(q.xy); float y = clamp((h - 222.0 - 200.0 * c.g / max(c.r, 1e-3)) / 150.0, 0.0, 1.0);
 				float ct = dot(d, up); float fase = mix(0.92, 1.9, pow(clamp(ct, 0.0, 1.0), 5.0));                // tepi bercahaya bila awan berada di antara mata dan garis matahari
 				float lurus = exp(-tau * 0.085); float baur = 0.24 * exp(-tau * 0.022) + 0.07 * exp(-tau * 0.005); float bubuk = 1.0 - 0.55 * exp(-tau * 0.12 - k * 1.2);
-				vec3 sinar = st_garis * (0.98 * lurus * fase + baur) * bubuk * (1.0 - 0.35 * mendung);
+				vec3 sinar = st_garis * vec3(0.98, 1.0, 1.03) * (1.16 * lurus * fase + baur * 1.2) * bubuk * (1.0 - 0.35 * mendung);
 				vec3 langit = st_ambien * mix(1.0, 0.13, st_malam) * (0.45 + 0.50 * y) + st_garis * vec3(0.085, 0.090, 0.070) * (1.0 - 0.6 * y);        // pantulan daratan dari bawah dan seberang
 				vec3 cap = vec3(1.0, 0.66, 0.33) * st_cap * mix(1.0, 0.22, st_malam) * (0.10 + 0.22 * smoothstep(0.0, 3800.0, abs(q.z))) * exp(-tau * 0.015);
 				float kota = smoothstep(50.0, 300.0, q.z + 4000.0) * (1.0 - smoothstep(2350.0, 2900.0, q.z + 4000.0)); vec3 lampu = vec3(1.0, 0.62, 0.30) * 0.020 * st_malam * (0.12 + 0.88 * kota) * exp(-y * 3.2);

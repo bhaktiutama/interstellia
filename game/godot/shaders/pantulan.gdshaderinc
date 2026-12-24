@@ -26,7 +26,7 @@ global uniform float st_cermin_k; global uniform vec4 st_cermin_c; global unifor
 vec3 cermin_kaca(vec3 p, vec3 N, vec3 mata, vec3 goyang, vec3 w) {
 	if (st_cermin_k < 0.002 || abs(dot(p, st_cermin_n.xyz) - st_cermin_n.w) > 0.9 || dot(N, st_cermin_n.xyz) < 0.95 || dot(mata, st_cermin_n.xyz) < st_cermin_n.w) return w;
 	float d = distance(p, mata); float jk = clamp(9.0 * st_cermin_c.w + 8.0, 16.0, 60.0); if (d > jk) return w;
-	vec3 q = p - st_cermin_c.xyz; q *= st_cermin_c.w / max(dot(q, st_cermin_n.xyz), 0.05); q += goyang * 14.0 * st_cermin_c.w / (st_cermin_c.w + 14.0);
+	vec3 q = p - st_cermin_c.xyz; q *= st_cermin_c.w / max(dot(q, st_cermin_n.xyz), 0.05); q += goyang * 5.0 * st_cermin_c.w / (st_cermin_c.w + 14.0);
 	vec2 uv = vec2(dot(q, st_cermin_x.xyz) - st_cermin_x.w + 0.5, 0.5 - dot(q, st_cermin_y.xyz) + st_cermin_y.w);
 	vec2 t = min(uv, 1.0 - uv); float m = min(t.x, t.y); if (m <= 0.0) return w;
 	vec2 tx = 0.75 / vec2(textureSize(st_cermin, 0));      // empat titik berputar: tepi benda di pantulan halus walau gambarnya kecil

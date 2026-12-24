@@ -293,7 +293,7 @@ func perbarui(dt: float, prompt: Array) -> void:
 	var g := GameState
 	var j := g.jam()
 	_kini["jam"].text = "%02d:%02d" % [int(j), int(fmod(j, 1.0) * 60.0)]
-	_kini["hari"].text = "%s %d   %s%s" % [Bahasa.t("Hari"), g.day(), Bahasa.t(main.awan.teks().capitalize()), "" if is_equal_approx(g.speed, 1.0) else "   %s" % main.teks_laju()]
+	_kini["hari"].text = "%s %d   %s%s" % [Bahasa.t("Hari"), g.day(), main.awan.teks_layar(), "" if is_equal_approx(g.speed, 1.0) else "   %s" % main.teks_laju()]
 	_kini["tempat"].text = main.nama_tempat(k)
 	_kini["berat"].text = "%s %.2f g   %.0f m" % [Bahasa.t("Berat"), main.player.berat(), k.z]
 	var dekat: bool = Vector2(Stasiun.bungkus(k.x - 231.0), k.y - 7281.0).length() < 260.0
@@ -563,7 +563,7 @@ func _buat_vr() -> Control:
 			f.call()
 			buka.call_deferred(ke), 375.0, HORIZONTAL_ALIGNMENT_LEFT))
 	isi.call("Kualitas gambar", [0, 1, 2, 3, 4], Setelan.MUTU, "mutu")
-	aksi.call("%s: %s" % [Bahasa.t("Cuaca"), Bahasa.t(main.awan.teks().capitalize())], func(): main.awan.ganti())
+	aksi.call("%s: %s" % [Bahasa.t("Cuaca"), main.awan.teks_layar()], func(): main.awan.ganti())
 	aksi.call(Bahasa.t("Jam %02d:%02d (tambah 1 jam)") % [int(j), int(fmod(j, 1.0) * 60.0)], func(): GameState.jump(1.0, "waktu maju"))
 	aksi.call("%s: %s" % [Bahasa.t("Suara"), Bahasa.t("mati" if main._bisu else "nyala")], func():
 		main._bisu = not main._bisu

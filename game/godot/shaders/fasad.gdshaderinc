@@ -239,7 +239,7 @@ Bagian baca_bagian(vec4 m) {                                              // lem
 
 // Cahaya tidak langsung untuk dinding kota: langit makin terbuka ke atas ngarai jalan.
 vec3 rata_kota(vec3 p, vec3 nd, float ao, float buka, float tinggi, bool g_rumah) {
-	float ng = mix(g_rumah ? 0.88 : 0.52, 1.0, ss(0.0, 34.0, tinggi)); float d = dot(nd, atas_di(p));
+	float ng = mix(g_rumah ? 0.92 : 0.74, 1.0, ss(0.0, 34.0, tinggi)); float d = dot(nd, atas_di(p));
 	vec3 pantul = st_garis * vec3(0.095, 0.092, 0.085) * (0.5 - 0.5 * d) * (1.0 - ss(0.0, 18.0, tinggi) * 0.7);      // aspal dan trotoar terang memantulkan cahaya ke atas
 	vec3 sorot = vec3(0.0);
 	if (st_malam > 0.02 && !g_rumah && tinggi < 26.0 && abs(d) < 0.5) {      // lampu sorot dinding di kaki sebagian gedung kota

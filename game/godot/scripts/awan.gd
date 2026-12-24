@@ -292,6 +292,12 @@ func ganti() -> String:
 	return "Cuaca: %s. Awan berubah bertahap sekitar 1-2 menit." % teks()
 
 
+## Nama cuaca untuk layar, dalam bahasa yang dipilih: "Otomatis (berawan)" atau "Automatic (cloudy)".
+func teks_layar() -> String:
+	var k := Bahasa.t(keadaan.capitalize())
+	return "%s (%s)" % [Bahasa.t("Otomatis"), k.to_lower()] if mode == "auto" else k
+
+
 func teks() -> String:
 	var nama := func(k: String) -> String:
 		for x in MODE:

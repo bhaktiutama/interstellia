@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "stasiun.gdshaderinc"
 #include "pantulan.gdshaderinc"
+#include "tumpah_toko.gdshaderinc"
 // Permukaan silinder: titik diangkat dari peta tinggi 1.568 x 2.001 (4 m), warna dari peta lahan versi web (3,07 m per piksel),
 // tepi jalan dari peta jalan (kontur 0,5), baris tanam dari peta ladang. petak = (s awal, za awal, lebar s, panjang za).
 instance uniform vec4 petak;
@@ -175,7 +176,7 @@ void fragment() {
 				float dl = abs(ds) < bl ? abs(ds) : abs(dz);
 				float trk = lonceng((abs(dl - 2.75) - 0.8) / 0.3) + lonceng((abs(dl - 8.25) - 0.8) / 0.3);
 				float oli = (lonceng((dl - 2.75) / 0.35) + lonceng((dl - 8.25) / 0.35)) * smoothstep(0.45, 0.7, texture(derau, P / 19.0).g);
-				{ float la = dot(b.rgb, vec3(0.333)); b.rgb *= (la > 0.095 ? 0.095 + (la - 0.095) * 0.22 : la) / max(la, 1e-3); }      // batu terang diredam: butirnya tetap ada, bukan taburan garam
+				{ float la = dot(b.rgb, vec3(0.333)); b.rgb *= (la > 0.078 ? 0.078 + (la - 0.078) * 0.12 : la) / max(la, 1e-3); }      // batu terang diredam: butirnya tetap ada, bukan taburan garam
 				float usang = smoothstep(0.42, 0.66, texture(derau, P / 53.0).r); b.rgb = mix(vec3(0.078, 0.077, 0.075), b.rgb, 0.40 + 0.60 * usang); bn *= 0.45 + 0.55 * usang;      // retak bahan hanya kuat di ruas yang tua
 				float lembut = smoothstep(2.0, 9.0, jarak); b.rgb = max(b.rgb, vec3(mix(0.040, 0.071, lembut))); kr.y = max(kr.y, mix(0.35, 0.96, lembut)); bn *= 1.0 - 0.92 * lembut;      // retak yang lebih tipis dari piksel tidak lagi jadi garis putus hitam
 				vec3 a2 = b.rgb * (0.82 + 0.4 * d0) * (1.0 - 0.14 * trk) * (1.0 - 0.3 * oli);
@@ -281,7 +282,7 @@ void fragment() {
 	vec3 up = atas_di(v_dunia);
 	vec2 tdh = texture(teduh, uv).rg; float buka_t = clamp(1.0 - 0.75 * tdh.r - 0.45 * tdh.g, 0.30, 1.0); ALBEDO *= mix(1.0, buka_t, 0.35);      // kaki gedung dan jalan sempit menerima lebih sedikit cahaya pantul
 	if (!air) { float rd = texture(st_rindang, vec2(v_sz.x / KEL, v_sz.y / 8000.0)).r * smoothstep(34.0, 50.0, jarak); ALBEDO *= 1.0 - 0.72 * rd; }
-	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * buka_t, 1.0);
+	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * buka_t + (air ? vec3(0.0) : tumpah_toko(v_sz.xy)), 1.0);
 	vec3 Rr = reflect(normalize(v_dunia - CAMERA_POSITION_WORLD), n);
 	float gl = max(dot(normalize(vec3(Rr.xy, 0.0) + 1e-5), up), 0.0);
 	if (air) { vec3 ra = normalize(Rr + up * 0.02); if (dot(ra, up) < 0.02) ra = normalize(ra + up * (0.02 - dot(ra, up))); RADIANCE = vec4(pantulan(v_dunia, ra, 0.10 + 0.25 * smoothstep(20.0, 600.0, jarak)) * 0.92, 1.0); }

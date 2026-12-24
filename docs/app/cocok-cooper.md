@@ -2,6 +2,8 @@
 
 Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.md` sampai `copper8.md`). Isinya diperiksa dari kode Godot dan foto dalam game, bukan dari FPS di PC pemain.
 
+Peringatan: "jadi" berarti kodenya ada, bukan bahwa setiap baris sudah dilihat dalam foto. Pada 25 Desember 2026 ketahuan sembilan baris yang ditandai jadi padahal belum ada (garis cahaya sumbu, trotoar kota, aspal parkir, pelataran toko, jalur taman). Barisnya diberi catatan di bawah. Pemeriksaan ulang lewat foto di mutu Sedang masih berjalan.
+
 | Tanda | Arti |
 |---|---|
 | jadi | ada dan mengikuti rumus versi web |
@@ -26,7 +28,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 2 | Gravitasi dari putaran | jadi |  |
 | 3 | Zona sepanjang sumbu | jadi |  |
 | 4 | Titik mulai | jadi |  |
-| 5 | Cahaya sunline (garis di sumbu) | jadi |  |
+| 5 | Cahaya sunline (garis di sumbu) | jadi | dibangun 25 Desember; sebelumnya salah ditandai jadi |
 | 6 | Ambient sisi seberang | jadi |  |
 | 7 | Rona ambient dari daratan seberang (36e) | jadi |  |
 | 8 | Peta cahaya sekitar bakar (36d) | cara lain | keterbukaan langit dari tinggi gedung (T_Teduh) dan keterbukaan per model, bukan peta bakar |
@@ -42,7 +44,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 18 | Kabut | jadi |  |
 | 19 | Pantulan "langit" (daratan seberang) | jadi |  |
 | 20 | Pantulan ruang layar (SSR) | khusus web |  |
-| 21 | Awan (dalam cahaya dan pantulan) | jadi |  |
+| 21 | Awan (dalam cahaya dan pantulan) | jadi | awan bervolume sejak 25 Desember |
 | 22 | Kilap material (Fresnel) | khusus web |  |
 | 23 | Kaca jendela dari dalam | jadi |  |
 | 24 | Detail material prosedural dekat | khusus web |  |
@@ -63,19 +65,19 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 39 | Gerhana planet | jadi |  |
 | 40 | Lompat ke gerhana (I) | jadi |  |
 | 41 | Pemberitahuan gerhana | jadi |  |
-| 42 | Kamera luar (V) | jadi |  |
+| 42 | Kamera luar (V) | jadi | diuji dengan tombol sungguhan 25 Desember |
 | 43 | Kontrol kamera luar | jadi |  |
 | 44 | Peta tata guna lahan | jadi |  |
 | 45 | Celah jendela Skyway | jadi |  |
 | 46 | Jaringan jalan arteri | jadi |  |
 | 47 | Boulevard tengah (s = 0) | jadi |  |
 | 48 | Marka jalan | jadi |  |
-| 49 | Trotoar kota | jadi |  |
+| 49 | Trotoar kota | jadi | trotoar 5 m dipasang 25 Desember; sebelumnya hanya tepi jalan, salah ditandai jadi |
 | 50 | Kerb jalan berbatasan rumput | jadi |  |
 | 51 | Aspal dipakai | jadi |  |
 | 52 | Beton dan paving | jadi |  |
-| 53 | Halaman beton dan parkir | jadi |  |
-| 54 | Jalur taman | jadi |  |
+| 53 | Halaman beton dan parkir | jadi | masker halaman web dipasang 25 Desember; sebelumnya rumput, salah ditandai jadi |
+| 54 | Jalur taman | jadi | peta jalur web dipasang 25 Desember; sebelumnya salah ditandai jadi |
 | 55 | Tepi sungai (tebing batu) | jadi |  |
 | 56 | Tepi danau berpasir | jadi |  |
 | 57 | Bukit | jadi |  |
@@ -198,7 +200,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 60 | Petak ladang | jadi |  |
 | 61 | Data baris tanam | jadi |  |
 | 62 | Baris pohon penahan angin | jadi |  |
-| 63 | Hutan dan jalan setapak | jadi |  |
+| 63 | Hutan dan jalan setapak | jadi | jalan setapak ikut peta jalur web sejak 25 Desember |
 | 64 | 23 bukit | jadi |  |
 | 65 | Rumah Cooper, halaman | jadi |  |
 | 66 | Area realisme | jadi |  |
@@ -329,10 +331,10 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 65 | HUD ringkas dan lengkap | jadi |  |
 | 66 | Notifikasi dan baris petunjuk | jadi |  |
 | 67 | Resolusi dinamis | jadi |  |
-| 68 | Sunline dan pendar | jadi |  |
+| 68 | Sunline dan pendar | jadi | dibangun 25 Desember; sebelumnya salah ditandai jadi |
 | 69 | Tulang sumbu | jadi |  |
 | 70 | Cincin lampu end cap, halo, tepi | jadi |  |
-| 71 | Awan dinamis | jadi |  |
+| 71 | Awan dinamis | jadi | awan bervolume sejak 25 Desember |
 | 72 | Cuaca | jadi |  |
 | 73 | Bayangan awan di tanah | jadi |  |
 | 74 | Bayangan cincin end cap | jadi |  |
@@ -471,7 +473,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 45 | Ambience angin, kota, dengung mesin | jadi |  |
 | 46 | Burung siang dan jangkrik malam | jadi |  |
 | 47 | Langkah kaki 6 permukaan, mendarat | jadi |  |
-| 48 | Hujan terdengar, teredam di bawah atap | jadi |  |
+| 48 | Hujan terdengar, teredam di bawah atap | jadi | suara hujan dibangun ulang 25 Desember, menunggu telinga pemain |
 | 49 | Keramaian orang dan mobil lewat dengan Doppler | jadi |  |
 | 50 | Bunyi penyeberangan, bel perlintasan, bel trem | jadi |  |
 | 51 | Gema menurut ruang, pantulan ngarai gedung | jadi |  |
@@ -489,8 +491,8 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 63 | Tangga darurat besi, tangga gantung, AC jendela | jadi |  |
 | 64 | Teras rumah: beranda, pergola, kanopi pintu, teras terbuka, batu pijakan | jadi |  |
 | 65 | Halaman belakang: dek, meja, payung, panggangan, ayunan, trampolin | jadi |  |
-| 66 | Pelataran toko dan lahan parkir belakang | jadi |  |
-| 67 | Masker halaman tanpa rumput | jadi |  |
+| 66 | Pelataran toko dan lahan parkir belakang | jadi | sama dengan baris 53 bagian 1 |
+| 67 | Masker halaman tanpa rumput | jadi | masker halaman web dipasang 25 Desember; sebelumnya salah ditandai jadi |
 | 68 | Ornamen rumah: daun jendela, kotak bunga, talang, pipa, pintu garasi, kotak surat | jadi |  |
 | 69 | Kolider perabot | jadi |  |
 | 70 | bayangan | khusus web |  |
@@ -568,7 +570,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 52 | Sandar otomatis (E) | jadi |  |
 | 53 | Panduan berth | jadi |  |
 | 54 | Kamera kokpit | jadi |  |
-| 55 | Kamera belakang (V) | jadi |  |
+| 55 | Kamera belakang (V) | jadi | tombol V menyala dua kali sampai 25 Desember, sudah dibetulkan |
 | 56 | Prompt terbang dan sandar | jadi |  |
 | 57 | Bunyi penjepit dermaga dan mesin wahana | jadi |  |
 | 58 | Kafe trotoar | jadi |  |
@@ -579,7 +581,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 63 | Umbul-umbul di tiang lampu | jadi |  |
 | 64 | 4 desain bendera distrik | jadi |  |
 | 65 | Layang-layang di taman | jadi |  |
-| 66 | Jalan setapak taman melengkung | jadi |  |
+| 66 | Jalan setapak taman melengkung | jadi | peta jalur web dipasang 25 Desember; sebelumnya salah ditandai jadi |
 | 67 | Jalan setapak lurus lama | khusus web |  |
 | 68 | Pejalan trotoar arteri | jadi |  |
 | 69 | Pejalan trotoar jalan lokal | jadi |  |
@@ -607,7 +609,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 91 | Hujan Coriolis | jadi |  |
 | 92 | Tanah basah dan genangan | jadi |  |
 | 93 | Tempat terlindung hujan | jadi |  |
-| 94 | Suara hujan mengikuti awan di atas | jadi |  |
+| 94 | Suara hujan mengikuti awan di atas | jadi | suara hujan dibangun ulang 25 Desember, menunggu telinga pemain |
 | 95 | Angin menguat saat mendung | jadi |  |
 | 96 | Air mancur Coriolis | jadi |  |
 | 97 | Plakat air mancur | jadi |  |
