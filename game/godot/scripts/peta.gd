@@ -33,6 +33,7 @@ var _sel_rinci := {}              # id sel yang perabotnya sudah terdaftar di pe
 var kota: KotaDekat               # muka gedung rinci di pusat New York
 var rumah: RumahDekat             # rumah dan garasi rinci di seluruh stasiun
 var gudang: GudangDekat           # kompleks utilitas dan spaceport rinci
+var mahkota: Mahkota
 var monumen := Monumen.new()      # masjid, gereja, dan balai distrik
 var tek_tinggi: ImageTexture
 var gambar_ladang: Image                                 # petak ladang versi web (B = jenis, G = fase, R = arah)
@@ -72,7 +73,7 @@ func muat() -> void:
 	monumen.name = "Monumen"
 	add_child(monumen)
 	monumen.pasang(self)
-	var mahkota := Mahkota.new()
+	mahkota = Mahkota.new()
 	mahkota.name = "Mahkota"
 	add_child(mahkota)
 	mahkota.pasang(self)

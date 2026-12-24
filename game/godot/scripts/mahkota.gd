@@ -6,6 +6,7 @@ extends Node3D
 const ISI := [["penyekat_0", -0.08579, -3590.97, 117.2, 5.15, 19.20, 18.91], ["penyekat_1", -0.20304, -3409.06, 108.4, 5.24, 14.59, 22.40],
 	["rangka_0", -0.27418, -3541.17, 105.9, 8.07, 12.80, 15.49], ["rangka_1", -0.09277, -3464.44, 120.6, 13.43, 18.56, 17.23], ["rangka_2", -0.09110, -3405.22, 115.2, 13.12, 19.95, 19.85]]
 const TINGGI_SUAR := 70.0
+var _sorot: Array[OmniLight3D] = []
 static var puncak: Array = []                             # [s, za, tinggi puncak, lebar, dalam] menara tanpa apa pun di atasnya
 
 
@@ -43,7 +44,9 @@ func pasang(p: Peta) -> void:
 	var g: Node = load("res://assets/kota/Mahkota.glb").instantiate()
 	var bahan := PerabotKota.bahan(p.derau)
 	var suar := PerabotKota.bahan(p.derau)
-	suar.set_shader_parameter("titik", 0.016)
+	suar.set_shader_parameter("titik", 0.034)
+	suar.set_shader_parameter("nyala_tetap", true)          # merah tetap merah: terang yang berlebihan memutih
+	suar.set_shader_parameter("nyala_siang", 1.5)
 	suar.set_shader_parameter("titik_pusat", Vector3(0, 1.36, 0))
 	var letak: Array[Transform3D] = []
 	for x in ISI:
@@ -58,10 +61,22 @@ func pasang(p: Peta) -> void:
 			n.visibility_range_end = 1500.0 if l else 160.0
 			add_child(n)
 			n.global_transform = Stasiun.di(s, za, x[3])
+		if String(x[0]).begins_with("rangka"):                # lampu sorot dari dalam rangka
+			var lm := OmniLight3D.new()
+			lm.light_color = Color(1.0, 0.86, 0.66)
+			lm.omni_range = 26.0
+			lm.omni_attenuation = 1.0
+			lm.shadow_enabled = false
+			lm.distance_fade_enabled = true
+			lm.distance_fade_begin = 700.0
+			lm.distance_fade_length = 200.0
+			add_child(lm)
+			lm.global_transform = Stasiun.di(s, za, x[3] + 2.5)
+			_sorot.append(lm)
 		for q in [-1.0, 1.0]:                                 # di sudut atas mahkota
 			letak.append(Stasiun.di(s, za, x[3]) * Transform3D(Basis(), Vector3(q * (x[5] * 0.5 - 0.35), x[4], q * (x[6] * 0.5 - 0.35))))
 	for x in puncak:
-		if ISI.any(func(m): return absf(m[1] * Stasiun.R - x[0]) < 12.0 and absf(m[2] + 4000.0 - x[1]) < 12.0):
+		if ISI.any(func(m): return absf(Stasiun.bungkus(m[1] * Stasiun.R - x[0])) < 12.0 and absf(m[2] + 4000.0 - x[1]) < 12.0):
 			continue
 		for q in [-1.0, 1.0]:
 			letak.append(Stasiun.di(x[0], x[1], x[2]) * Transform3D(Basis(), Vector3(q * (x[3] * 0.5 - 0.55), 0.0, q * (0.55 - x[4] * 0.5))))
@@ -84,3 +99,9 @@ func pasang(p: Peta) -> void:
 		add_child(n)
 	g.free()
 	print("mahkota: %d lampu puncak" % letak.size())
+
+
+func perbarui(malam: float) -> void:
+	for l in _sorot:
+		l.visible = malam > 0.05
+		l.light_energy = 5.0 * malam

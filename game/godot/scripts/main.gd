@@ -613,6 +613,7 @@ func _process(delta: float) -> void:
 	orang.hujan_k = hujan.k
 	lalu.perbarui(delta)
 	penumpang.perbarui(delta)
+	peta.mahkota.perbarui(cahaya.malam)
 	lampu_lapak.perbarui(delta, player.camera.global_position, cahaya.malam, cahaya.mutu)
 	if papan_halte:
 		papan_halte.perbarui(delta)

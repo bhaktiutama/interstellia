@@ -25,3 +25,5 @@ Dipotret 24 Desember 2026, siang, dari titik `SPOTS` milik versi web (posisi, ar
 | r37lk0, r37lk1 | lift jalur Lingkar | sama | sama |
 | h38apt | lobi apartemen | lampu hangat, kotak surat, tanaman berdaun | ubin lobi di web bergaris, di Godot batu halus |
 | h38tapak | rumah milik pemain | plester bernoda, papan kayu, isi rumah terlihat | tidak ada yang mencolok |
+
+Catatan 24 Desember 2026: semua foto Godot sebelum tanggal ini diambil dengan mutu yang turun sendiri, karena mesin fotonya menggambar sangat lambat. Sejak itu mutunya dikunci di "Tinggi" (tests/foto_peta.gd, `--mutu 1`), jadi pola titik di daun dan rumput pada foto lama bukan hasil game pada mutu itu.

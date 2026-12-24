@@ -90,7 +90,8 @@ void fragment() {
 				float brs = 0.5 + 0.5 * cos(x / jr * 6.28318);
 				float pd = 1.0 - smoothstep(jr * 0.25, jr * 0.6, lj);
 				vec3 tnh = vec3(0.115, 0.075, 0.045) * (0.75 + 0.6 * d1);
-				col = mix(col, mix(tnh, col * 1.15, smoothstep(0.25, 0.75, brs + (d1 - 0.5) * 0.5)), pd * 0.85);
+				vec3 punggung = tani.b < 0.56 ? mix(col * 0.85, vec3(0.205, 0.140, 0.088) * (0.7 + 0.6 * d2), 0.75) : col * 1.15;      // punggung bajakan: tanah yang sudah mengering
+				col = mix(col, mix(tnh, punggung, smoothstep(0.25, 0.75, brs + (d1 - 0.5) * 0.5)), pd * 0.85);
 				// dari dekat: tanah gembur di sela tanaman
 				float dkt = (1.0 - smoothstep(25.0, 90.0, jarak)) * smoothstep(0.45, 0.6, tani.b);
 				if (abs(tani.b - 0.627) < 0.03) {                 // gandum: warna ladang ikut siklus tanam (palawija.gdshader)
@@ -152,7 +153,7 @@ void fragment() {
 				float trk = lonceng((abs(dl - 2.75) - 0.8) / 0.3) + lonceng((abs(dl - 8.25) - 0.8) / 0.3);
 				float oli = (lonceng((dl - 2.75) / 0.35) + lonceng((dl - 8.25) / 0.35)) * smoothstep(0.45, 0.7, texture(derau, P / 19.0).g);
 				float usang = smoothstep(0.42, 0.66, texture(derau, P / 53.0).r); b.rgb = mix(vec3(0.078, 0.077, 0.075), b.rgb, 0.40 + 0.60 * usang); bn *= 0.45 + 0.55 * usang;      // retak bahan hanya kuat di ruas yang tua
-				float lembut = smoothstep(2.0, 9.0, jarak); b.rgb = max(b.rgb, vec3(mix(0.040, 0.066, lembut))); kr.y = max(kr.y, mix(0.35, 0.88, lembut)); bn *= 1.0 - 0.65 * lembut;      // retak yang lebih tipis dari piksel tidak lagi jadi garis putus hitam
+				float lembut = smoothstep(2.0, 9.0, jarak); b.rgb = max(b.rgb, vec3(mix(0.040, 0.071, lembut))); kr.y = max(kr.y, mix(0.35, 0.96, lembut)); bn *= 1.0 - 0.92 * lembut;      // retak yang lebih tipis dari piksel tidak lagi jadi garis putus hitam
 				vec3 a2 = b.rgb * (0.82 + 0.4 * d0) * (1.0 - 0.14 * trk) * (1.0 - 0.3 * oli);
 				vec2 sl = floor(P / 7.0); float tamb = 0.0; float las = 0.0;
 				if (acak2(sl + 41.0) < 0.10) {

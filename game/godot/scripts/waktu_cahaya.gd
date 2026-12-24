@@ -117,7 +117,8 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	env.ambient_light_energy = 1.0
 	env.tonemap_exposure = 0.85 if luar else lerpf(1.5, 0.85, day) * (1.0 + 0.45 * hutan)      # mata menyesuaikan di bawah tajuk
 	var up := Stasiun.atas(p)
-	matahari.global_basis = Basis.looking_at(-up, Vector3(0, 0, 1))
+	if up.length_squared() > 0.5:                          # tepat di sumbu stasiun tidak ada arah atas
+		matahari.global_basis = Basis.looking_at(-up, Vector3(0, 0, 1))
 
 
 ## Rona ambien dari daratan tepat di seberang (sekitar 500 m, luminans tetap 1): di bawah ladang jagung sedikit hijau, di bawah kota abu-abu hangat.

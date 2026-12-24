@@ -43,8 +43,8 @@ void fragment() {
 	vec3 r = reflect(-V, n); vec3 tg = normalize(cross(n, vec3(0.0, 0.0, 1.0))); float rx = dot(r, tg); float ry = max(dot(r, n), 0.001); float t = 10.45 / ry;
 	vec2 q = p + vec2(rx, r.z) * t; float bl = 0.04 + kasar * t * 0.35;
 	float lx = abs(fract((q.x - 2.0) / 8.0 + 0.5) - 0.5) * 8.0; float lampu = 1.0 - smoothstep(0.20 - bl * 0.4, 0.20 + bl, lx); lampu *= 0.24 / (0.24 + bl * 0.8) * 1.2;
-	float dl = step(abs(q.x), 60.0) * step(abs(q.y), 32.0); float bilah = 0.75 + 0.25 * sin(q.x * 15.708) * (1.0 - smoothstep(0.03, 0.2, bl));
-	vec3 env = mix(pantulan(v_dunia, r, 0.05), vec3(0.20, 0.13, 0.075) * bilah * langit2 + vec3(2.6, 2.4, 2.1) * lampu, dl);
+	float lb2 = 2.0 + bl * 5.0; float dl = (1.0 - smoothstep(60.0 - lb2, 60.0 + lb2, abs(q.x))) * (1.0 - smoothstep(32.0 - lb2, 32.0 + lb2, abs(q.y))); float bilah = 0.75 + 0.25 * sin(q.x * 15.708) * (1.0 - smoothstep(0.03, 0.2, bl));
+	vec3 env = mix(pantulan(v_dunia, r, 0.05) * 0.30 + langit2 * vec3(0.10, 0.09, 0.08), vec3(0.20, 0.13, 0.075) * bilah * langit2 + vec3(2.6, 2.4, 2.1) * lampu, dl);
 	float cs = clamp(dot(V, n), 0.0, 1.0); float F = 0.04 + 0.96 * pow(1.0 - cs, 5.0) * (1.0 - kasar); F = mix(F, 0.02, nat);
 	ALBEDO = c; ROUGHNESS = 0.35 + kasar; METALLIC = 0.0; SPECULAR = 0.3; EMISSION = env * F;
 	float tepi = min(60.0 - abs(p.x), 32.0 - abs(p.y)); float ao = 0.55 + 0.45 * smoothstep(0.0, 2.5, tepi);
