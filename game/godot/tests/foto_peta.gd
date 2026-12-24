@@ -38,6 +38,10 @@ func _ready() -> void:
 			p.state = 2 if p.growth_h >= 144.0 else 1
 	GameState.harvested = int(ambil.call("--panen", "0"))
 	for k in String(ambil.call("--titik", "cooper")).split(","):
+		var hal := ""                          # nama@halaman: buka halaman itu (setelan, bantuan, peta, langit, fisika, jeda, mulai) di titik ini
+		if k.contains("@"):
+			hal = k.get_slice("@", 1)
+			k = k.get_slice("@", 0)
 		if main.luar.aktif:
 			main.luar.tutup()
 		if k == "halaman":                     # petak tani di tepi ladang (tidak ada di web)
@@ -151,6 +155,12 @@ func _ready() -> void:
 				main.layar.peta_m.ke_saya()
 				main.layar.peta_m.zoom = float(ql[2])
 			k += "-" + ql[0]
+		if hal != "":
+			if hal == "mulai":
+				main.buka_menu()
+			else:
+				main.layar.buka(hal)
+			k += "-" + hal
 		RenderingServer.render_loop_enabled = false        # bingkai pemanasan tidak digambar: di prosesor tanpa GPU tiap gambar makan belasan detik
 		for i in range(int(ambil.call("--bingkai", "8"))):
 			await get_tree().process_frame
@@ -160,4 +170,6 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png(out.path_join("gd-%s%s.png" % [k, "" if jam < 18.0 else "-malam"]))
 		var r := RenderingServer
 		print(k, " panggilan gambar ", r.get_rendering_info(r.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " segitiga ", r.get_rendering_info(r.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " vram MB ", r.get_rendering_info(r.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)
+		if hal != "":
+			main.mulai(false) if hal == "mulai" else main.layar.buka("")
 	get_tree().quit()

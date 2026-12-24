@@ -30,8 +30,23 @@ static func ambil(jenis: String) -> Dictionary:
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		r[b["nama"]] = m
 	r["atap"] = _atap(r["p2"]) if jenis in ["sedan", "hatch", "suv"] else Vector4.ZERO
+	r["pelat"] = _pelat(r["badan"])
 	_simpan[jenis] = r
 	return r
+
+
+## Tinggi tengah pelat nomor belakang dan depan, dari muka pelat berwarna krem di model.
+static func _pelat(m: ArrayMesh) -> Vector2:
+	var b := [Vector2(9, -9), Vector2(9, -9)]
+	for l in range(m.get_surface_count()):
+		var a := m.surface_get_arrays(l)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var c: PackedByteArray = a[Mesh.ARRAY_CUSTOM0]
+		for i in range(v.size()):
+			if absi(c[i * 4 + 3] - 64) < 8 and absi(c[i * 4] - 209) < 4 and absi(c[i * 4 + 1] - 203) < 4 and absi(c[i * 4 + 2] - 179) < 4 and absf(v[i].x) < 0.18:
+				var k := 0 if v[i].z < 0.0 else 1
+				b[k] = Vector2(minf(b[k].x, v[i].y), maxf(b[k].y, v[i].y))
+	return Vector2((b[0].x + b[0].y) * 0.5, (b[1].x + b[1].y) * 0.5)
 
 
 ## Bidang atap: (tinggi terendah, z belakang, z depan, setengah lebar), dari cat yang menghadap ke atas di bagian teratas badan.
@@ -64,6 +79,7 @@ static func bahan(derau: Texture2D) -> ShaderMaterial:
 	m.shader = load("res://shaders/mobil.gdshader")
 	m.set_shader_parameter("derau", derau)
 	m.set_shader_parameter("panel", load(F + "T_Panel.webp"))
+	m.set_shader_parameter("huruf_pelat", load("res://assets/kota/T_Pelat.png"))
 	return m
 
 

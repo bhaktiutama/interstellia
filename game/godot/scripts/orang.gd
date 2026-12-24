@@ -61,6 +61,7 @@ var hasil := {}
 var sekitar := PackedFloat32Array()                       # s, za, vs, vz orang dalam 6 m dari pemain (potret terakhir)
 # gambar
 var tamu: Array = []                                       # orang dari luar daftar (pertandingan baseball): [s, za, hd, pose, laju, fase, tokoh, benih, naik]
+var tamu_alun: Array = []                                  # pengunjung alun-alun terdekat (alun_orang.gd), bentuk isinya sama
 var tamu_kini: Array = []                                  # salinan yang dibaca utas kerja; hanya diganti saat utas diam
 var _mm: Array = []
 var _bayang: Array = []
@@ -660,7 +661,7 @@ func _susun(p: Vector2, jam: float, t: float) -> void:
 			continue
 		var tk: int = q[6] % n
 		var ps: int = q[3]
-		var kl := 0 if ps == 0 else (3 if ps == 2 else 1)
+		var kl := 0 if ps == 0 else (3 if ps == 2 else (2 if ps == 3 else 1))
 		var rate: float = q[4] / 1.25 if ps == 0 else 0.12
 		var f: float = q[5] if ps == 0 else fmod(q[5] + t * rate, 1.0)
 		var m := Stasiun.di(q[0], q[1], peta.tinggi(q[0], q[1]) + q[8], q[2])

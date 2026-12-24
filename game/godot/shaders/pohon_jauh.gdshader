@@ -50,7 +50,7 @@ void fragment() {
 	else { vec4 ms = v_musim; ms.a = clamp(ms.a, 0.0, 1.0) * hijau; col = musim(col, ms); }
 	col = kalem(col); col *= mix(mix(vec3(0.92, 0.98, 0.95), vec3(1.08, 1.02, 0.86), v_ac.x), vec3(1.0), step(0.5, v_fb.w)) * mix(0.90, 1.08, v_ac.y);
 	float jh = smoothstep(150.0, 1300.0, v_jr); col = mix(col, mix(vec3(dot(col, vec3(0.30, 0.59, 0.11))), col, 0.58) * 0.86, jh);
-	ALBEDO = col; ROUGHNESS = 0.75; SPECULAR = 0.2; float ao = m.a;
+	ALBEDO = col; ROUGHNESS = 0.75; SPECULAR = 0.2; float ao = min(mix(m.a, m.a * m.a, 0.65) * 1.05, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * mix(0.45, 1.0, ao), 1.0); RADIANCE = vec4(st_seberang * 0.2 * ao, 1.0);
 	FOG = vec4(st_kabut, kabut_di(length(v_dunia - CAMERA_POSITION_WORLD))); AO = 1.0; BACKLIGHT = vec3(ao);
@@ -60,6 +60,6 @@ void light() {
 	float bk = BACKLIGHT.g;
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 L = normalize((VIEW_MATRIX * vec4(atas_di(v_dunia), 0.0)).xyz); float d = dot(NORMAL, L);
-		DIFFUSE_LIGHT += st_garis * (0.20 + 0.80 * max(d, 0.0)) * (0.25 + 0.75 * bk) * mix(ATTENUATION, 1.0, 0.45);
+		DIFFUSE_LIGHT += st_garis * (0.12 + 0.88 * max(d, 0.0)) * (0.25 + 0.75 * bk) * mix(ATTENUATION, 1.0, 0.45);
 	} else DIFFUSE_LIGHT += (0.25 + 0.75 * max(dot(NORMAL, LIGHT), 0.0)) * ATTENUATION * LIGHT_COLOR / 3.14159;
 }

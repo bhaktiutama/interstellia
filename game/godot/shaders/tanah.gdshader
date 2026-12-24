@@ -9,6 +9,7 @@ uniform sampler2D lahan : source_color, filter_linear, repeat_enable;
 global uniform float st_basah;
 global uniform sampler2D st_isian : filter_nearest;
 uniform sampler2D jalan : filter_linear, repeat_enable;
+uniform sampler2D teduh : filter_linear_mipmap, repeat_enable, hint_default_black;     // ekspor/teduh.py: R kaki dinding, G jalan sempit
 global uniform float st_siklus;            // siklus tanam 96 jam, 0..1
 uniform sampler2D ladang : filter_nearest, repeat_disable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
@@ -162,7 +163,7 @@ void fragment() {
 				}
 				a2 *= mix(1.0, 0.72, tamb) * (1.0 - 0.45 * las);
 				float cn = abs(d1 - 0.5) + 0.25 * abs(texture(derau, P / 4.1).g - 0.5);
-				float rtk = (1.0 - smoothstep(0.0, 0.006 + fwidth(cn), cn)) * smoothstep(0.5, 0.62, texture(derau, P / 71.0).g) * (1.0 - smoothstep(12.0, 45.0, jarak)) * (1.0 - tamb);
+				float rtk = (1.0 - smoothstep(0.0, 0.006 + fwidth(cn), cn)) * (0.006 / (0.006 + 1.5 * fwidth(cn))) * smoothstep(0.5, 0.62, texture(derau, P / 71.0).g) * (1.0 - smoothstep(6.0, 22.0, jarak)) * (1.0 - tamb);
 				a2 *= 1.0 - 0.6 * rtk;
 				a2 *= mix(1.0, kr.y, (0.30 + 0.50 * usang) * (1.0 - smoothstep(6.0, 40.0, jarak)));
 				asp = mix(asp, a2, dk); mk *= mix(1.0, 0.45 + 0.65 * smoothstep(0.35, 0.75, b.a + d1 - 0.35), dk);
@@ -240,7 +241,8 @@ void fragment() {
 	ALBEDO = col; ROUGHNESS = kasar;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	vec3 up = atas_di(v_dunia);
-	IRRADIANCE = vec4(cahaya_rata(v_dunia, n), 1.0);
+	vec2 tdh = texture(teduh, uv).rg; float buka_t = clamp(1.0 - 0.75 * tdh.r - 0.45 * tdh.g, 0.30, 1.0); ALBEDO *= mix(1.0, buka_t, 0.35);      // kaki gedung dan jalan sempit menerima lebih sedikit cahaya pantul
+	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * buka_t, 1.0);
 	vec3 Rr = reflect(normalize(v_dunia - CAMERA_POSITION_WORLD), n);
 	float gl = max(dot(normalize(vec3(Rr.xy, 0.0) + 1e-5), up), 0.0);
 	if (air) { vec3 ra = normalize(Rr + up * 0.02); if (dot(ra, up) < 0.02) ra = normalize(ra + up * (0.02 - dot(ra, up))); RADIANCE = vec4(pantulan(v_dunia, ra, 0.10 + 0.25 * smoothstep(20.0, 600.0, jarak)) * 0.92, 1.0); }

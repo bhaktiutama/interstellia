@@ -45,8 +45,9 @@ func _ready() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_white = 12.0
 	env.ssao_enabled = true
-	env.ssao_radius = 1.6
-	env.ssao_intensity = 1.6
+	env.ssao_radius = 1.4
+	env.ssao_intensity = 2.4
+	env.ssao_light_affect = 0.25                       # sudut dan kolong ikut sedikit gelap di bawah cahaya langsung
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
 	env.glow_bloom = 0.03
@@ -74,9 +75,9 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	var x := jam
 	var day := _ss(5.5, 7.5, x) * (1.0 - _ss(17.5, 19.5, x))
 	var senja := minf(1.0, exp(-pow((x - 18.2) / 1.1, 2.0)) + 0.6 * exp(-pow((x - 6.6) / 0.9, 2.0)))
-	var kuat := (0.04 + 0.9 * day) * (1.0 - 0.5 * ov)          # mendung meredupkan garis matahari, cahaya jadi rata
+	var kuat := (0.04 + 0.99 * day) * (1.0 - 0.5 * ov)          # mendung meredupkan garis matahari, cahaya jadi rata
 	var warna := Vector3(1.0, 0.97 - 0.14 * senja, 0.92 - 0.32 * senja)
-	var amb := Vector3(0.028, 0.035, 0.062).lerp(Vector3(0.226, 0.232, 0.178), day).lerp(Vector3(0.2, 0.14, 0.09), senja * 0.6 * (1.0 - 0.6 * ov))
+	var amb := Vector3(0.028, 0.035, 0.062).lerp(Vector3(0.150, 0.176, 0.176), day).lerp(Vector3(0.2, 0.14, 0.09), senja * 0.6 * (1.0 - 0.6 * ov))
 	amb = amb.lerp(Vector3(0.16, 0.17, 0.19) * (0.15 + day), 0.6 * ov)
 	var cap := 0.05 + 0.25 * day + 1.1 * senja * (1.0 - 0.35 * ov)
 	malam = 1.0 - _ss(5.8, 7.2, x) * (1.0 - _ss(17.8, 19.4, x))
@@ -115,7 +116,7 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	matahari.light_energy = kuat * 1.0
 	env.ambient_light_color = Color(amb.x, amb.y, amb.z).linear_to_srgb()
 	env.ambient_light_energy = 1.0
-	env.tonemap_exposure = 0.85 if luar else lerpf(1.5, 0.85, day) * (1.0 + 0.45 * hutan)      # mata menyesuaikan di bawah tajuk
+	env.tonemap_exposure = (0.85 if luar else lerpf(1.5, 0.85, day) * (1.0 + 0.45 * hutan)) * _adaptasi(kh, day, dt)
 	var up := Stasiun.atas(p)
 	if up.length_squared() > 0.5:                          # tepat di sumbu stasiun tidak ada arah atas
 		matahari.global_basis = Basis.looking_at(-up, Vector3(0, 0, 1))
@@ -182,7 +183,7 @@ func _udara(pagi: float, day: float, senja: float, ov: float, dt: float) -> void
 	m.set_shader_parameter("lampu", lp)
 	m.set_shader_parameter("sinar", Vector3(1.0, 0.96, 0.9) * angkasa.k)
 	# rona: [angkat, kuat, jenuh, kontras, bayang, terang]
-	const R := {"siang": [Vector3.ZERO, Vector3(1.06, 1.06, 1.06), 1.04, 1.03, Vector3.ZERO, Vector3.ZERO], "pagi": [Vector3(0.012, 0.009, 0.004), Vector3(1.03, 1.0, 0.96), 0.9, 0.96, Vector3.ZERO, Vector3.ZERO],
+	const R := {"siang": [Vector3.ZERO, Vector3(1.06, 1.05, 1.03), 1.03, 1.10, Vector3(-0.006, -0.002, 0.010), Vector3(0.010, 0.004, -0.008)], "pagi": [Vector3(0.012, 0.009, 0.004), Vector3(1.03, 1.0, 0.96), 0.9, 0.96, Vector3.ZERO, Vector3.ZERO],
 			"senja": [Vector3.ZERO, Vector3.ONE, 1.06, 1.04, Vector3(-0.006, 0, 0.016), Vector3(0.035, 0.014, -0.012)], "malam": [Vector3.ZERO, Vector3.ONE, 0.9, 1.05, Vector3(-0.004, 0.005, 0.018), Vector3(0.012, 0.005, -0.006)],
 			"hujan": [Vector3.ZERO, Vector3(0.98, 0.99, 1.02), 0.8, 0.94, Vector3.ZERO, Vector3.ZERO], "gerhana": [Vector3.ZERO, Vector3.ONE, 0.86, 1.0, Vector3(0, 0.004, 0.016), Vector3(-0.006, 0, 0.01)],
 			"hangat": [Vector3(0.008, 0.004, 0.0), Vector3(1.05, 1.01, 0.93), 1.02, 1.0, Vector3.ZERO, Vector3.ZERO], "film": [Vector3(0.03, 0.03, 0.035), Vector3(0.98, 0.97, 0.94), 0.88, 1.08, Vector3(-0.01, 0.006, 0.02), Vector3(0.025, 0.012, -0.01)],
@@ -201,3 +202,21 @@ func _udara(pagi: float, day: float, senja: float, ov: float, dt: float) -> void
 	for i in range(6):
 		_kini_rona[i] = lerp(_kini_rona[i], o[i], f)
 		_pasca.material.set_shader_parameter(["angkat", "kuat", "jenuh", "kontras", "bayang", "terang"][i], _kini_rona[i])
+
+
+## Mata menyesuaikan (versi web: ke terang 1,8 per detik, ke gelap 0,4 per detik, pangkat 0,6, batas 0,45 sampai 2,2): keluar dari aula atau rumah sejenak silau,
+## masuk dari siang yang terang sejenak gelap. Pajanan tetapnya sudah diatur di atas, jadi di sini hanya peralihannya.
+var di_rumah := false
+var _mata := 0.0                                          # log2 terang yang sudah terbiasa
+
+
+func _adaptasi(k: Vector3, day: float, dt: float) -> float:
+	var l := lerpf(0.10, 1.0, day) * (1.0 - 0.55 * hutan)
+	if not luar and (di_rumah or TerminalDalam.dalam(k)):
+		l = 0.22
+	var t := log(l) / log(2.0)
+	if dt <= 0.0 or dt > 0.5 or luar:
+		_mata = t
+		return 1.0
+	_mata += (t - _mata) * (1.0 - exp(-dt * (1.8 if t > _mata else 0.4)))
+	return clampf(pow(2.0, (t - _mata) * 0.6), 0.45, 2.2)

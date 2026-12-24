@@ -49,6 +49,10 @@ static func terapkan(main) -> void:
 	main.cahaya.mode_rona = String(isi["rona"])
 	main.cahaya.mutu = int(isi["mutu"])
 	main.cahaya.env.ssao_enabled = q[2]
+	main.cahaya.env.ssr_enabled = int(isi["mutu"]) == 0      # pantulan layar hanya di Ultra; mutu lain memakai pantulan yang dihitung per bahan
+	main.cahaya.env.ssr_max_steps = 48
+	main.cahaya.env.ssr_fade_in = 0.1
+	main.cahaya.env.ssr_fade_out = 1.5
 	main.cahaya.env.glow_enabled = q[3]
 	main.lalu.pengali = q[5]
 	main.burung.pengali = 1.0 if isi["burung"] else 0.0

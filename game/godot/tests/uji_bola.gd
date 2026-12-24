@@ -78,5 +78,23 @@ func _ready() -> void:
 		ymax = maxf(ymax, pl.camera.position.y)
 	pl.gerak_uji = Vector2.ZERO
 	cek("kepala berayun saat lari", ymax - ymin > 0.03 and ymax - ymin < 0.12, "%.3f m, %d langkah" % [ymax - ymin, pl.langkah_kaki - n0])
+	# pengunjung alun-alun
+	var am: AlunOrang = main.alun_orang
+	cek("alun-alun dikenali dari untaian lampunya", am._alun.size() >= 2, "%d alun-alun" % am._alun.size())
+	main.ke_tempat("fountain")
+	GameState.station_hours = 20.0
+	await langkah(40)
+	var tm: Array = main.orang.tamu_alun
+	var js := [0, 0, 0, 0]
+	var nabrak := 0
+	for q in tm:
+		js[q[3]] += 1
+		if q[3] != 2 and not am._kosong(q[0], q[1], 0.0):
+			nabrak += 1
+	cek("alun-alun ramai pada sore hari", tm.size() >= 8, "%d orang: jalan %d, diam %d, duduk %d, bicara %d" % [tm.size(), js[0], js[1], js[2], js[3]])
+	cek("pengunjung tidak berdiri di dalam benda", nabrak == 0, str(nabrak))
+	GameState.station_hours = 3.0
+	await langkah(5)
+	cek("dini hari hampir kosong", main.orang.tamu_alun.size() <= maxi(6, tm.size() / 3), str(main.orang.tamu_alun.size()))
 	print("SELESAI: %d gagal" % gagal)
 	get_tree().quit(1 if gagal else 0)

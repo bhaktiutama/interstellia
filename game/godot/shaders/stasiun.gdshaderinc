@@ -50,7 +50,7 @@ float kolam_lampu(vec2 P) {
 // Cahaya tanpa bayangan (masuk IRRADIANCE): ambien, cincin end cap, sinar Matahari lewat end cap, lampu jalan.
 vec3 cahaya_rata(vec3 p, vec3 n) {
 	vec3 up = atas_di(p); float d = dot(n, up);
-	vec3 c = st_ambien * (0.7 + 0.3 * d);
+	vec3 c = st_ambien * (0.7 + 0.3 * d) + st_garis * vec3(0.26, 0.24, 0.19) * (0.5 - 0.5 * d) * (1.0 - smoothstep(20.0, 160.0, R_ST - length(p.xy)) * 0.6);      // cahaya yang dipantulkan tanah ke dinding dan sisi bawah
 	float r = max(length(p.xy), 0.01);
 	for (int i = 0; i < 2; i++) {
 		float zc = i == 0 ? -4000.0 : 4000.0;
@@ -66,4 +66,7 @@ vec3 cahaya_rata(vec3 p, vec3 n) {
 	}
 	return c;
 }
+// Terang garis cahaya 8 km di sumbu menurut arah muka: d = searah atas, z = searah sumbu. Garisnya memanjang searah sumbu, jadi dinding yang menghadap sumbu
+// menerima sepertiga terang lantai, sedangkan dinding yang menghadap keliling hampir hanya cahaya pantulan. Beda itu yang memberi bentuk pada gedung.
+float garis_di(float d, float z) { return d > 0.0 ? 0.25 + 0.75 * d + 0.25 * abs(z) * (1.0 - d) : (0.25 + 0.25 * abs(z)) * (1.0 + d); }
 float kabut_di(float jarak) { float q = jarak * st_kabut_k; return 1.0 - exp(-q * q); }

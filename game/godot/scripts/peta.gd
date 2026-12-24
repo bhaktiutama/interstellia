@@ -206,6 +206,7 @@ func _buat_tanah() -> void:
 	var ladang := _gambar("ladang")
 	gambar_ladang = ladang.get_image()
 	m.set_shader_parameter("jalan", jalan)
+	m.set_shader_parameter("teduh", load("res://assets/kota/T_Teduh.webp"))
 	m.set_shader_parameter("ladang", ladang)
 	RenderingServer.global_shader_parameter_set("st_tinggi", tek_tinggi)
 	RenderingServer.global_shader_parameter_set("st_ladang", ladang)

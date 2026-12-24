@@ -24,6 +24,7 @@ var _gulir := 0.0
 var _lengan_n: Array = []                                 # simpul lengan per perlintasan
 var _lampu: Array = []                                    # bahan lampu per perlintasan
 var _t := 0.0
+var _cahaya: Array[Light3D] = []
 
 
 func pasang(peta: Peta) -> void:
@@ -37,8 +38,37 @@ func pasang(peta: Peta) -> void:
 			var l := badan.papan("", Transform3D(Basis(Vector3.UP, 0.0 if sg > 0.0 else PI), Vector3(0, 2.64, z + sg * 0.042)), 0.085, Color(0.75, 0.92, 1.0))
 			l.visibility_range_end = 20.0
 			_papan.append(l)
+	for z in [-5.6, -0.0, 5.6]:                            # cahaya kabin yang jatuh ke rel dan peron
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.92, 0.78)
+		l.omni_range = 9.0
+		l.omni_attenuation = 1.2
+		l.position = Vector3(0, 2.0, z)
+		_cahaya.append(l)
+	var dp := SpotLight3D.new()
+	dp.light_color = Color(1.0, 0.95, 0.86)
+	dp.spot_range = 45.0
+	dp.spot_angle = 26.0
+	dp.spot_attenuation = 0.9
+	_cahaya.append(dp)
+	for l: Light3D in _cahaya:
+		l.shadow_enabled = false
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 260.0
+		l.distance_fade_length = 60.0
+		l.visible = false
+		badan.add_child(l)
 	_perlintasan(peta)
 	_tata(0.0)
+
+
+func sinari(malam: float) -> void:
+	for i in range(_cahaya.size()):
+		_cahaya[i].visible = malam > 0.05
+		_cahaya[i].light_energy = (2.2 if i < 3 else 9.0) * malam
+	var dp: SpotLight3D = _cahaya[3]
+	dp.position = Vector3(0, 1.15, 8.9 * arah)
+	dp.basis = Basis.looking_at(Vector3(0, -0.07, float(arah)))
 
 
 func _perlintasan(peta: Peta) -> void:

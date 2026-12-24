@@ -127,6 +127,7 @@ func _pasang_mobil(nm: String, derau: Texture2D, induk: Node3D) -> void:
 	var k := MobilAset.ambil(MOBIL[nm])
 	var bh := MobilAset.bahan(derau)
 	bh.set_shader_parameter("atap", k["atap"])
+	bh.set_shader_parameter("pelat", k["pelat"])
 	var kc := MobilAset.bahan_kaca(derau)
 	for n in _simpul[nm]:
 		n.material_override = bh

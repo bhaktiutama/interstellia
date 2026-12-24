@@ -6,7 +6,7 @@ void light() {
 		vec3 L = normalize((VIEW_MATRIX * vec4(atas_di(v_dunia), 0.0)).xyz);
 		float d = dot(NORMAL, L); float bk = v_buka;
 		float at = mix(bk * mix(0.72, 1.0, ATTENUATION), min(ATTENUATION, 0.25 + bk), smoothstep(0.05, 0.5, d));
-		DIFFUSE_LIGHT += garis_awan * max(0.55 + 0.45 * d, 0.04) * at;
+		DIFFUSE_LIGHT += garis_awan * max(garis_di(d, dot(NORMAL, (VIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz)), 0.04) * at;
 		vec3 H = normalize(L + VIEW); float a = max(ROUGHNESS * ROUGHNESS, 0.004); float nh = max(dot(NORMAL, H), 0.0);
 		float q = nh * nh * (a * a - 1.0) + 1.0; float D = a * a / (3.14159 * q * q);
 		SPECULAR_LIGHT += garis_awan * min(D * 0.25, 6.0) * mix(0.04, 0.6, METALLIC) * max(d, 0.0) * ATTENUATION * bk;

@@ -7,6 +7,7 @@ from tubuh import bentuk, sendi
 from scipy.interpolate import CubicSpline
 TULANG = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r']
 INDUK = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16, 0, 18, 19, 20]; T = {k: i for i, k in enumerate(TULANG)}
+GAYA = dict(raka='saku', tomo='lipat', surya='saku', adrian='saku1', bagas='pinggang', harun='lipat', joko='pinggang1', dewi='genggam', sari='saku1', lena='saku1', amina='genggam', marta='genggam', nadia='lipat', rosa='genggam')
 KLIP = [('jalan', 32), ('diam', 48), ('bicara', 48), ('duduk', 32), ('lambai', 32), ('payung_jalan', 32), ('payung_diam', 32), ('payung_duduk', 32)]
 
 
@@ -142,6 +143,19 @@ def pose_diam(b, t, K, ragam='diam'):
             m = np.sin(2 * a + (0 if sg > 0 else 2.1)); m2 = np.sin(3 * a + sg); b.susun(); c = b.pos[3]; hh = b.tinggi / 1.75; b.tangan_ke(sd, c + np.array([sg * (0.17 + 0.05 * m2), -0.10 + 0.07 * m, 0.30 + 0.05 * m2]) * hh, (sg * 0.30, -1, -0.5), (0.25 * sg, 1, 0.1 + 0.3 * m), None)
         else:
             b.lengan_arah(sd, np.array([(0.13 + 0.06 * K['lebar']) * sg, -1, 0.02 + 0.01 * nf]), np.array([0.04 * sg, -1, 0.20]), (-0.45 * sg, 0.2, 1), None)
+    if ragam == 'diam' and K.get('gaya'):                       # sikap berdiri khas tiap tokoh
+        b.susun(); hh = b.tinggi / 1.75; c = b.pos[3]; o = b.pos[0]; lb = K['lebar']; gy = K['gaya']; sis = ('l', 'r') if gy in ('pinggang', 'saku') else (K.get('sisi', 'r'),)
+        if gy == 'lipat':                                    # tangan dilipat di dada
+            b.tangan_ke('l', c + np.array([-0.035, 0.000 + 0.004 * nf, 0.205 + 0.03 * lb]) * hh, (0.9, -1.0, 0.1), (0, 1, 0.2), None); b.susun(); b.tangan_ke('r', c + np.array([0.050, -0.045 + 0.004 * nf, 0.165 + 0.03 * lb]) * hh, (-0.9, -1.0, 0.1), (0, 1, 0.2), None)
+        elif gy == 'telepon':                                # menatap layar di satu tangan
+            b.tangan_ke('r', c + np.array([-0.075, 0.02 + 0.006 * nf, 0.31]) * hh, (-0.5, -1, -0.2), (0.2, 1, -0.3), None)
+        elif gy == 'genggam':                                # kedua tangan bertemu di depan
+            for sd, sg in (('l', 1), ('r', -1)):
+                b.susun(); b.tangan_ke(sd, o + np.array([0.030 * sg, 0.045 + 0.02 * (sg > 0), 0.20 + 0.03 * lb]) * hh, (0.9 * sg, -0.6, -0.5), (-0.2 * sg, 1, 0.5), None)
+        elif gy in ('pinggang', 'pinggang1', 'saku', 'saku1'):
+            for sd in sis:
+                sg = 1 if sd == 'l' else -1; b.susun(); pg = gy.startswith('pinggang')
+                b.tangan_ke(sd, o + np.array([(0.185 if pg else 0.175) * sg, 0.115 if pg else 0.015, 0.045 if pg else 0.065]) * hh, (1.0 * sg, -0.1, -0.7) if pg else (0.75 * sg, -0.6, -1.0), (0.1 * sg, 0.2, 1), None)
     if ragam == 'lambai':
         b.susun(); hh = b.tinggi / 1.75; m = np.sin(3 * a); b.tangan_ke('r', b.pos[T['upperarm_r']] + np.array([-0.24 - 0.07 * m, 0.24, 0.20]) * hh, (-1, -0.6, -0.1), (1, 0.3, 0), None)
     if ragam == 'payung':
@@ -163,7 +177,7 @@ def pose_duduk(b, t, K, pay=False, tinggi=0.45):
 
 
 def tokoh(S, K, ibu):
-    b = Badan(S, ibu); out = []; w = K['langkah']; K = dict(K, stride=b.kaki * 1.62 * w ** 0.8)
+    b = Badan(S, ibu); out = []; w = K['langkah']; K = dict(K, gaya=GAYA.get(K.get('nama'), '')); K = dict(K, stride=b.kaki * 1.62 * w ** 0.8)
     for n, N in KLIP:
         for i in range(N):
             t = i / N; Kp = dict(K, payung=n.startswith('payung'))
@@ -184,5 +198,5 @@ if __name__ == '__main__':
         p = f'{sys.argv[1]}/{n}.npz'
         if not os.path.exists(p):
             continue
-        D = DAFTAR[n]['tubuh']; tua = max(0, (D['umur'] - 0.8) / 0.2); anak = D['umur'] < 0.3; K = dict(jk=D['jk'], langkah=0.95 - 0.28 * tua, condong=3 + 14 * tua, lebar=max(0, D['berat'] - 0.5) * 2 + 0.4 * D['otot']); v = sendi(bentuk(**D)); ibu = {k: v['index_01_' + k][0] - v['pinky_01_' + k][0] for k in 'lr'}; m, L = tokoh(np.load(p)['tulang'], K, ibu); info[n] = {'baris': len(M) and sum(len(x) for x in M), 'langkah': round(L, 4), 'jk': D['jk'], 'anak': bool(anak), 'tinggi': round(float(np.load(p)['tulang'][5][1][1]), 3)}; M.append(m); print(n, 'langkah %.2f m' % L)
+        D = DAFTAR[n]['tubuh']; tua = max(0, (D['umur'] - 0.8) / 0.2); anak = D['umur'] < 0.3; K = dict(nama=n, jk=D['jk'], langkah=0.95 - 0.28 * tua, condong=3 + 14 * tua, lebar=max(0, D['berat'] - 0.5) * 2 + 0.4 * D['otot']); v = sendi(bentuk(**D)); ibu = {k: v['index_01_' + k][0] - v['pinky_01_' + k][0] for k in 'lr'}; m, L = tokoh(np.load(p)['tulang'], K, ibu); info[n] = {'baris': len(M) and sum(len(x) for x in M), 'langkah': round(L, 4), 'jk': D['jk'], 'anak': bool(anak), 'tinggi': round(float(np.load(p)['tulang'][5][1][1]), 3)}; M.append(m); print(n, 'langkah %.2f m' % L)
     A = np.concatenate(M).astype(np.float32).reshape(-1, 22 * 3, 4); A.astype('<f2').tofile(sys.argv[2]); json.dump({'klip': KLIP, 'lebar': 66, 'baris': len(A), 'tokoh': info}, open(sys.argv[3], 'w'))

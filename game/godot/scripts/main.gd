@@ -48,6 +48,7 @@ var sipil: Sipil
 var aksi: AksiStasiun
 var penumpang: PenumpangBus
 var lampu_lapak: LampuLapak
+var alun_orang := AlunOrang.new()
 var hujan: Hujan
 var cooper: DistrikCooper
 var layar: Antarmuka
@@ -206,6 +207,7 @@ func _susun_angkutan() -> void:
 	penumpang.name = "Penumpang"
 	add_child(penumpang)
 	penumpang.pasang(self)
+	alun_orang.pasang(peta, orang)
 	lampu_lapak = LampuLapak.new()
 	lampu_lapak.name = "LampuLapak"
 	add_child(lampu_lapak)
@@ -588,6 +590,7 @@ func _process(delta: float) -> void:
 		p = _kamera_menu.global_position
 	awan.perbarui(delta, GameState.speed * 24.0 / GameState.DAY_REAL_S)
 	cahaya.hujan = hujan.k
+	cahaya.di_rumah = rumah.kini != null
 	mobil.hujan_k = hujan.k
 	cahaya.perbarui(GameState.jam(), p, delta, awan.tutup, awan.pekat)
 	if cahaya.kabar != "":
@@ -595,6 +598,7 @@ func _process(delta: float) -> void:
 		cahaya.kabar = ""
 	hujan.perbarui(delta, awan, player, GameState.jam())
 	trem.perbarui(delta)
+	trem.sinari(cahaya.malam)
 	hub.perbarui(delta)
 	rel.perbarui(delta)
 	burung.perbarui(delta, hujan.k)
@@ -613,6 +617,7 @@ func _process(delta: float) -> void:
 	orang.hujan_k = hujan.k
 	lalu.perbarui(delta)
 	penumpang.perbarui(delta)
+	alun_orang.perbarui(delta, Stasiun.koord(player.global_position), GameState.jam(), hujan.k)
 	peta.mahkota.perbarui(cahaya.malam)
 	lampu_lapak.perbarui(delta, player.camera.global_position, cahaya.malam, cahaya.mutu)
 	if papan_halte:

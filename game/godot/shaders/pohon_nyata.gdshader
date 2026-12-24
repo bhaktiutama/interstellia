@@ -62,7 +62,7 @@ void fragment() {
 	vec3 px = dFdx(v_dunia); vec3 py = dFdy(v_dunia); vec2 ux = dFdx(UV); vec2 uy = dFdy(UV);
 	float det = ux.x * uy.y - ux.y * uy.x; float sg = det < 0.0 ? -1.0 : 1.0;
 	vec3 Tu = normalize((px * uy.y - py * ux.y) * sg + vec3(1e-7)); vec3 Bv = normalize((px * uy.x - py * ux.x) * sg + vec3(1e-7));   // Bv = -dP/dv: ke atas gambar
-	vec3 col; float ao = v_ao.x; float tembus = 0.0;
+	vec3 col; float ao = v_ao.x; if (tingkat > 0 && v_jenis > 0.5) ao = mix(ao, ao * ao, 0.7) * 1.05; float tembus = 0.0;      // dalam dan bawah tajuk lebih gelap, dahan yang menonjol tetap terang
 	if (v_jenis > 0.5) {
 		vec4 c = texture(daun, UV); vec4 m = texture(daun_r, UV);
 		float ld = textureQueryLod(daun, UV).x;
@@ -97,10 +97,10 @@ void fragment() {
 
 // Muka daun yang menghadap garis cahaya memantulkan, muka sebaliknya bersinar tembus (hijau kekuningan, tulang daun gelap).
 void light() {
-	float tb = v_jenis > 0.5 ? BACKLIGHT.g : 0.0; float bk = clamp(v_ao.x, 0.0, 1.0);
+	float tb = v_jenis > 0.5 ? BACKLIGHT.g : 0.0; float bk = clamp(v_ao.x, 0.0, 1.0); if (tingkat > 0 && v_jenis > 0.5) bk = min(mix(bk, bk * bk, 0.7) * 1.05, 1.0);
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 L = normalize((VIEW_MATRIX * vec4(atas_di(v_dunia), 0.0)).xyz); float d = dot(NORMAL, L);
-		float at = v_jenis > 0.5 ? max(ATTENUATION, 0.10 + 0.55 * bk) * (0.35 + 0.65 * bk) : mix(ATTENUATION, 1.0, 0.12) * (0.4 + 0.6 * bk);
+		float at = v_jenis > 0.5 ? max(ATTENUATION, 0.06 + 0.36 * bk) * (0.35 + 0.65 * bk) : mix(ATTENUATION, 1.0, 0.12) * (0.4 + 0.6 * bk);
 		DIFFUSE_LIGHT += st_garis * at * (v_jenis > 0.5 ? 0.14 + 0.86 * max(d, 0.0) : max(0.25 + 0.75 * d, 0.05));
 		DIFFUSE_LIGHT += st_garis * at * max(-d * 0.85 + 0.15, 0.0) * tb * mix(vec3(1.55, 1.75, 0.40), vec3(1.15, 1.08, 1.05), mekar);
 		vec3 H = normalize(L + VIEW); float a = max(ROUGHNESS * ROUGHNESS, 0.02); float nh = max(dot(NORMAL, H), 0.0); float q = nh * nh * (a * a - 1.0) + 1.0;

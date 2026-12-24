@@ -10,6 +10,8 @@ uniform sampler2D panel : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D spion : source_color, filter_linear, repeat_disable;
 uniform vec3 warna = vec3(1.0);           // cat mobil yang dikemudikan
 uniform vec4 atap = vec4(0.0);            // (tinggi terendah, z belakang, z depan, setengah lebar) bidang atap; 0 = tanpa ragam atap
+uniform vec2 pelat = vec2(-9.0);          // tinggi tengah pelat nomor belakang dan depan (mobil_aset.gd)
+uniform sampler2D huruf_pelat : filter_linear_mipmap_anisotropic, repeat_disable;      // 34 huruf dan angka berjajar
 uniform float benih = -1.0;               // ragam mobil yang dikemudikan; di bawah 0 dihitung dari letak parkir
 uniform float hidup = 0.0;                // 1 = mesin hidup
 uniform float rem = 0.0;
@@ -35,6 +37,7 @@ void vertex() {
 		VERTEX.z += INSTANCE_CUSTOM.x * st_lalu + INSTANCE_CUSTOM.w * st_lalu * st_lalu; v_hid = 1.0; v_rem = INSTANCE_CUSTOM.z;
 	}
 	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_nl = NORMAL; v_w = CUSTOM0.rgb * CUSTOM0.rgb; v_ins = COLOR.rgb * warna;
+	if (pelat.x > 0.0 && v_k == 4 && abs(CUSTOM0.r - 0.126) < 0.010 && abs(CUSTOM0.g - 0.1456) < 0.010 && abs(CUSTOM0.b - 0.2057) < 0.010) VERTEX = vec3(0.0);      // angka timbul yang sama di semua mobil diganti huruf_pelat
 	v_acak = jalan ? fract(COLOR.r * 7.3 + COLOR.g * 3.1 + COLOR.b * 5.7) : benih_letak(MODEL_MATRIX[3].xyz);
 	if (benih >= 0.0) v_acak = benih;
 }
@@ -70,6 +73,14 @@ void fragment() {
 		else { logam = 1.0; kasar = 0.06 + 0.10 * smoothstep(0.55, 0.8, d2); col *= 1.0 - 0.35 * alur; }
 	} else if (k == 2) { logam = 0.75; kasar = 0.30 + 0.10 * d2; col *= 0.92 - 0.45 * alur; col = mix(col, vec3(0.085, 0.072, 0.058), 0.35 * smoothstep(0.35, 0.85, d1 * 0.6 + alur * 0.6)); lapis = 0.5; }
 	else if (k == 3) { kasar = 0.10 + 0.10 * d2; col *= 0.9 + 0.2 * d1; lapis = 0.35; }
+	else if (k == 4 && pelat.x > 0.0 && abs(v_w.r - 0.672) < 0.03 && abs(v_w.b - 0.491) < 0.03) {      // pelat nomor: tiga huruf dan empat angka, lain di tiap mobil
+		bool blk = v_lok.z < 0.0; vec2 p = vec2((blk ? -v_lok.x : v_lok.x) / 0.300 + 0.5, (v_lok.y - (blk ? pelat.x : pelat.y)) / 0.092 + 0.5); kasar = 0.45; col *= 0.92 + 0.10 * d1;
+		float tk = p.x * 7.35; if (tk > 3.175) tk -= 0.35; else if (tk > 3.0) tk = -1.0; int ke = int(floor(tk));
+		if (ke >= 0 && ke < 7 && p.y > 0.0 && p.y < 1.0) {
+			float h = fract(sin((v_acak * 913.7 + float(ke) * 17.31) * 12.9898) * 43758.5453); float g = ke < 3 ? 10.0 + floor(h * 24.0) : floor(h * 10.0);
+			vec2 u0 = vec2((g + clamp(fract(tk), 0.02, 0.98)) / 34.0, 1.0 - p.y); col = mix(col, vec3(0.022, 0.030, 0.075), textureGrad(huruf_pelat, u0, dFdx(v_lok.xy * vec2(0.72, 10.87)), dFdy(v_lok.xy * vec2(0.72, 10.87))).r);
+		}
+	}
 	else if (k == 4) { kasar = 0.62 + 0.14 * d2; spek = 0.4; col *= 0.85 + 0.3 * d1; lk = (vec3(d3, tri(q * 43.0, b, 0), d2) - 0.5) * 0.10 * dkt; }
 	else if (k == 5) { kasar = 0.84; spek = 0.3; col = vec3(0.021) * (0.8 + 0.5 * d2); col = mix(col, vec3(0.085, 0.078, 0.066), 0.30 * smoothstep(0.35, 0.8, d1)); if (roda > 0.5) { float r = length(v_lok.yz); lk.x = 0.10 * sin(r * 900.0) * dkt * step(0.24, r) * step(r, 0.29); } }
 	else if (k == 6) { kasar = 0.70; spek = 0.35; col *= 0.85 + 0.3 * d1; }

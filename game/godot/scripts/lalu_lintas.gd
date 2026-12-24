@@ -553,6 +553,7 @@ func _tampilan() -> void:
 		var bh := MobilAset.bahan(peta.derau)
 		bh.set_shader_parameter("jalan", true)
 		bh.set_shader_parameter("atap", k["atap"])
+		bh.set_shader_parameter("pelat", k["pelat"])
 		bh.set_shader_parameter("roda_par", Vector4(k["ukuran"]["por"][0], k["ukuran"]["por"][1], k["ukuran"]["rr"], k["ukuran"]["jejak"] - 0.22))
 		var kc := MobilAset.bahan_kaca(peta.derau)
 		kc.set_shader_parameter("jalan", true)
@@ -674,7 +675,7 @@ func perbarui(dt: float) -> void:
 		var d := waktu - _lewat
 		_lewat = waktu
 		if orang:
-			orang.tamu_kini = orang.tamu
+			orang.tamu_kini = orang.tamu + orang.tamu_alun
 		_tugas = WorkerThreadPool.add_task(_kerja.bind(minf(d, 1.0), waktu))
 	rs.global_shader_parameter_set("st_lalu", waktu - _t_potret)
 	_gerakkan(dt)

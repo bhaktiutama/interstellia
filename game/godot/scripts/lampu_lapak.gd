@@ -9,6 +9,7 @@ var _lampu: Array[OmniLight3D] = []
 var _mm: MultiMeshInstance3D
 var _bahan: StandardMaterial3D
 var _t := 0.0
+var _n_lapak := 0
 
 
 func pasang(p: Peta, lapak: Array) -> void:
@@ -21,6 +22,7 @@ func pasang(p: Peta, lapak: Array) -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = b
 	mm.instance_count = lapak.size()
+	_n_lapak = lapak.size()
 	for i in range(lapak.size()):
 		var t := Stasiun.di(lapak[i][0], lapak[i][1], p.tinggi(lapak[i][0], lapak[i][1]) + TINGGI)
 		_lapak.append(t.origin)
@@ -51,7 +53,7 @@ func perbarui(dt: float, kamera: Vector3, malam: float, mutu: int) -> void:
 	_t -= dt
 	_bahan.emission_energy_multiplier = 7.0 * malam
 	for l in _lampu:
-		l.light_energy = 3.2 * malam
+		l.light_energy = (3.2 if l.omni_range < 9.0 else 6.5) * malam
 	if _t > 0.0:
 		return
 	_t = 0.4
@@ -67,6 +69,7 @@ func perbarui(dt: float, kamera: Vector3, malam: float, mutu: int) -> void:
 		_lampu[i].visible = ya
 		if ya:
 			_lampu[i].global_position = _lapak[dekat[i][1]]
+			_lampu[i].omni_range = 7.5 if dekat[i][1] < _n_lapak else 14.0      # tiang untaian alun-alun menerangi lebih lebar
 
 
 ## Kabel antar bohlam untaian (bohlam dan tiangnya dari peta versi web); tiap tiang juga jadi tempat lampu.

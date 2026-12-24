@@ -239,6 +239,7 @@ func _susun() -> void:
 		_t[n] = Vector3(k["titik"][n][0], k["titik"][n][1], k["titik"][n][2])
 	_mata = _t["mata"]
 	_bh.set_shader_parameter("atap", k["atap"] if not taksi else Vector4.ZERO)
+	_bh.set_shader_parameter("pelat", k["pelat"])
 	_wb = _u["por"][1] - _u["por"][0]
 	var c := Color(_warna[0], _warna[1], _warna[2])
 	_bh.set_shader_parameter("warna", Vector3(c.r, c.g, c.b))

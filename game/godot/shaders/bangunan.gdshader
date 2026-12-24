@@ -105,7 +105,7 @@ void light() {
 		// garis cahaya 8 km bukan titik: dinding tegak memakai keterbukaan langit terpanggang, bidang datar memakai bayangan
 		float buka = clamp(v_langit / 0.56, 0.0, 1.0);
 		float at = mix(buka, max(ATTENUATION, min(v_langit * 0.8, 1.0)), smoothstep(0.10, 0.55, d));
-		DIFFUSE_LIGHT += st_garis * max(0.55 + 0.45 * d, 0.06) * at;
+		DIFFUSE_LIGHT += st_garis * max(garis_di(d, dot(NORMAL, (VIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz)), 0.05) * at;
 		vec3 H = normalize(L + VIEW); float a = max(ROUGHNESS * ROUGHNESS, 0.004); float nh = max(dot(NORMAL, H), 0.0);
 		float q = nh * nh * (a * a - 1.0) + 1.0; float D = a * a / (3.14159 * q * q);
 		SPECULAR_LIGHT += st_garis * min(D * 0.25, 12.0) * mix(0.04, 0.6, METALLIC) * max(d, 0.0) * ATTENUATION;
