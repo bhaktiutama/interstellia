@@ -210,7 +210,7 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 		vec3 is_ = isi_ruang(clamp(pr, vec2(-0.999), vec2(0.999)), dl / hs * vec3(1.0, 1.0, 1.0), rg, clamp(log2(f.fw * 230.0 / hs.x) + 0.3, 0.0, 9.0));
 		// lampu ruangan: siang sebagian, malam menurut peluang tiap gaya
 		float pl = clamp((g == 1 ? 0.35 : g == 0 || g == 11 ? 0.4 : hunian ? 0.48 : 0.4) * (0.4 + 1.2 * acak(n, 15)), 0.0, 0.9);
-		float hid = f.toko ? (acak(wn, 65) < 0.6 ? 1.0 : 0.06) : mix(step(acak(rn_, 65), pl), pl, jh); vec3 wl = hunian || f.toko ? vec3(1.0, 0.74, 0.44) : acak(rn_, 66) < 0.35 ? vec3(0.80, 0.90, 1.0) : vec3(1.0, 0.86, 0.66);
+		float hid = f.toko ? (acak(wn, 65) < 0.6 ? 1.0 : 0.06) : mix(step(fract(acak(rn_, 65) + floor(TIME / 260.0 + acak(rn_, 68)) * 0.37), pl), pl, jh); vec3 wl = hunian || f.toko ? vec3(1.0, 0.74, 0.44) : acak(rn_, 66) < 0.35 ? vec3(0.80, 0.90, 1.0) : vec3(1.0, 0.86, 0.66);
 		float terang = f.toko ? mix(0.42, 0.95, st_malam) * mix(1.0, hid, st_malam) : 0.0;
 		vec3 dalam_ = is_ * (cahaya * (f.toko ? 0.20 : 0.15) + (f.toko ? vec3(1.0, 0.88, 0.70) * terang : wl * hid * mix(0.10, 0.85, st_malam)));
 		// kerai, tirai gulung, dan gorden tepat di balik kaca
@@ -239,5 +239,10 @@ Bagian baca_bagian(vec4 m) {                                              // lem
 vec3 rata_kota(vec3 p, vec3 nd, float ao, float buka, float tinggi, bool g_rumah) {
 	float ng = mix(g_rumah ? 0.88 : 0.52, 1.0, ss(0.0, 34.0, tinggi)); float d = dot(nd, atas_di(p));
 	vec3 pantul = st_garis * vec3(0.095, 0.092, 0.085) * (0.5 - 0.5 * d) * (1.0 - ss(0.0, 18.0, tinggi) * 0.7);      // aspal dan trotoar terang memantulkan cahaya ke atas
-	return cahaya_rata(p, nd) * ao * ng + pantul * ao;
+	vec3 sorot = vec3(0.0);
+	if (st_malam > 0.02 && !g_rumah && tinggi < 26.0 && abs(d) < 0.5) {      // lampu sorot dinding di kaki sebagian gedung kota
+		float s = atan(p.y, p.x) * R_ST; vec2 c = floor(vec2(s, p.z) / 34.0); float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+		if (h < 0.38) { float u = abs(nd.z) > 0.7 ? s : p.z; float w = 0.5 + 0.5 * cos(u / 5.2 * 6.28318); float t = max(tinggi, 0.0); sorot = mix(vec3(1.0, 0.70, 0.40), vec3(0.95, 0.90, 0.80), step(0.25, h)) * 1.5 * st_malam * pow(w, 2.6 / (0.5 + t * 0.22)) * exp(-t / 6.5) * smoothstep(0.1, 0.9, t); }
+	}
+	return cahaya_rata(p, nd) * ao * ng + pantul * ao + sorot * (0.4 + 0.6 * ao);
 }

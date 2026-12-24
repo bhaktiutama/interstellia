@@ -31,6 +31,7 @@ void vertex() {
 	v_dunia = VERTEX; v_sz = vec3(P, h);
 }
 
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float garis(float x, float w, float fw) { return 1.0 - smoothstep(w - fw, w + fw, abs(x)); }
 
 float lonceng(float x) { return exp(-x * x); }
@@ -69,6 +70,12 @@ void fragment() {
 		vec2 w1 = texture(derau, P / 23.0 + vec2(TIME * 0.012, 0.0)).rg - texture(derau, P / 23.0 + vec2(TIME * 0.012 + 0.01, 0.0)).rg;
 		vec2 w2 = texture(derau, P / 5.3 - vec2(TIME * 0.05, TIME * 0.02)).gb - texture(derau, P / 5.3 - vec2(TIME * 0.05 + 0.02, TIME * 0.02)).gb;
 		n = normalize(n + (T * (w1.x + w2.x * 0.4 * dekat) + vec3(0.0, 0.0, 1.0) * (w1.y + w2.y * 0.4 * dekat)) * 0.6);
+		vec2 rk = vec2(0.0);                                                  // riak: hujan (cincin acak) dan pemain yang berenang
+		if (st_basah > 0.15 && jarak < 40.0) for (int i = 0; i < 2; i++) { vec2 g = P * (1.6 + float(i) * 0.7) + float(i) * 3.3; vec2 c = floor(g); float t = TIME * 1.3 + hash2(c) * 7.0; float u = fract(t); vec2 q = fract(g) - 0.5 - (vec2(hash2(c + floor(t)), hash2(c + floor(t) + 5.5)) - 0.5) * 0.5; float l = length(q); rk += q / max(l, 0.01) * sin((l - u * 0.42) * 60.0) * exp(-abs(l - u * 0.42) * 26.0) * (1.0 - u) * 0.55 * st_basah * (1.0 - smoothstep(15.0, 40.0, jarak)); }
+		vec2 dp = vec2(bungkus(P.x - st_pemain.x), P.y - st_pemain.y); float lp = length(dp); if (lp < 9.0) rk += dp / max(lp, 0.1) * sin(lp * 5.5 - TIME * 5.0) * exp(-lp * 0.42) * 0.22 * smoothstep(0.2, 0.8, lp);
+		n = normalize(n + T * rk.x + vec3(0.0, 0.0, 1.0) * rk.y);
+		vec3 tp = texture(lahan, uv, 3.0).rgb; float tepi_ = 1.0 - smoothstep(0.0, 0.10, tp.b - max(tp.r, tp.g) * 0.95); float bh = texture(derau, P / 2.3 + vec2(TIME * 0.03, 0.0)).g * 0.6 + texture(derau, P / 0.7 - vec2(0.0, TIME * 0.05)).b * 0.4;
+		col = mix(col, vec3(0.62, 0.66, 0.64), smoothstep(0.62, 0.74, bh + tepi_ * 0.14) * tepi_ * dekat * 0.7);      // buih di tepi
 		kasar = 0.08; SPECULAR = 0.5;
 	} else {
 		// ladang: arah dan jenis baris dari peta ladang
@@ -96,7 +103,7 @@ void fragment() {
 					col = mix(col, b.rgb * (0.78 + 0.44 * d0) * (jg ? 0.72 : 0.95) * kr.y, dkt);
 					n = normalize(n + (T * (bn.x + 0.16 * sin(x / jr * 6.28318) * sin(a)) + vec3(0.0, 0.0, 1.0) * (bn.y + 0.16 * sin(x / jr * 6.28318) * cos(a))) * dkt);
 				}
-				col *= mix(0.9 + 0.2 * step(0.5, fract(x / 24.0)), 1.0, dkt);  // jejak lajur mesin
+				col *= mix(1.0 + 0.09 * (smoothstep(0.45, 0.55, fract(x / 24.0)) - 0.5) * (1.0 - smoothstep(500.0, 1500.0, jarak)) * 2.0, 1.0, dkt);  // jejak lajur mesin
 			}
 		}
 		col *= mix(1.0, 0.72 + 0.56 * d0, 0.55 + 0.25 * hijau);
@@ -199,6 +206,7 @@ void fragment() {
 		
 		col = mix(col, vec3(0.20, 0.185, 0.16) * (0.6 + 0.8 * d1), smoothstep(0.2, 1.2, -v_sz.z));
 	}
+	if (!air) { float jh = smoothstep(200.0, 1500.0, jarak); col = mix(col, mix(vec3(dot(col, vec3(0.30, 0.59, 0.11))) * vec3(1.02, 1.0, 0.90), col, 0.62), jh); }   // warna memudar oleh udara dan butir tanah
 	if (st_basah > 0.0 && !air) {                                             // tanah basah dan genangan sesudah hujan (hujan.gd)
 		vec2 pb = v_sz.xy; float ge = smoothstep(0.62, 0.72, texture(derau, pb / 6.0).g * 0.6 + texture(derau, pb / 1.7).b * 0.4) * smoothstep(0.45, 0.9, st_basah) * step(0.55, kasar);
 		col *= 1.0 - st_basah * mix(0.25, 0.45, smoothstep(0.55, 0.8, kasar)); kasar = mix(kasar, 0.05, ge); kasar = mix(kasar, min(kasar, 0.38), st_basah * 0.7); n = normalize(mix(n, atas_di(v_dunia), ge));

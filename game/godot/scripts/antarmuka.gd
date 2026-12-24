@@ -18,7 +18,7 @@ const BANTUAN := [
 	["Bertani", [["E", "Tanam, siram, panen di petak yang dilihat"], ["G", "Irigasi tetes hidup atau mati"], ["Kotak kendali", "Upgrade dari bahan ekspedisi"], ["KS-07S", "E di pesawat: berangkat ekspedisi"]]],
 	["Pesawat", [["E", "Masuk kapsul di gerbang B1, duduk, dan lepas sandar"], ["W S", "Dorong maju atau mundur"], ["Panah atau mouse", "Arah hidung"], ["A D", "Guling"], ["Z C", "Dorong ke samping"], ["R F", "Dorong naik atau turun"], ["Shift", "Tenaga penuh"], ["X", "Rem"], ["E", "Sandar otomatis dalam 400 m"], ["V", "Kamera kokpit atau belakang"]]],
 	["Waktu dan cuaca", [["K", "Halaman langit: jam, cuaca, orbit, gerhana, dan bulan"], ["T dan I", "Laju orbit, lompat ke gerhana"], ["[ dan ]", "Mundur atau maju 1 jam"], ["Z", "Kecepatan waktu"], ["N", "Cuaca: otomatis, cerah, berawan, mendung"], ["Hujan", "Jatuh miring sekitar 8 derajat karena putaran stasiun"]]],
-	["Grafik dan suara", [["Q", "Ganti kualitas gambar"], ["U", "Suara nyala atau mati"], ["F5 dan F9", "Simpan dan muat"]]]]
+	["Grafik dan suara", [["Q", "Ganti kualitas gambar"], ["U", "Suara nyala atau mati"], ["J", "Musik nyala atau mati"], ["F5 dan F9", "Simpan dan muat"]]]]
 
 var main
 var tema: Theme
@@ -111,7 +111,7 @@ func _buat_tema() -> void:
 
 func _label(s: String, u := 16, w := TEKS, f: Font = null) -> Label:
 	var l := Label.new()
-	l.text = s
+	l.text = Bahasa.t(s)
 	l.add_theme_font_size_override("font_size", u)
 	l.add_theme_color_override("font_color", w)
 	if f:
@@ -121,7 +121,7 @@ func _label(s: String, u := 16, w := TEKS, f: Font = null) -> Label:
 
 func _tombol(s: String, aksi: Callable, lebar := 0.0, rata := HORIZONTAL_ALIGNMENT_CENTER) -> Button:
 	var b := Button.new()
-	b.text = s
+	b.text = Bahasa.t(s)
 	b.alignment = rata
 	b.custom_minimum_size = Vector2(lebar, 0)
 	b.pressed.connect(aksi)
@@ -226,6 +226,7 @@ func _bayang(l: Label) -> void:
 func pesan(s: String) -> void:
 	if s == "" or _pesan == null:
 		return
+	s = Bahasa.t(s)
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", _kotak(Color(0.03, 0.042, 0.058, 0.66), 8, Color(0, 0, 0, 0), Vector2(12, 7)))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -298,7 +299,7 @@ func perbarui(dt: float, prompt: Array) -> void:
 	var dekat: bool = Vector2(Stasiun.bungkus(k.x - 231.0), k.y - 7281.0).length() < 260.0
 	_kini["tani"].visible = dekat
 	if dekat:
-		_kini["tani"].text = "Benih %d   Gudang %d/%d   Air %d/%d   Bahan %d" % [g.seeds, g.harvested, g.storage_cap, int(g.water_tank), int(g.tank_cap), g.materials]
+		_kini["tani"].text = Bahasa.t("Benih %d   Gudang %d/%d   Air %d/%d   Bahan %d") % [g.seeds, g.harvested, g.storage_cap, int(g.water_tank), int(g.tank_cap), g.materials]
 	var l := ""
 	var gg := ""
 	if main.motor.dikendarai:
@@ -328,6 +329,10 @@ func perbarui(dt: float, prompt: Array) -> void:
 	if _prompt.visible:
 		_kini["kunci"].visible = prompt[0] != ""
 		_kini["prompt"].text = Bahasa.t(prompt[1])
+	elif main.papan_halte and main.papan_halte.hud != "" and layar == "" and main.player.kendaraan == null:      # menunggu bus di halte
+		_prompt.visible = true
+		_kini["kunci"].visible = false
+		_kini["prompt"].text = main.papan_halte.hud
 	if _kartu_t > 0.0:
 		_kartu_t -= dt
 		_kartu.modulate.a = clampf(_kartu_t / 0.6, 0.0, 1.0)
@@ -341,7 +346,7 @@ func _process(dt: float) -> void:
 		_bln.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_bln.draw.connect(func():
 			_bln.draw_arc(Vector2.ZERO, 17.0, 0.0, TAU, 40, AKSEN, 1.6, true)
-			_bln.draw_string(_h_med, Vector2(24, 5), Angkasa.BULAN[maxi(main.luar.bulan, 0)][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, AKSEN))
+			_bln.draw_string(_h_med, Vector2(24, 5), main.cahaya.angkasa.BULAN[mini(maxi(main.luar.bulan, 0), main.cahaya.angkasa.BULAN.size() - 1)][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, AKSEN))
 		add_child(_bln)
 	var tb: Vector2 = main.luar.titik_bulan() if main.luar else Vector2.INF
 	_bln.visible = tb != Vector2.INF and layar == ""
@@ -428,6 +433,7 @@ func buka(nama: String) -> void:
 		"jeda": _halaman[nama] = _buat_jeda()
 		"setelan": _halaman[nama] = _buat_setelan()
 		"langit": _halaman[nama] = _buat_langit()
+		"fisika": _halaman[nama] = _buat_fisika()
 		"bantuan": _halaman[nama] = _buat_bantuan()
 		"peta": _halaman[nama] = _buat_peta()
 		"tujuan": _halaman[nama] = _buat_tujuan()
@@ -437,7 +443,7 @@ func buka(nama: String) -> void:
 func kembali() -> void:
 	if main.di_menu:
 		buka("mulai")
-	elif layar in ["setelan", "bantuan"] or (layar == "langit" and get_tree().paused):
+	elif layar in ["setelan", "bantuan"] or (layar in ["langit", "fisika"] and get_tree().paused):
 		buka("jeda")
 	else:
 		buka("")
@@ -470,7 +476,7 @@ func _panel_tengah(judul: String, lebar: float) -> Array:
 func _buat_jeda() -> Control:
 	var q := _panel_tengah(Bahasa.t("Jeda"), 300.0)
 	var v: VBoxContainer = q[1]
-	for b in [["Kembali bermain", func(): buka("")], ["Peta", func(): buka("peta")], ["Langit dan waktu", func(): buka("langit")], ["Tur sinematik", func(): buka(""); main.tur.ganti()], ["Simpan", func(): main.simpan(); buka("")], ["Setelan", func(): buka("setelan")], ["Bantuan", func(): buka("bantuan")], ["Keluar", func(): main.simpan(); get_tree().quit()]]:
+	for b in [["Kembali bermain", func(): buka("")], ["Peta", func(): buka("peta")], ["Langit dan waktu", func(): buka("langit")], ["Lab fisika", func(): buka("fisika")], ["Tur sinematik", func(): buka(""); main.tur.ganti()], ["Simpan", func(): main.simpan(); buka("")], ["Setelan", func(): buka("setelan")], ["Bantuan", func(): buka("bantuan")], ["Keluar", func(): main.simpan(); get_tree().quit()]]:
 		v.add_child(_tombol(Bahasa.t(b[0]), b[1], 300.0))
 	(v.get_child(1) as Button).grab_focus()
 	return q[0]
@@ -524,15 +530,52 @@ func _buat_langit() -> Control:
 	for i in range(4):
 		w.append([["1x", "100x", "1.000x", "10.000x"][i], func(): A.laju_i = i, A.laju_i == i])
 	baris.call("Laju orbit", w)
-	v.add_child(_tombol(Bahasa.t("Lompat ke gerhana Saturnus"), func(): buka(""); main._say(A.ke_gerhana())))
+	baris.call("Planet", [["Saturnus", func(): main.ganti_planet("saturnus"), A.planet == "saturnus"], ["Jupiter", func(): main.ganti_planet("jupiter"), A.planet == "jupiter"]])
+	v.add_child(_tombol(Bahasa.t("Lompat ke gerhana"), func(): buka(""); main._say(A.ke_gerhana())))
 	v.add_child(_label(Bahasa.t("Lompat ke bulan, dilihat dari kamera luar"), 14, REDUP))
 	var gr := GridContainer.new()
 	gr.columns = 4
 	gr.add_theme_constant_override("h_separation", 6)
 	gr.add_theme_constant_override("v_separation", 6)
-	for i in range(Angkasa.BULAN.size()):
-		gr.add_child(_tombol(Angkasa.BULAN[i][0], func(): buka(""); main._say(main.luar.ke_bulan(i)), 145.0))
+	for i in range(A.BULAN.size()):
+		gr.add_child(_tombol(A.BULAN[i][0], func(): buka(""); main._say(main.luar.ke_bulan(i)), 145.0))
 	v.add_child(gr)
+	v.add_child(_tombol(Bahasa.t("Tutup"), kembali))
+	return q[0]
+
+
+## Lab fisika: atur lemparan dan tinggi jatuh, lalu lihat bola membelok oleh Coriolis (panel uji versi web).
+func _buat_fisika() -> Control:
+	var q := _panel_tengah(Bahasa.t("Lab fisika"), 560.0)
+	var v: VBoxContainer = q[1]
+	var B = main.bola
+	var ket := _label(Bahasa.t("Di stasiun yang berputar, bola yang jatuh atau dilempar tidak mendarat tepat di bawahnya. Penanda biru = titik lepas, penanda merah = titik jatuh."), 14, REDUP)
+	ket.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(ket)
+	for x in [["Laju lempar", 1.0, 100.0, 1.0, "laju", "%d m/s"], ["Sudut naik", 0.0, 90.0, 1.0, "naik", "%d°"], ["Tinggi jatuh", 1.0, 500.0, 1.0, "tinggi_jatuh", "%d m"]]:
+		var h := HBoxContainer.new()
+		var l := _label(Bahasa.t(x[0]), 16)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+		var g := HSlider.new()
+		g.min_value = x[1]
+		g.max_value = x[2]
+		g.step = x[3]
+		g.value = B.get(x[4])
+		g.custom_minimum_size = Vector2(290, 26)
+		h.add_child(g)
+		var n := _label(x[5] % int(g.value), 16, AKSEN)
+		n.custom_minimum_size.x = 74
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		h.add_child(n)
+		g.value_changed.connect(func(w: float): B.set(x[4], w); n.text = x[5] % int(w))
+		v.add_child(h)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	hb.add_child(_tombol(Bahasa.t("Lempar"), func(): buka(""); B.lepas(false), 180.0))
+	hb.add_child(_tombol(Bahasa.t("Jatuhkan"), func(): buka(""); B.lepas(true), 180.0))
+	hb.add_child(_tombol(Bahasa.t("Bersihkan bola"), func(): B.bersihkan(), 180.0))
+	v.add_child(hb)
 	v.add_child(_tombol(Bahasa.t("Tutup"), kembali))
 	return q[0]
 
@@ -616,6 +659,8 @@ func _buat_setelan() -> Control:
 	baris.call("Kualitas gambar", pilih.call([0, 1, 2, 3, 4], Setelan.MUTU, "mutu"))
 	for k in [["Skala gambar menyesuaikan", "skala_dinamis"], ["Turun otomatis bila berat", "otomatis"], ["Layar penuh", "layar_penuh"], ["Keterangan di layar", "hud"]]:
 		baris.call(k[0], pilih.call([true, false], ["Ya", "Tidak"], k[1]))
+	baris.call("Burung", pilih.call([true, false], ["Ada", "Tidak ada"], "burung"))
+	baris.call("Suasana daun", pilih.call(["hijau", "campur", "gugur"], ["Hijau", "Campur", "Gugur"], "daun"))
 	baris.call("Orang di jalan", pilih.call([1.0, 0.4, 0.0], ["Ramai", "Sedikit", "Tidak ada"], "pejalan"))
 	baris.call("Suara", geser.call("suara", 0.0, 1.0))
 	baris.call("Musik", geser.call("musik", 0.0, 1.0))

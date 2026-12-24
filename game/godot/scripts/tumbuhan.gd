@@ -10,6 +10,8 @@ var peta: Peta
 var kualitas := 1.0
 var _lapis: Array = []                 # {mat, sel, simpul}
 var pohon: PohonNyata
+var daun := ""                                            # suasana daun yang sedang dipakai
+var gugur: DaunJatuh
 var _akhir := Vector3(1e9, 0, 0)
 var _hijau: PackedByteArray             # petak 16 m yang berisi rumput (peta_hijau.py), 393 x 500
 var kosong: Array[Vector4] = []
@@ -38,10 +40,11 @@ func pasang(p: Peta) -> void:
 	_kisi(_kartu(), "jagung", Vector2(0.76, 2.0), Vector4(24.0, 30.0, 150.0, 185.0), true)
 	g.queue_free()
 	_palawija()
-	pohon = PohonNyata.new()
-	pohon.name = "Pohon"
-	add_child(pohon)
-	pohon.pasang(peta)
+	gugur = DaunJatuh.new()
+	gugur.name = "DaunJatuh"
+	add_child(gugur)
+	gugur.pasang(peta)
+	musim(String(Setelan.isi["daun"]))
 
 
 func _kartu() -> ArrayMesh:
@@ -78,6 +81,10 @@ func _palawija() -> void:
 				m.set_shader_parameter("gambar_n", load(A + "T_%s_Baris_Normal.webp" % q[0]))
 			_lapis[-1]["jenis"] = j
 		j += 1
+	for l in range(3):
+		var pk := [Vector4(-2, -1, 7.0, 9.0), Vector4(7.0, 9.0, 24.0, 28.0), Vector4(24.0, 28.0, 62.0, 74.0)][l] as Vector4
+		_kisi((g.find_child("SM_Pakis_0_LOD%d" % l, true, false) as MeshInstance3D).mesh, "pakis", Vector2(1.15, 1.15), pk)
+		_lapis[-1]["hutan"] = true
 	g.queue_free()
 
 
@@ -168,6 +175,7 @@ func perbarui(p: Vector3) -> void:
 	var k := Stasiun.koord(p)
 	visible = k.z < 400.0
 	pohon.perbarui(p)
+	gugur.perbarui(k)
 	for l in _lapis:
 		var s: Vector2 = l["sel"]
 		var c := Vector2(floorf(k.x / s.x), floorf(k.y / s.y))
@@ -179,7 +187,7 @@ func perbarui(p: Vector3) -> void:
 		var dk := _petak_dekat(k)
 		var t := Stasiun.di(k.x, k.y, 0.0)
 		for l in _lapis:
-			l["simpul"].visible = _ada(k, l["r"] + 4.0, l["jagung"]) if not l.has("jenis") else dk[l["jenis"]] < l["r"] + 14.0
+			l["simpul"].visible = (k.x > 2424.0 - l["r"] and k.x < 2892.0 + l["r"] and k.y > 4260.0 - l["r"] and k.y < 4940.0 + l["r"]) if l.has("hutan") else _ada(k, l["r"] + 4.0, l["jagung"]) if not l.has("jenis") else dk[l["jenis"]] < l["r"] + 29.0
 			for n in l["simpul"].get_children():
 				n.custom_aabb = t * (n.get_meta("kotak") as AABB)
 		# persegi kosong terdekat saja yang dikirim ke shader
@@ -200,6 +208,31 @@ func _ada(k: Vector3, r: float, jagung: bool) -> bool:
 			if _hijau[j * 393 + posmod(i, 393)] == 1:
 				return true
 	return false
+
+
+## Suasana daun: hijau, campur (bawaan), atau gugur (versi web K9). Pohon dibangun ulang dengan warna baru.
+func musim(m: String) -> void:
+	if m == daun:
+		return
+	daun = m
+	var pl := 1.0
+	if pohon:
+		pl = pohon.pengali
+		pohon.free()
+	pohon = PohonNyata.new()
+	pohon.name = "Pohon"
+	pohon.suasana = m
+	add_child(pohon)
+	pohon.pasang(peta)
+	pohon.pengali = pl
+	gugur.pohon = pohon
+
+
+func panen(a: PackedVector4Array, b: PackedVector4Array) -> void:
+	for l in _lapis:
+		if l.get("jenis", -1) == 0:
+			l["mat"].set_shader_parameter("panen_a", a)
+			l["mat"].set_shader_parameter("panen_b", b)
 
 
 ## Jarak ke petak gandum, kedelai, dan sorgum terdekat (contoh tiap 20 m).

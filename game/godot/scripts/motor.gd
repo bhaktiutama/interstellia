@@ -456,6 +456,7 @@ func _tabrak(laju: float) -> void:
 		_t_tabrak = _waktu
 		_sekali["bentur"].volume_db = linear_to_db(minf(1.0, laju / 15.0))
 		_sekali["bentur"].play()
+		GamepadPeta.getar(0.4, minf(1.0, laju / 12.0), 0.22)
 		pesan.emit("Tabrakan pada %d km/jam. Motor berhenti." % int(laju * 3.6))
 
 

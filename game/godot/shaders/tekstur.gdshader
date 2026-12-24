@@ -3,6 +3,7 @@ render_mode cull_disabled;
 #include "stasiun.gdshaderinc"
 uniform sampler2D gambar : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool tembus = false;
+uniform bool satu_muka = false;              // papan yang hanya terbaca dari depan
 varying vec4 v_w;
 varying vec3 v_dunia;
 
@@ -13,7 +14,7 @@ void vertex() {
 
 void fragment() {
 	vec4 t = texture(gambar, UV);
-	if (t.a < 0.4) discard;
+	if (t.a < 0.4 || (satu_muka && !FRONT_FACING)) discard;
 	ALBEDO = t.rgb * v_w.rgb * (1.0 - v_w.a);
 	EMISSION = t.rgb * v_w.rgb * v_w.a;
 	ROUGHNESS = 0.8;

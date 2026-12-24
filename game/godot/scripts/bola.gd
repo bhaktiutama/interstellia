@@ -13,6 +13,7 @@ var peta: Peta
 var bola: Array = []                                       # {n, x, y, z, vx, vy, vz, t, te, th0, z0, jejak, selesai, putar}
 var laju := 20.0
 var naik := 45.0                                           # derajat
+var tinggi_jatuh := 10.0                                    # m, tombol G dan halaman Lab fisika
 var tahan := false
 var suara: Suara
 var terakhir := {}
@@ -107,7 +108,7 @@ func _awal(jatuh: bool) -> Array:
 		if k.z > 100.0:                                      # dari dek: lewat pagar
 			var kk := 10.6 / maxf(absf(cos(a)), absf(sin(a)))
 			return [Stasiun.pos(Hub.DEK.x + sin(a) * kk * R / (R - Hub.DEK.z), Hub.DEK.y + cos(a) * kk, Hub.DEK.z + 1.5), Vector3.ZERO]
-		return [Stasiun.pos(k.x + sin(a) * 5.0, k.y + cos(a) * 5.0, peta.tinggi(k.x, k.y) + 10.0), Vector3.ZERO]
+		return [Stasiun.pos(k.x + sin(a) * 5.0, k.y + cos(a) * 5.0, peta.tinggi(k.x, k.y) + tinggi_jatuh), Vector3.ZERO]
 	var v: Vector3 = maju * laju * cos(deg_to_rad(naik)) + up * laju * sin(deg_to_rad(naik))
 	return [p + up * 1.5 + maju * 0.45, v + (pemain.velocity if pemain.berpijak else Vector3.ZERO)]
 

@@ -110,13 +110,13 @@ def gandum(m, g, lod, batang=6, jari=0.075):
         if lod < 2:
             tabung(m, P, 0.0021 if lod == 0 else 0.0026, (5, 3)[lod], Cs)
         else:
-            pita(m, P, np.tile([math.cos(a * 3), 0, math.sin(a * 3)], (n, 1)), 0.0045, Cs, 0, 0.1, 2, 0)
+            pita(m, P, np.tile([math.cos(a * 3), 0, math.sin(a * 3)], (n, 1)), 0.0075, Cs * 1.15, 0, 0.1, 2, 0)
         for k in range((3, 2, 1)[lod]):
             tb = (0.30, 0.55, 0.76)[k] + g.uniform(-0.05, 0.05) if lod < 2 else g.uniform(0.3, 0.7)
             q = c0 + cn * tb ** 2 + [0, tb * lh, 0]
             ns = (8, 4, 3)[lod]
             L, sm, t2 = lengkung(q, g.random() * 6.28, g.uniform(0.9, 1.25), g.uniform(0.20, 0.30), ns, g.uniform(1.4, 2.5), g.uniform(-0.8, 0.8))
-            lb = (0.0062 if lod < 2 else 0.010) * np.clip(1 - t2 ** 2.2, 0.03, 1) * np.clip(0.55 + t2 * 3, 0, 1)
+            lb = (0.0062 if lod < 2 else 0.015) * np.clip(1 - t2 ** 2.2, 0.03, 1) * np.clip(0.55 + t2 * 3, 0, 1)
             pita(m, L, sm, lb, JR * g.uniform(0.72, 1.0) * (1 - 0.15 * t2[:, None]), 0.3 if lod == 0 else 0, 1.0, (3, 2, 2)[lod])
         # bulir
         top = P[-1]
@@ -145,7 +145,7 @@ def gandum(m, g, lod, batang=6, jari=0.075):
                 q = top + ar * pj * (0.35 + 0.1 * i)
                 pita(m, np.stack([q, q + ds * 0.06]), np.tile(mk, (2, 1)), np.array([0.0008, 0.0002]), cb * 1.12, 0, 0.7, 2, 3)
         else:
-            pita(m, np.stack([top, top + ar * pj * 0.5, top + ar * (pj + 0.03)]), np.tile(sp, (3, 1)), np.array([0.0055, 0.0090, 0.0025]), cb, 0, 0.3, 2, 2)
+            pita(m, np.stack([top, top + ar * pj * 0.5, top + ar * (pj + 0.03)]), np.tile(sp, (3, 1)), np.array([0.0075, 0.0125, 0.0035]), cb * 1.08, 0, 0.3, 2, 2)
 
 
 def anak_daun(m, p, ar, atas, pj, lb, C, lod, g):
@@ -255,6 +255,37 @@ def sorgum(m, g, lod):
             pita(m, top + np.stack([0 * y, 0.015 + y * pm, 0 * y], -1), np.tile([math.cos(a0), 0, math.sin(a0)], (4, 1)), r, cm, 0, 0.05, 2, 2)
 
 
+def pakis(m, g, lod):
+    """Pakis hutan: pelepah melengkung dengan anak daun berpasangan; beberapa pelepah tua kecokelatan rebah di pangkal. Tinggi 1 = 0,75 m."""
+    n = (11, 9, 7)[lod]
+    for i in range(n):
+        tua = i >= n - 2 and lod < 2
+        a = i * 2.39996 + g.uniform(-0.3, 0.3)
+        pj = g.uniform(0.95, 1.30) * (0.8 if tua else 1.0)
+        ns = (18, 11, 5)[lod]
+        P, sm, t = lengkung(np.array([0.02 * math.cos(a), 0.0, 0.02 * math.sin(a)]), a, 0.30 if tua else g.uniform(1.05, 1.35), pj, ns, 0.5 if tua else g.uniform(1.5, 2.1))
+        P[:, 1] = np.maximum(P[:, 1], 0.02)
+        C = (warna("6a5226") if tua else warna("33591c") * (1 - t[:, None]) + warna("5c8a2e") * t[:, None]) * g.uniform(0.85, 1.15)
+        pr = 0.26 * np.sin(np.pi * np.clip(t * 0.93 + 0.07, 0, 1) ** 0.62) ** 0.9 * (1 - 0.35 * t)
+        if lod == 2:
+            pita(m, P, sm, pr * 0.62, C, 0.12, 1.0, 2)
+            continue
+        tabung(m, P[:: 2 if lod == 0 else 5], 0.0050 if lod == 0 else 0.006, 3, warna("5a4a22"), 0, 0.1)
+        T_ = nz(np.gradient(P, axis=0)); Sg = nz(sm - T_ * (sm * T_).sum(-1, keepdims=True)); N_ = np.cross(Sg, T_)
+        for j in range(1, ns):
+            for sg in (-1, 1):
+                L = pr[j]
+                ar = nz(Sg[j] * sg + T_[j] * (0.35 + 0.5 * t[j]) - N_[j] * 0.18)
+                q = P[j]
+                if lod == 0:                                   # anak daun bergerigi: 5 titik, tepi bergigi
+                    k = np.linspace(0, 1, 5)
+                    w = 0.034 * (1 - k ** 1.6) * (1 + 0.28 * np.array([0, 1, -1, 1, 0]))
+                    pita(m, q + ar * (k * L)[:, None] - N_[j] * (0.10 * L * k ** 2)[:, None], np.tile(T_[j], (5, 1)), w, C[j] if C.ndim == 2 else C, 0.15, 1.0, 2)
+                else:
+                    V = np.stack([q - T_[j] * 0.030, q + ar * L, q + T_[j] * 0.030])
+                    m.tambah(V, np.tile(N_[j], (3, 1)), [[0, 1, 2]], np.array([[0, 0], [0.5, 1], [1, 0]]), 1, 1.0, C[j] if C.ndim == 2 else C)
+
+
 def objek(n, d, mt, nrm=False):
     me = bpy.data.meshes.new(n)
     F = d["F"].astype(np.int32)
@@ -279,7 +310,7 @@ def objek(n, d, mt, nrm=False):
     return o
 
 
-JENIS = {"Gandum": (gandum, 3, 0.95), "Kedelai": (kedelai, 3, 0.92), "Sorgum": (sorgum, 3, 1.35)}
+JENIS = {"Gandum": (gandum, 3, 0.95), "Kedelai": (kedelai, 3, 0.92), "Sorgum": (sorgum, 3, 1.35), "Pakis": (pakis, 2, 0.75)}
 mt = bpy.data.materials.new("M_Palawija")
 semua = []
 for nm, (f, rg, _) in JENIS.items():
@@ -305,7 +336,7 @@ cam = bpy.data.objects.new("K", bpy.data.cameras.new("K")); cam.data.type = "ORT
 s8 = lambda z: (np.clip(z, 0, 1) * 255 + 0.5).astype(np.uint8)
 KARTU = [a[8:] for a in sys.argv if a.startswith("--kartu=")]      # membatasi jenis kartu yang dibakar
 for nm, (f, rg, tg) in JENIS.items():
-    if KARTU and nm not in KARTU:
+    if nm == "Pakis" or (KARTU and nm not in KARTU):
         continue
     g = np.random.default_rng(77)
     lb = 0.6 if nm == "Gandum" else 0.76

@@ -38,6 +38,10 @@ var foto: KameraFoto
 var tur: Tur
 var gamepad: GamepadPeta
 var mesin: MesinLadang
+var lapangan: LapanganMain
+var terminal: TerminalDalam
+var bendera: Bendera
+var papan_halte: PapanHalte
 var bola: Bola
 var pelabuhan: Pelabuhan
 var aksi: AksiStasiun
@@ -80,6 +84,7 @@ func _susun_kota() -> void:
 	cahaya.set_script(CahayaScript)
 	cahaya.name = "Cahaya"
 	add_child(cahaya)
+	cahaya.derau = peta.derau
 	cooper = DistrikCooper.new()
 	cooper.name = "DistrikCooper"
 	add_child(cooper)
@@ -207,6 +212,25 @@ func _susun_angkutan() -> void:
 	add_child(mesin)
 	mesin.pasang(peta, player)
 	mesin.suara = suara
+	mesin.tumbuhan = tumbuhan
+	papan_halte = PapanHalte.new()
+	papan_halte.name = "PapanHalte"
+	add_child(papan_halte)
+	papan_halte.pasang(peta, lalu, player)
+	terminal = TerminalDalam.new()
+	terminal.name = "TerminalDalam"
+	add_child(terminal)
+	terminal.pasang(peta)
+	if FileAccess.file_exists("res://data/bendera.bin"):
+		bendera = Bendera.new()
+		bendera.name = "Bendera"
+		add_child(bendera)
+		bendera.pasang(peta)
+	lapangan = LapanganMain.new()
+	lapangan.name = "LapanganMain"
+	add_child(lapangan)
+	lapangan.pasang(peta, player, orang)
+	lapangan.suara = suara
 	aksi.buka_tujuan.connect(func(l, i): layar.tujuan(l, i))
 	aksi.pesan.connect(_say)
 	player.aksi = aksi
@@ -426,6 +450,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_bisu = not _bisu
 			AudioServer.set_bus_mute(0, _bisu)
 			_say("Suara mati." if _bisu else "Suara nyala.")
+		KEY_J:
+			Setelan.isi["musik"] = 0.0 if float(Setelan.isi["musik"]) > 0.01 else 0.5
+			Setelan.simpan()
+			_say("Musik nyala." if float(Setelan.isi["musik"]) > 0.01 else "Musik mati.")
 		KEY_R:
 			if player.kendaraan == null and rumah.kini == null:
 				ke_tempat("cooper")
@@ -488,7 +516,7 @@ func mulai(lanjut: bool) -> void:
 func simpan() -> void:
 	if tur and tur.aktif:                                 # selama tur keadaan pemain disimpan dulu
 		return
-	var d := {"orbit": cahaya.angkasa.t, "cuaca": awan.mode, "keadaan": awan.keadaan}
+	var d := {"planet": cahaya.angkasa.planet, "orbit": cahaya.angkasa.t, "cuaca": awan.mode, "keadaan": awan.keadaan}
 	if player.kendaraan == null and rumah.kini == null and not hub.di_dek:
 		var k := Stasiun.koord(player.global_position)
 		d["pos"] = [k.x, k.y, rad_to_deg(player.arah)]
@@ -500,6 +528,8 @@ func muat() -> void:
 	if d.has("cuaca"):
 		awan.mode = d["cuaca"]
 		awan.keadaan = d["keadaan"]
+	if d.get("planet", "saturnus") != cahaya.angkasa.planet:
+		cahaya.angkasa.pilih(d["planet"])
 	if d.has("orbit"):
 		cahaya.angkasa.t = d["orbit"]
 	if d.has("pos") and rumah.kini == null:
@@ -513,6 +543,15 @@ func _notification(w: int) -> void:
 		simpan()
 
 
+## Planet yang dikelilingi stasiun: saturnus atau jupiter (halaman Langit).
+func ganti_planet(k: String) -> void:
+	if cahaya.angkasa.planet == k:
+		return
+	luar.bulan = -1
+	cahaya.angkasa.pilih(k)
+	_say("Stasiun kini mengorbit %s, %s." % [cahaya.angkasa.nama, "260.000 km, sekali putar 37,6 jam" if k == "saturnus" else "82.550 km, sekali putar 3,7 jam"])
+
+
 func _process(delta: float) -> void:
 	if not siap:
 		return
@@ -523,6 +562,8 @@ func _process(delta: float) -> void:
 		_kamera_menu.global_transform = Stasiun.di(268.0 + 6.0 * sin(_menu_t * 0.03), 7246.0, peta.tinggi(268.0, 7246.0) + 9.0 + 1.2 * sin(_menu_t * 0.05), a + PI) * Transform3D(Basis(Vector3.RIGHT, 0.05), Vector3.ZERO)
 		p = _kamera_menu.global_position
 	awan.perbarui(delta, GameState.speed * 24.0 / GameState.DAY_REAL_S)
+	cahaya.hujan = hujan.k
+	mobil.hujan_k = hujan.k
 	cahaya.perbarui(GameState.jam(), p, delta, awan.tutup, awan.pekat)
 	if cahaya.kabar != "":
 		_say(cahaya.kabar)
@@ -533,6 +574,7 @@ func _process(delta: float) -> void:
 	rel.perbarui(delta)
 	burung.perbarui(delta, hujan.k)
 	mesin.perbarui(delta, hujan.k, cahaya.malam)
+	lapangan.perbarui(delta, hujan.k, cahaya.malam)
 	luar.perbarui(delta)
 	bola.perbarui(delta)
 	tur.perbarui(delta)
@@ -540,8 +582,13 @@ func _process(delta: float) -> void:
 	foto.perbarui(delta)
 	hub.cepat = pelabuhan.perjalanan
 	pelabuhan.perbarui(delta)
+	if bendera:
+		bendera.perbarui(delta, awan.pekat)
+	terminal.perbarui(delta, pelabuhan.papan(), player.global_position.distance_squared_to(Stasiun.pos(110.0, 196.0)) < 40000.0)
 	orang.hujan_k = hujan.k
 	lalu.perbarui(delta)
+	if papan_halte:
+		papan_halte.perbarui(delta)
 	peta.perbarui(p)
 	tumbuhan.perbarui(p)
 	rumah.sudut_putar = cahaya._sudut

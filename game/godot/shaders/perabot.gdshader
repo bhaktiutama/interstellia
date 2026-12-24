@@ -9,6 +9,9 @@ uniform sampler2DArray kota_rinci : filter_linear_mipmap_anisotropic, repeat_ena
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 uniform float rona = 1.0;
 uniform float nyala_siang = 0.06;
+uniform float aus_cat = 1.0;                 // 0 = cat dalam ruangan, tanpa karat
+uniform vec3 langit2 = vec3(0.0);            // cahaya plafon untuk benda di dalam gedung besar; ambien luar ikut meredup
+uniform bool nyala_tetap = false;            // lampu dalam ruangan sama terang siang dan malam
 uniform vec2 rentang = vec2(0.0, 1e6);      // jarak tempat tingkat detail ini tampil
 uniform bool ikut = true;                    // true = diukur dari pemain, false = dari titik pemilihan terakhir (perabot_kota.gd)
 uniform vec2 acu = vec2(0.0);
@@ -32,7 +35,7 @@ void fragment() {
 	vec3 col = v_w * mix(vec3(1.0), v_ins, k == 10 || k == 12 ? 1.0 : (k == 7 ? 0.0 : rona)); float kasar = 0.5; float logam = 0.0; float spek = 0.5; vec3 emi = vec3(0.0); vec2 dn = vec2(0.0); float lap = 0.0;
 	float kaki = 1.0 - smoothstep(0.02, 0.35, v_lok.y);
 	if (k == 0 || k == 2) {
-		vec4 a = texture(kota_dasar, vec3(uv, 3.0)); float aus = (k == 2 ? 0.10 : 0.035) + 0.05 * (1.0 - ao) + 0.05 * kaki; float kl = smoothstep(aus - 0.02, aus + 0.03, a.a);
+		vec4 a = texture(kota_dasar, vec3(uv, 3.0)); float aus = (k == 2 ? 0.10 : 0.035) + 0.05 * (1.0 - ao) + 0.05 * kaki; aus = mix(-1.0, aus, aus_cat); float kl = smoothstep(aus - 0.02, aus + 0.03, a.a);
 		col = mix(vec3(0.115, 0.060, 0.032) * (0.6 + 0.8 * d2.g), col * (0.86 + 0.24 * d1.r), kl); kasar = mix(0.88, 0.40 + 0.18 * d1.g, kl);
 		if (k == 2) { kasar += 0.10; dn = (texture(kota_rinci, vec3(uv * 1.4, 6.0)).rg * 2.0 - 1.0) * 0.6; }
 	} else if (k == 1) { logam = 0.55; kasar = 0.42 + 0.2 * d2.g; col *= 0.85 + 0.25 * d1.r; }
@@ -55,12 +58,12 @@ void fragment() {
 			float F = 0.045 + 0.955 * pow(1.0 - c, 5.0); pantul = env * F; kasar = 0.38; col *= 0.94 + 0.08 * d1.g;
 			float debu = smoothstep(0.35, 0.8, d1.b) * 0.25 + 0.55 * (1.0 - smoothstep(0.25, 0.62, v_lok.y)) * (0.5 + 0.7 * d2.g); col = mix(col, vec3(0.20, 0.18, 0.15), debu * 0.55); pantul *= 1.0 - 0.75 * debu;
 		} else { pantul = env * v_w * 0.75; col *= 0.25; logam = 0.0; }
-	} else if (k == 7) { emi = v_w * (nyala_siang + 5.0 * st_malam); col *= 0.6; kasar = 0.35; }
-	col = mix(col, vec3(0.13, 0.115, 0.095), kaki * 0.35 * (k == 7 || k == 6 ? 0.0 : 1.0) * d1.g);
+	} else if (k == 7) { emi = v_w * (nyala_tetap ? nyala_siang : nyala_siang + 5.0 * st_malam); col *= 0.6; kasar = 0.35; }
+	col = mix(col, vec3(0.13, 0.115, 0.095), kaki * 0.35 * aus_cat * (k == 7 || k == 6 ? 0.0 : 1.0) * d1.g);
 	if (jalan.w > 0.5 && jalan.y > 0.0 && v_lok.y > jalan.z * 0.56 && v_lok.y < jalan.z * 0.86 && abs(v_lok.x) > jalan.y * 0.45) { if (v_lok.z > jalan.x - 0.35) emi += vec3(1.0, 0.95, 0.86) * (0.35 + 7.0 * st_malam); else if (v_lok.z < 0.30 - jalan.x) emi += vec3(1.0, 0.03, 0.015) * (0.10 + 1.3 * st_malam + 3.0 * v_rem); }
 	if (dn != vec2(0.0)) { vec3 t1 = normalize(cross(n, vec3(0.0, 0.0, 1.0) + n.yzx * 0.3)); vec3 t2 = cross(n, t1); n = normalize(n + (t1 * dn.x + t2 * dn.y) * (1.0 - smoothstep(6.0, 25.0, jarak))); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); }
 	ALBEDO = col; ROUGHNESS = kasar; METALLIC = logam; SPECULAR = spek; EMISSION = emi + pantul; v_buka = bk;
-	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * ao * 0.85, 1.0); RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * ao * (k == 6 || k == 10 || k == 9 ? 0.0 : 1.0), 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
+	float dlm = step(0.001, langit2.r); IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * ao * 0.85 * (1.0 - 0.6 * dlm) + langit2 * (0.42 + 0.58 * dot(n, atas_di(v_dunia))) * ao, 1.0); RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * ao * (k == 6 || k == 10 || k == 9 ? 0.0 : 1.0), 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
 }
 
 #include "cahaya_kota.gdshaderinc"

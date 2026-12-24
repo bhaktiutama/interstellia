@@ -174,6 +174,7 @@ func bangku(k: Vector3) -> Dictionary:
 	if _bangku.is_empty():
 		_bangku["halte"] = [peta._set["p_busStop"]["data"], [-0.72, 0.0, 0.72], -0.45]
 		_bangku["kafe"] = [peta._set["p_cafeChair"]["data"], [0.0], 0.0]
+		_bangku["terminal"] = [TerminalDalam.kursi, [-0.66, 0.0, 0.66], 0.02]
 	coba.append_array(_bangku.values())
 	for q in coba:
 		var d: PackedFloat32Array = q[0]

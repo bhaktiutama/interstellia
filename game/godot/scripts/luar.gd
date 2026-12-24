@@ -388,7 +388,7 @@ func ke_bulan(i: int) -> String:
 	jarak_t = 12000.0
 	sasaran = sasaran_t
 	jarak = jarak_t
-	var q: Array = Angkasa.BULAN[i]
+	var q: Array = main.cahaya.angkasa.BULAN[i]
 	return "%s: jarak %d ribu km, tampak %.2f derajat. Lingkaran kuning menandai letaknya. V kembali ke dalam." % [q[0], int(j), rad_to_deg(2.0 * atan(q[2] / 1000.0 / j))]
 
 

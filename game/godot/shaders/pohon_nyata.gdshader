@@ -66,7 +66,7 @@ void fragment() {
 	if (v_jenis > 0.5) {
 		vec4 c = texture(daun, UV); vec4 m = texture(daun_r, UV);
 		float ld = textureQueryLod(daun, UV).x;
-		if (c.a * (1.0 + 0.12 * max(ld - 1.0, 0.0)) < 0.45) discard;
+		if (c.a * (1.0 + (tingkat == 2 ? 0.30 : 0.16) * max(ld - 0.5, 0.0)) < 0.45) discard;
 		vec3 g = normalize(cross(Tu, Bv)); if (tingkat == 0) g = n;                            // helai: normal jalanya sendiri (muka atas)
 		vec2 nt = m.rg * 2.0 - 1.0;
 		vec3 nd = normalize(Tu * nt.x + Bv * nt.y + g * sqrt(max(1.0 - dot(nt, nt), 0.05)));

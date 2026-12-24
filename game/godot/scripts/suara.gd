@@ -18,6 +18,7 @@ var _udara := false
 var _air := false
 var _lagu := 0
 var mati := false
+var _gema: AudioEffectReverb                               # gema ruang untuk langkah, bel, dan bunyi sekali
 
 
 static func gelung(nama: String) -> AudioStreamWAV:
@@ -32,6 +33,17 @@ func pasang(m) -> void:
 	main = m
 	if DisplayServer.get_name() == "headless":
 		mati = true
+	if AudioServer.get_bus_index("Ruang") < 0:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, "Ruang")
+		AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
+		_gema = AudioEffectReverb.new()
+		_gema.wet = 0.03
+		_gema.dry = 1.0
+		_gema.hipass = 0.12
+		AudioServer.add_bus_effect(AudioServer.bus_count - 1, _gema)
+	else:
+		_gema = AudioServer.get_bus_effect(AudioServer.get_bus_index("Ruang"), 0)
 	for nama in ["angin", "daun", "kota", "dengung", "hujan", "hujan_teduh", "ramai", "sungai", "jangkrik", "air_mancur", "mesin_wahana", "rcs", "kabin"]:
 		var p := AudioStreamPlayer.new()
 		p.stream = gelung(nama)
@@ -45,9 +57,12 @@ func pasang(m) -> void:
 		q.unit_size = 6.0
 		q.max_distance = 320.0
 		q.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		q.bus = "Ruang"
+		q.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP
 		add_child(q)
 		_satu.append(q)
 	_kaki = AudioStreamPlayer.new()
+	_kaki.bus = "Ruang"
 	add_child(_kaki)
 	_musik = AudioStreamPlayer.new()
 	add_child(_musik)
@@ -117,6 +132,10 @@ func perbarui(dt: float) -> void:
 	var dalam: float = 0.0 if luar else 1.0
 	var teduh := 1.0 if pl.kendaraan and not (pl.kendaraan is Motor and not pl.kendaraan is Mobil) else 0.0
 	var di_rumah: float = 0.18 if main.rumah.kini else 1.0
+	var aula := TerminalDalam.dalam(k)
+	if aula:                                              # aula terminal: hujan teredam, gema panjang
+		teduh = 1.0
+	var gm: Array = [0.34, 0.92, 0.35] if aula else ([0.42, 0.85, 0.30] if main.pelabuhan.mode == "kapsul" else ([0.10, 0.25, 0.7] if main.rumah.kini else [0.03, 0.5, 0.6]))   # kuat, ukuran, redam
 	var h := GameState.jam()
 	var siang := _ss(5.5, 7.5, h) * (1.0 - _ss(17.5, 19.5, h))
 	var tinggi := clampf(1.0 - k.z / 420.0, 0.0, 1.0)
@@ -125,6 +144,11 @@ func perbarui(dt: float) -> void:
 	var kota := minf(1.0, 1.15 * padat) * tinggi
 	var alam := 1.0 if k.y > 2550.0 and not (k.y > 6400.0 and k.y < 6900.0) else 0.25
 	var buka := 1.0 if k.y > 2550.0 else 0.15
+	if not aula and main.rumah.kini == null and main.pelabuhan.mode != "kapsul":
+		gm = [0.03 + 0.11 * kota, 0.5 + 0.3 * kota, 0.6]     # pantulan ngarai gedung
+	_gema.wet = move_toward(_gema.wet, gm[0], dt * 0.25)
+	_gema.room_size = move_toward(_gema.room_size, gm[1], dt * 0.6)
+	_gema.damping = move_toward(_gema.damping, gm[2], dt * 0.6)
 	var tt := Time.get_ticks_msec() * 0.001
 	var gust := 0.5 + 0.35 * sin(tt * 0.23) + 0.25 * sin(tt * 0.61 + 1.3) * sin(tt * 0.11)
 	_atur("angin", dalam * di_rumah * (0.10 * buka * maxf(0.12, gust - 0.2) + 0.12 * (1.0 - tinggi)), dt)

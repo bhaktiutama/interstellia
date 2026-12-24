@@ -13,6 +13,7 @@ const RODA := {"SM_roda_besar": [0.86, [Vector3(1.55, 0.86, 1.10), Vector3(-1.55
 var peta: Peta
 var pemain
 var suara: Suara
+var tumbuhan: Tumbuhan
 var _petak: Array = []
 var _m: Array = []                                         # {q petak, jenis, n simpul, roda, gulung, debu, dd}
 var _mesh := {}
@@ -232,6 +233,24 @@ func perbarui(dt: float, hujan := 0.0, malam := 0.0) -> void:
 				w[0].basis = Basis(Vector3.UP, PI if w[2] else 0.0) * Basis(Vector3.RIGHT, fposmod(dd / w[1], TAU) * (-1.0 if w[2] else 1.0))
 			if m["gulung"]:
 				m["gulung"].rotation.x = fposmod(_t * 3.6, TAU)
+	if tumbuhan and kerja:                                  # bekas potongan di petak yang sedang dipanen
+		var pa := PackedVector4Array()
+		var pb := PackedVector4Array()
+		for m in _m:
+			if m["j"] == "panen" and pa.size() < 4:
+				var q: Array = m["q"]
+				var W := float(q[1]) - float(q[0]) - 12.0
+				var nl := maxi(1, int(floor((float(q[3]) - float(q[2]) - 8.0) / LAJUR)))
+				var tot := (W + BELOK) * nl - BELOK
+				var dd := fmod(_t * 2.2 + m["benih"] * 7000.0, 2.0 * tot)
+				var x := 2.0 * tot - dd if dd > tot else dd
+				var l := mini(nl - 1, int(floor(x / (W + BELOK))))
+				pa.append(Vector4(q[0], q[1], q[2], q[3]))
+				pb.append(Vector4(l, minf(x - l * (W + BELOK), W), -1.0 if l % 2 == 1 else 1.0, 1.0 if dd > tot else 0.0))
+		while pa.size() < 4:
+			pa.append(Vector4.ZERO)
+			pb.append(Vector4.ZERO)
+		tumbuhan.panen(pa, pb)
 	if suara:
 		suara.mesin_ladang(_dekat_mesin(k) if kerja else [])
 

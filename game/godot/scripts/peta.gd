@@ -327,9 +327,12 @@ func _buat_dasar() -> void:
 		if d["nama"] == "d_padat_0_0":
 			n.mesh = _tanpa_kolam(n.mesh)
 		if k == "padat":
-			n.mesh = monumen.buang(n.mesh)
+			n.mesh = TerminalDalam.buang(monumen.buang(n.mesh))
+		elif k == "kaca":
+			n.mesh = TerminalDalam.buang(n.mesh, true)
 		n.mesh = _tanpa_rel(_tanpa_gerak(rumah_pemain.buang(n.mesh)))
 		n.name = d["nama"]
+		n.visible = k != "t34"                                # papan keberangkatan lama; yang hidup ada di terminal_dalam.gd
 		if k == "kaca" or int(d["tri"]) < 40:
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		induk.add_child(n)
@@ -462,6 +465,8 @@ func _buat_set() -> void:
 			for i in range(data.size() / 20):
 				data[i * 20 + 15] = KotaDekat.benih(data[i * 20 + 3], data[i * 20 + 7], data[i * 20 + 11]) / 1024.0
 			data = monumen.kumpulkan(nm, data, _jenis_distrik)
+		if nm == "i585":                                  # bangku polos terminal, diganti kursi terminal_dalam.gd
+			data.fill(0.0)
 		var mesh := _mesh(nm, mat)
 		var sel := {}
 		for q in d["sel"]:

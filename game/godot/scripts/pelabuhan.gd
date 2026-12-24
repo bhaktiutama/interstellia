@@ -839,4 +839,4 @@ func papan() -> Array:
 	var j := jadwal(_T)
 	var mm := func(s: float) -> String: return "%d:%02d" % [int(s) / 60, int(s) % 60]
 	var st: String = {"sandar": "NAIK · " + mm.call(j[1]), "berangkat": "BERANGKAT", "tiba": "TIBA · " + mm.call(j[1]), "pergi": "DI JALAN"}[j[0]]
-	return [["KS-07S", "Orbit Saturnus (bebas)", "B1", "SIAP · GERBANG B1" if mode in ["", "kapsul", "pilih"] else ("NAIK" if mode in ["masuk", "sandar"] else "TERBANG")], ["PR-11", "Terjadwal · Mimas", "B2", st], ["CG-3", "Kargo · Enceladus", "B3", "BONGKAR MUAT"], ["TG-1", "Kapal tunda · patroli", "-", "BERTUGAS"], ["GX-01", "Wahana cadangan · parkir", "B4", "SIAGA"]]
+	return [["KS-07S", "Orbit %s (bebas)" % main.cahaya.angkasa.nama, "B1", "SIAP · GERBANG B1" if mode in ["", "kapsul", "pilih"] else ("NAIK" if mode in ["masuk", "sandar"] else "TERBANG")], ["PR-11", "Terjadwal · " + main.cahaya.angkasa.BULAN[0][0], "B2", st], ["CG-3", "Kargo · " + main.cahaya.angkasa.BULAN[1][0], "B3", "BONGKAR MUAT"], ["TG-1", "Kapal tunda · patroli", "-", "BERTUGAS"], ["GX-01", "Wahana cadangan · parkir", "B4", "SIAGA"]]

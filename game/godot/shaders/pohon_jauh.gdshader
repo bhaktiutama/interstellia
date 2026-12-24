@@ -33,20 +33,23 @@ void vertex() {
 }
 
 void fragment() {
-	float ig = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))); float ih = fract(ig * 7.13 + 0.37);
+	float ig = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	float ld = log2(max(max(length(dFdx(v_a)), length(dFdy(v_a))) * 128.0, 1e-3));
 	float msk = smoothstep(batas.x, batas.y, v_jr); if (msk <= 1.0 - ig) discard;
-	vec2 uv = v_a; vec2 f = v_fa.xy; if (ih > v_w.x) { uv = v_b; f = v_fa.zw; } if (ih > v_w.x + v_w.y) { uv = v_c; f = v_fb.xy; }
-	float l = clamp(ld, 0.0, 4.0); float tp = 0.5 * exp2(l) / 128.0;
-	if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard;
-	vec3 q = vec3((f + clamp(vec2(uv.x, 1.0 - uv.y), vec2(tp), vec2(1.0 - tp))) / 8.0, v_fb.z);
-	vec4 c = textureLod(gambar, q, l); if (c.a * (1.0 + 0.22 * max(ld, 0.0)) < 0.42) discard;
-	vec4 m = textureLod(gambar_n, q, l); vec3 n = normalize(v_m * (m.rgb * 2.0 - 1.0)); vec3 up = atas_di(v_dunia);
+	float l = clamp(ld, 0.0, 4.0); float tp = 0.5 * exp2(l) / 128.0; vec4 c = vec4(0.0); vec4 m = vec4(0.0);
+	for (int i = 0; i < 3; i++) {                                   // tiga arah pandang terdekat dicampur rata, tanpa pola titik
+		vec2 uv = i == 0 ? v_a : (i == 1 ? v_b : v_c); vec2 f = i == 0 ? v_fa.xy : (i == 1 ? v_fa.zw : v_fb.xy); float w = v_w[i];
+		if (w < 0.02 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) continue;
+		vec3 q = vec3((f + clamp(vec2(uv.x, 1.0 - uv.y), vec2(tp), vec2(1.0 - tp))) / 8.0, v_fb.z); vec4 ci = textureLod(gambar, q, l); w *= ci.a; c += vec4(ci.rgb, 1.0) * w; m += textureLod(gambar_n, q, l) * w;
+	}
+	if (c.a * (1.0 + 0.22 * max(ld, 0.0)) < 0.42) discard; c.rgb /= c.a; m /= c.a;
+	vec3 n = normalize(v_m * (m.rgb * 2.0 - 1.0)); vec3 up = atas_di(v_dunia);
 	if (dot(n, up) < 0.0) n = normalize(n - up * dot(n, up) * 0.85);
 	vec3 col = c.rgb; float hijau = smoothstep(0.98, 1.10, c.g / max(c.r, 0.002));
 	if (v_fb.w > 0.5) col *= mix(vec3(1.0), v_musim.rgb * 1.25, 0.45 * step(0.01, v_musim.r));
 	else { vec4 ms = v_musim; ms.a = clamp(ms.a, 0.0, 1.0) * hijau; col = musim(col, ms); }
 	col = kalem(col); col *= mix(mix(vec3(0.92, 0.98, 0.95), vec3(1.08, 1.02, 0.86), v_ac.x), vec3(1.0), step(0.5, v_fb.w)) * mix(0.90, 1.08, v_ac.y);
+	float jh = smoothstep(150.0, 1300.0, v_jr); col = mix(col, mix(vec3(dot(col, vec3(0.30, 0.59, 0.11))), col, 0.58) * 0.86, jh);
 	ALBEDO = col; ROUGHNESS = 0.75; SPECULAR = 0.2; float ao = m.a;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * mix(0.45, 1.0, ao), 1.0); RADIANCE = vec4(st_seberang * 0.2 * ao, 1.0);

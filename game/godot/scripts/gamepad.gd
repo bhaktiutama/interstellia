@@ -9,6 +9,12 @@ var _tekan := {}
 var _tbl := {}
 
 
+## Getar pegangan: lemah, kuat (0..1), lama (detik). Tanpa gamepad tidak berbuat apa-apa.
+static func getar(lemah: float, kuat: float, lama: float) -> void:
+	if not Input.get_connected_joypads().is_empty():
+		Input.start_joy_vibration(0, lemah, kuat, lama)
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Input.joy_connection_changed.connect(func(_d, _a): tersambung = not Input.get_connected_joypads().is_empty())

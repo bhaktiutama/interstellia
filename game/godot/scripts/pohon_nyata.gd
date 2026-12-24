@@ -18,6 +18,7 @@ const RAPAT := [1.0, 0.88, 0.77, 0.67, 0.58, 0.5]
 const BAYANG := 46.0
 
 static var segala_arah := false        # benar selama spion mobil hidup: pohon di belakang kamera ikut digambar
+static var lensa := 1.0                                  # lensa panjang kamera foto: pohon rinci sampai lebih jauh
 var pengali := 1.0                                       # kualitas gambar (setelan.gd)
 var _k := 1.0                          # pengali jarak detail saat ini
 var _arah := Vector3.ZERO
@@ -37,9 +38,57 @@ func pasang(peta: Peta) -> void:
 	pasang_data(peta.isian.pohon(peta.blok("pohon.b").to_float32_array(), peta))
 
 
+## Warna daun menurut suasana: peluang, kuat, dan palet tiap jenis dari versi web (LEAF, TREE_SPECIES.fall). Data peta = suasana campur.
+var suasana := "campur"
+const PALET := {"kuning": Color8(232, 180, 30), "jingga": Color8(228, 112, 26), "merah": Color8(170, 38, 24), "cokelat": Color8(150, 92, 40), "hijau_kuning": Color8(172, 190, 62), "perunggu": Color8(178, 104, 46)}
+const GUGUR := {"maple": [1.0, 0.95, ["kuning", "jingga", "merah", "jingga"]], "birch": [1.0, 0.95, ["kuning"]], "elm": [0.7, 0.85, ["kuning", "jingga"]], "oak": [0.6, 0.8, ["jingga", "cokelat"]], "poplar": [0.5, 0.85, ["kuning"]],
+		"willow": [0.5, 0.6, ["hijau_kuning"]], "aspen": [0.85, 0.9, ["kuning", "jingga"]], "beech": [0.8, 0.85, ["jingga", "perunggu", "cokelat"]], "basswood": [0.7, 0.8, ["kuning"]], "chestnut": [0.7, 0.8, ["kuning", "cokelat"]],
+		"ash": [0.75, 0.85, ["kuning", "hijau_kuning"]], "walnut": [0.7, 0.8, ["kuning", "cokelat"]], "hickory": [0.8, 0.9, ["kuning"]], "blacklocust": [0.65, 0.8, ["kuning", "hijau_kuning"]], "honeylocust": [0.8, 0.9, ["kuning"]]}
+
+
+func _musim() -> void:
+	if suasana == "campur":
+		return
+	for o in range(0, _data.size(), 20):
+		var j: String = JENIS[int(_data[o + 16] + 0.5) / 2]
+		if j == "bunga":
+			continue
+		if suasana == "hijau":
+			_data[o + 15] = 0.0
+		elif GUGUR.has(j) and _data[o + 15] < 0.01:
+			var x := sin(_data[o + 3] * 7.123 + _data[o + 11] * 3.917) * 91731.37
+			var h := x - floorf(x)
+			var g: Array = GUGUR[j]
+			if h < g[0]:
+				var c: Color = PALET[g[2][mini(int(h / g[0] * g[2].size()), g[2].size() - 1)]].srgb_to_linear()
+				_data[o + 12] = c.r
+				_data[o + 13] = c.g
+				_data[o + 14] = c.b
+				_data[o + 15] = g[1]
+
+
+## Pohon berdaun terdekat dari (s, za): [s, za, tinggi, jari-jari tajuk, warna] untuk daun jatuh.
+func sumber_daun(k: Vector3, jauh: float, maks: int) -> Array:
+	var r := []
+	for i in range(int((k.x - jauh) / 64.0) - 1, int((k.x + jauh) / 64.0) + 2):
+		for j in range(maxi(int((k.y - jauh) / 64.0), 0), int((k.y + jauh) / 64.0) + 1):
+			for q in _petak.get(Vector2i(posmod(i, int(ceil(Stasiun.KEL / 64.0))), j), PackedInt32Array()):
+				var o: int = q * 20
+				if JENIS[int(_data[o + 16] + 0.5) / 2] in ["pine", "fir", "hemlock", "arborvitae", "redcedar"]:
+					continue
+				var p := Stasiun.koord(Vector3(_data[o + 3], _data[o + 7], _data[o + 11]))
+				var d := Vector2(Stasiun.bungkus(p.x - k.x), p.y - k.y).length()
+				if d < jauh:
+					var w := Color(_data[o + 12], _data[o + 13], _data[o + 14]) if _data[o + 15] > 0.2 else Color(0.16, 0.24, 0.05)
+					r.append([d, p.x, p.y, p.z, _data[o + 17], _data[o + 18], w])
+	r.sort_custom(func(a, b): return a[0] < b[0])
+	return r.slice(0, maks)
+
+
 ## `data` = 20 angka per pohon seperti blok pohon.b di peta (matriks 3 x 4, warna musim, templat, tinggi, jari-jari tajuk, hutan). `hanya` = model yang dimuat (untuk uji).
 func pasang_data(data: PackedFloat32Array, hanya: Array = []) -> void:
 	_data = data
+	_musim()
 	var n := _data.size() / 20
 	_dari.resize(n)
 	var no := {}
@@ -112,7 +161,7 @@ func _muat(j: String) -> Dictionary:
 		m.set_shader_parameter("ganti", GANTI)
 		var rc := RINCI.x + RINCI.y * float(h["H"])
 		r["rinci"] = rc
-		m.set_shader_parameter("pudar", [Vector4(-2, -1, 1000, 1001), Vector4(-2, -1, rc - 2.5, rc), Vector4(rc - 2.5, rc, DAHAN - 8.0, DAHAN), Vector4(-2, -1, 1000, 1001)][t])
+		m.set_shader_parameter("pudar", [Vector4(-2, -1, 1000, 1001), Vector4(-2, -1, rc - 2.5, rc), Vector4(rc - 2.5, rc, DAHAN - 4.0, DAHAN), Vector4(-2, -1, 1000, 1001)][t])
 		_mat.append(m)
 		r["mat%d" % t] = m
 		if t == 0:
@@ -143,7 +192,7 @@ func _pasang_jauh(n: int) -> void:
 	_jauh.shader = load("res://shaders/pohon_jauh.gdshader")
 	_jauh.set_shader_parameter("gambar", load(F + "T_Jauh_Warna.webp"))
 	_jauh.set_shader_parameter("gambar_n", load(F + "T_Jauh_Normal.webp"))
-	_jauh.set_shader_parameter("batas", Vector2(DAHAN - 8.0, DAHAN))
+	_jauh.set_shader_parameter("batas", Vector2(DAHAN - 4.0, DAHAN))
 	var uk := PackedVector3Array()
 	for i in range(_model.size()):
 		if _model[i].is_empty():
@@ -177,6 +226,7 @@ func _pasang_jauh(n: int) -> void:
 
 
 func _pilih(p: Vector3) -> void:
+	var dh := DAHAN * lensa
 	var buf := []
 	for m in _model:
 		buf.append([PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()])
@@ -195,7 +245,7 @@ func _pilih(p: Vector3) -> void:
 				var o: int = i * 20
 				var q := Vector3(_data[o + 3], _data[o + 7], _data[o + 11])
 				var d := q.distance_to(p)
-				if d > DAHAN + 4.0:
+				if d > dh + 4.0:
 					continue
 				var m: Dictionary = _model[_dari[i]]
 				var lihat := segala_arah or d < 14.0
@@ -205,7 +255,7 @@ func _pilih(p: Vector3) -> void:
 				calon.append([i, d, lihat])
 				if lihat:
 					for a in range(RAPAT.size()):
-						if d < DAHAN * RAPAT[a]:
+						if d < dh * RAPAT[a]:
 							biaya[a] += m["tri1"] if d < m["rinci"] * RAPAT[a] else m["tri2"]
 	var a := 0
 	while a < RAPAT.size() - 1 and biaya[a] > ANGGARAN * pengali:
@@ -215,8 +265,8 @@ func _pilih(p: Vector3) -> void:
 		if not m.is_empty():
 			var rc: float = m["rinci"] * _k
 			m["mat1"].set_shader_parameter("pudar", Vector4(-2, -1, rc - 2.5, rc))
-			m["mat2"].set_shader_parameter("pudar", Vector4(rc - 2.5, rc, DAHAN * _k - 8.0, DAHAN * _k))
-	_jauh.set_shader_parameter("batas", Vector2(DAHAN * _k - 8.0, DAHAN * _k))
+			m["mat2"].set_shader_parameter("pudar", Vector4(rc - 2.5, rc, dh * _k - 4.0, dh * _k))
+	_jauh.set_shader_parameter("batas", Vector2(dh * _k - 4.0, dh * _k))
 	for e in calon:
 		var i: int = e[0]
 		var d: float = e[1]
@@ -236,7 +286,7 @@ func _pilih(p: Vector3) -> void:
 			continue
 		if d < rc + 3.0:
 			buf[no][0].append_array(b)
-		if d > rc - 5.5 and d < DAHAN * _k + 3.0:
+		if d > rc - 5.5 and d < dh * _k + 3.0:
 			buf[no][1].append_array(b)
 		if d < float(m["W"]) * sr * s * 1.35 + GANTI.y + 3.0 or (m["nama"].ends_with("_b") and d < 24.0):
 			_dekat.append([i, no, b, st * s])

@@ -208,12 +208,12 @@ def ceri(rng):
     return hasil(np.clip(t, 0, 1), c, 0.018, 0.55, 0.35, rng)
 
 
-def bersisik(rng, nx, ny, warna, dalam, lumut, lapis=3):
+def bersisik(rng, nx, ny, warna, dalam, lumut, lapis=3, celah=0.26, gelap=1.0):
     """Sisik bertumpuk seperti keping (pinus, hemlock)."""
     t = np.zeros((N, N))
     e, no = retak(rng, nx, ny, 0.13, 0.95)
     e = np.maximum(e + 0.05 * derau(rng, 36, 24, 4, 0.75), 0)
-    a = sm(0, 0.26, e)
+    a = sm(0, celah, e)
     t += a * (0.45 + 0.15 * no)
     for k in range(1, lapis + 1):
         e2, n2 = retak(rng, int(nx * (1 + 0.8 * k)), int(ny * (1 + 0.9 * k)), 0.35, 0.95)
@@ -224,7 +224,7 @@ def bersisik(rng, nx, ny, warna, dalam, lumut, lapis=3):
     t = np.clip(mdr(t), 0, 1)
     c0, c1, c2 = warna
     c = np.broadcast_to(np.array(c0, float), (N, N, 3)).copy()
-    c = campur(c, c1, sm(0.18, 0.45, t))
+    c = campur(c, c1, sm(0.18 - 0.16 * (1 - gelap), 0.45, t))
     c = campur(c, c2, sm(0.55, 0.95, t) * (0.4 + 0.6 * nw))
     c = c * (0.86 + 0.28 * nw[..., None])
     return hasil(t, c, dalam, 0.90, lumut, rng)
@@ -243,7 +243,7 @@ def main(keluar):
         berbilah(Rg(9), 6, 1, 0.12, 0.25, ((54, 48, 42), (112, 106, 96), (150, 144, 133)), 0.40, 0.040, 0.6, 0.36, 0.30, datar=0.2),   # hickory: keping panjang terangkat
         berbilah(Rg(10), 8, 2, 0.60, 0.95, ((52, 42, 32), (98, 86, 68), (136, 125, 104)), 0.26, 0.046, 0.4, 0.28),                     # locust: tali berkelok
         berbilah(Rg(11), 6, 2, 0.12, 0.30, ((46, 41, 37), (88, 80, 72), (118, 109, 99)), 0.26, 0.024, 0.5, 0.16, 0.45, datar=0.5),     # honeylocust: lempeng bertepi
-        bersisik(Rg(12), 8, 4, ((66, 49, 40), (120, 92, 73), (160, 132, 111)), 0.030, 0.15),                                           # pinus: keping merah bata
+        bersisik(Rg(12), 9, 2, ((74, 54, 43), (126, 93, 72), (168, 134, 108)), 0.034, 0.15, 4, 0.17, 0.5),                                           # pinus: keping merah bata
         bersisik(Rg(13), 11, 5, ((58, 45, 37), (100, 81, 65), (131, 114, 97)), 0.028, 0.6, 2),                                         # hemlock
         fir(Rg(14)),
         berbilah(Rg(15), 30, 1, 0.42, 0.45, ((78, 58, 46), (126, 103, 83), (163, 148, 131)), 0.34, 0.018, 0.3, 0.50),                  # aras: serat panjang

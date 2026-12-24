@@ -44,5 +44,6 @@ void fragment() {
 	}
 	vec3 nw = normalize(n + (U * nn.x - D * nn.y) * 0.8); alb *= mix(1.0, m.r, 0.4);
 	ALBEDO = alb; ROUGHNESS = ks; SPECULAR = 0.5; EMISSION = em; NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
-	IRRADIANCE = vec4(ambien_luar(nw) * 1.6 + st_garis * 0.02, 1.0); RADIANCE = vec4(pantul_luar(reflect(-V, nw)), 1.0); FOG = vec4(0.0);
+	vec3 tumpah = cincin ? st_garis * 0.02 : st_garis * mix(0.34, 0.09, clamp(d / 80.0, 0.0, 1.0)) + vec3(0.018, 0.019, 0.021);   // cahaya stasiun yang turun lewat kaca Skyway
+	IRRADIANCE = vec4(ambien_luar(nw) * 1.6 + tumpah, 1.0); RADIANCE = vec4(pantul_luar(reflect(-V, nw)), 1.0); FOG = vec4(0.0);
 }

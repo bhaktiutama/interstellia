@@ -28,6 +28,7 @@ var _bh: ShaderMaterial
 var _bh_roda: ShaderMaterial
 var _bh_kabin: ShaderMaterial
 var _kc: ShaderMaterial
+var hujan_k := 0.0                                          # kuat hujan di atas mobil (main.gd)
 var _isi: Node3D                                          # semua mesh mobil yang sedang dipakai
 var _spion: SubViewport
 var _kamera_spion: Camera3D
@@ -397,6 +398,7 @@ func _tabrak(laju: float) -> void:
 		_t_tabrak = _waktu
 		_sekali["bentur"].volume_db = linear_to_db(minf(1.0, laju / 15.0))
 		_sekali["bentur"].play()
+		GamepadPeta.getar(0.4, minf(1.0, laju / 12.0), 0.22)
 		pesan.emit("Tabrakan pada %d km/jam. Mobil berhenti." % int(laju * 3.6))
 
 
@@ -436,6 +438,8 @@ func _process(delta: float) -> void:
 	_bh_kabin.set_shader_parameter("gigi", 1 if v < -0.1 else (0 if gigi == 0 else gigi + 1))
 	_bh_kabin.set_shader_parameter("di_peta", Vector3(s, za, arah))
 	_kc.set_shader_parameter("dalam", 0.0 if belakang else 1.0)
+	_kc.set_shader_parameter("hujan", hujan_k)
+	_kc.set_shader_parameter("laju", absf(v))
 	_lampu.visible = malam > 0.02
 	_lampu.light_energy = 110.0 * malam
 	_rem.visible = malam > 0.02

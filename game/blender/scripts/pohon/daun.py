@@ -134,17 +134,17 @@ def tulang_sirip(w, n, sudut, naik=0.35, v0=0.03, v1=0.93, ke=0.96, r0=0.012, se
 # ---------- bentuk tiap jenis ----------
 def ek(rng):
     j = lambda k=0.02: rng.normal(0, k)
-    n = 4
-    V = [0.20, 0.37, 0.545, 0.72]
-    X = [0.17, 0.25, 0.31, 0.24]
+    n = 3
+    V = [0.19, 0.41, 0.63]
+    X = [0.20, 0.30, 0.28]
     sisi = []
     T = [(np.stack([0.006 * np.sin(np.linspace(0, 5, 30)), np.linspace(-0.01, 0.95, 30)], 1), 0.013, 0.003, 0)]
     for s in (1, -1):
         P = [(0.012, 0.0), (0.030, 0.07)]
         for i in range(n):
-            v, x = V[i] + j(0.015) + (0.03 if s < 0 else 0), X[i] * (1 + j(0.10))
+            v, x = V[i] + j(0.015) + (0.03 if s < 0 else 0), X[i] * (1 + j(0.07))
             y = v + 0.07 + 0.12 * x / 0.3 + j(0.01)
-            lb = (0.034 + 0.010 * i) * rng.uniform(0.9, 1.15)
+            lb = (0.052 + 0.010 * i) * rng.uniform(0.9, 1.15)
             d = np.array([x, y - v])
             d = d / np.linalg.norm(d)
             q = np.array([-d[1], d[0]])
@@ -152,7 +152,7 @@ def ek(rng):
             P += [tuple(u - d * 0.075 - q * lb * 0.92), tuple(u - d * 0.012 - q * lb * 0.75), tuple(u), tuple(u - d * 0.012 + q * lb * 0.75), tuple(u - d * 0.075 + q * lb * 0.88)]
             if i < n - 1:
                 c = (V[i] + V[i + 1]) / 2 + 0.075
-                P.append((0.052 + 0.020 * i + abs(j(0.015)), c + j(0.008)))
+                P.append((0.080 + 0.030 * i + abs(j(0.018)), c + j(0.008)))
             T.append((spl([(0, v), (x * 0.45 * 1.0, v + (y - v) * 0.36), (x * 0.95, y - 0.008)], 10) * [s, 1], 0.0062, 0.0016, 1))
             m = np.array([x * 0.5, v + (y - v) * 0.42])
             for k in (-1, 1):
@@ -219,7 +219,7 @@ HELAI = {
     "willow": sederhana(lancip(0.056, 0.34, 0.8, 1.25), 16, 48, (50, 0.0022, 1.0, False), 0.9, 0.0, 0.07, 0.9, r0=0.0075),
     "ceri": sederhana(lancip(0.22, 0.45, 0.7, 0.95, 0.4), 9, 50, (34, 0.012, 1.0, False), 0.8, 0.0, 0.18, 0.9),
     # anak daun
-    "ash": sederhana(lancip(0.200, 0.42, 0.75, 0.95, 0.2), 9, 58, (13, 0.004, 0.6, False), 0.75, 0.02, 0.05, 0.9),
+    "ash": sederhana(lancip(0.150, 0.40, 0.75, 0.95, 0.2), 9, 58, (13, 0.004, 0.6, False), 0.75, 0.02, 0.05, 0.9),
     "walnut": sederhana(lancip(0.140, 0.28, 0.5, 1.25, 0.2), 12, 60, (30, 0.007, 0.9, False), 0.8, 0.04, 0.01, 0.92),
     "hickory": sederhana(lancip(0.215, 0.60, 0.95, 0.75, 0.3), 14, 50, (34, 0.009, 0.9, False), 0.35, 0.0, 0.01, 0.96),
     "blacklocust": sederhana(lancip(0.235, 0.50, 0.55, 0.50), 7, 52, None, 0.8, 0.0, 0.06, 0.85),
@@ -408,14 +408,14 @@ class Kanvas:
 # ---------- daun majemuk, jarum, bunga ----------
 def majemuk(k, j, rng, L, warna):
     f = HELAI[j]
-    su = {"ash": [(0.34, 0.36), (0.58, 0.42), (0.80, 0.42)], "hickory": [(0.36, 0.34), (0.66, 0.50)]}.get(j)
+    su = {"ash": [(0.27, 0.27), (0.47, 0.32), (0.67, 0.33), (0.87, 0.30)], "hickory": [(0.36, 0.34), (0.66, 0.50)]}.get(j)
     if j == "walnut":
         su = [(0.16 + 0.80 * i / 8, 0.155 + 0.075 * math.sin(math.pi * min(1, (i + 1.2) / 7.5))) for i in range(9)]
     if j == "blacklocust":
         su = [(0.17 + 0.72 * i / 7, 0.170 + 0.02 * math.sin(math.pi * i / 6)) for i in range(8)]
     if j == "honeylocust":
         su = [(0.10 + 0.84 * i / 13, 0.150 + 0.035 * math.sin(math.pi * i / 12)) for i in range(14)]
-    ujung = {"ash": 0.40, "hickory": 0.52, "walnut": 0.0, "blacklocust": 0.17, "honeylocust": 0.0}[j]
+    ujung = {"ash": 0.33, "hickory": 0.52, "walnut": 0.0, "blacklocust": 0.17, "honeylocust": 0.0}[j]
     R = 1 - ujung * 0.98                                          # panjang rakis
     b = rng.normal(0, 0.05)
     tk = lambda v: np.array([b * v * v * L, v * R * L]) if v >= 0 else np.array([0, v * R * L])
@@ -423,7 +423,7 @@ def majemuk(k, j, rng, L, warna):
     for v, u in su:
         for s in rng.permutation([-1, 1]):
             v2 = v + (0.018 if j in ("walnut", "honeylocust") else 0.0) * s
-            sd = {"ash": 0.98, "hickory": 0.95, "walnut": 1.22, "blacklocust": 1.30, "honeylocust": 1.25}[j] - 0.30 * max(0, v - 0.7) + rng.normal(0, 0.05)
+            sd = {"ash": 1.06, "hickory": 0.95, "walnut": 1.22, "blacklocust": 1.30, "honeylocust": 1.25}[j] - 0.30 * max(0, v - 0.7) + rng.normal(0, 0.05)
             k.helai(f(rng), tk(v2) + [s * 0.004 * L, 0], math.pi / 2 - s * sd, u * L * rng.uniform(0.93, 1.05), warna, rng.uniform(0.90, 1.06), 0.25, cacat=0.35)
     if ujung:
         k.helai(f(rng), tk(1.0), math.pi / 2 - b + rng.normal(0, 0.05), ujung * L, warna, 1.0, 0.25, cacat=0.4)

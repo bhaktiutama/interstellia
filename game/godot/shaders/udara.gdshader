@@ -1,0 +1,60 @@
+shader_type spatial;
+render_mode unshaded, blend_premul_alpha, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled;
+#include "stasiun.gdshaderinc"
+// Udara stasiun, dihitung sekali di layar dari kedalaman: kabut pagi setebal 30 m yang menempel di tanah, berkas cahaya garis sumbu di sela awan,
+// berkas Matahari lewat end cap, dan pendar lampu jalan di udara lembap (rumus versi web, copper5.md 2.7 sampai 2.9).
+uniform sampler2D kedalaman : hint_depth_texture, filter_nearest, repeat_disable;
+uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
+global uniform sampler2D st_awan : filter_linear_mipmap, repeat_enable;
+uniform float pagi = 0.0;          // kabut tanah
+uniform float berkas = 0.0;        // 0 = tanpa berkas cahaya
+uniform float lampu = 0.0;         // kelembapan yang memperlihatkan pendar lampu
+uniform vec3 sinar = vec3(0.0);    // warna sinar Matahari x terang
+
+void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
+
+void fragment() {
+	float z = texture(kedalaman, SCREEN_UV).r;
+	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0); p.xyz /= p.w;
+	vec3 a = CAMERA_POSITION_WORLD; vec3 d = (INV_VIEW_MATRIX * vec4(p.xyz, 0.0)).xyz; float D = length(d); d /= max(D, 1e-4);
+	float ig = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	vec3 tambah = vec3(0.0); float tutup = 0.0;
+	if (berkas > 0.0) {
+		float L = min(D, 8500.0); float gelap = 0.0; float hz = 0.0; float br = 0.0;
+		for (int i = 0; i < 24; i++) {
+			float x = (float(i) + 0.25 + 0.5 * ig) / 24.0; float t = L * x * x; float dt = 2.0 * L * x / 24.0; vec3 q = a + d * t; float r = length(q.xy);
+			if (r > R_ST || abs(q.z) > 4000.0) continue;
+			float aw = textureLod(st_awan, vec2(atan(q.y, q.x) * R_ST / KEL, 0.5 - q.z / 8000.0), 1.0).r; float lit = 1.0 - clamp(aw * 1.6, 0.0, 1.0) * smoothstep(560.0, 760.0, r);
+			float ft = st_kabut_k * t; gelap += 2.0 * st_kabut_k * ft * exp(-ft * ft) * dt * (1.0 - lit);
+			float c2 = dot(q.xy / max(r, 1.0), -d.xy); hz += max(lit - 0.45, 0.0) * (0.5 + 0.375 / pow(1.25 - min(c2, 1.0), 1.5)) * dt * (1.0 - smoothstep(4000.0, 8000.0, t)) * smoothstep(20.0, 200.0, r);
+			float tt = (4000.0 - q.z) / max(st_surya.z, 0.05); br += (1.0 - smoothstep(900.0, 1000.0, length(q.xy + st_surya.xy / max(length(st_surya), 1e-3) * tt))) * dt;
+		}
+		float ct = dot(d, normalize(st_surya)); float ph = 0.08 + 0.64 / (12.566 * pow(1.36 - 1.2 * ct, 1.5));
+		tambah += st_garis * hz * 3.2e-5 * berkas + sinar * br * 6.0e-6 * ph * berkas; tutup = clamp(gelap * 0.8 * berkas, 0.0, 0.6);
+	}
+	if (lampu > 0.0 && st_malam > 0.05 && R_ST - length(a.xy) < 60.0) {
+		float L = min(D, 160.0); vec3 e = vec3(0.0);
+		for (int i = 0; i < 12; i++) {
+			float x = (float(i) + ig) / 12.0; float t = L * x * x; float dt = 2.0 * L * x / 12.0; vec3 q = a + d * t; float h = R_ST - length(q.xy);
+			if (h > 14.0 || h < -4.0) continue;
+			float pl = min(kolam_lampu(vec2(atan(q.y, q.x) * R_ST, q.z + 4000.0)), 1.0); float p3 = pl * pl * pl;
+			e += (p3 * (1.0 - smoothstep(6.5, 8.6, h)) + p3 * pl * exp(-(h - 8.0) * (h - 8.0) / 5.0) * 1.6 * min(1.0, lampu / 0.01)) * dt * exp(-t * 0.004);
+		}
+		tambah += vec3(1.0, 0.72, 0.42) * 1.5 * st_malam * e * (0.0006 + lampu);
+	}
+	if (pagi > 0.02) {
+		float L = min(D, 6000.0); float tau = 0.0; float x0 = 0.0;
+		for (int i = 0; i < 18; i++) {                               // titik contoh rapat di dekat mata dan di dekat permukaan
+			float u = (float(i) + 1.0) / 18.0; float x1 = clamp(mix(u * u * u, 1.0 - pow(1.0 - u, 3.0), 0.45), x0, 1.0);
+			vec3 q = a + d * L * mix(x0, x1, 0.25 + 0.5 * ig); float h = R_ST - length(q.xy);
+			if (h > -40.0 && h < 220.0) {
+				vec2 P = vec2(atan(q.y, q.x) * R_ST, q.z); float gm = textureLod(derau, P / 620.0 + TIME * vec2(0.0006, 0.0003), 0.0).r * 0.65 + textureLod(derau, P / 170.0 - TIME * vec2(0.0012, 0.0), 0.0).g * 0.35;
+				tau += exp(-max(h, 0.0) / 30.0) * (x1 - x0) * smoothstep(0.18, 0.72, gm) * 1.7;
+			}
+			x0 = x1;
+		}
+		float k = 1.0 - exp(-tau * L * 0.0038 * pagi); vec3 c = mix(st_kabut, st_garis * 0.62 + st_ambien, 0.45) * 1.05;
+		tambah = mix(tambah, c, k); tutup = 1.0 - (1.0 - tutup) * (1.0 - k);
+	}
+	ALBEDO = tambah; ALPHA = tutup;
+}

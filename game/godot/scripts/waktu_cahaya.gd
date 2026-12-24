@@ -10,6 +10,14 @@ var jam := 10.0
 var malam := 0.0
 var luar := false                                        # kamera di luar silinder: tanpa kabut, ambien bintang dan pantulan Saturnus
 var _sudut := 0.0
+var _lembap: MeshInstance3D
+var _pasca: ColorRect
+var mutu := 1                                              # 0 Ultra .. 4 Hemat (setelan.gd)
+var hujan := 0.0
+var rona := true
+var hutan := 0.0
+var _kini_rona: Array = []
+var derau: Texture2D
 
 
 func _ready() -> void:
@@ -67,13 +75,20 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	kb = kb.lerp(Vector3(0.08 + 0.5 * day, 0.085 + 0.52 * day, 0.1 + 0.53 * day), 0.7 * ov)
 	var kabut := Color(kb.x, kb.y, kb.z).srgb_to_linear()
 	var pagi := _ss(4.8, 6.0, x) * (1.0 - _ss(7.2, 9.5, x)) * (1.0 - ov)
+	_udara(pagi, day, senja, ov, dt)
 	var g := warna * kuat
 	var seberang := (g * (1.0 - 0.35 * tutup) + amb + Vector3(1.0, 0.7, 0.36) * cap * 0.35) * Vector3(0.310, 0.350, 0.139)
 	var rs := RenderingServer
+	# Hutan Lebat: udara lebih pekat dan kehijauan (versi web copper7.md)
+	var kh := Stasiun.koord(p)
+	var di_hutan := 1.0 if kh.x > 2424.6 and kh.x < 2891.9 and kh.y > 4260.0 and kh.y < 4940.0 and kh.z < 60.0 and not luar else 0.0
+	hutan = move_toward(hutan, di_hutan, dt * 0.8) if dt > 0.0 else di_hutan
+	amb += (Vector3(0.050, 0.078, 0.026) * day + Vector3(0.018, 0.024, 0.030) * malam) * hutan      # cahaya yang memantul di antara daun
 	rs.global_shader_parameter_set("st_garis", g)
 	rs.global_shader_parameter_set("st_ambien", amb)
+	kabut = kabut.lerp(Color(0.30, 0.40, 0.30).srgb_to_linear() * (0.2 + 0.8 * day), 0.22 * hutan)
 	rs.global_shader_parameter_set("st_kabut", Vector3(kabut.r, kabut.g, kabut.b))
-	rs.global_shader_parameter_set("st_kabut_k", 0.00015 * (1.0 + 0.25 * tutup + 0.9 * ov + 4.0 * pagi) * (0.12 if luar else 1.0))
+	rs.global_shader_parameter_set("st_kabut_k", 0.00020 * (1.0 + 0.25 * tutup + 0.9 * ov + 4.0 * pagi) * (0.12 if luar else 1.0 + 1.4 * hutan))
 	rs.global_shader_parameter_set("st_cap", cap)
 	rs.global_shader_parameter_set("st_malam", malam)
 	rs.global_shader_parameter_set("st_seberang", seberang)
@@ -90,6 +105,58 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	matahari.light_energy = kuat * 1.0
 	env.ambient_light_color = Color(amb.x, amb.y, amb.z).linear_to_srgb()
 	env.ambient_light_energy = 1.0
-	env.tonemap_exposure = 0.85 if luar else lerpf(1.5, 0.85, day)
+	env.tonemap_exposure = 0.85 if luar else lerpf(1.5, 0.85, day) * (1.0 + 0.45 * hutan)      # mata menyesuaikan di bawah tajuk
 	var up := Stasiun.atas(p)
 	matahari.global_basis = Basis.looking_at(-up, Vector3(0, 0, 1))
+
+
+## Kabut tanah, berkas cahaya, dan pendar lampu (udara.gdshader), lalu rona layar (pasca.gdshader).
+func _udara(pagi: float, day: float, senja: float, ov: float, dt: float) -> void:
+	if derau == null:
+		return
+	if _lembap == null:
+		_lembap = MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2.ONE
+		_lembap.mesh = qm
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://shaders/udara.gdshader")
+		sm.set_shader_parameter("derau", derau)
+		sm.render_priority = 100
+		_lembap.material_override = sm
+		_lembap.extra_cull_margin = 16384.0
+		_lembap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_lembap)
+		var cl := CanvasLayer.new()
+		cl.layer = -5
+		add_child(cl)
+		_pasca = ColorRect.new()
+		_pasca.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_pasca.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_pasca.material = ShaderMaterial.new()
+		_pasca.material.shader = load("res://shaders/pasca.gdshader")
+		cl.add_child(_pasca)
+	var m: ShaderMaterial = _lembap.material_override
+	var br := (0.0 if mutu > 2 else 1.0) * (0.7 + 0.9 * senja) * (1.0 - 0.6 * ov) * (1.0 if day > 0.02 or senja > 0.05 else 0.0)
+	var lp := (0.026 * hujan + 0.012 * pagi + 0.002 * ov + 0.0012) if mutu < 2 and malam > 0.05 else 0.0
+	_lembap.visible = not luar and (pagi > 0.02 or br > 0.0 or lp > 0.0)
+	m.set_shader_parameter("pagi", pagi)
+	m.set_shader_parameter("berkas", br)
+	m.set_shader_parameter("lampu", lp)
+	m.set_shader_parameter("sinar", Vector3(1.0, 0.96, 0.9) * angkasa.k)
+	# rona: [angkat, kuat, jenuh, kontras, bayang, terang]
+	const R := {"siang": [Vector3.ZERO, Vector3.ONE, 1.04, 1.03, Vector3.ZERO, Vector3.ZERO], "pagi": [Vector3(0.012, 0.009, 0.004), Vector3(1.03, 1.0, 0.96), 0.9, 0.96, Vector3.ZERO, Vector3.ZERO],
+			"senja": [Vector3.ZERO, Vector3.ONE, 1.06, 1.04, Vector3(-0.006, 0, 0.016), Vector3(0.035, 0.014, -0.012)], "malam": [Vector3.ZERO, Vector3.ONE, 0.9, 1.05, Vector3(-0.004, 0.005, 0.018), Vector3(0.012, 0.005, -0.006)],
+			"hujan": [Vector3.ZERO, Vector3(0.98, 0.99, 1.02), 0.8, 0.94, Vector3.ZERO, Vector3.ZERO], "gerhana": [Vector3.ZERO, Vector3.ONE, 0.86, 1.0, Vector3(0, 0.004, 0.016), Vector3(-0.006, 0, 0.01)]}
+	var o: Array = R["malam"].duplicate()
+	for q in [["siang", day], ["senja", minf(senja, 1.0) * 0.8 * (1.0 - ov)], ["pagi", pagi * 0.8], ["hujan", maxf(ov, hujan) * 0.8], ["gerhana", (1.0 - angkasa.k) * 0.5 * day]]:
+		for i in range(6):
+			o[i] = lerp(o[i], R[q[0]][i], q[1])
+	if luar or not rona:
+		o = [Vector3.ZERO, Vector3.ONE, 1.0, 1.0, Vector3.ZERO, Vector3.ZERO]
+	if _kini_rona.is_empty() or dt <= 0.0:
+		_kini_rona = o
+	var f := 1.0 - exp(-dt / 1.2)
+	for i in range(6):
+		_kini_rona[i] = lerp(_kini_rona[i], o[i], f)
+		_pasca.material.set_shader_parameter(["angkat", "kuat", "jenuh", "kontras", "bayang", "terang"][i], _kini_rona[i])

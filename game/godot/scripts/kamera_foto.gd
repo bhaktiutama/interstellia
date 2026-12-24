@@ -93,6 +93,7 @@ func ganti() -> void:
 	else:
 		kam.attributes = null
 		kam.fov = _f0
+		PohonNyata.lensa = 1.0
 		main.layar.sembunyi = false
 		main.layar.hud.visible = Setelan.isi["hud"]
 
@@ -141,6 +142,7 @@ func perbarui(_dt: float) -> void:
 		return
 	var kam: Camera3D = main.player.camera
 	kam.fov = fov()
+	PohonNyata.lensa = clampf(tan(deg_to_rad(32.0)) / tan(deg_to_rad(kam.fov * 0.5)), 1.0, 1.6)
 	_atr.frustum_focal_length = LENSA[lensa]
 	_atr.frustum_focus_distance = fokus
 	_atr.frustum_near = 0.1

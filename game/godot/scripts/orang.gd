@@ -60,6 +60,7 @@ var _rn := RandomNumberGenerator.new()
 var hasil := {}
 var sekitar := PackedFloat32Array()                       # s, za, vs, vz orang dalam 6 m dari pemain (potret terakhir)
 # gambar
+var tamu: Array = []                                       # orang dari luar daftar (pertandingan baseball): [s, za, hd, pose, laju, fase, tokoh, benih, naik]
 var _mm: Array = []
 var _bayang: Array = []
 var _payung: MultiMeshInstance3D
@@ -652,6 +653,22 @@ func _susun(p: Vector2, jam: float, t: float) -> void:
 			x[13] = 1.0 if ps == 2 else 0.0
 			x[14] = float((benih[i] * 7) % 8)
 			py.append_array(x)
+	for q in tamu:
+		var d2 := pow(Stasiun.bungkus(q[0] - p.x), 2.0) + pow(q[1] - p.y, 2.0)
+		if d2 > 160000.0:
+			continue
+		var tk: int = q[6] % n
+		var ps: int = q[3]
+		var kl := 0 if ps == 0 else (3 if ps == 2 else 1)
+		var rate: float = q[4] / 1.25 if ps == 0 else 0.12
+		var f: float = q[5] if ps == 0 else fmod(q[5] + t * rate, 1.0)
+		var m := Stasiun.di(q[0], q[1], peta.tinggi(q[0], q[1]) + q[8], q[2])
+		var x := PackedFloat32Array([m.basis.x.x, m.basis.y.x, m.basis.z.x, m.origin.x, m.basis.x.y, m.basis.y.y, m.basis.z.y, m.origin.y, m.basis.x.z, m.basis.y.z, m.basis.z.z, m.origin.z, kl + 16 * int(q[7]), f, rate, q[4]])
+		var d := sqrt(d2)
+		buf[tk * 4 + (0 if d < JARAK[0] else (1 if d < JARAK[1] else (2 if d < JARAK[2] else 3)))].append_array(x)
+		if d < 38.0:
+			by[tk].append_array(x)
+		tampil += 1
 	hasil = {"buf": buf, "bayang": by, "payung": py, "sekitar": sk, "tampil": tampil}
 
 

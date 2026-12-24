@@ -6,7 +6,7 @@ const MUTU := ["Ultra", "Tinggi", "Sedang", "Rendah", "Hemat"]
 ## Skala gambar, ukuran bayangan, SSAO, cahaya mekar, MSAA, kepadatan mobil, jarak rumput dan pohon (pengali).
 const PRESET := [[1.0, 4096, true, true, 2, 1.0, 1.0], [1.0, 4096, true, true, 1, 1.0, 1.0], [0.85, 2048, true, true, 0, 0.6, 0.85], [0.75, 2048, false, true, 0, 0.35, 0.7], [0.6, 1024, false, false, 0, 0.25, 0.55]]
 
-static var isi := {"mutu": 1, "otomatis": true, "skala_dinamis": true, "suara": 0.9, "musik": 0.5, "bahasa": "id", "kepala": 1.0, "tikus": 1.0, "hud": true, "pejalan": 1.0, "daun": "campur", "layar_penuh": false}
+static var isi := {"mutu": 1, "otomatis": true, "skala_dinamis": true, "suara": 0.9, "musik": 0.5, "bahasa": "id", "kepala": 1.0, "tikus": 1.0, "hud": true, "pejalan": 1.0, "burung": true, "daun": "campur", "layar_penuh": false}
 static var skala := 1.0                                   # skala dinamis saat ini
 static var _t_turun := 0.0
 static var _t_jendela := 0.0
@@ -42,12 +42,17 @@ static func terapkan(main) -> void:
 	vp.scaling_3d_scale = q[0]
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q[4]]
 	RenderingServer.directional_shadow_atlas_set_size(q[1], true)
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if int(isi["mutu"]) < 3 else Viewport.SCREEN_SPACE_AA_FXAA
+	main.cahaya.mutu = int(isi["mutu"])
 	main.cahaya.env.ssao_enabled = q[2]
 	main.cahaya.env.glow_enabled = q[3]
 	main.lalu.pengali = q[5]
+	main.burung.pengali = 1.0 if isi["burung"] else 0.0
 	main.orang.pengali = [1.0, 1.0, 0.85, 0.6, 0.3][int(isi["mutu"])] * float(isi["pejalan"])
 	main.orang.radius = [300.0, 250.0, 180.0, 120.0, 80.0][int(isi["mutu"])]
+	main.tumbuhan.musim(String(isi["daun"]))
 	main.tumbuhan.atur(q[6])
+	main.tumbuhan.gugur.jumlah([3000, 2200, 1500, 900, 0][int(isi["mutu"])])
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(float(isi["suara"]), 0.0001)))
 	AudioServer.set_bus_mute(0, float(isi["suara"]) < 0.01)
 	if DisplayServer.get_name() != "headless":
