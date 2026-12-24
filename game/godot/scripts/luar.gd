@@ -13,6 +13,8 @@ const FOKUS := [[-2400.0, 6500.0], [-4000.0, 2600.0], [4000.0, 2600.0], [0.0, 14
 var main
 var aktif := false
 var pernah := false
+var pose = null                                             # pose kamera paksa di kerangka inersia (tur)
+var bulan := -1                                          # bulan yang ditandai di layar (halaman Langit)
 var siap := false
 var kamera: Camera3D
 var surya: DirectionalLight3D
@@ -331,6 +333,7 @@ func buka() -> void:
 
 func tutup() -> void:
 	aktif = false
+	bulan = -1
 	tampilkan(false)
 	main.player.set_physics_process(true)
 	main.player.set_process_unhandled_input(true)
@@ -365,6 +368,38 @@ static func _f(k: float, dt: float) -> float:
 	return 1.0 - pow(1.0 - k, dt * 60.0)
 
 
+## Kamera luar menghadap bulan ke-i, stasiun di samping; penandanya lingkaran kuning di layar.
+func ke_bulan(i: int) -> String:
+	var o: Angkasa = main.cahaya.angkasa
+	var j: float = o.ke_bulan(i)
+	o.perbarui(0.0)
+	if not aktif:
+		buka()
+	bulan = i
+	var d: Vector3 = o.arah_bulan(i)
+	var u := Vector3(0, 0, 1).cross(d)
+	u = u.normalized() if u.length() > 0.01 else Vector3.RIGHT
+	otomatis = false
+	_vy = 0.0
+	_vp = 0.0
+	pitch = clampf(asin(-d.y), -1.45, 1.45)
+	yaw = atan2(-d.x, -d.z)
+	sasaran_t = u * 3500.0
+	jarak_t = 12000.0
+	sasaran = sasaran_t
+	jarak = jarak_t
+	var q: Array = Angkasa.BULAN[i]
+	return "%s: jarak %d ribu km, tampak %.2f derajat. Lingkaran kuning menandai letaknya. V kembali ke dalam." % [q[0], int(j), rad_to_deg(2.0 * atan(q[2] / 1000.0 / j))]
+
+
+## Letak penanda bulan di layar, atau INF bila tidak ada.
+func titik_bulan() -> Vector2:
+	if not aktif or bulan < 0:
+		return Vector2.INF
+	var p: Vector3 = kamera.global_position + inersia() * main.cahaya.angkasa.arah_bulan(bulan) * 1000.0
+	return Vector2.INF if kamera.is_position_behind(p) else kamera.unproject_position(p)
+
+
 ## Kerangka inersia ke kerangka stasiun (yang ikut berputar).
 func inersia() -> Basis:
 	return Basis(Vector3(0, 0, 1), -main.cahaya._sudut)
@@ -391,6 +426,10 @@ func perbarui(dt: float) -> void:
 			bb = bb * Basis(Vector3.UP, PI)
 		_perawat.set_instance_transform(i, Transform3D(bb, Vector3((RL + 7.75) * a, (RL + 7.75) * s, c[1])))
 	if not aktif:
+		return
+	if pose != null:
+		kamera.near = 0.5
+		kamera.global_transform = Transform3D(B, Vector3.ZERO) * (pose as Transform3D)
 		return
 	var kx := 0.0
 	var ky := 0.0

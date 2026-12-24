@@ -87,6 +87,12 @@ func _ready() -> void:
 	_perbarui_peta()
 
 
+## Tutupan awan menuju sasaran cuaca lebih cepat (tur dan halaman Langit).
+func percepat(w: float) -> void:
+	var t: float = SASARAN[keadaan if mode == "auto" else mode]
+	tutup += clampf(t - tutup, -w / 120.0, w / 120.0)
+
+
 ## Majukan cuaca `dt` detik nyata; `laju` = jam stasiun per detik nyata (waktu dipercepat, cuaca ikut dipercepat, paling banyak 20 kali).
 func perbarui(dt: float, laju: float) -> void:
 	var k := clampf(laju * 60.0, 1.0, 20.0)

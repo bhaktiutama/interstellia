@@ -14,6 +14,7 @@ var bola: Array = []                                       # {n, x, y, z, vx, vy
 var laju := 20.0
 var naik := 45.0                                           # derajat
 var tahan := false
+var suara: Suara
 var terakhir := {}
 var _garis: MeshInstance3D
 var _im := ImmediateMesh.new()
@@ -240,6 +241,8 @@ func _pantul(b: Dictionary, p: Vector3, n: Vector3, lenting: float) -> void:
 	for k in b2:
 		b[k] = b2[k]
 	b["pantul"] += 1
+	if suara:
+		suara.bunyi("bola", p, clampf(vn * -1.2 - 26.0, -28.0, -4.0) if vn < 0.0 else -20.0, randf_range(0.93, 1.07))
 
 
 func _catat(b: Dictionary, p: Vector3) -> void:

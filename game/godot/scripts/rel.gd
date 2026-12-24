@@ -722,7 +722,7 @@ func _tata(dt := 0.0) -> void:
 	_hv += ((ingin - _hx) * (4.0 if f > 0.4 else 0.2) - _hv * (1.5 if f > 0.4 else 0.05)) * dt
 	_hx += _hv * dt
 	_hang.rotation = Vector3(-_hx, 0.0, 0.0 if f > 0.4 else sin(_t_waktu * 0.23) * 1.2)
-	var am := Orang.ramai(fposmod(GameState.station_hours, 24.0), 2)
+	var am := Orang.ramai(GameState.jam(), 2)
 	for n: MultiMeshInstance3D in _penumpang:
 		n.visible = n.get_meta("ambang") < am
 		if n.visible and n.is_inside_tree() and _t_waktu - n.get_meta("tk", -9.0) > 1.0:

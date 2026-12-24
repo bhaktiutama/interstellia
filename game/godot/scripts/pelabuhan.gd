@@ -66,7 +66,7 @@ var _gambar: Control
 var _t_layar := 0.0
 var _gelap: ColorRect
 var _teks_kapsul: Label3D
-var _suara := {}
+var suara: Suara
 
 
 func pasang(m, l: Luar) -> void:
@@ -829,9 +829,9 @@ func _lukis() -> void:
 	tl.call(528, 232, "KAKI NAIK", 18, hj)
 
 
-func _bunyi(_n: String) -> void:
-	if _suara.has(_n):
-		_suara[_n].play()
+func _bunyi(n: String) -> void:
+	if suara:
+		suara.bunyi(n, pemain.camera.global_position + pemain.camera.global_basis.y * 0.8, -2.0)
 
 
 ## Baris papan keberangkatan: [kapal, tujuan, sandaran, keadaan].

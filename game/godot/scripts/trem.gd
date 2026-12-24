@@ -81,9 +81,31 @@ func _angkat(j: int) -> void:
 		n.transform = n.get_meta("dasar") * Transform3D(Basis(Vector3.RIGHT, a), Vector3.ZERO)
 
 
+var suara: Suara
+var _bel := 0.0
+
+
+## Bel berangkat dan bel palang untuk pemain di dekatnya.
+func _bunyikan(dt: float, tadi: float) -> void:
+	if suara == null or suara.mati:
+		return
+	var kam: Vector3 = suara.main.player.global_position
+	if tadi > 0.0 and diam <= 0.0:
+		suara.bunyi("bel_trem", Stasiun.pos(0.0, za, 2.0), -4.0)
+	_bel -= dt
+	if _bel <= 0.0:
+		_bel = 0.55
+		for j in range(8):
+			if tutup[j]:
+				var p := Stasiun.pos(21.8, PALANG[j] * 250.0 + 13.5, 2.4)
+				if p.distance_to(kam) < 150.0:
+					suara.bunyi("bel_palang", p, -10.0)
+
+
 ## Langkah simulasi, dipanggil dari main.gd dengan waktu nyata.
 func perbarui(dt: float) -> void:
 	_t += dt
+	var tadi := diam
 	var sisa_dt := dt
 	while sisa_dt > 0.0:
 		var h := minf(sisa_dt, 1.0 / 60.0)
@@ -100,6 +122,7 @@ func perbarui(dt: float) -> void:
 			_angkat(j)
 		_lampu[j].set_shader_parameter("hidup", 0.0 if not tutup[j] else (1.0 if fmod(_t, 1.0) < 0.5 else 2.0))
 	_tata(dt)
+	_bunyikan(dt, tadi)
 
 
 func _langkah(h: float) -> void:

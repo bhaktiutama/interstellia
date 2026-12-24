@@ -62,7 +62,7 @@ func pasang(p: Peta, pl) -> void:
 func perbarui(dt: float, hujan: float) -> void:
 	dt = minf(dt, 0.1)
 	_t += dt
-	var j := fposmod(GameState.station_hours, 24.0)
+	var j := GameState.jam()
 	var siang := j > 6.0 and j < 18.5 and hujan < 0.3 and pengali > 0.0
 	var k := Stasiun.koord(pemain.global_position)
 	_kawanan(dt, siang, k)
@@ -71,6 +71,19 @@ func perbarui(dt: float, hujan: float) -> void:
 
 
 # ---------- kawanan ----------
+## Pusat kawanan terdekat dari (s, za) di kerangka stasiun, INF bila tidak ada yang terbang.
+func pusat(s: float, za: float) -> Vector3:
+	var bd := 1e9
+	var r := Vector3.INF
+	for q in _kawan:
+		if q["ada"]:
+			var d := Vector2(Stasiun.bungkus(q["cs"] - s), q["cz"] - za).length()
+			if d < bd:
+				bd = d
+				r = Stasiun.pos(q["cs"], q["cz"], q["b"][0]["p"].y)
+	return r
+
+
 func _tujuan(q: Dictionary, k: Vector3) -> void:
 	var a := _rn.randf() * TAU
 	var r := _rn.randf_range(60.0, 250.0)

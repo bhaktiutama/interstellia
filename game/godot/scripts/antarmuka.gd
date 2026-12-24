@@ -12,10 +12,12 @@ const DASAR := Color(0.030, 0.042, 0.058, 0.90)
 const BANTUAN := [
 	["Dasar", [["Mouse", "Melihat"], ["W A S D", "Lari 5 m/s"], ["Shift", "Tahan: jalan pelan 1,4 m/s"], ["Spasi", "Lompat"], ["E", "Aksi: naik, duduk, buka, baca, panen"], ["M", "Peta stasiun, klik untuk pindah"], ["1 sampai 0", "Pindah ke sepuluh tempat utama"],
 		["X", "Tahan: bergerak 50 m/s untuk menjelajah"], ["H", "Sembunyikan keterangan di layar"], ["Esc", "Menu"], ["? atau F1", "Bantuan ini"]]],
+	["Jelajah", [["B", "Tahan lalu lepas: lempar bola, roda mengatur laju, Ctrl dan roda mengatur sudut"], ["G", "Jatuhkan bola"], ["O", "Jalan otomatis"], ["R", "Pulang ke Rumah Cooper"], ["V", "Kamera luar stasiun, 1 sampai 5 titik lihat, C orbit otomatis"], ["Y", "Tur sinematik 22 titik, panah kanan melompat"], ["F", "Kamera foto: klik memotret, roda fokus, 1 sampai 6 lensa, panah bukaan dan paparan, I ISO, M manual, L film"], ["Gamepad", "Stik kiri jalan, stik kanan melihat, A lompat, B aksi, X bola, Y peta, RT gas, LT rem"]]],
 	["Kendaraan", [["C", "Panggil, naik, atau turun motor"], ["E", "Masuk atau keluar mobil yang diparkir, naik trem dan bus"], ["W S A D", "Gas, rem, belok"], ["Shift", "Mode sport"], ["Spasi", "Klakson"], ["V", "Kamera kursi atau belakang"],
 		["L", "Lampu depan"], ["Lift", "E di lift alun-alun: 1 km naik ke hub tanpa berat, di sana W A S D melayang"]]],
 	["Bertani", [["E", "Tanam, siram, panen di petak yang dilihat"], ["G", "Irigasi tetes hidup atau mati"], ["Kotak kendali", "Upgrade dari bahan ekspedisi"], ["KS-07S", "E di pesawat: berangkat ekspedisi"]]],
-	["Waktu dan cuaca", [["[ dan ]", "Mundur atau maju 1 jam"], ["Z", "Kecepatan waktu"], ["N", "Cuaca: otomatis, cerah, berawan, mendung"], ["Hujan", "Jatuh miring sekitar 8 derajat karena putaran stasiun"]]],
+	["Pesawat", [["E", "Masuk kapsul di gerbang B1, duduk, dan lepas sandar"], ["W S", "Dorong maju atau mundur"], ["Panah atau mouse", "Arah hidung"], ["A D", "Guling"], ["Z C", "Dorong ke samping"], ["R F", "Dorong naik atau turun"], ["Shift", "Tenaga penuh"], ["X", "Rem"], ["E", "Sandar otomatis dalam 400 m"], ["V", "Kamera kokpit atau belakang"]]],
+	["Waktu dan cuaca", [["K", "Halaman langit: jam, cuaca, orbit, gerhana, dan bulan"], ["T dan I", "Laju orbit, lompat ke gerhana"], ["[ dan ]", "Mundur atau maju 1 jam"], ["Z", "Kecepatan waktu"], ["N", "Cuaca: otomatis, cerah, berawan, mendung"], ["Hujan", "Jatuh miring sekitar 8 derajat karena putaran stasiun"]]],
 	["Grafik dan suara", [["Q", "Ganti kualitas gambar"], ["U", "Suara nyala atau mati"], ["F5 dan F9", "Simpan dan muat"]]]]
 
 var main
@@ -279,10 +281,16 @@ func cap(q: Array) -> void:
 
 
 # ---------- tiap bingkai ----------
+var sembunyi := false                                      # kamera foto dan tur: tanpa keterangan
+var _bln: Control
+
+
 func perbarui(dt: float, prompt: Array) -> void:
+	if sembunyi:
+		return
 	var k := Stasiun.koord(main.player.global_position)
 	var g := GameState
-	var j := fmod(g.station_hours, 24.0)
+	var j := g.jam()
 	_kini["jam"].text = "%02d:%02d" % [int(j), int(fmod(j, 1.0) * 60.0)]
 	_kini["hari"].text = "%s %d   %s%s" % [Bahasa.t("Hari"), g.day(), Bahasa.t(main.awan.teks().capitalize()), "" if is_equal_approx(g.speed, 1.0) else "   %s" % main.teks_laju()]
 	_kini["tempat"].text = main.nama_tempat(k)
@@ -309,6 +317,10 @@ func perbarui(dt: float, prompt: Array) -> void:
 	elif main.aksi.naik_bus:
 		l = "%d" % int(absf(main.aksi.naik_bus.kini[2]) * 3.6)
 		gg = "km/jam   bus"
+	elif main.pelabuhan.mode == "terbang":
+		var q: String = main.pelabuhan.teks_terbang()
+		l = "%d" % int(round(main.pelabuhan.v.length()))
+		gg = "m/s\n" + q.substr(q.find("·") + 2)
 	_kini["laju"].text = l
 	_kini["gigi"].text = gg
 	_kini["bidik"].visible = main.player.kendaraan == null
@@ -324,6 +336,18 @@ func perbarui(dt: float, prompt: Array) -> void:
 
 func _process(dt: float) -> void:
 	_label_kaca()
+	if _bln == null:
+		_bln = Control.new()
+		_bln.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_bln.draw.connect(func():
+			_bln.draw_arc(Vector2.ZERO, 17.0, 0.0, TAU, 40, AKSEN, 1.6, true)
+			_bln.draw_string(_h_med, Vector2(24, 5), Angkasa.BULAN[maxi(main.luar.bulan, 0)][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, AKSEN))
+		add_child(_bln)
+	var tb: Vector2 = main.luar.titik_bulan() if main.luar else Vector2.INF
+	_bln.visible = tb != Vector2.INF and layar == ""
+	if _bln.visible:
+		_bln.position = tb
+		_bln.queue_redraw()
 	if layar == "peta" and _holo_putar:
 		_holo_putar.rotate_object_local(Vector3(0, 0, 1), 0.18 * dt)
 		var k := Stasiun.koord(main.player.global_position)
@@ -395,7 +419,7 @@ func buka(nama: String) -> void:
 	_holo_putar = null
 	layar = nama
 	_tirai.visible = nama != ""
-	hud.visible = Setelan.isi["hud"] and nama != "peta" and nama != "mulai"
+	hud.visible = Setelan.isi["hud"] and nama != "peta" and nama != "mulai" and not sembunyi
 	get_tree().paused = nama in ["jeda", "setelan", "bantuan"] and not main.di_menu
 	main.player.kunci = nama != ""
 	if DisplayServer.get_name() != "headless":
@@ -403,6 +427,7 @@ func buka(nama: String) -> void:
 	match nama:
 		"jeda": _halaman[nama] = _buat_jeda()
 		"setelan": _halaman[nama] = _buat_setelan()
+		"langit": _halaman[nama] = _buat_langit()
 		"bantuan": _halaman[nama] = _buat_bantuan()
 		"peta": _halaman[nama] = _buat_peta()
 		"tujuan": _halaman[nama] = _buat_tujuan()
@@ -412,7 +437,7 @@ func buka(nama: String) -> void:
 func kembali() -> void:
 	if main.di_menu:
 		buka("mulai")
-	elif layar in ["setelan", "bantuan"]:
+	elif layar in ["setelan", "bantuan"] or (layar == "langit" and get_tree().paused):
 		buka("jeda")
 	else:
 		buka("")
@@ -445,9 +470,70 @@ func _panel_tengah(judul: String, lebar: float) -> Array:
 func _buat_jeda() -> Control:
 	var q := _panel_tengah(Bahasa.t("Jeda"), 300.0)
 	var v: VBoxContainer = q[1]
-	for b in [["Kembali bermain", func(): buka("")], ["Peta", func(): buka("peta")], ["Simpan", func(): main.simpan(); buka("")], ["Setelan", func(): buka("setelan")], ["Bantuan", func(): buka("bantuan")], ["Keluar", func(): main.simpan(); get_tree().quit()]]:
+	for b in [["Kembali bermain", func(): buka("")], ["Peta", func(): buka("peta")], ["Langit dan waktu", func(): buka("langit")], ["Tur sinematik", func(): buka(""); main.tur.ganti()], ["Simpan", func(): main.simpan(); buka("")], ["Setelan", func(): buka("setelan")], ["Bantuan", func(): buka("bantuan")], ["Keluar", func(): main.simpan(); get_tree().quit()]]:
 		v.add_child(_tombol(Bahasa.t(b[0]), b[1], 300.0))
 	(v.get_child(1) as Button).grab_focus()
+	return q[0]
+
+
+## Halaman Langit (K): jam, laju waktu, cuaca, orbit, gerhana, dan lompat ke tiap bulan.
+func _buat_langit() -> Control:
+	var q := _panel_tengah(Bahasa.t("Langit dan waktu"), 600.0)
+	var v: VBoxContainer = q[1]
+	var A: Angkasa = main.cahaya.angkasa
+	var baris := func(nama: String, isi: Array) -> void:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 4)
+		var l := _label(Bahasa.t(nama), 16)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+		for x in isi:
+			if x is Control:
+				h.add_child(x)
+				continue
+			var b := _tombol(Bahasa.t(x[0]), func(): x[1].call(); buka.call_deferred("langit"))
+			b.toggle_mode = true
+			b.set_pressed_no_signal(x[2])
+			b.add_theme_font_size_override("font_size", 14)
+			h.add_child(b)
+		v.add_child(h)
+	var jl := _label("%02d:%02d" % [int(GameState.jam()), int(fmod(GameState.jam(), 1.0) * 60.0)], 16, AKSEN)
+	jl.custom_minimum_size.x = 52
+	var g := HSlider.new()
+	g.min_value = 0.0
+	g.max_value = 23.75
+	g.step = 0.25
+	g.value = GameState.jam()
+	g.custom_minimum_size = Vector2(300, 26)
+	g.value_changed.connect(func(x: float):                # jam hanya maju, supaya tanaman dan panen tetap jujur
+		jl.text = "%02d:%02d" % [int(x), int(fmod(x, 1.0) * 60.0)])
+	g.drag_ended.connect(func(_u):
+		var d := fposmod(g.value - GameState.jam(), 24.0)
+		if d > 0.02:
+			GameState.jump(d, "waktu maju"))
+	baris.call("Jam", [g, jl])
+	var w: Array = []
+	for i in range(main.LAJU.size()):
+		w.append([main.LAJU[i][1].get_slice(",", 0).capitalize(), func(): main._laju_i = i; GameState.speed = main.LAJU[i][0], main._laju_i == i])
+	baris.call("Laju waktu", w)
+	w = []
+	for m in main.awan.MODE:
+		w.append([m[1], func(): main.awan.mode = m[0]; main.awan.percepat(60.0), main.awan.mode == m[0]])
+	baris.call("Cuaca", w)
+	w = []
+	for i in range(4):
+		w.append([["1x", "100x", "1.000x", "10.000x"][i], func(): A.laju_i = i, A.laju_i == i])
+	baris.call("Laju orbit", w)
+	v.add_child(_tombol(Bahasa.t("Lompat ke gerhana Saturnus"), func(): buka(""); main._say(A.ke_gerhana())))
+	v.add_child(_label(Bahasa.t("Lompat ke bulan, dilihat dari kamera luar"), 14, REDUP))
+	var gr := GridContainer.new()
+	gr.columns = 4
+	gr.add_theme_constant_override("h_separation", 6)
+	gr.add_theme_constant_override("v_separation", 6)
+	for i in range(Angkasa.BULAN.size()):
+		gr.add_child(_tombol(Angkasa.BULAN[i][0], func(): buka(""); main._say(main.luar.ke_bulan(i)), 145.0))
+	v.add_child(gr)
+	v.add_child(_tombol(Bahasa.t("Tutup"), kembali))
 	return q[0]
 
 
@@ -532,6 +618,7 @@ func _buat_setelan() -> Control:
 		baris.call(k[0], pilih.call([true, false], ["Ya", "Tidak"], k[1]))
 	baris.call("Orang di jalan", pilih.call([1.0, 0.4, 0.0], ["Ramai", "Sedikit", "Tidak ada"], "pejalan"))
 	baris.call("Suara", geser.call("suara", 0.0, 1.0))
+	baris.call("Musik", geser.call("musik", 0.0, 1.0))
 	baris.call("Kepekaan mouse", geser.call("tikus", 0.3, 2.5))
 	baris.call("Gerak kepala saat jalan", geser.call("kepala", 0.0, 1.5))
 	baris.call("Bahasa", pilih.call(["id", "en"], ["Indonesia", "English"], "bahasa"))

@@ -37,6 +37,7 @@ func pasang(p: Peta) -> void:
 	_kisi(ambil.call("SM_Jagung_LOD1"), "jagung", Vector2(0.76, 0.25), Vector4(14.0, 17.0, 24.0, 30.0))
 	_kisi(_kartu(), "jagung", Vector2(0.76, 2.0), Vector4(24.0, 30.0, 150.0, 185.0), true)
 	g.queue_free()
+	_palawija()
 	pohon = PohonNyata.new()
 	pohon.name = "Pohon"
 	add_child(pohon)
@@ -50,6 +51,48 @@ func _kartu() -> ArrayMesh:
 		st.set_uv(Vector2(q[0] + 0.5, q[1]))
 		st.set_normal(Vector3(1, 0, 0))
 		st.add_vertex(Vector3(0, 1.0 - q[1], q[0]))
+	return st.commit()
+
+
+## Gandum, kedelai, dan sorgum di petak yang sama dengan versi web: rumpun rinci, dua tingkat lebih ringan, lalu kartu baris.
+func _palawija() -> void:
+	const A := "res://assets/ladang/"
+	var g: Node3D = load(A + "Palawija.glb").instantiate()
+	var j := 0
+	for q in [["Gandum", 0.95, Vector2(0.18, 0.18), [2.3, 7.0, 20.0], Vector2(0.38, 0.38), Vector2(0.60, 2.0)],
+			["Kedelai", 0.92, Vector2(0.76, 0.25), [4.0, 11.0, 30.0], Vector2(0.76, 0.25), Vector2(0.76, 2.0)],
+			["Sorgum", 1.35, Vector2(0.76, 0.20), [4.0, 11.0, 28.0], Vector2(0.76, 0.20), Vector2(0.76, 2.0)]]:
+		var r: Array = q[3]
+		for l in range(4):
+			var sel: Vector2 = q[2] if l < 2 else q[4] if l == 2 else q[5]
+			var a: float = -2.0 if l == 0 else r[l - 1]
+			var b: float = r[l] if l < 3 else 130.0
+			var pd := Vector4(a, a + 1.0 if l == 0 else a * 1.22, b, b * 1.22)
+			var ms: Mesh = (g.find_child("SM_%s_0_LOD%d" % [q[0], l], true, false) as MeshInstance3D).mesh if l < 3 else _kartu_dua(0.60 if j == 0 else 0.80, 0.80 if j == 0 else 0.72)
+			var m := _kisi(ms, "palawija", sel, pd)
+			m.set_shader_parameter("jenis", j)
+			m.set_shader_parameter("tinggi_t", q[1])
+			if l == 3:
+				m.set_shader_parameter("kartu", true)
+				m.set_shader_parameter("gambar", load(A + "T_%s_Baris_Warna.webp" % q[0]))
+				m.set_shader_parameter("gambar_n", load(A + "T_%s_Baris_Normal.webp" % q[0]))
+			_lapis[-1]["jenis"] = j
+		j += 1
+	g.queue_free()
+
+
+## Kartu baris: satu lembar tegak (separuh atas gambar) dan satu lembar tajuk mendatar (separuh bawah).
+func _kartu_dua(lebar: float, tajuk: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q in [[-0.5, 1.0], [0.5, 1.0], [-0.5, 0.0], [0.5, 1.0], [0.5, 0.0], [-0.5, 0.0]]:
+		st.set_uv(Vector2(q[0] + 0.5, q[1] * 0.5))
+		st.set_normal(Vector3(1, 0, 0))
+		st.add_vertex(Vector3(0, 1.0 - q[1], q[0]))
+	for q in [[-0.5, 1.0], [0.5, 1.0], [-0.5, 0.0], [0.5, 1.0], [0.5, 0.0], [-0.5, 0.0]]:
+		st.set_uv(Vector2(q[0] + 0.5, 0.5 + q[1] * 0.5))
+		st.set_normal(Vector3(0, 1, 0))
+		st.add_vertex(Vector3((q[1] - 0.5) * lebar, tajuk, q[0]))
 	return st.commit()
 
 
@@ -130,11 +173,13 @@ func perbarui(p: Vector3) -> void:
 		var c := Vector2(floorf(k.x / s.x), floorf(k.y / s.y))
 		l["mat"].set_shader_parameter("pusat", c)
 		l["mat"].set_shader_parameter("mata", Vector2(k.x, k.y))
+	RenderingServer.global_shader_parameter_set("st_siklus", fposmod((15.0 + GameState.station_hours) / 96.0, 1.0))
 	if p.distance_to(_akhir) > 2.0:
 		_akhir = p
+		var dk := _petak_dekat(k)
 		var t := Stasiun.di(k.x, k.y, 0.0)
 		for l in _lapis:
-			l["simpul"].visible = _ada(k, l["r"] + 4.0, l["jagung"])
+			l["simpul"].visible = _ada(k, l["r"] + 4.0, l["jagung"]) if not l.has("jenis") else dk[l["jenis"]] < l["r"] + 14.0
 			for n in l["simpul"].get_children():
 				n.custom_aabb = t * (n.get_meta("kotak") as AABB)
 		# persegi kosong terdekat saja yang dikirim ke shader
@@ -155,6 +200,23 @@ func _ada(k: Vector3, r: float, jagung: bool) -> bool:
 			if _hijau[j * 393 + posmod(i, 393)] == 1:
 				return true
 	return false
+
+
+## Jarak ke petak gandum, kedelai, dan sorgum terdekat (contoh tiap 20 m).
+func _petak_dekat(k: Vector3) -> Array:
+	var r := [1e9, 1e9, 1e9]
+	var im: Image = peta.gambar_ladang
+	var u := im.get_size()
+	for i in range(-9, 10):
+		for j in range(-9, 10):
+			var z := k.y + j * 20.0
+			if z <= 3200.0 or z >= 7850.0:
+				continue
+			var b := im.get_pixel(int(fposmod((k.x + i * 20.0) / Stasiun.KEL, 1.0) * u.x), clampi(int((1.0 - (z - 3200.0) / 4650.0) * u.y), 0, u.y - 1)).b
+			for q in range(3):
+				if absf(b - [0.627, 0.690, 0.878][q]) < 0.03:
+					r[q] = minf(r[q], Vector2(i, j).length() * 20.0)
+	return r
 
 
 func _ke(q: Vector4, k: Vector3) -> float:

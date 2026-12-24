@@ -15,6 +15,7 @@ func _ready() -> void:
 	add_child(main)
 	print("muat ", Time.get_ticks_msec() - t0, " ms")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	main.mesin.beku = true
 	GameState.speed = 0.0
 	GameState.station_hours = jam
 	if a.has("--tanpa-hud"):
@@ -34,6 +35,8 @@ func _ready() -> void:
 			p.state = 2 if p.growth_h >= 144.0 else 1
 	GameState.harvested = int(ambil.call("--panen", "0"))
 	for k in String(ambil.call("--titik", "cooper")).split(","):
+		if main.luar.aktif:
+			main.luar.tutup()
 		if k == "halaman":                     # petak tani di tepi ladang (tidak ada di web)
 			main.player.pindah(231.3, 7280.2, 270.0, -4.0)
 			main.peta.perbarui(main.player.global_position, true)

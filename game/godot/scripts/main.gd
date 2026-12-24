@@ -33,6 +33,11 @@ var orang: Orang
 var rel: Rel
 var burung: Burung
 var luar: Luar
+var suara: Suara
+var foto: KameraFoto
+var tur: Tur
+var gamepad: GamepadPeta
+var mesin: MesinLadang
 var bola: Bola
 var pelabuhan: Pelabuhan
 var aksi: AksiStasiun
@@ -190,6 +195,18 @@ func _susun_angkutan() -> void:
 	pelabuhan.pasang(self, luar)
 	pelabuhan.pesan.connect(_say)
 	aksi.pelabuhan = pelabuhan
+	suara = Suara.new()
+	suara.name = "Suara"
+	add_child(suara)
+	suara.pasang(self)
+	bola.suara = suara
+	pelabuhan.suara = suara
+	trem.suara = suara
+	mesin = MesinLadang.new()
+	mesin.name = "MesinLadang"
+	add_child(mesin)
+	mesin.pasang(peta, player)
+	mesin.suara = suara
 	aksi.buka_tujuan.connect(func(l, i): layar.tujuan(l, i))
 	aksi.pesan.connect(_say)
 	player.aksi = aksi
@@ -202,6 +219,20 @@ func _susun_layar() -> void:
 	layar.name = "Layar"
 	add_child(layar)
 	layar.pasang(self)
+	foto = KameraFoto.new()
+	foto.name = "Foto"
+	add_child(foto)
+	foto.pasang(self)
+	foto.pesan.connect(_say)
+	tur = Tur.new()
+	tur.name = "Tur"
+	add_child(tur)
+	tur.pasang(self)
+	tur.pesan.connect(_say)
+	gamepad = GamepadPeta.new()
+	gamepad.name = "Gamepad"
+	gamepad.main = self
+	add_child(gamepad)
 	Setelan.terapkan(self)
 	GameState.time_jumped.connect(_on_jump)
 	_say("Selamat datang di Copper Corn Station. Petakmu di tepi ladang jagung. Tekan M untuk peta, ? untuk bantuan.")
@@ -218,6 +249,8 @@ func syarat_paspor(id: String) -> bool:
 			return luar.pernah
 		"kapsul", "kokpit", "terbang":
 			return pelabuhan.pernah[id]
+		"tur":
+			return get_meta("tur", false)
 		"nolg":
 			return rel.get_meta("nol", false)
 	return false
@@ -279,8 +312,25 @@ func _on_jump(_hours: float, _place: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if siap and not di_menu and layar.layar == "" and foto.aktif:
+		var mb := event as InputEventMouseButton
+		if mb and mb.pressed:
+			if mb.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+				foto.potret()
+				get_viewport().set_input_as_handled()
+			elif mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+				foto.roda(mb.button_index == MOUSE_BUTTON_WHEEL_UP)
+				get_viewport().set_input_as_handled()
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo or not siap or di_menu:
+		return
+	if tur.aktif:
+		tur.tombol(k.physical_keycode)
+		get_viewport().set_input_as_handled()
+		return
+	if foto.aktif and layar.layar == "":
+		if foto.tombol(k.physical_keycode):
+			get_viewport().set_input_as_handled()
 		return
 	if layar.layar == "tujuan" and k.physical_keycode != KEY_ESCAPE:
 		if k.physical_keycode >= KEY_1 and k.physical_keycode <= KEY_4:
@@ -333,6 +383,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		ke_tempat(TOMBOL[k.physical_keycode])
 		return
 	match k.physical_keycode:
+		KEY_F:
+			if not luar.aktif:
+				foto.ganti()
+		KEY_Y:
+			tur.ganti()
+		KEY_K:
+			layar.buka("langit")
 		KEY_C:
 			if mobil.dikendarai:
 				mobil.turun()
@@ -429,7 +486,9 @@ func mulai(lanjut: bool) -> void:
 
 
 func simpan() -> void:
-	var d := {"cuaca": awan.mode, "keadaan": awan.keadaan}
+	if tur and tur.aktif:                                 # selama tur keadaan pemain disimpan dulu
+		return
+	var d := {"orbit": cahaya.angkasa.t, "cuaca": awan.mode, "keadaan": awan.keadaan}
 	if player.kendaraan == null and rumah.kini == null and not hub.di_dek:
 		var k := Stasiun.koord(player.global_position)
 		d["pos"] = [k.x, k.y, rad_to_deg(player.arah)]
@@ -441,6 +500,8 @@ func muat() -> void:
 	if d.has("cuaca"):
 		awan.mode = d["cuaca"]
 		awan.keadaan = d["keadaan"]
+	if d.has("orbit"):
+		cahaya.angkasa.t = d["orbit"]
 	if d.has("pos") and rumah.kini == null:
 		ke_titik(d["pos"][0], d["pos"][1])
 		player.arah = deg_to_rad(d["pos"][2])
@@ -462,17 +523,21 @@ func _process(delta: float) -> void:
 		_kamera_menu.global_transform = Stasiun.di(268.0 + 6.0 * sin(_menu_t * 0.03), 7246.0, peta.tinggi(268.0, 7246.0) + 9.0 + 1.2 * sin(_menu_t * 0.05), a + PI) * Transform3D(Basis(Vector3.RIGHT, 0.05), Vector3.ZERO)
 		p = _kamera_menu.global_position
 	awan.perbarui(delta, GameState.speed * 24.0 / GameState.DAY_REAL_S)
-	cahaya.perbarui(GameState.station_hours, p, delta, awan.tutup, awan.pekat)
+	cahaya.perbarui(GameState.jam(), p, delta, awan.tutup, awan.pekat)
 	if cahaya.kabar != "":
 		_say(cahaya.kabar)
 		cahaya.kabar = ""
-	hujan.perbarui(delta, awan, player, GameState.station_hours)
+	hujan.perbarui(delta, awan, player, GameState.jam())
 	trem.perbarui(delta)
 	hub.perbarui(delta)
 	rel.perbarui(delta)
 	burung.perbarui(delta, hujan.k)
+	mesin.perbarui(delta, hujan.k, cahaya.malam)
 	luar.perbarui(delta)
 	bola.perbarui(delta)
+	tur.perbarui(delta)
+	suara.perbarui(delta)
+	foto.perbarui(delta)
 	hub.cepat = pelabuhan.perjalanan
 	pelabuhan.perbarui(delta)
 	orang.hujan_k = hujan.k

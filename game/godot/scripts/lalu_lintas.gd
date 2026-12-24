@@ -231,7 +231,7 @@ func pasang(p: Peta, pl, tr) -> void:
 		for j in l.bus:
 			l.bus[j].si = _berikut(l.halte, l.u[j], l.pj)
 	_tampilan()
-	_jam = fposmod(GameState.station_hours, 24.0)
+	_jam = GameState.jam()
 	_kepadatan(true)
 	for i in range(100):                                                   # 30 detik pertama supaya antreannya sudah wajar
 		_langkah_semua(0.3, -30.0 + i * 0.3, true)
@@ -655,7 +655,7 @@ func perbarui(dt: float) -> void:
 		if pemain.kendaraan is Trem or pemain.kendaraan is Tumpangan or kk.z > 6.0:
 			_lebar_pemain = -9.0
 		_bebas = kk.z < 6.0 and pemain.rumah.kini == null
-		var h := fposmod(GameState.station_hours, 24.0)
+		var h := GameState.jam()
 		var lompat: bool = absf(fposmod(h - _jam + 12.0, 24.0) - 12.0) > 0.5
 		_jam = h
 		_kepadatan(lompat)

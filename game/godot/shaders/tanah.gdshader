@@ -8,6 +8,7 @@ uniform sampler2D lahan : source_color, filter_linear, repeat_enable;
 global uniform float st_basah;
 global uniform sampler2D st_isian : filter_nearest;
 uniform sampler2D jalan : filter_linear, repeat_enable;
+global uniform float st_siklus;            // siklus tanam 96 jam, 0..1
 uniform sampler2D ladang : filter_nearest, repeat_disable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 uniform vec4 relung = vec4(-10.0, -9.0, 0.0, 0.0);   // lahan pemain (s0, s1, za0, za1): tanah olahan tanpa serasah
@@ -84,6 +85,11 @@ void fragment() {
 				col = mix(col, mix(tnh, col * 1.15, smoothstep(0.25, 0.75, brs + (d1 - 0.5) * 0.5)), pd * 0.85);
 				// dari dekat: tanah gembur di sela tanaman
 				float dkt = (1.0 - smoothstep(25.0, 90.0, jarak)) * smoothstep(0.45, 0.6, tani.b);
+				if (abs(tani.b - 0.627) < 0.03) {                 // gandum: warna ladang ikut siklus tanam (palawija.gdshader)
+					float ph = fract(st_siklus + tani.g); float l = dot(col, vec3(0.3, 0.6, 0.1)) * 3.4;
+					vec3 wg = ph >= 0.82 ? vec3(0.40, 0.31, 0.17) : mix(mix(vec3(0.17, 0.17, 0.06), vec3(0.12, 0.24, 0.05), clamp(ph / 0.45, 0.0, 1.0)), vec3(0.58, 0.40, 0.14), smoothstep(0.45, 0.72, ph));
+					col = mix(col, wg * clamp(l, 0.5, 1.4), 0.8);
+				}
 				if (dkt > 0.0) {
 					bool milik = P.x > relung.x && P.x < relung.y && P.y > relung.z && P.y < relung.w; bool jg = abs(tani.b - 0.784) < 0.05 && !milik;
 					vec4 b; vec2 bn; vec2 kr; bahan(jg ? 5.0 : 4.0, 2.0, P, texture(derau, P / 4.3).g, b, bn, kr);

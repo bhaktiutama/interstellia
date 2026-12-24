@@ -113,6 +113,35 @@ func perbarui(dt: float) -> String:
 	return r
 
 
+## Lompat ke saat bulan `i` paling dekat dengan stasiun; hasil: jarak (ribu km).
+func ke_bulan(i: int) -> float:
+	var q: Array = BULAN[i]
+	var tm: float = q[3] * 86400.0
+	var hor := minf(1.05 / maxf(absf(1.0 / tm - 1.0 / T), 1e-9), 40.0 * 86400.0)
+	var bd := INF
+	var tb := t
+	var ik: float = deg_to_rad(q[4])
+	var d := 0.0
+	while d <= hor:
+		var m: float = _m0[i] + TAU * (t + d) / tm
+		var j: float = (_planet * (Vector3(cos(m), sin(m) * sin(ik), sin(m) * cos(ik)) * q[1]) + _arah(TAU * (t + d) / T) * JARAK).length()
+		if j < bd:
+			bd = j
+			tb = t + d
+		d += 60.0
+	t = tb
+	_ingat = true
+	return bd
+
+
+## Arah bulan `i` dari stasiun, kerangka inersia.
+func arah_bulan(i: int) -> Vector3:
+	var q: Array = BULAN[i]
+	var m: float = _m0[i] + TAU * t / (q[3] * 86400.0)
+	var ik: float = deg_to_rad(q[4])
+	return (_planet * (Vector3(cos(m), sin(m) * sin(ik), sin(m) * cos(ik)) * q[1]) + arah * JARAK).normalized()
+
+
 func ganti_laju() -> String:
 	laju_i = (laju_i + 1) % LAJU.size()
 	return "Kecepatan orbit: %s kali." % ["1", "100", "1.000", "10.000"][laju_i]

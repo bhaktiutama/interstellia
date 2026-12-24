@@ -11,6 +11,7 @@ const DAY_REAL_S := 600.0
 const MILLAR_DILATION := 61362.0
 const SAVE_PATH := "user://slice1_save.json"
 
+var jam_semu := -1.0                                      # jam tur sinematik (kurang dari 0 = tidak dipakai)
 var station_hours := 6.0      # jam stasiun sejak awal (mulai hari 1 pukul 06.00)
 var speed := 1.0              # pengali waktu (tombol T: 1x atau 60x)
 var seeds := 6                # paket benih jagung (1 paket = 1 petak)
@@ -158,3 +159,8 @@ func load_game(plots: Array, rumah: RumahPemain = null) -> Dictionary:
 		rumah.pulihkan(parsed["rumah"])
 	message.emit("Simpanan dimuat.")
 	return parsed.get("lain", {})
+
+
+## Jam dinding 0 sampai 24, atau jam semu selama tur.
+func jam() -> float:
+	return jam_semu if jam_semu >= 0.0 else fposmod(station_hours, 24.0)

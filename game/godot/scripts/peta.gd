@@ -34,6 +34,7 @@ var rumah: RumahDekat             # rumah dan garasi rinci di seluruh stasiun
 var gudang: GudangDekat           # kompleks utilitas dan spaceport rinci
 var monumen := Monumen.new()      # masjid, gereja, dan balai distrik
 var tek_tinggi: ImageTexture
+var gambar_ladang: Image                                 # petak ladang versi web (B = jenis, G = fase, R = arah)
 var derau: ImageTexture
 
 
@@ -197,6 +198,7 @@ func _buat_tanah() -> void:
 	m.set_shader_parameter("lahan", lahan)
 	var jalan := _gambar("jalan")
 	var ladang := _gambar("ladang")
+	gambar_ladang = ladang.get_image()
 	m.set_shader_parameter("jalan", jalan)
 	m.set_shader_parameter("ladang", ladang)
 	RenderingServer.global_shader_parameter_set("st_tinggi", tek_tinggi)
