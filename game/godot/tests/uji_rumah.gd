@@ -63,7 +63,16 @@ func _ready() -> void:
 	r.lakukan()
 	cek("tiga saluran", tp.tv == 3)
 	r.lakukan()
+	cek("saluran 4 YouTube membuka panel link", tp.tv == 4 and r.pemain.get_parent().layar.layar == "youtube", r.pemain.get_parent().layar.layar)
+	r.pemain.get_parent().layar.buka("")
+	r.lakukan()
 	cek("TV mati setelah saluran terakhir", tp.tv == 0)
+	# link YouTube untuk saluran 4: bentuk link yang diterima versi web
+	var lk := {"https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3": "dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ?si=x": "dQw4w9WgXcQ", "youtube.com/shorts/dQw4w9WgXcQ": "dQw4w9WgXcQ", " dQw4w9WgXcQ ": "dQw4w9WgXcQ", "https://example.com/": "", "dQw4w9WgXc": ""}
+	cek("link YouTube terurai", lk.keys().all(func(x): return TvYoutube.urai(x) == lk[x]))
+	tp.tv = 4
+	cek("keras TV memudar dengan jarak", r._keras_tv(tp) > 0.05 and r._keras_tv(tp) <= 1.0)
+	tp.tv = 0
 	await jalan(90.0, 3)
 	cek("gerak = berdiri", r.pose.is_empty() and is_equal_approx(p.camera.position.y, 1.7))
 

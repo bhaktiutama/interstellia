@@ -81,7 +81,7 @@ void fragment() {
 		ALBEDO = alb; ROUGHNESS = kasar; METALLIC = logam; SPECULAR = spek; EMISSION = emi; NORMAL = normalize((VIEW_MATRIX * vec4(nd, 0.0)).xyz);
 		v_buka = f.buka * mix(rumah || industri(g) ? 0.96 : 0.80, 1.0, ss(0.0, 26.0, f.ketinggian)) * (1.0 - f.b.kaca);
 		IRRADIANCE = vec4(rata_kota(v_dunia, nd, f.ao, f.buka, f.ketinggian, rumah || industri(g)), 1.0);
-		RADIANCE = vec4(mix(pantulan(v_dunia, reflect(-f.V, nd), kasar), st_kabut, 0.2) * f.ao * (1.0 - f.b.kaca) * 0.7, 1.0);
+		RADIANCE = vec4(mix(pantulan(v_dunia, reflect(-f.V, nd), max(kasar, 0.6)), st_kabut, 0.2) * f.ao * (1.0 - f.b.kaca) * 0.7, 1.0);
 		FOG = vec4(st_kabut, kabut_di(f.jarak));
 	} else {
 	int g = int(v_g.x + 0.5); float H = v_uk.y; float sd = v_bn;

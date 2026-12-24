@@ -14,7 +14,7 @@ void vertex() {
 	float d = distance(P, mata);
 	float k = smoothstep(pudar.x, pudar.y, d) * (1.0 - smoothstep(pudar.z, pudar.w, d));
 	P.x = mod(P.x, KEL);
-	float ada = 1.0 - step(0.035, abs(kode_ladang(P).b - 0.784)); ada *= step(0.4, jarak_kosong(P));
+	float ada = 1.0 - step(0.035, abs(kode_ladang(P).b - 0.784)); ada *= step(0.4, jarak_kosong(P)); vec3 sb = sibak(P); ada *= sb.z;
 	bool masuk = k > (pudar.x < d && d < pudar.y ? 1.0 - h3 : h3) * 0.98 + 0.01;
 	if (ada < 0.5 || !masuk || abs(step(0.5, acak(id + vec2(3.0, 3.0))) - ragam) > 0.5) { VERTEX = vec3(0.0); v_dunia = vec3(0.0); }
 	else {
@@ -26,6 +26,7 @@ void vertex() {
 		float gt = (0.016 + 0.03 * gu) * UV2.x * sin(TIME * (2.6 + UV2.y * 1.8) + UV2.y * 40.0 + h2 * 9.0);
 		xz += wd * gy + vec2(0.5, 0.35) * gt; y += gt;
 		vec2 dp = P - mata; float dl = length(dp); if (dl < 0.8) xz += dp / max(dl, 0.05) * (1.0 - dl / 0.8) * 0.45 * min(t * 1.5, 1.0);
+		xz += sb.xy * t;
 		vec3 o = titik_dunia(P, h); vec3 up = atas_di(o); vec3 T = vec3(up.y, -up.x, 0.0);
 		VERTEX = o + T * xz.x + vec3(0.0, 0.0, 1.0) * xz.y + up * (y - 0.01);
 		NORMAL = normalize(T * nm.x + vec3(0.0, 0.0, 1.0) * nm.z + up * nm.y);

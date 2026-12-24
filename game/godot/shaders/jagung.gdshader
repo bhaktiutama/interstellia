@@ -18,7 +18,7 @@ void vertex() {
 	P.x = mod(P.x, KEL);
 	vec4 kd = kode_ladang(P); float ada = 1.0 - step(0.035, abs(kd.b - 0.784));
 	if (kartu) ada *= 1.0 - step(0.035, abs(kode_ladang(P + vec2(0.0, 1.0)).b - 0.784)) ;
-	ada *= step(0.4, jarak_kosong(P));
+	ada *= step(0.4, jarak_kosong(P)); vec3 sb = kartu ? vec3(0.0, 0.0, 1.0) : sibak(P); ada *= sb.z;
 	if (k < 0.02 || ada < 0.5 || (!kartu && k < h3 * 0.98)) { VERTEX = vec3(0.0); }
 	else {
 		float t = kartu ? 1.0 - UV.y : clamp(VERTEX.y, 0.0, 1.05); float h = tinggi_halus(P);
@@ -31,6 +31,7 @@ void vertex() {
 		float gy = (smoothstep(0.3, 0.8, gu) * 0.20 + 0.035 * sin(TIME * 1.9 + 6.28 * h1 + P.y * 0.6)) * t * t;
 		xz += wd * gy;
 		vec2 dp = P - mata; float dl = length(dp); if (!kartu && dl < 0.8) xz += dp / max(dl, 0.05) * (1.0 - dl / 0.8) * 0.45 * min(t * 1.5, 1.0);
+		xz += sb.xy * t;
 		vec3 o = titik_dunia(P, h); vec3 up = atas_di(o); vec3 T = vec3(up.y, -up.x, 0.0);
 		VERTEX = o + T * xz.x + vec3(0.0, 0.0, 1.0) * xz.y + up * (y - 0.03);
 		NORMAL = normalize(T * NORMAL.x + vec3(0.0, 0.0, 1.0) * NORMAL.z + up * (NORMAL.y + 0.35));

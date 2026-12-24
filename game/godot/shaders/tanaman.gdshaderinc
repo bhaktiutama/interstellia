@@ -27,3 +27,14 @@ float jarak_kosong(vec2 P) {
 }
 vec3 titik_dunia(vec2 P, float h) { float a = P.x / R_ST; return vec3((R_ST - h) * cos(a), (R_ST - h) * sin(a), P.y - 4000.0); }
 vec4 kode_ladang(vec2 P) { return P.y > 3200.0 && P.y < 7850.0 ? textureLod(st_ladang, vec2(P.x / KEL, 1.0 - (P.y - 3200.0) / 4650.0), 0.0) : vec4(0.0); }
+// Mobil yang dikemudikan: tanaman di bawah badan mobil dan 0,6 m di sekitarnya rebah (z = 0), sampai 1,6 m condong menjauh (xy).
+global uniform vec4 st_mobil; global uniform vec3 st_mobil_b;
+vec3 sibak(vec2 P) {
+	if (st_mobil_b.z < 0.5) return vec3(0.0, 0.0, 1.0);
+	vec2 q = P - st_mobil.xy; q.x -= KEL * floor(q.x / KEL + 0.5);
+	float al = dot(q, st_mobil.zw); float lt = q.x * st_mobil.w - q.y * st_mobil.z;
+	vec2 l = max(vec2(abs(al) - st_mobil_b.x, abs(lt) - st_mobil_b.y), vec2(0.0)); float d = length(l);
+	if (d < 0.6) return vec3(0.0); if (d > 1.6) return vec3(0.0, 0.0, 1.0);
+	vec2 k = vec2(sign(al) * l.x, sign(lt) * l.y) / d;
+	return vec3((st_mobil.zw * k.x + vec2(st_mobil.w, -st_mobil.z) * k.y) * (1.6 - d) * 0.9, 1.0);
+}

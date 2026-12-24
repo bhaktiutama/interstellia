@@ -38,6 +38,11 @@ var _dekat := {}
 var _t_dekat := -1
 
 
+## Setengah panjang, setengah lebar, 1 bila sedang dikemudikan: dipakai tanaman ladang untuk menyingkir.
+func badan() -> Vector3:
+	return Vector3(float(_u.get("h", 2.2)), 1.0, 1.0 if dikendarai else 0.0)
+
+
 func pasang(p: Peta, pl) -> void:
 	peta = p
 	pemain = pl

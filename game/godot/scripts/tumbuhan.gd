@@ -154,6 +154,7 @@ func _kisi(mesh: Mesh, sh: String, sel: Vector2, pudar: Vector4, kartu := false)
 		for k in range(5):
 			var a := (i + k / 4.0) / JURING * TAU
 			kotak = kotak.expand(Vector3(cos(a), 0, sin(a)) * (r + 2.0))
+		n.layers = 1 if sh.begins_with("jagung") or r > 60.0 else CerminKaca.LAPIS_HALUS
 		n.set_meta("kotak", kotak.grow(3.0))          # di sekitar pemain; shader menulis posisi dunia, jadi kotaknya ikut dipindah
 		node.add_child(n)
 	_lapis.append({"mat": m, "sel": sel, "simpul": node, "r": r, "pudar": pudar, "jagung": sh.begins_with("jagung")})

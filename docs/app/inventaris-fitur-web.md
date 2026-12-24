@@ -59,3 +59,18 @@ Rumus belum diuji di Godot kecuali yang disebut di tabel status.
 | Isi toko dan interior, lift, hub, interaksi rumah | Belum |
 | Lambung luar stasiun | Belum |
 | Gargantua dan Millar | Belum |
+
+## Perbandingan dengan cabang main, 25 Desember 2026
+
+Inventaris di atas dibuat dari `6d07fc1`. Cabang main sekarang ada di `7b13806` (tahap 44g sampai 45h). Yang berubah hanya `experiences/cooper-station/index.html` (762 baris) dan dokumennya; `gargantua/`, `millar/`, dan `shared/` tidak berubah. Seluruh selisih kode dibaca, bukan hanya catatan komitnya.
+
+| Tahap web | Perubahan | Terlihat pemain | Di Godot |
+| --- | --- | --- | --- |
+| 39d, 40a, 42d | Saluran 4 di TV rumah dan apartemen memutar YouTube dari link yang ditempel. Sudah ada di web sebelum `6d07fc1`, tetapi dulu ditandai "khusus web" di inventaris | ya | dibuat, lihat `docs/app/tv-youtube.md` |
+| 44g, 44i, 44j | Kaca gedung yang dilihat berhadapan memantulkan keadaan nyata di depannya (cermin datar), sampai 60 m, tanpa kedip, bergantian halus antar muka gedung | ya | dibuat |
+| 44h | Jagung di bawah dan di sekitar mobil yang dikemudikan rebah dan condong menjauh (0,6 m dan 1,6 m) | ya | dibuat |
+| 44k | Dinding dan rangka gedung mengilap tidak lagi memantulkan pola daratan seberang (kekasaran pantulan paling kecil 0,6); kaca tetap | ya | dibuat |
+| 45a, F6 | Alat ukur `?ukur=1`: FPS rata-rata, frame lambat, waktu per bagian, laporan yang bisa diunduh | alat | dibuat sebagai alat ukur di dalam game |
+| 45e, 45h | Bayangan benda diam disimpan dan disalin tiap frame | tidak | tidak dipindah, Godot menyimpan bayangan lampu diam sendiri |
+| F1 sampai F5, 45b, 45c, 45d | Benda di luar pandangan tidak digambar, cermin digunting ke bagian yang dibaca | tidak | tidak dipindah, Godot sudah memilahnya; cermin di Godot memakai cara gunting yang setara |
+| X1, X3, 45f, 45g | Pass kedalaman gedung, komposit, urutan daun, hitungan orang | tidak | tidak dipindah, khusus untuk mesin web |

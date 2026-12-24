@@ -52,6 +52,8 @@ var alun_orang := AlunOrang.new()
 var hujan: Hujan
 var cooper: DistrikCooper
 var layar: Antarmuka
+var cermin: CerminKaca
+var ukur: UkurFps
 var bertahap := false                                     # diisi layar muat
 var siap := false
 var di_menu := false
@@ -155,6 +157,7 @@ func _susun_langit() -> void:
 	add_child(rumah)
 	rumah.pasang(peta, player)
 	rumah.pesan.connect(_say)
+	rumah.minta_link.connect(func(): layar.buka("youtube"))
 	player.rumah = rumah
 
 
@@ -261,10 +264,18 @@ func _susun_angkutan() -> void:
 func _susun_layar() -> void:
 	cahaya.perbarui(GameState.station_hours, player.global_position, 0.0)
 	peta.perbarui(player.global_position, true)
+	cermin = CerminKaca.new()
+	cermin.name = "CerminKaca"
+	add_child(cermin)
+	cermin.pasang(cahaya.env)
 	layar = Antarmuka.new()
 	layar.name = "Layar"
 	add_child(layar)
 	layar.pasang(self)
+	ukur = UkurFps.new()
+	ukur.name = "UkurFps"
+	add_child(ukur)
+	ukur.pasang(self)
 	foto = KameraFoto.new()
 	foto.name = "Foto"
 	add_child(foto)
@@ -483,6 +494,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_R:
 			if player.kendaraan == null and rumah.kini == null:
 				ke_tempat("cooper")
+		KEY_F3:
+			ukur.ganti()
+		KEY_F4:
+			ukur.uji()
 		KEY_F5:
 			simpan()
 			_say("Tersimpan.")
@@ -592,6 +607,8 @@ func _process(delta: float) -> void:
 	cahaya.hujan = hujan.k
 	cahaya.di_rumah = rumah.kini != null
 	mobil.hujan_k = hujan.k
+	RenderingServer.global_shader_parameter_set("st_mobil", Vector4(mobil.s, mobil.za, sin(mobil.arah), cos(mobil.arah)))
+	RenderingServer.global_shader_parameter_set("st_mobil_b", mobil.badan())
 	cahaya.perbarui(GameState.jam(), p, delta, awan.tutup, awan.pekat)
 	if cahaya.kabar != "":
 		_say(cahaya.kabar)
@@ -626,6 +643,7 @@ func _process(delta: float) -> void:
 	tumbuhan.perbarui(p)
 	rumah.sudut_putar = cahaya._sudut
 	rumah.perbarui(delta)
+	cermin.perbarui(player.camera if player.camera.current else null, not di_menu and rumah.kini == null and not motor.dikendarai and not mobil.dikendarai and not foto.aktif, delta)
 	if di_menu:
 		return
 	var t = player.target()

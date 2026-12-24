@@ -195,7 +195,7 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 		vec3 vl = vec3(dot(f.V, f.T), dot(f.V, f.up), dot(f.V, f.N)); float c = clamp(dot(vl, nk), 0.0, 1.0); rl = reflect(-vl, nk); rl.z = abs(rl.z);
 		float F = 0.075 + 0.925 * pow(1.0 - c, 5.0); if (g == 1) F = mix(F, 1.0, 0.22);
 		vec3 rd = normalize(f.T * rl.x + f.up * rl.y + f.N * rl.z);
-		vec3 env = pantul_kota(f.p, rd, rl, f.u, f.ketinggian, n, jh * 0.25 + (g == 1 ? 0.07 : 0.03 + 0.12 * ss(15.0, 60.0, f.jarak)), f.p.z < -2700.0, g) * mix(0.55, 1.0, f.ao); env = mix(vec3(dot(env, vec3(0.3, 0.55, 0.15))), env, 0.72); env = min(env, 0.9 + (env - 0.9) * 0.12 + vec3(0.0));
+		vec3 env = pantul_kota(f.p, rd, rl, f.u, f.ketinggian, n, jh * 0.25 + (g == 1 ? 0.07 : 0.03 + 0.12 * ss(15.0, 60.0, f.jarak)), f.p.z < -2700.0, g); env = cermin_kaca(f.p, f.N, f.p + f.V * f.jarak, f.T * nk.x + f.up * nk.y, env) * mix(0.55, 1.0, f.ao); env = mix(vec3(dot(env, vec3(0.3, 0.55, 0.15))), env, 0.72); env = min(env, 0.9 + (env - 0.9) * 0.12 + vec3(0.0));
 		float k5 = acak(n, 14); vec3 tn = g == 1 ? (k5 < 0.35 ? vec3(0.72, 0.86, 1.0) : k5 < 0.55 ? vec3(0.72, 0.96, 0.86) : k5 < 0.8 ? vec3(0.88, 0.90, 0.94) : vec3(1.0, 0.84, 0.66)) : vec3(0.94, 0.97, 0.96);
 		// ruangan
 		vec2 pr; vec3 hs; int rg; float R2; float lt0 = f.toko ? 1.0 : 0.0; int rn_;

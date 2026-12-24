@@ -438,6 +438,7 @@ func buka(nama: String) -> void:
 		"peta": _halaman[nama] = _buat_peta()
 		"tujuan": _halaman[nama] = _buat_tujuan()
 		"mulai": _halaman[nama] = _buat_mulai()
+		"youtube": _halaman[nama] = _buat_youtube()
 
 
 func kembali() -> void:
@@ -483,6 +484,39 @@ func _buat_jeda() -> Control:
 
 
 ## Halaman Langit (K): jam, laju waktu, cuaca, orbit, gerhana, dan lompat ke tiap bulan.
+## Panel link YouTube untuk TV rumah: Enter = putar, Esc = tutup.
+func _buat_youtube() -> Control:
+	var q := _panel_tengah(Bahasa.t("YouTube di TV"), 520.0)
+	var v: VBoxContainer = q[1]
+	var yt: TvYoutube = main.rumah.youtube
+	var isi := LineEdit.new()
+	isi.placeholder_text = Bahasa.t("Tempel link YouTube")
+	isi.text = "https://youtu.be/" + yt.video if yt.video != "" else ""
+	isi.custom_minimum_size.y = 40
+	v.add_child(isi)
+	var kabar := _label(Bahasa.t("Enter = putar. Suaranya memudar bila kamu menjauh." if TvYoutube.ada_pengaya() else "Pengaya TV belum terpasang, jadi video dibuka di peramban PC. Jalankan game/pasang_tv.bat untuk memutarnya di layar TV."), 14, REDUP)
+	kabar.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	kabar.custom_minimum_size.x = 520
+	v.add_child(kabar)
+	var putar := func(_s := "") -> void:
+		if not yt.ganti(isi.text):
+			kabar.text = Bahasa.t("Link YouTube tidak dikenali.")
+			return
+		if TvYoutube.ada_pengaya():
+			main.rumah.putar_video()
+		else:
+			yt.buka_di_peramban()
+		buka("")
+	isi.text_submitted.connect(putar)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.add_child(_tombol(Bahasa.t("Putar"), putar, 254.0))
+	h.add_child(_tombol(Bahasa.t("Tutup"), func(): buka(""), 254.0))
+	v.add_child(h)
+	isi.ready.connect(func(): isi.grab_focus(); isi.select_all())
+	return q[0]
+
+
 func _buat_langit() -> Control:
 	var q := _panel_tengah(Bahasa.t("Langit dan waktu"), 600.0)
 	var v: VBoxContainer = q[1]
@@ -682,6 +716,8 @@ func _buat_setelan() -> Control:
 	baris.call("Kepekaan mouse", geser.call("tikus", 0.3, 2.5))
 	baris.call("Gerak kepala saat jalan", geser.call("kepala", 0.0, 1.5))
 	baris.call("Bahasa", pilih.call(["id", "en"], ["Indonesia", "English"], "bahasa"))
+	if not main.di_menu:
+		v.add_child(_tombol(Bahasa.t("Ukur kelancaran di PC ini (1,5 menit)"), func(): buka(""); main.ukur.uji()))
 	v.add_child(_tombol(Bahasa.t("Kembali"), kembali))
 	return q[0]
 

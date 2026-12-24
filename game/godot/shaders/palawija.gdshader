@@ -24,7 +24,7 @@ void vertex() {
 	P.x = mod(P.x, KEL);
 	vec4 kd = kode_ladang(P); float ada = 1.0 - step(0.03, abs(kd.b - KODE[jenis]));
 	if (kartu) ada *= 1.0 - step(0.03, abs(kode_ladang(P + vec2(0.0, 1.0)).b - KODE[jenis]));
-	ada *= step(0.4, jarak_kosong(P));
+	ada *= step(0.4, jarak_kosong(P)); vec3 sb = kartu ? vec3(0.0, 0.0, 1.0) : sibak(P); ada *= sb.z;
 	v_dunia = vec3(0.0);
 	if (k < 0.02 || ada < 0.5 || (!kartu && k < h3 * 0.98)) { VERTEX = vec3(0.0); }
 	else {
@@ -56,7 +56,7 @@ void vertex() {
 		xz += wd * gy; y -= gy * gy * 0.6;
 		if (!kartu && jenis > 0 && bag == 1.0) y += 0.006 * sin(TIME * 5.0 + h1 * 20.0 + pv.x * 60.0) * smoothstep(0.3, 0.8, gu);
 		vec2 dp = P - mata; float dl = length(dp); if (!kartu && dl < 0.8) xz += dp / max(dl, 0.05) * (1.0 - dl / 0.8) * 0.40 * min(t * 1.5, 1.0);
-		vec3 o = titik_dunia(P, tinggi_halus(P)); vec3 up = atas_di(o); vec3 T = vec3(up.y, -up.x, 0.0);
+		xz += sb.xy * t; vec3 o = titik_dunia(P, tinggi_halus(P)); vec3 up = atas_di(o); vec3 T = vec3(up.y, -up.x, 0.0);
 		VERTEX = o + T * xz.x + vec3(0.0, 0.0, 1.0) * xz.y + up * (y - 0.02);
 		NORMAL = normalize(T * NORMAL.x + vec3(0.0, 0.0, 1.0) * NORMAL.z + up * (NORMAL.y + 0.30));
 		// warna: gandum muda hijau, masak kuning jerami; kedelai menguning di sebagian petak

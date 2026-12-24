@@ -5,10 +5,11 @@ extends Node3D
 ## E: duduk, rebahan, tidur sampai pagi, TV, masak, makan, kulkas, keran, toilet, pancuran, tirai, lampu, lift, pintu garasi.
 
 signal pesan(teks: String)
+signal minta_link                                          # saluran YouTube menyala: antarmuka membuka panel link
 
 const F := "res://assets/rumah_pemain/"
 const RESEP := [["nasi goreng", 25.0], ["mi rebus", 20.0], ["roti panggang", 15.0], ["teh hangat", 10.0]]
-const SALURAN := ["Kabar Stasiun", "Kamera luar", "Radio Copper"]
+const SALURAN := ["Kabar Stasiun", "Kamera luar", "Radio Copper", "YouTube"]
 const RADIUS := 0.3
 
 class Rumah:
@@ -56,6 +57,7 @@ var _resep := 0
 var _layar_tidur: ColorRect
 var _vp: SubViewport
 var _vp_tv: Control
+var youtube := TvYoutube.new()
 var _vp_luar: SubViewport
 var _t := 0.0
 
@@ -456,6 +458,9 @@ func lakukan() -> bool:
 			H.tv = (H.tv + 1) % (SALURAN.size() + 1)
 			if H.tv:
 				pesan.emit("TV: " + SALURAN[H.tv - 1])
+			if H.tv == 4:
+				putar_video()
+				minta_link.emit()
 		"masak":
 			H.masak = {"nama": RESEP[_resep][0], "t": RESEP[_resep][1]}
 			_resep = (_resep + 1) % RESEP.size()
@@ -528,7 +533,7 @@ func perbarui(delta: float) -> void:
 		_gerak_bagian(H, delta)
 		if H.tv and H.jarak < 25.0:
 			tv_nyala = H
-		elif H.tv == 3:
+		elif H.tv >= 3:                                    # radio dan YouTube mati saat rumah ditinggal
 			H.tv = 0
 		H.k_lampu = move_toward(H.k_lampu, 1.0 if H.lampu else 0.0, delta / 0.25)
 		H.bahan.set_shader_parameter("lampu", H.k_lampu)
@@ -540,7 +545,39 @@ func perbarui(delta: float) -> void:
 		if tv_nyala.tv == 2:
 			_arahkan_kamera_luar(sudut_putar)
 		_vp_tv.set_meta("saluran", tv_nyala.tv)
+		if tv_nyala.tv == 4:
+			youtube.perbarui(_keras_tv(tv_nyala), delta)
+	if youtube.nyala() and (tv_nyala == null or tv_nyala.tv != 4):
+		youtube.berhenti()
+	if tv_nyala:
 		_vp_tv.queue_redraw()
+
+
+## Putar video tersimpan di TV yang sedang di saluran 4 (dipanggil saat saluran dipilih dan setelah link baru ditempel).
+func putar_video() -> void:
+	for H in daftar:
+		if H.tv == 4:
+			youtube.putar()
+
+
+## Keras suara TV menurut jarak telinga ke layar; dinding di antaranya menyisakan 0,3 (rumus versi web).
+func _keras_tv(H: Rumah) -> float:
+	if kini != H or (H.id == "apt" and lvi != 1):
+		return 0.0
+	var tv: MeshInstance3D = H.simpul["tv"][0][0]
+	var o := tv.to_global(tv.get_aabb().get_center())
+	var k := clampf(1.0 - (pemain.camera.global_position.distance_to(o) - 2.5) / 9.0, 0.06, 1.0)
+	var a := lokal(H, y)
+	var q := H.akar.global_transform.affine_inverse() * o
+	var b := Vector2(q.x, q.z)
+	for w in H.d["lv"][lvi]["walls"]:
+		var kotak := Rect2(w[0], w[2], w[1] - w[0], w[3] - w[2])
+		if maxf(kotak.size.x, kotak.size.y) < 0.4 or kotak.grow(0.35).has_point(b):
+			continue
+		for i in range(1, 24):
+			if kotak.has_point(a.lerp(b, i / 24.0)):
+				return k * 0.3
+	return k
 
 
 func _gerak_bagian(H: Rumah, delta: float) -> void:
@@ -646,15 +683,19 @@ func _gerak_lift(H: Rumah, delta: float) -> void:
 # ---------- layar TV dan layar tidur ----------
 func _buat_layar() -> void:
 	_vp = SubViewport.new()
-	_vp.size = Vector2i(768, 432)
+	_vp.size = Vector2i(1280, 720)
+	_vp.size_2d_override = Vector2i(768, 432)
+	_vp.size_2d_override_stretch = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_vp.disable_3d = true
 	add_child(_vp)
 	_vp_tv = Control.new()
-	_vp_tv.size = _vp.size
+	_vp_tv.size = Vector2(768, 432)
 	_vp_tv.set_meta("saluran", 0)
 	_vp_tv.draw.connect(_gambar_tv)
 	_vp.add_child(_vp_tv)
+	add_child(youtube)
+	youtube.pasang(_vp_tv)
 	_vp_luar = SubViewport.new()                              # kamera di luar lambung: hanya langit, Saturnus, dan bintang
 	_vp_luar.size = Vector2i(512, 288)
 	_vp_luar.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -719,6 +760,11 @@ func _gambar_tv() -> void:
 			for i in range(24):
 				var v := 0.25 + 0.75 * absf(sin(_t * (1.3 + i * 0.37) + i * 1.7) * sin(_t * 0.7 + i))
 				c.draw_rect(Rect2(30 + i * 30, 390 - v * 240, 21, v * 240), Color.from_hsv((260 + i * 4) / 360.0, 0.6, 0.75 + v * 0.25))
+		4:                                                     # layar tunggu; videonya sendiri digambar pemutar di atasnya
+			c.draw_rect(Rect2(0, 0, W, 432), Color("0b0b0d"))
+			c.draw_rect(Rect2(324, 156, 120, 84), Color("e8463c"))
+			c.draw_colored_polygon(PackedVector2Array([Vector2(369, 177), Vector2(408, 198), Vector2(369, 219)]), Color.WHITE)
+			c.draw_string(f, Vector2(0, 300), "Tempel link YouTube" if youtube.video == "" else "Memuat video" if youtube.nyala() else "Video dibuka di peramban PC", HORIZONTAL_ALIGNMENT_CENTER, W, 30, Color("c9ccd2"))
 		_:
 			c.draw_rect(Rect2(0, 0, W, 432), Color("050607"))
 
