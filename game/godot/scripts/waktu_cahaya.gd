@@ -20,6 +20,10 @@ var mutu := 1:
 #                                             # 0 Ultra .. 4 Hemat (setelan.gd)
 var hujan := 0.0
 var rona := true
+var mode_rona := "auto"                                  # auto, netral, hangat, film, bw, mati (setelan)
+var lahan_kecil: Image                                   # rata warna daratan 24 x 16, untuk rona ambien dari sisi seberang (versi web 36e)
+var _rata := Vector3.ONE
+var _rona_amb := Vector3.ONE
 var hutan := 0.0
 var _kini_rona: Array = []
 var derau: Texture2D
@@ -89,6 +93,7 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	var di_hutan := 1.0 if kh.x > 2424.6 and kh.x < 2891.9 and kh.y > 4260.0 and kh.y < 4940.0 and kh.z < 60.0 and not luar else 0.0
 	hutan = move_toward(hutan, di_hutan, dt * 0.8) if dt > 0.0 else di_hutan
 	amb += (Vector3(0.050, 0.078, 0.026) * day + Vector3(0.018, 0.024, 0.030) * malam) * hutan      # cahaya yang memantul di antara daun
+	amb *= _seberang(kh, dt) if not luar else Vector3.ONE
 	rs.global_shader_parameter_set("st_garis", g)
 	rs.global_shader_parameter_set("st_ambien", amb)
 	kabut = kabut.lerp(Color(0.30, 0.40, 0.30).srgb_to_linear() * (0.2 + 0.8 * day), 0.22 * hutan)
@@ -113,6 +118,32 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	env.tonemap_exposure = 0.85 if luar else lerpf(1.5, 0.85, day) * (1.0 + 0.45 * hutan)      # mata menyesuaikan di bawah tajuk
 	var up := Stasiun.atas(p)
 	matahari.global_basis = Basis.looking_at(-up, Vector3(0, 0, 1))
+
+
+## Rona ambien dari daratan tepat di seberang (sekitar 500 m, luminans tetap 1): di bawah ladang jagung sedikit hijau, di bawah kota abu-abu hangat.
+func _seberang(k: Vector3, dt: float) -> Vector3:
+	if lahan_kecil == null:
+		return Vector3.ONE
+	if _rata == Vector3.ONE:
+		_rata = Vector3.ZERO
+		for y in range(16):
+			for x in range(24):
+				var c := lahan_kecil.get_pixel(x, y).srgb_to_linear()
+				_rata += Vector3(c.r, c.g, c.b) / 384.0
+	var u := fposmod(k.x / (TAU * Stasiun.R) + 0.5, 1.0) * 24.0 - 0.5
+	var v := clampf(1.0 - k.y / 8000.0, 0.0, 1.0) * 16.0 - 0.5
+	var q := Vector3.ZERO
+	for i in range(4):
+		var xi := floori(u) + (i & 1)
+		var yi := floori(v) + (i >> 1)
+		var b := absf(1.0 - float(i & 1) - (u - floorf(u))) * absf(1.0 - float(i >> 1) - (v - floorf(v)))
+		var c := lahan_kecil.get_pixel(posmod(xi, 24), clampi(yi, 0, 15)).srgb_to_linear()
+		q += Vector3(c.r, c.g, c.b) * b
+	q /= _rata.max(Vector3(0.02, 0.02, 0.02))
+	q /= maxf(q.dot(Vector3(0.2126, 0.7152, 0.0722)), 0.05)
+	q = q.clamp(Vector3(0.7, 0.7, 0.7), Vector3(1.4, 1.4, 1.4))
+	_rona_amb = _rona_amb.lerp(q, 1.0 - exp(-dt / 1.5)) if dt > 0.0 else q
+	return _rona_amb
 
 
 ## Kabut tanah, berkas cahaya, dan pendar lampu (udara.gdshader), lalu rona layar (pasca.gdshader).
@@ -152,12 +183,16 @@ func _udara(pagi: float, day: float, senja: float, ov: float, dt: float) -> void
 	# rona: [angkat, kuat, jenuh, kontras, bayang, terang]
 	const R := {"siang": [Vector3.ZERO, Vector3.ONE, 1.04, 1.03, Vector3.ZERO, Vector3.ZERO], "pagi": [Vector3(0.012, 0.009, 0.004), Vector3(1.03, 1.0, 0.96), 0.9, 0.96, Vector3.ZERO, Vector3.ZERO],
 			"senja": [Vector3.ZERO, Vector3.ONE, 1.06, 1.04, Vector3(-0.006, 0, 0.016), Vector3(0.035, 0.014, -0.012)], "malam": [Vector3.ZERO, Vector3.ONE, 0.9, 1.05, Vector3(-0.004, 0.005, 0.018), Vector3(0.012, 0.005, -0.006)],
-			"hujan": [Vector3.ZERO, Vector3(0.98, 0.99, 1.02), 0.8, 0.94, Vector3.ZERO, Vector3.ZERO], "gerhana": [Vector3.ZERO, Vector3.ONE, 0.86, 1.0, Vector3(0, 0.004, 0.016), Vector3(-0.006, 0, 0.01)]}
+			"hujan": [Vector3.ZERO, Vector3(0.98, 0.99, 1.02), 0.8, 0.94, Vector3.ZERO, Vector3.ZERO], "gerhana": [Vector3.ZERO, Vector3.ONE, 0.86, 1.0, Vector3(0, 0.004, 0.016), Vector3(-0.006, 0, 0.01)],
+			"hangat": [Vector3(0.008, 0.004, 0.0), Vector3(1.05, 1.01, 0.93), 1.02, 1.0, Vector3.ZERO, Vector3.ZERO], "film": [Vector3(0.03, 0.03, 0.035), Vector3(0.98, 0.97, 0.94), 0.88, 1.08, Vector3(-0.01, 0.006, 0.02), Vector3(0.025, 0.012, -0.01)],
+			"bw": [Vector3.ZERO, Vector3.ONE, 0.0, 1.1, Vector3.ZERO, Vector3.ZERO]}
 	var o: Array = R["malam"].duplicate()
 	for q in [["siang", day], ["senja", minf(senja, 1.0) * 0.8 * (1.0 - ov)], ["pagi", pagi * 0.8], ["hujan", maxf(ov, hujan) * 0.8], ["gerhana", (1.0 - angkasa.k) * 0.5 * day]]:
 		for i in range(6):
 			o[i] = lerp(o[i], R[q[0]][i], q[1])
-	if luar or not rona:
+	if R.has(mode_rona):
+		o = R[mode_rona].duplicate()
+	elif luar or not rona or mode_rona in ["netral", "mati"]:
 		o = [Vector3.ZERO, Vector3.ONE, 1.0, 1.0, Vector3.ZERO, Vector3.ZERO]
 	if _kini_rona.is_empty() or dt <= 0.0:
 		_kini_rona = o

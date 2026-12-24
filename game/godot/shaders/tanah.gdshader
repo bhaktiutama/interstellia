@@ -151,6 +151,7 @@ void fragment() {
 				float dl = abs(ds) < bl ? abs(ds) : abs(dz);
 				float trk = lonceng((abs(dl - 2.75) - 0.8) / 0.3) + lonceng((abs(dl - 8.25) - 0.8) / 0.3);
 				float oli = (lonceng((dl - 2.75) / 0.35) + lonceng((dl - 8.25) / 0.35)) * smoothstep(0.45, 0.7, texture(derau, P / 19.0).g);
+				float usang = smoothstep(0.42, 0.66, texture(derau, P / 53.0).r); b.rgb = mix(vec3(0.078, 0.077, 0.075), b.rgb, 0.40 + 0.60 * usang); bn *= 0.45 + 0.55 * usang;      // retak bahan hanya kuat di ruas yang tua
 				vec3 a2 = b.rgb * (0.82 + 0.4 * d0) * (1.0 - 0.14 * trk) * (1.0 - 0.3 * oli);
 				vec2 sl = floor(P / 7.0); float tamb = 0.0; float las = 0.0;
 				if (acak2(sl + 41.0) < 0.10) {
@@ -161,7 +162,7 @@ void fragment() {
 				float cn = abs(d1 - 0.5) + 0.25 * abs(texture(derau, P / 4.1).g - 0.5);
 				float rtk = (1.0 - smoothstep(0.0, 0.006 + fwidth(cn), cn)) * smoothstep(0.5, 0.62, texture(derau, P / 71.0).g) * (1.0 - smoothstep(12.0, 45.0, jarak)) * (1.0 - tamb);
 				a2 *= 1.0 - 0.6 * rtk;
-				a2 *= mix(1.0, kr.y, 0.8 * (1.0 - smoothstep(6.0, 40.0, jarak)));
+				a2 *= mix(1.0, kr.y, (0.30 + 0.50 * usang) * (1.0 - smoothstep(6.0, 40.0, jarak)));
 				asp = mix(asp, a2, dk); mk *= mix(1.0, 0.45 + 0.65 * smoothstep(0.35, 0.75, b.a + d1 - 0.35), dk);
 				n = normalize(n + (T * bn.x + vec3(0.0, 0.0, 1.0) * bn.y) * dk * aspal * 0.8 * (1.0 - 0.7 * las));
 				kasar = mix(kasar, mix(0.80, kr.x - 0.16 * min(trk, 1.0) - 0.2 * oli, dk), aspal);
@@ -192,11 +193,11 @@ void fragment() {
 		float krg = floor(P.y / 1000.0 + 0.5); float drz = P.y - krg * 1000.0; float drg = abs(drz);
 		if (krg >= 1.0 && krg <= 7.0 && drg < 10.6) {
 			vec2 pl = vec2(P.x / 4.0, (drz + 8.0) / 2.6667); vec2 id = floor(pl); vec2 q = (abs(fract(pl + 0.5) - 0.5)) * vec2(4.0, 2.6667); vec2 fq = max(fwidth(P), 0.002); float halus = 1.0 - smoothstep(0.02, 0.09, max(fq.x, fq.y));
-			vec3 dek = vec3(0.155, 0.165, 0.180) * (0.86 + 0.28 * acak2(id + 7.0)) * (0.80 + 0.40 * d1) * (0.92 + 0.16 * d2);
+			vec3 dek = vec3(0.225, 0.236, 0.250) * (0.86 + 0.28 * acak2(id + 7.0)) * (0.80 + 0.40 * d1) * (0.92 + 0.16 * d2);
 			float sam = max(1.0 - smoothstep(0.012, 0.016 + fq.x, q.x), 1.0 - smoothstep(0.012, 0.016 + fq.y, q.y)) * (1.0 - smoothstep(0.3, 1.0, max(fq.x, fq.y)));
 			vec2 bd = P * 9.0; vec2 bi = floor(bd); vec2 bf = fract(bd) - 0.5; float sg = mod(bi.x + bi.y, 2.0) < 0.5 ? 1.0 : -1.0; vec2 bq = vec2(bf.x + sg * bf.y, bf.x - sg * bf.y) * 0.7071; float bord = smoothstep(1.0, 0.55, length(bq / vec2(0.46, 0.13))) * halus;      // bordes
 			vec2 kl = vec2(abs(fract(P.x / 0.5 + 0.5) - 0.5) * 0.5, q.y - 0.10); float paku = smoothstep(0.024, 0.012, length(kl)) * halus;
-			float aus = smoothstep(0.45, 0.8, d1 * 0.6 + texture(derau, P / 37.0).g * 0.5) * (1.0 - smoothstep(3.0, 7.0, drg)); float karat = smoothstep(0.60, 0.80, texture(derau, P / 5.7).b + 0.30 * sam + 0.15 * d2) * 0.65;
+			float aus = smoothstep(0.45, 0.8, d1 * 0.6 + texture(derau, P / 37.0).g * 0.5) * (1.0 - smoothstep(3.0, 7.0, drg)); float karat = smoothstep(0.62, 0.86, texture(derau, P / 5.7).b * 0.8 + 0.25 * texture(derau, P / 23.0).r + 0.30 * sam + 0.10 * (d2 - 0.5)) * 0.60;
 			dek = mix(dek, vec3(0.30, 0.31, 0.32), 0.55 * bord * (0.4 + aus) + 0.5 * paku); dek = mix(dek, vec3(0.16, 0.075, 0.035) * (0.7 + 0.6 * d2), karat * (1.0 - 0.6 * bord)); dek *= 1.0 - 0.7 * sam;
 			float tepi_r = smoothstep(8.0, 8.05 + fq.y, drg); float hz = smoothstep(0.5 - fq.x, 0.5 + fq.x, abs(fract((P.x + drg) / 1.2) - 0.5) * 2.0); float cat = hz * step(8.35, drg) * (1.0 - step(9.75, drg)) * (1.0 - 0.75 * smoothstep(0.55, 0.75, d2 * 0.5 + d1 * 0.5));
 			vec3 ec = mix(vec3(0.028, 0.029, 0.032) * (0.8 + 0.5 * d1), vec3(0.62, 0.40, 0.035) * (0.75 + 0.4 * d1), cat); dek = mix(dek, ec, tepi_r);

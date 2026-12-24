@@ -16,6 +16,7 @@ var arah := 0.0                 # 0 = +za, 90 derajat = +s
 var berpijak := false
 var gerak_uji := Vector2.ZERO   # dipakai uji otomatis
 var lompat_uji := false
+var _di_udara := 0.0
 var _tadi_pijak := false
 var camera: Camera3D
 var ray: RayCast3D
@@ -255,6 +256,9 @@ func _physics_process(delta: float) -> void:
 			berpijak = true
 		elif k.y < 1.0 or k.y > 7999.0:
 			global_position = Stasiun.pos(k.x, clampf(k.y, 1.0, 7999.0), k.z)
+	if berpijak and _di_udara > 0.25:
+		GamepadPeta.getar(0.45, 0.25, 0.12)
+	_di_udara = 0.0 if berpijak else _di_udara + delta
 	_tadi_pijak = berpijak
 	_tegakkan()
 	_kepala(delta)

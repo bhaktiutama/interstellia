@@ -7,6 +7,7 @@ const JAUH := 420.0
 
 var _tumpuk := {}                                          # nama mesh -> Array[Transform3D]
 var _bahan: ShaderMaterial
+var _cat: ShaderMaterial
 var sekolah: Array = []                                    # [s, za, nama]
 var rumah_sakit: Array = []
 
@@ -14,6 +15,9 @@ var rumah_sakit: Array = []
 func pasang(p: Peta) -> void:
 	_bahan = PerabotKota.bahan(p.derau, 0.0)
 	_bahan.set_shader_parameter("nyala_siang", 0.7)
+	_cat = ShaderMaterial.new()
+	_cat.shader = load("res://shaders/garis.gdshader")
+	_cat.set_shader_parameter("derau", p.derau)
 	var g: Node = load("res://assets/kota/Sipil.glb").instantiate()
 	for x in p.kota.gedung:
 		if x.g == 8 and absf(x.t - 8.0) < 0.05 and absf(x.d - 16.0) < 0.05 and x.w > 25.0 and x.w < 46.5:
@@ -37,9 +41,9 @@ func pasang(p: Peta) -> void:
 				mm.set_instance_transform(i, t)
 			var n := MultiMeshInstance3D.new()
 			n.multimesh = mm
-			n.material_override = _bahan
+			n.material_override = _cat if nm == "garis" else _bahan
 			n.position = o
-			n.visibility_range_end = 160.0 if nm in ["garis", "rak"] else JAUH
+			n.visibility_range_end = 260.0 if nm in ["garis", "rak"] else JAUH
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if nm == "garis" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			add_child(n)
 		_tumpuk.clear()
@@ -121,7 +125,7 @@ func _rumah_sakit(s: float, za: float, w: float, distrik: String) -> void:
 	var nama := ("Rumah Sakit " + distrik).to_upper()
 	_taruh("kanopi_rs", s, za - 11.0, 0.0, PI)
 	_tulis(s, za - 11.0, 5.0, 6.32, PI, nama, 0.52, Color(0.10, 0.25, 0.75))
-	_tulis(s, za - 11.0, 21.6, 0.12, PI, nama, 1.5, Color(0.75, 0.86, 1.0))
+	_tulis(s, za - 11.0, 23.05, 0.14, PI, nama, 1.05, Color(0.06, 0.20, 0.62))
 	var sy := s + w * 0.5 - 8.0                             # gawat darurat di sayap +s, menghadap halaman belakang
 	_taruh("kanopi_rs", sy, za + 23.0, 0.0, 0.0)
 	_tulis(sy, za + 23.0, 5.0, 6.32, 0.0, "GAWAT DARURAT", 0.52, Color(0.85, 0.05, 0.03))

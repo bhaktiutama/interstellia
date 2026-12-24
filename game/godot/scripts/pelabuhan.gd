@@ -27,6 +27,7 @@ var luar: Luar
 var pemain
 var dok: Node3D
 var siap := false
+var _mode_lalu := ""
 var mode := ""                                             # "", kapsul, pilih, masuk, sandar, lepas, terbang, auto
 var perjalanan := false                                    # dari gerbang B1: semuanya 5 kali lebih cepat
 var pernah := {"kapsul": false, "kokpit": false, "terbang": false}
@@ -574,6 +575,9 @@ func langkah(dt: float) -> void:
 			_t += dt
 			if mode == "masuk" and _t >= 5.6:
 				_duduk()
+	if mode == "sandar" and _mode_lalu in ["terbang", "auto"]:
+		GamepadPeta.getar(0.8, 0.4, 0.45)
+	_mode_lalu = mode
 	if mode == "":
 		return
 	var t := kamera_dunia(dt)

@@ -107,5 +107,16 @@ func _ready() -> void:
 				if absf(q.x - Rel.S0) < 3.0 and q.z > 9.6 and q.z < 19.0 and q.y > 326.0 and q.y < 7674.0:
 					sisa += 1
 	cek("rel versi web sudah diganti", sisa == 0, str(sisa))
+	# kursi putar: menghadap tujuan, penumpangnya ikut
+	r.sx.antre = [0]
+	r.sx.u = 0.0
+	r.sx.z = r.sx.st[1]["za"]
+	var ke: float = 1.0 if r.sx.st[0]["za"] > r.sx.z else 0.0
+	r.sx.jeda = 6.0
+	r._putar_kursi(1.0 - ke)
+	for i in range(240):
+		r.perbarui(1.0 / 60.0)
+	var arah: Vector3 = r._duduk_kereta[0][0].basis.z       # jala banyak tidak menyimpan letak tanpa layar, jadi diukur dari penumpangnya
+	cek("kursi kereta dan penumpangnya berputar ke arah tujuan", r._putar == ke and r._kursi.size() == 6 and r._duduk_kereta.size() == 54 and absf(arah.z - (1.0 if ke > 0.5 else -1.0)) < 0.01, "%.2f" % arah.z)
 	print("SELESAI: %d gagal" % gagal)
 	get_tree().quit(gagal)

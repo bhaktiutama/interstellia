@@ -402,7 +402,9 @@ func perbarui(dt: float) -> void:
 				var bl: Bola = main.bola
 				bl.laju = 80.0
 				bl.naik = 10.0
-				bl.lepas(false)
+				var bb2 := bl.lepas(false)
+				bb2["tur"] = true
+				main.suara.bunyi("pukul_kayu", main.player.global_position + Stasiun.atas(main.player.global_position) * 1.6, 2.0)
 	else:
 		var lama: float = K["diam"]
 		var u := clampf(t / lama, 0.0, 1.0)

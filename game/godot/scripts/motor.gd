@@ -50,6 +50,7 @@ var _svy := 0.0
 var _vhs := 0.0
 var _h_lalu := 0.0
 var _t_permukaan := 0.0
+var _t_getar := 0.0
 var _t_tabrak := -10.0
 var _waktu := 0.0
 var _putar_d := 0.0
@@ -263,6 +264,7 @@ func naik() -> void:
 	pemain.mulai_kendara(self, 0.45)
 	_sekali["starter"].volume_db = -6.0
 	_sekali["starter"].play()
+	GamepadPeta.getar(0.25, 0.6, 0.38)
 	pesan.emit("Naik motor: W gas, S rem, A/D belok, Shift sport, Spasi klakson, C turun." if not dekat else "Naik motor.")
 	_tata()
 
@@ -354,6 +356,10 @@ func _langkah(dt: float, f: float, b: float) -> void:
 		_t_permukaan = 0.25
 		permukaan = peta.jenis_tanah(s, za)
 	var keras := permukaan == "keras"
+	_t_getar -= dt
+	if not keras and absf(v) > 2.0 and _t_getar <= 0.0:
+		_t_getar = 0.25
+		GamepadPeta.getar(0.05, 0.12 + 0.2 * minf(1.0, absf(v) / 15.0), 0.26)
 	var r := Stasiun.R - h
 	var ga := pow(Stasiun.OMEGA * r + v * sin(arah), 2.0) / r
 	var mu := 0.85 if keras else 0.55

@@ -128,7 +128,7 @@ void fragment() {
 		else if (g == 3) { fh = 2.9; bay = 3.4; jd = vec4(0.3, 0.7, 0.32, 0.8); pl = 0.45; }
 		else if (g == 4 || g == 10) { fh = H; bay = 6.0; jd = vec4(0.08, 0.92, 1.0 - 2.6 / max(H, 3.0), 1.0 - 1.0 / max(H, 3.0)); pl = 0.2; }
 		else if (g == 7) { fh = H; bay = 4.0; jd = vec4(0.36, 0.64, 0.22, 0.85); pl = 0.7; }
-		else if (g == 8) { fh = 3.8; bay = 3.2; jd = vec4(0.1, 0.9, 0.3, 0.85); pl = 0.3; }
+		else if (g == 8) { fh = (H - 0.5) / max(1.0, round((H - 0.5) / 3.8)); bay = 3.2; jd = vec4(0.1, 0.9, 0.3, 0.85); pl = 0.3; }
 		else if (g == 11) { fh = 3.9; bay = 3.6; jd = vec4(0.1, 0.9, 0.2, 0.85); ds = 4.6; }
 		else if (g == 12) { bay = 2.5 + 0.9 * v_g.z; jd = vec4(0.3, 0.7, 0.2, 0.8); ds = 4.2; pl = 0.45; }
 		else if (g == 13) { fh = 3.6; bay = 1.6 + 0.7 * v_g.z; jd = vec4(0.18, 0.82, 0.16, 0.84); ds = v_lok.y > H ? 0.0 : 5.0; }

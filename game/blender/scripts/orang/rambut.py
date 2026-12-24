@@ -25,18 +25,20 @@ def sebar(V, F, N, n, bibit=1):
     return P[ambil], Q[ambil] / np.linalg.norm(Q[ambil], axis=1, keepdims=True)
 
 
-def kartu(P, N, arah, panjang, lebar, ruas, tebal, badan, badan_n, berat=0.3, ikal=0.0, bibit=2, kepala=None):
+def kartu(P, N, arah, panjang, lebar, ruas, tebal, badan, badan_n, berat=0.3, ikal=0.0, bibit=2, kepala=None, anak=1):
     """P akar, N normal, arah(p, n, t) -> arah tumbuh, panjang per akar. Kembali v, n, uv (petak 4 jenis), f, t (0 akar..1 ujung)."""
     r = np.random.default_rng(bibit); M = len(P); T = cKDTree(badan); p = P + N * 0.001; jal = [p]; d = arah(p, N, 0.0); g = np.array([0, -1.0, 0]); ln = N.copy(); nr = [N]; fz = r.random((M, 3)) * 6.28
     lyr = tebal * (0.35 + 0.65 * r.random(M))[:, None]
-    for k in range(1, ruas + 1):
-        t = k / ruas; s = (panjang / ruas)[:, None]; e = arah(p, ln, t); d = d * 0.45 + e * 0.55 + g * berat * t
+    for k_ in range(1, ruas * anak + 1):                     # anak: langkah antara, supaya helai panjang membelok mengikuti kepala dan tidak terlempar keluar
+        k = k_ / anak; t = k / ruas; s = (panjang / ruas / anak)[:, None]; e = arah(p, ln, t); d = d * 0.45 + e * 0.55 + g * berat * t
         if ikal:
             d = d + ikal * np.stack([np.sin(fz[:, 0] + k * 1.9), np.sin(fz[:, 1] + k * 2.3), np.sin(fz[:, 2] + k * 2.1)], 1)
         d /= np.linalg.norm(d, axis=1, keepdims=True); q = p + d * s
         _, i = T.query(q, k=3); sd = np.einsum('ijk,ijk->ij', q[:, None] - badan[i], badan_n[i]).max(1); bn = badan_n[i[:, 0]]; mau = lyr[:, 0] * min(1.0, k * 0.8)
         q = q + bn * np.maximum(mau - sd, 0)[:, None]; dekat = np.clip(1 - (sd - mau) / 0.04, 0, 1)[:, None]
-        ln = ln * 0.4 + bn * 0.6 * dekat + ln * 0.6 * (1 - dekat); ln /= np.linalg.norm(ln, axis=1, keepdims=True); p = q; jal.append(p); nr.append(ln)
+        ln = ln * 0.4 + bn * 0.6 * dekat + ln * 0.6 * (1 - dekat); ln /= np.linalg.norm(ln, axis=1, keepdims=True); p = q
+        if k_ % anak == 0:
+            jal.append(p); nr.append(ln)
     J = np.stack(jal, 1); NN = np.stack(nr, 1); tg = np.gradient(J, axis=1); sm = np.cross(tg, NN); sm /= np.linalg.norm(sm, axis=2, keepdims=True) + 1e-9
     sm = sm + 0.25 * NN * (r.random((M, 1, 1)) - 0.5) * 2; lb = lebar * (0.75 + 0.5 * r.random(M))[:, None, None] * np.interp(np.linspace(0, 1, ruas + 1), [0, 0.3, 0.8, 1], [0.8, 1, 0.9, 0.55])[None, :, None]
     a, b = J - sm * lb / 2, J + sm * lb / 2; V = np.stack([a, b], 2).reshape(M, -1, 3); n = np.repeat(NN, 2, 1); j = r.integers(0, 4, M); tt = np.repeat(np.linspace(0, 1, ruas + 1), 2)

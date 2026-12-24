@@ -260,7 +260,7 @@ static func tata(g: int, n: int, w: float, t: float, p1: float, atas: bool) -> D
 				2: bay = 2.4 if q < 2 else 3.0; lb = 6
 				_: bay = 1.5 if q < 2 else 1.8; lb = 9
 		0, 8:
-			fh = 3.8 if g == 8 else 3.2 + 0.8 * k2
+			fh = (t - 0.5) / maxf(1.0, roundf((t - 0.5) / 3.8)) if g == 8 else 3.2 + 0.8 * k2
 			bay = [2.4, 3.0, 3.4, 4.2][q]
 			ds = 4.4 if g == 0 and t > 12.0 and not atas else 0.0
 			lb = 7 if pola == 3 else 6

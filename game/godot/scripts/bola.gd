@@ -210,6 +210,8 @@ func _langkah(b: Dictionary, dt: float) -> void:
 	if b["t"] > 0.05 and k.z <= dasar + 0.04 and Vector2(p.x, p.y).length() > 500.0:
 		if b["pantul"] == 0:
 			_catat(b, p)
+			if b.has("tur") and suara:                         # tur: kamera mengejar bola, pendengar ikut di sana
+				suara.bunyi("kaca_pecah", p, 0.0)
 		var air := peta.air(k.x, k.y)
 		var v := laju_di(b, b["t"])
 		var up := Stasiun.atas(p)

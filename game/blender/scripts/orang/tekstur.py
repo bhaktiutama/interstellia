@@ -33,7 +33,7 @@ def lukis_kulit(s, p, n, ek, uvk, nama):
     rg = rg - 0.10 * hid - 0.06 * np.exp(-((x - 280) / 90) ** 2 - (yy / 90) ** 2)
     # kulit kepala berambut
     if K['rambut']['jenis'] not in ('hijab', 'botak'):
-        g = R.garis_rambut(p.reshape(-1, 3), s.kep).reshape(p.shape[:-1]); k = ss(-0.10, 0.07, g + 0.14 * (derau(p, 0.009, 2) - 0.5)) * (1 - ss(0.0, 0.012, np.abs(p[..., 0]) - 0.074) * (np.abs(p[..., 1] - s.kep['mata'] + 0.012) < 0.035)); hr = hexa(K['rambut']['warna']) * (0.35 + 0.5 * derau(p * [1, 0.3, 0.3], 0.0035, 2))[..., None]; w = w * ka(1 - k * 0.94) + hr * ka(k * 0.94); rg = rg + 0.12 * k
+        g = R.garis_rambut(p.reshape(-1, 3), s.kep).reshape(p.shape[:-1]); k = ss(-0.10, 0.07, g + 0.14 * (derau(p, 0.009, 2) - 0.5)) * (1 - ss(0.0, 0.012, np.abs(p[..., 0]) - 0.074) * (np.abs(p[..., 1] - s.kep['mata'] + 0.012) < 0.035)); hr = hexa(K['rambut']['warna']) * (0.50 + 0.5 * derau(p * [1, 0.3, 0.3], 0.0035, 2))[..., None]; w = w * ka(1 - k * 0.94) + hr * ka(k * 0.94); rg = rg + 0.12 * k; s._kr = k
     return np.clip(w, 0, 1), rg
 
 
@@ -88,8 +88,10 @@ def lukis_kain(s, r, p, n, ek, uv, ujung):
         k = badan & (lh < -0.005) & (sis < 0.175); w, tn = tinta(k.astype(float), 'e2571c', w, tn); pt = k & ((np.abs(y - 0.13) < 0.026) | (np.abs(y - 0.27) < 0.026) | ((np.abs(sis - 0.105) < 0.024) & (y > 0.27))); w, tn = tinta(pt.astype(float), 'd9dcd8', w, tn); rg = np.where(pt, 0.35, rg); w *= ka(1 - 0.5 * garis(p[..., 0], 0.004) * depan)
     if B.get('oto'):                                       # celana kodok: dada dan tali
         b = badan & (((y < 0.36) & (np.abs(phi) < 0.85)) | (y < 0.20) | ((np.abs(sis - 0.085) < 0.022))); c = 'x'; bs = 0.75 + 0.3 * derau(p * [1, 0.2, 1], 0.004, 2); k = b.astype(float); w = w * ka(1 - k) + (hexa(B['oto']) * ka(bs)) * ka(k); tn = tn * (1 - b); tp = garis(np.abs(p[..., 0]) - 0.055, 0.003) * (np.abs(y - 0.27) < 0.05) * depan; w *= ka(1 - 0.4 * tp); kc = depan & (np.hypot(np.abs(p[..., 0]) - 0.085, y - 0.345) < 0.011); w, tn = tinta(kc.astype(float), 'b08d4c', w, tn); rg = np.where(kc, 0.3, rg)
-    if B.get('ikat') and r.jenis == 'atas':
-        k = badan * ss(0.052, 0.049, y - hem) * ss(-0.02, -0.01, y - hem); w, tn = tinta(k, B['ikat'], w, tn); rg = rg - 0.3 * k; kp = badan * (np.abs(np.abs(p[..., 0]) - 0.022) < 0.004) * (np.abs(phi) < 1) * (y - hem > 0.004) * (y - hem < 0.046) + badan * (np.abs(np.abs(y - hem - 0.025) - 0.018) < 0.004) * (np.abs(p[..., 0]) < 0.024) * (np.abs(phi) < 1); w, tn = tinta(np.clip(kp, 0, 1).astype(float), 'b08d4c', w, tn)
+    ikt = B.get('ikat') if r.jenis == 'atas' else s.K['atas'].get('ikat')      # rok di bawahnya ikut dicat di lajur yang sama supaya tidak menembus sebagai bercak
+    if ikt and r.jenis in ('atas', 'rok'):
+        hem = s.K['atas'].get('hem', 0)
+        k = badan * ss(0.052, 0.049, y - hem) * ss(-0.02, -0.01, y - hem); w, tn = tinta(k, ikt, w, tn); rg = rg - 0.3 * k; kp = badan * (np.abs(np.abs(p[..., 0]) - 0.022) < 0.004) * (np.abs(phi) < 1) * (y - hem > 0.004) * (y - hem < 0.046) + badan * (np.abs(np.abs(y - hem - 0.025) - 0.018) < 0.004) * (np.abs(p[..., 0]) < 0.024) * (np.abs(phi) < 1); w, tn = tinta(np.clip(kp, 0, 1).astype(float), 'b08d4c', w, tn)
     if s.K.get('tas') and r.jenis == 'atas':
         k = badan & (np.abs(sis - 0.115 + 0.10 * np.clip(0.30 - y, 0, 0.3)) < 0.021) & (y > 0.10); w, tn = tinta(ss(0.0225, 0.0195, np.abs(sis - 0.115 + 0.10 * np.clip(0.30 - y, 0, 0.3))) * badan * ss(0.09, 0.10, y), s.K['tas']['warna'], w, tn); w *= ka(1 - 0.4 * garis(np.abs(sis - 0.115 + 0.10 * np.clip(0.30 - y, 0, 0.3)) - 0.021, 0.003) * badan * (y > 0.1))
     if ujung is not None:
@@ -137,7 +139,10 @@ def bangun(nama, K, keluar):
     # ---------- atlas ----------
     H = UT; C = np.zeros((H, H, 3)); A = np.zeros((H, H)); NM = np.zeros((H, H, 3)); NM[..., 2] = 1; RG = np.full((H, H), 0.8); ada = np.zeros((H, H), bool); segitiga = lambda uv: uv
     def tempel(uv, f, at, fn):
-        o_, isi_ = raster(uv, f, at.astype(np.float32), H, H); m = isi_ > 0; ys, xs = np.where(m); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; q = o_[y0:y1, x0:x1].astype(np.float64); mm = m[y0:y1, x0:x1]; nn = q[..., 3:6]; nn = nn / (np.linalg.norm(nn, axis=2, keepdims=True) + 1e-9); w, rg, tn = fn(q[..., :3], nn, q[..., 6:9], q[..., 10:12]); w = w * q[..., 9:10]
+        o_, isi_ = raster(uv, f, at.astype(np.float32), H, H); m = isi_ > 0; ys, xs = np.where(m); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; q = o_[y0:y1, x0:x1].astype(np.float64); mm = m[y0:y1, x0:x1]; nn = q[..., 3:6]; nn = nn / (np.linalg.norm(nn, axis=2, keepdims=True) + 1e-9); w, rg, tn = fn(q[..., :3], nn, q[..., 6:9], q[..., 10:12]); sl = q[..., 9:10]
+        if getattr(s, '_kr', None) is not None:              # kulit kepala di bawah rambut: cahaya terpantul antar helai, bukan lubang hitam
+            sl = np.maximum(sl, 0.75 * s._kr[..., None]); s._kr = None
+        w = w * sl
         C[y0:y1, x0:x1][mm] = w[mm]; A[y0:y1, x0:x1][mm] = tn[mm] if isinstance(tn, np.ndarray) else tn; NM[y0:y1, x0:x1][mm] = nn[mm]; RG[y0:y1, x0:x1][mm] = rg[mm]; ada[y0:y1, x0:x1] |= mm
     for i, b in enumerate(kul):
         a = ao[o[i]:o[i + 1]]; k = {'kepala': KEPALA, 'tangan': TGL if b.uv[:, 0].max() < 0.203 else TGR}.get(b.jenis); uvk = (b.uv - [k[2], k[3]]) / k[4] + [k[0], k[1]] if k else b.uv
@@ -185,6 +190,8 @@ def bangun(nama, K, keluar):
     if s.helai:
         h = s.helai; hv = h['v'] + naik; b = BVHTree.FromPolygons(V.tolist(), F.tolist()); aoh = 0.35 + 0.65 * ss(0, 0.6, h['t']); q = 2 * (len(h['f']) // (h['f'].max() // len(h['f']) + 1) + 1) if False else None; nk = K['rambut'].get('ruas_', None)
         per = _titik_kartu(h['f']); M = len(hv) // per; idx = np.arange(M)
+        if h.get('tepi') is not None:                       # di balik topi: hanya kartu yang seluruhnya di bawah bibir topi yang tersisa
+            idx = idx[(h['v'][:, 1] < h['tepi']).reshape(M, per).all(1)]
         for ambil_, lb in ((1, 1.0), (3, 1.7), (9, 2.9)):
             pl = idx[::ambil_]; vi = (pl[:, None] * per + np.arange(per)).ravel(); vv = hv[vi].reshape(len(pl), -1, 2, 3); c = vv.mean(2, keepdims=True); vv = (c + (vv - c) * lb); m = per // 2; baris_ = np.arange(m) if ambil_ == 1 else np.unique(np.linspace(0, m - 1, 4 if ambil_ == 3 else 3).astype(int)); sel = lambda a, d: a[vi].reshape(len(pl), -1, 2, d)[:, baris_].reshape(-1, d)
             oo = np.arange(len(baris_) - 1) * 2; f = np.vstack([np.stack([oo, oo + 1, oo + 3], 1), np.stack([oo, oo + 3, oo + 2], 1)]); f = (f[None] + np.arange(len(pl))[:, None, None] * 2 * len(baris_)).reshape(-1, 3); cc = np.repeat(aoh[:, None], 4, 1); ramb.append({'v': vv[:, baris_].reshape(-1, 3), 'n': sel(h['n'], 3), 'uv': sel(h['uv'], 2), 'c': sel(cc, 4), 'w': sel(h['w'], 22), 'f': f})

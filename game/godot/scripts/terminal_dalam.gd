@@ -8,7 +8,7 @@ const Z0 := 196.0
 const W := 120.0
 const D := 64.0
 const JAUH := 420.0
-const DEKAT_PLAFON := 42.0
+const DEKAT_PLAFON := 28.0
 ## Kursi untuk aksi_stasiun.gd: baris transform 16 angka per bangku, sama dengan set peta.
 static var kursi := PackedFloat32Array()
 const PLAFON := Vector3(0.62, 0.57, 0.49)                  # cahaya rata dari lampu plafon

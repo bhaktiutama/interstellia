@@ -86,6 +86,11 @@ func _susun_kota() -> void:
 	cahaya.name = "Cahaya"
 	add_child(cahaya)
 	cahaya.derau = peta.derau
+	var kecil := peta.lahan_cpu.duplicate() as Image
+	while kecil.get_width() > 96:
+		kecil.shrink_x2()
+	kecil.resize(24, 16, Image.INTERPOLATE_BILINEAR)
+	cahaya.lahan_kecil = kecil
 	cooper = DistrikCooper.new()
 	cooper.name = "DistrikCooper"
 	add_child(cooper)
@@ -615,6 +620,7 @@ func _process(delta: float) -> void:
 	var c := Paspor.periksa(self, delta)
 	if not c.is_empty():
 		layar.cap(c)
+		GamepadPeta.getar(0.2, 0.35, 0.14)
 	_say(Setelan.pantau(self, delta))
 	if bertahap:
 		_simpan_t += delta

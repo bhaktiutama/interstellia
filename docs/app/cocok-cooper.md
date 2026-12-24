@@ -12,10 +12,10 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 
 | Keadaan | Jumlah baris |
 |---|---|
-| jadi | 656 |
-| cara lain | 7 |
-| sebagian | 22 |
-| belum | 3 |
+| jadi | 668 |
+| cara lain | 5 |
+| sebagian | 15 |
+| belum | 0 |
 | khusus web | 45 |
 
 ## Bagian 1
@@ -28,7 +28,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 4 | Titik mulai | jadi |  |
 | 5 | Cahaya sunline (garis di sumbu) | jadi |  |
 | 6 | Ambient sisi seberang | jadi |  |
-| 7 | Rona ambient dari daratan seberang (36e) | sebagian | ambien satu warna rata, belum ikut warna daratan seberang |
+| 7 | Rona ambient dari daratan seberang (36e) | jadi |  |
 | 8 | Peta cahaya sekitar bakar (36d) | sebagian | SSAO dan keterbukaan per model, bukan peta bakar |
 | 9 | Cincin lampu end cap keemasan | jadi |  |
 | 10 | Sinar Matahari lewat kaca end cap | jadi |  |
@@ -113,7 +113,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 89 | Akuaduk dan pompa | jadi |  |
 | 90 | Jam stasiun ([ ]) dan kecepatan (Z) | jadi |  |
 | 91 | Cuaca (N) | jadi |  |
-| 92 | Panel kontrol (`) | cara lain | dibagi ke menu jeda, Setelan, Langit dan waktu, serta Lab fisika |
+| 92 | Panel kontrol (`) | jadi |  |
 | 93 | Layar mulai dan bilah muat | jadi |  |
 | 94 | Bantuan (?) 7 tab | jadi |  |
 | 95 | HUD | jadi |  |
@@ -125,7 +125,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 101 | Tur sinematik (Y) | jadi |  |
 | 102 | Preset grafik (Q) | jadi |  |
 | 103 | Resolusi dinamis | jadi |  |
-| 104 | Efek layar | sebagian | SMAA, pendar, rona, dan vignette ada; pantulan layar dan noda lensa tidak |
+| 104 | Efek layar | sebagian | SMAA, pendar, rona, vignette, dan noda lensa (mutu Ultra) ada; pantulan layar dihitung per bahan |
 | 105 | Suara (U) dan musik (J) | jadi |  |
 | 106 | Dwibahasa ID / EN | jadi |  |
 | 107 | Gamepad | jadi |  |
@@ -227,8 +227,8 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 89 | 14 balai distrik | jadi |  |
 | 90 | 15 pasar, 592 lapak | jadi |  |
 | 91 | 14 taman distrik, 80 taman dan plaza | jadi |  |
-| 92 | 9 sekolah berlapangan | sebagian | bangunan dan lapangan ada, belum punya model khusus |
-| 93 | 2 rumah sakit | sebagian | bangunan ada, belum punya model khusus |
+| 92 | 9 sekolah berlapangan | jadi |  |
+| 93 | 2 rumah sakit | jadi |  |
 | 94 | 7 masjid, 3 gaya | jadi |  |
 | 95 | 8 gereja | jadi |  |
 | 96 | 25 hanggar spaceport | jadi |  |
@@ -453,14 +453,14 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 27 | Spanduk tiang lampu (473 [uji]) | jadi |  |
 | 28 | Exposure dan kurva warna ACES / AgX | jadi |  |
 | 29 | Adaptasi mata | sebagian | hanya di hutan dan menurut jam |
-| 30 | Grading otomatis menurut jam dan cuaca; mode netral, hangat, film, hitam putih, mati | cara lain | rona otomatis menurut jam dan cuaca, bisa dimatikan |
+| 30 | Grading otomatis menurut jam dan cuaca; mode netral, hangat, film, hitam putih, mati | jadi |  |
 | 31 | Bloom | jadi |  |
 | 32 | AO layar | jadi |  |
 | 33 | Sunrays dari sunline dan end cap | jadi |  |
 | 34 | Kabut pagi menempel tanah | jadi |  |
 | 35 | Pantulan layar (SSR) | cara lain | pantulan stasiun dihitung per bahan |
-| 36 | TAA dan FXAA | sebagian | SMAA dan FXAA, tanpa TAA |
-| 37 | Noda lensa | belum | noda lensa belum ada |
+| 36 | TAA dan FXAA | jadi |  |
+| 37 | Noda lensa | jadi |  |
 | 38 | Vignette dan butiran | jadi |  |
 | 39 | Kedalaman bidang, foto, kamera rangefinder | jadi |  |
 | 40 | LOD mengikuti lensa kamera | jadi |  |
@@ -660,8 +660,8 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 41 | Pelataran dan parkir stasiun | jadi |  |
 | 42 | Kereta Ekspres: badan | jadi |  |
 | 43 | Kereta: interior | jadi |  |
-| 44 | Kereta: pintu antargerbong | belum | pintu antargerbong belum |
-| 45 | Kereta: kursi putar | belum | kursi putar belum |
+| 44 | Kereta: pintu antargerbong | jadi |  |
+| 45 | Kereta: kursi putar | jadi |  |
 | 46 | Kereta: jalan sendiri | jadi |  |
 | 47 | Kereta: perjalanan pemain | jadi |  |
 | 48 | Layar pilih tujuan stasiun | jadi |  |
@@ -769,16 +769,16 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 66 | Rekam video kamera | khusus web |  |
 | 67 | Tur sinematik (Y), 22 titik | jadi |  |
 | 68 | Tur: Spasi lewati, Y / Esc berhenti, posisi dan cuaca dikembalikan | jadi |  |
-| 69 | Tur: lempar bola 80 m/s dikejar kamera, bunyi pukulan kayu dan kaca pecah | sebagian | bola dan kamera kejar ada, efek lain belum |
+| 69 | Tur: lempar bola 80 m/s dikejar kamera, bunyi pukulan kayu dan kaca pecah | jadi |  |
 | 70 | Tur: motor otomatis ke New York lalu mengerem | jadi |  |
 | 71 | Tur: mengejar kawanan burung | jadi |  |
 | 72 | Tur: gerhana, pagi berkabut, keluar lewat celah Skyway | jadi |  |
 | 73 | Gamepad lengkap | jadi |  |
-| 74 | Getar gamepad | sebagian | getar saat tabrakan, belum untuk mendarat dan sandar |
+| 74 | Getar gamepad | jadi |  |
 | 75 | Paspor: cek cap dan kartu | jadi |  |
 | 76 | Urutan simulasi dunia | jadi |  |
 | 77 | Air akuaduk Skyway mengalir | jadi |  |
-| 78 | Pantulan kaca gedung dari probe | sebagian | pantulan dari peta stasiun, bukan probe |
+| 78 | Pantulan kaca gedung dari probe | jadi |  |
 | 79 | Urutan gambar frame | jadi |  |
 | 80 | Impostor pohon, hujan kaca mobil, spion mobil dalam loop | jadi |  |
 | 81 | Peta cahaya sekitar (bake) | jadi |  |

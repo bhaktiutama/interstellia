@@ -195,12 +195,14 @@ class Tokoh:
 
     def topi(s, B):
         K = s.kep; m = (s.bv[:, 1] > K['mata'] + 0.01) & (W22[:13380, 5] > 0.6) & (np.abs(s.bv[:, 0]) < 0.082); P, N = s.bv[m], s.bn[m]; h = 0.004; lo = P.min(0) - 0.03; hi = P.max(0) + [0.03, 0.03, 0.12]; d, o, g = medan(P, N, lo, hi, h); d = nd.gaussian_filter(d, 1.8); c = K['pusat']
-        z = g[..., 2] - c[2]; bts = K['mata'] + 0.045 + 0.012 * ss(0.05, -0.08, z) * -1; k = np.maximum(d - 0.011, bts - g[..., 1])
+        z = g[..., 2] - c[2]; bts = K['mata'] + 0.045 + 0.012 * ss(0.05, -0.08, z) * -1; tb = 0.021 if B['jenis'] == 'helm' else 0.013 + 0.010 * ss(0.03, 0.09, g[..., 1] - K['mata'] - 0.03) * (B['jenis'] == 'pet'); k = np.maximum(d - tb, bts - g[..., 1])
+        if B['jenis'] == 'helm':                             # helm proyek: rusuk tengah, bibir keliling, dan pet pendek di depan
+            k = k - 0.004 * np.exp(-(g[..., 0] / 0.010) ** 2) * ss(-0.10, -0.05, z); lr = np.sqrt((g[..., 0] / 0.106) ** 2 + ((z - 0.012) / np.where(z > 0.012, 0.150, 0.122)) ** 2) - 1; yb = bts + 0.004 - 0.7 * g[..., 0] ** 2 - 0.12 * np.maximum(z - 0.09, 0); k = np.minimum(k, np.maximum(np.maximum(lr * 0.10, np.abs(g[..., 1] - yb) - 0.0026), 0.006 - d))
         if B['jenis'] == 'pet':
             rd = np.sqrt((g[..., 0] / 0.088) ** 2 + ((z - 0.055) / 0.112) ** 2) - 1; yb = bts + 0.004 - 0.9 * g[..., 0] ** 2 - 0.10 * np.maximum(z - 0.08, 0); k = np.minimum(k, np.maximum(np.maximum(rd * 0.08, np.abs(g[..., 1] - yb) - 0.0028), -z + 0.02))
         elif B['jenis'] == 'lebar':
             hi2 = None; rd = np.sqrt((g[..., 0] / 0.17) ** 2 + (z / 0.18) ** 2) - 1; k = np.minimum(k, np.maximum(rd * 0.16, np.abs(g[..., 1] - bts - 0.004 + 0.6 * np.hypot(g[..., 0], z) ** 2 - 0.006) - 0.003))
-        k = np.maximum(k, 0.004 - nd.gaussian_filter(d, 0.5)) if B['jenis'] != 'helm' else k; v, f = isi(k, o, h); v = halus(v, f, 3); w = np.zeros(22); w[5] = 1; s.benda(v, f, B.get('segi', 900), B['warna'], B.get('kasar', 0.8), w)
+        k = np.maximum(k, (0.010 if B['jenis'] == 'helm' else 0.005) - nd.gaussian_filter(d, 0.5)); v, f = isi(k, o, h); v = halus(v, f, 3); w = np.zeros(22); w[5] = 1; s.benda(v, f, B.get('segi', 1700 if B['jenis'] == 'helm' else 1100), B['warna'], B.get('kasar', 0.8), w)
 
     def tas(s, B):
         """Ransel di punggung."""
@@ -232,7 +234,7 @@ class Tokoh:
             V_, n_, uv, f, t = R.kartu(P, N, ar, pj, 0.017, 3, 0.012 * B.get('tebal', 1.0), s.bv, s.bn, berat, B.get('ikal', 0.12 if j != 'keriting' else 0.9))
         else:
             if j in ('kuncir', 'sanggul'):
-                ik = c + np.array([0, 0.035 if j == 'kuncir' else 0.0, -0.118]); pj = np.linalg.norm(P - ik, axis=1) * 1.18 + 0.012; ar = lambda p, n, t: datar(ik - p, n) * (1 - 0.0) + n * 0.10 * (1 - t); V_, n_, uv, f, t = R.kartu(P, N, ar, pj, 0.020, 5, 0.007, s.bv, s.bn, 0.0, 0.04)
+                ik = c + np.array([0, (-0.005 if s.K.get('topi') else 0.035) if j == 'kuncir' else 0.0, -0.118]); pj = np.linalg.norm(P - ik, axis=1); pj = pj * (1.02 + 0.40 * (pj / 0.2) ** 2) + 0.006; ar = lambda p, n, t: datar(ik - p, n) * (1 - 0.0) + n * 0.10 * (1 - t); V_, n_, uv, f, t = R.kartu(P, N, ar, pj, 0.020, 6, 0.007, s.bv, s.bn, 0.0, 0.02, anak=6)
                 M = B.get('n2', 130); a = r.random(M) * 6.28; rr = np.sqrt(r.random(M)) * 0.017; P2 = ik + np.stack([np.cos(a) * rr, np.sin(a) * rr, -0.004 * np.ones(M)], 1); N2 = np.stack([np.cos(a) * 0.6, np.sin(a) * 0.6, -0.7 * np.ones(M)], 1); N2 /= np.linalg.norm(N2, axis=1, keepdims=True)
                 if j == 'kuncir':
                     ar2 = lambda p, n, t: np.stack([np.cos(a) * 0.25 * (1 - 1.5 * t), np.sin(a) * 0.2 + 0.25 * (1 - 2.2 * t) - t, -0.9 * (1 - t) + 0.15 * t + 0 * a], 1); X = R.kartu(P2, N2, ar2, B.get('panjang', 0.24) * (0.8 + 0.3 * r.random(M)), 0.022, 6, 0.02, s.bv, s.bn, 0.7, 0.10, 9)
@@ -240,14 +242,19 @@ class Tokoh:
                     pus = ik + [0, 0.0, -0.032]; ph = r.random(M) * 6.28; u = r.normal(size=(M, 3)); u /= np.linalg.norm(u, axis=1, keepdims=True); P2 = pus + u * 0.036; X = R.kartu(P2, u, lambda p, n, t: np.cross(u, np.stack([np.cos(ph), np.sin(ph), 0.4 * np.ones(M)], 1)) - (p - pus) * 12 * t, np.full(M, 0.06), 0.022, 4, 0.0, s.bv - 9, s.bn, 0.0, 0.05, 9); X = (X[0], (X[0] - pus) / np.linalg.norm(X[0] - pus, axis=1, keepdims=True)) + X[2:]
                 f = np.vstack([f, X[3] + len(V_)]); V_ = np.vstack([V_, X[0]]); n_ = np.vstack([n_, X[1]]); uv = np.vstack([uv, X[2]]); t = np.r_[t, X[4]]
             else:                                              # bob, panjang: jatuh dari belahan
-                uj = {'bob': K['mata'] - 0.13, 'panjang': s.nk[1] - 0.16}[j] + B.get('ujung', 0.0); pj = np.maximum(P[:, 1] - uj, 0.03) * 1.10 + 0.05 * np.clip(tg, 0, 1); pj *= 0.92 + 0.12 * r.random(len(P))
-                def ar(p, n, t):
-                    e = datar(np.stack([np.sign(p[:, 0] - belah_) * 1.0, -0.8 + 0 * p[:, 0], np.interp(p[:, 2] - c[2], [-0.09, 0.0, 0.07, 0.11], [-0.25, -0.35, -0.5, -0.8])], 1), n) + n * 0.12 * max(0, 1 - 3 * t); j_ = np.stack([-np.sign(p[:, 0]) * np.clip((np.abs(p[:, 0]) - 0.085) * 9, 0, 0.8), -1 + 0 * p[:, 0], np.where(p[:, 2] > c[2] + 0.05, -0.35, 0.0)], 1); k = ss(0.55, 0.2, n[:, 1])[:, None] * ss(K['mata'] + 0.075, K['mata'] + 0.02, p[:, 1])[:, None]; return e * (1 - k) + j_ * k
-                m = np.r_[s.wl[:13380] < 0.2, np.abs(s.lap_v[13380:, 0]) < 0.17]; bv, bn = s.lap_v[m], s.lap_n[m]; V_, n_, uv, f, t = R.kartu(P, N, ar, pj, 0.024, 9 if j == 'panjang' else 7, 0.016, bv, bn, 0.9, B.get('ikal', 0.07))
+                uj = {'bob': K['mata'] - 0.13, 'panjang': s.nk[1] - 0.055}[j] + B.get('ujung', 0.0); pj = np.maximum(P[:, 1] - uj, 0.03) * 1.06 + 0.04 * np.clip(tg, 0, 1); pj *= 0.93 + 0.09 * r.random(len(P))
+                pin = r.random(len(P)); kiri = np.sign(P[:, 0] - belah_)
+                def ar(p, n, t):                               # rebah di kulit kepala dari belahan ke samping, lalu jatuh lurus dan merapat ke leher
+                    q = p - c; sisir = datar(np.stack([kiri * 1.0, -0.9 + 0 * kiri, np.interp(q[:, 2], [-0.09, 0.0, 0.07, 0.11], [-0.35, -0.45, -0.75, -1.1])], 1), n) + n * 0.05 * max(0, 1 - 8 * t)
+                    lr = np.hypot(q[:, 0], q[:, 2] + 0.02); jr = 0.074 + 0.024 * pin; tarik = np.clip((lr - jr) * 26, 0, 1.6); jt = np.stack([-q[:, 0] / (lr + 1e-6) * tarik, -1 + 0 * lr, -(q[:, 2] + 0.02) / (lr + 1e-6) * tarik - 1.0 * ss(-0.03, 0.06, q[:, 2])], 1)
+                    k = ss(0.75, 0.30, n[:, 1])[:, None] * ss(K['mata'] + 0.085, K['mata'] + 0.03, p[:, 1])[:, None]; return sisir * (1 - k) + jt / np.linalg.norm(jt, axis=1, keepdims=True) * k
+                m = np.r_[s.wl[:13380] < 0.2, np.abs(s.lap_v[13380:, 0]) < 0.17]; bv, bn = s.lap_v[m], s.lap_n[m]; V_, n_, uv, f, t = R.kartu(P, N, ar, pj, 0.024, 9 if j == 'panjang' else 7, 0.014, bv, bn, 0.10, B.get('ikal', 0.035), anak=5)
         if s.K.get('topi'):                                  # helai di balik topi dibuang supaya tidak menembusnya
-            z = V_[:, 2] - c[2]; tepi = K['mata'] + 0.045 - 0.012 * ss(0.05, -0.08, z) - 0.003; f = f[~(V_[f][:, :, 1] > tepi[f]).any(1)]
+            z = V_[:, 2] - c[2]; tepi = K['mata'] + 0.045 - 0.012 * ss(0.05, -0.08, z) - 0.003
+        else:
+            tepi = None
         w = np.zeros((len(V_), 22)); bh = np.clip((s.nk[1] + 0.05 - V_[:, 1]) / 0.12, 0, 1); w[:, 5] = 1 - bh; w[:, 4] = bh * 0.4; w[:, 3] = bh * 0.6
-        s.helai = {'v': V_, 'n': n_, 'uv': uv, 'f': f, 't': t, 'w': w}
+        s.helai = {'v': V_, 'n': n_, 'uv': uv, 'f': f, 't': t, 'w': w, 'tepi': tepi}
 
     # ---------- gabung, tekstur ----------
     def kulit(s):

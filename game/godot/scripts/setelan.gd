@@ -6,7 +6,7 @@ const MUTU := ["Ultra", "Tinggi", "Sedang", "Rendah", "Hemat"]
 ## Skala gambar, ukuran bayangan, SSAO, cahaya mekar, MSAA, kepadatan mobil, jarak rumput dan pohon (pengali).
 const PRESET := [[1.0, 4096, true, true, 2, 1.0, 1.0], [1.0, 4096, true, true, 1, 1.0, 1.0], [0.85, 2048, true, true, 0, 0.6, 0.85], [0.75, 2048, false, true, 0, 0.35, 0.7], [0.6, 1024, false, false, 0, 0.25, 0.55]]
 
-static var isi := {"mutu": 1, "otomatis": true, "skala_dinamis": true, "suara": 0.9, "musik": 0.5, "bahasa": "id", "kepala": 1.0, "tikus": 1.0, "hud": true, "pejalan": 1.0, "burung": true, "daun": "campur", "layar_penuh": false}
+static var isi := {"mutu": 1, "otomatis": true, "skala_dinamis": true, "suara": 0.9, "musik": 0.5, "bahasa": "id", "kepala": 1.0, "tikus": 1.0, "hud": true, "pejalan": 1.0, "burung": true, "daun": "campur", "rona": "auto", "taa": false, "layar_penuh": false}
 static var skala := 1.0                                   # skala dinamis saat ini
 static var _t_turun := 0.0
 static var _t_jendela := 0.0
@@ -44,6 +44,8 @@ static func terapkan(main) -> void:
 	RenderingServer.directional_shadow_atlas_set_size(q[1], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW][int(isi["mutu"])])
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if int(isi["mutu"]) < 3 else Viewport.SCREEN_SPACE_AA_FXAA
+	vp.use_taa = bool(isi["taa"]) and q[0] >= 1.0
+	main.cahaya.mode_rona = String(isi["rona"])
 	main.cahaya.mutu = int(isi["mutu"])
 	main.cahaya.env.ssao_enabled = q[2]
 	main.cahaya.env.glow_enabled = q[3]

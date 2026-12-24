@@ -38,7 +38,7 @@ Tata tata(int g, int n, float W, float H, float p1, float p2, bool atas) {
 		else if (pola == 2) { t.bay = q < 2 ? 2.4 : 3.0; t.lapis = 6; t.jd = vec4(0.12, 0.88, 0.22, 0.88); }
 		else { t.bay = q < 2 ? 1.5 : 1.8; t.lapis = 9; t.jd = vec4(0.0167, 0.9833, 0.1375, 0.95); }
 	} else if (g == 0 || g == 8) {
-		t.fh = g == 8 ? 3.8 : 3.2 + 0.8 * k2; t.bay = q == 0 ? 2.4 : q == 1 ? 3.0 : q == 2 ? 3.4 : 4.2; t.ds = g == 0 && H > 12.0 && !atas ? 4.4 : 0.0;
+		t.fh = g == 8 ? (H - 0.5) / max(1.0, round((H - 0.5) / 3.8)) : 3.2 + 0.8 * k2; t.bay = q == 0 ? 2.4 : q == 1 ? 3.0 : q == 2 ? 3.4 : 4.2; t.ds = g == 0 && H > 12.0 && !atas ? 4.4 : 0.0;
 		if (pola == 2) t.jd = vec4(0.1, 0.9, 0.3, 0.82); else if (pola == 3) { t.lapis = 7; t.jd = vec4(0.013, 0.987, 0.3, 0.82); }
 	} else if (g == 2) {
 		t.fh = 3.0 + 0.5 * k2; t.bay = q == 0 ? 3.0 : q < 3 ? 3.4 : 4.2; t.ds = atas ? 0.0 : 3.6; t.nyala = 0.5; t.lapis = 5; t.jd = vec4(0.2, 0.8, 0.28, 0.86);
@@ -190,8 +190,8 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 		int wn = n * 31 + f.bi * 7 + f.fi * 131 + (abs(f.N.z) > 0.5 ? (f.N.z > 0.0 ? 1 : 2) : (f.T.z > 0.0 ? 3 : 4)) * 977; if (f.toko) wn = n * 7 + f.si;
 		bool atas = f.q.y > (f.bk.y + f.bk.z) * 0.5; int dn_ = wn * 2 + (atas ? 1 : 0);
 		// tiap lembar kaca sedikit miring dan bergelombang, jadi pantulannya patah di tiap daun jendela
-		vec2 mr = (vec2(acak(dn_, 61), acak(dn_, 62)) - 0.5) * (g == 1 ? 0.012 : 0.030); vec3 gl = texture(derau, uy * (hunian ? 0.21 : 0.11) + float(dn_ & 63) * 0.31).rgb - 0.5;
-		vec3 nk = normalize(vec3((mr + gl.xy * (hunian ? 0.050 : 0.016) * (1.0 - jh)) * mix(1.0, 0.45, ss(20.0, 60.0, f.jarak)), 1.0));
+		vec2 mr = (vec2(acak(dn_, 61), acak(dn_, 62)) - 0.5) * (g == 1 ? 0.012 : 0.018); vec3 gl = textureLod(derau, uy * (hunian ? 0.09 : 0.06) + float(dn_ & 63) * 0.31, 3.5).rgb - 0.5;      // tingkat kabur: kaca bergelombang pelan, bukan berbintik
+		vec3 nk = normalize(vec3((mr + gl.xy * (hunian ? 0.045 : 0.020) * (1.0 - jh)) * mix(1.0, 0.45, ss(20.0, 60.0, f.jarak)), 1.0));
 		vec3 vl = vec3(dot(f.V, f.T), dot(f.V, f.up), dot(f.V, f.N)); float c = clamp(dot(vl, nk), 0.0, 1.0); rl = reflect(-vl, nk); rl.z = abs(rl.z);
 		float F = 0.075 + 0.925 * pow(1.0 - c, 5.0); if (g == 1) F = mix(F, 1.0, 0.22);
 		vec3 rd = normalize(f.T * rl.x + f.up * rl.y + f.N * rl.z);

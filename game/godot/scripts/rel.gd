@@ -70,6 +70,9 @@ var cepat := 1.0
 var nol_t := 0.0
 var _t := 0.0
 var _kursi_z := 0.0
+var _kursi: Array = []                                   # [MultiMesh, gerbong]
+var _duduk_kereta: Array = []                            # [simpul penumpang, nomor kursi]
+var _putar := 1.0
 var _antar: Array = []                                    # pintu antargerbong: [simpul, z, sisi, bukaan]
 var _t_waktu := 0.0
 var _angguk0 := 0.0
@@ -427,6 +430,22 @@ func _kereta() -> void:
 			d.visibility_range_end = 90.0
 			_antar.append([d, z, sg, 0.0])
 	_pintu_antar(0.0)
+	var ku := AngkutanAset.mesh("kursi_kereta")              # 48 kursi putar, 16 per gerbong
+	for i in range(3):
+		for l in range(2):
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = ku[["kursi", "kursi_jauh"][l]]
+			mm.instance_count = 16
+			var n := MultiMeshInstance3D.new()
+			n.multimesh = mm
+			n.material_override = sx.kirim[i].bahan
+			n.visibility_range_begin = [0.0, 22.0][l]
+			n.visibility_range_end = [22.0, 110.0][l]
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sx.kirim[i].add_child(n)
+			_kursi.append([mm, i])
+	_putar_kursi(1.0)
 	for x in [4.4, -4.4]:
 		var n := AngkutanAset.new()
 		add_child(n)
@@ -452,6 +471,26 @@ func _kereta() -> void:
 		n.position.y = q[1]
 		n.visibility_range_end = 40.0
 		_hang.add_child(n)
+
+
+## Letak kursi ke-k di gerbong i (kerangka gerbong): gerbong ujung lebih pendek di sisi moncongnya.
+static func _letak_kursi(i: int, k: int) -> Vector3:
+	var z: float = [-11.4, -9.6, -7.6, -4.6, 4.6, 7.6, 9.6, 11.4][k >> 1]
+	if (i == 2 and z > 11.0) or (i == 0 and z < -11.0):
+		z = signf(z) * 11.2
+	return Vector3(-0.82 if k & 1 == 0 else 0.82, 0.31, z)
+
+
+## u 1 = semua kursi menghadap +za, 0 = menghadap -za; di antaranya sedang berputar (penumpangnya ikut).
+func _putar_kursi(u: float) -> void:
+	_putar = u
+	for q in _kursi:
+		for k in range(16):
+			var e := smoothstep(0.0, 1.0, clampf(u * 1.5 - 0.5 * float((k >> 1) % 4) / 3.0, 0.0, 1.0))
+			q[0].set_instance_transform(k, Transform3D(Basis(Vector3.UP, PI * (1.0 - e)), _letak_kursi(q[1], k)))
+	for q in _duduk_kereta:
+		var e := smoothstep(0.0, 1.0, clampf(u * 1.5 - 0.5 * float((q[1] >> 1) % 4) / 3.0, 0.0, 1.0))
+		q[0].basis = Basis(Vector3.UP, PI * (1.0 - e))
 
 
 ## Penumpang duduk di kereta dan kapsul, serta penunggu di peron.
@@ -489,13 +528,16 @@ func _orang() -> void:
 			_penumpang.append(n)
 	var kursi := []
 	for c in range(3):
-		for z in [-11.4, -9.6, -7.6, 7.6, 9.6, 11.2]:
-			for x in [-0.82, 0.82]:
-				kursi.append([c, x, z])
+		for k in range(16):
+			if absf(_letak_kursi(c, k).z) > 5.0:               # empat kursi dekat pintu tengah untuk pemain
+				kursi.append([c, k])
 	for n in range(18):
 		var q: Array = kursi.pop_at(rn.randi() % kursi.size())
-		var hd := 0.0 if q[2] < 0.0 else PI
-		taruh.call(sx.kirim[q[0]], Transform3D(Basis(Vector3.UP, hd), Vector3(q[1], 0.31, q[2])), 3)
+		var dari := _penumpang.size()
+		taruh.call(sx.kirim[q[0]], Transform3D(Basis(), _letak_kursi(q[0], q[1])), 3)
+		for i in range(dari, _penumpang.size()):
+			_duduk_kereta.append([_penumpang[i], q[1]])
+	_putar_kursi(1.0)
 	for q in [[0, -2.4], [0, 0.8], [1, 2.4], [0, 2.4]]:
 		taruh.call(lk.kirim[q[0]], Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(0.30, 0.36, q[1])), 3)
 	for l: Jalur in [sx, lk]:
@@ -679,7 +721,22 @@ func perbarui(dt: float) -> void:
 		langkah_jalur(lk, x)
 		if j:
 			_langkah_fase(x)
+	var hd := _hadap_kursi()
+	if _putar != hd:
+		_putar_kursi(move_toward(_putar, hd, dt * cepat / 3.0))
 	_tata(dt)
+
+
+## Arah kursi: mengikuti tujuan berikutnya, dan hanya berganti saat kereta berhenti.
+func _hadap_kursi() -> float:
+	if sx.u > 0.01:
+		return roundf(_putar)
+	var a := 0.0
+	if not sx.antre.is_empty():
+		a = signf(sx.st[sx.antre[0]]["za"] - sx.z)
+	elif sx.sendiri:
+		a = sx.arah_sendiri if sx.di + sx.arah_sendiri >= 0 and sx.di + sx.arah_sendiri < sx.st.size() else -sx.arah_sendiri
+	return roundf(_putar) if a == 0.0 else (1.0 if a > 0.0 else 0.0)
 
 
 func letak(l: Jalur, n: Node3D) -> Transform3D:

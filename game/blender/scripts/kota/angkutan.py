@@ -603,6 +603,9 @@ def bus(r):
 PERAK, TOSKA = (237, 240, 243), (20, 145, 143)
 
 
+KURSI_IKUT = False                                              # kursi putar dipasang terpisah (kursi_kereta) dan diputar rel.gd menurut arah gerak
+
+
 def _gerbong(r, ujung):
     prof = [(1.28, 0.02), (1.39, 0.09), (1.46, 0.30), (1.482, 0.52), (1.49, 0.70), (1.49, 0.78), (1.49, 1.05), (1.49, 1.20), (1.475, 1.6), (1.45, 2.0), (1.41, 2.40), (1.34, 2.62), (1.2, 2.8), (0.95, 2.95), (0.6, 3.03), (0.3, 3.07), (0.0, 3.08)]
 
@@ -657,7 +660,8 @@ def _gerbong(r, ujung):
             if ujung and z > 11:
                 z = 11.2
             for sx in (-0.82, 0.82):
-                kursi(m, sx, 0.31, z, 1 if z < 0 else -1, 0.56, kr, tinggi=0.82)
+                if KURSI_IKUT:
+                    kursi(m, sx, 0.31, z, 1 if z < 0 else -1, 0.56, kr, tinggi=0.82)
         m.warna = (238, 239, 238)
         for x0, x1 in ((-1.30, -0.78), (-0.60, 0.60), (0.78, 1.30)):
             m.kotak(x0, x1, 2.72 if abs(x0) > 0.7 and abs(x1) > 0.7 else 2.86, (2.72 if abs(x0) > 0.7 and abs(x1) > 0.7 else 2.86) + 0.02, -12.3, z1, PANEL, 0.006, "")
@@ -684,6 +688,22 @@ def kereta(r):
 
 def kereta_tengah(r):
     return _gerbong(r, False), None, None, None
+
+
+def kursi_kereta():
+    """Satu kursi putar menghadap +z, dipanggang di dalam gerbong lalu digeser ke pangkal."""
+    global KURSI_IKUT
+    KURSI_IKUT = True
+    G = _gerbong(True, False).m
+    KURSI_IKUT = False
+    for a, nama, rinci in ((Kd("kursi", True), "kursi", True), (Kd("kursi_jauh", False), "kursi_jauh", False)):
+        kursi(a, 0.82, 0.31, -9.6, 1, 0.56, (38, 58, 74), rinci=rinci, tinggi=0.82)
+        if rinci:                                               # piringan putar di lantai
+            a.warna = (92, 95, 99)
+            a.kotak(0.82 - 0.15, 0.82 + 0.15, 0.31, 0.325, -9.75, -9.45, LOGAM, 0.007, "y")
+        a.halangan = G
+        a.geser = np.array([0.82, 0.31, -9.6])
+        yield nama, a
 
 
 def _pintu_kereta():
@@ -908,7 +928,9 @@ def tulis(folder, nama, daftar):
         if m is None or not m.V:
             continue
         V, N, F, K, W = np.array(m.V), np.array(m.N), np.array(m.F), np.array(m.K), np.array(m.W_)
-        R = np.ones((len(V), 2)) if a.endswith("kaca") else panggang(m, None, 40 if a == "jauh" else 64)
+        hl = getattr(m, "halangan", None)
+        R = np.ones((len(V), 2)) if a.endswith("kaca") else panggang(m, Sinar(np.array(hl.V), np.array(hl.F)) if hl else None, 40 if a == "jauh" else 64)
+        V = V - getattr(m, "geser", 0.0)
         _, satu, balik = np.unique(np.concatenate([np.round(V, 4), np.round(N, 2), np.round(R, 2), np.round(W, 3), K[:, None]], 1), axis=0, return_index=True, return_inverse=True)
         V, N, K, R, W, F = V[satu], N[satu], K[satu], R[satu], W[satu], balik.reshape(-1)[F]
         F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
@@ -934,6 +956,9 @@ def tulis(folder, nama, daftar):
 
 if __name__ == "__main__":
     for nm in sys.argv[2:]:
+        if nm == "kursi_kereta":
+            tulis(sys.argv[1], nm, list(kursi_kereta()))
+            continue
         if nm in ("palang", "kabin"):
             tulis(sys.argv[1], nm, {"palang": palang, "kabin": kabin}[nm]())
             continue
