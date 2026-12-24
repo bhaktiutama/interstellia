@@ -15,7 +15,11 @@ var bebas := PI                                           # batas menoleh
 var g := Callable()                                       # berat terasa, bila berbeda
 var tombol_lain := Callable()                             # tombol khusus: true = sudah ditangani
 var goyang := 0.0
+var luar := false                                          # kamera luar yang mengorbit kendaraan (V di bus)
+var pusat_luar := Vector3(0, 2.0, 0)
+var jarak_luar := 20.0
 var _t := 0.0
+var _angguk0 := 0.0
 
 
 func mulai(p, k: Callable, mata: Vector3, arah: float, angguk_awal := -0.05) -> void:
@@ -54,6 +58,10 @@ func kamera() -> Transform3D:
 	var t: Transform3D = kerangka.call()
 	var a := hadap + pandang
 	var b := t.basis * Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, -angguk) * Basis(Vector3.UP, PI)
+	if luar:
+		var p := t * pusat_luar + b.z * jarak_luar + b.y * 2.2
+		var k := Stasiun.koord(p)
+		return Transform3D(b, p if k.z > 0.6 else Stasiun.pos(k.x, k.y, 0.6))
 	return Transform3D(b, t * (kursi + Vector3(0, goyang * (0.004 * sin(_t * 11.0) + 0.003 * sin(_t * 17.3 + 1.0)), 0)))
 
 
@@ -63,7 +71,7 @@ func fov() -> float:
 
 func tengok(dx: float, dy: float) -> void:
 	pandang = clampf(wrapf(pandang + dx, -PI, PI), -bebas, bebas) if bebas < PI else wrapf(pandang + dx, -PI, PI)
-	angguk = clampf(angguk + dy, -1.4, 1.4)
+	angguk = clampf(angguk + dy, -1.4, 0.25 if luar else 1.4)
 
 
 func tombol(k: int) -> void:
@@ -71,6 +79,15 @@ func tombol(k: int) -> void:
 		return
 	if k == KEY_E or k == KEY_C and not tombol_lain.is_valid():
 		selesai.emit()
+
+
+func ganti_kamera() -> void:
+	luar = not luar
+	if luar:
+		_angguk0 = angguk
+		angguk = deg_to_rad(-12.0)
+	else:
+		angguk = _angguk0
 
 
 func berat() -> float:

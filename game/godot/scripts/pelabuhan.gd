@@ -13,6 +13,14 @@ const GERBANG := Vector2(110.0, 166.5)                    # s, za
 const TURUN_KS := -1.58                                    # geser badan KS-07S supaya punggungnya menempel di kerah sandar
 const MATA := Vector3(0.0, 2.55 + TURUN_KS, -1.52)
 const NAMA_KAPAL := {"ks07": ["KS-07S", "KS-07S Kestrel", 1, "10,6 x 10,2"], "pr11": ["PR-11", "PR-11 Petrel", 2, "19 x 13,8"], "gx01": ["GX-01", "GX-01 Ambang", 2, "27,5 x 9,9"]}
+const URUT := ["ks07", "pr11", "gx01"]
+const WARNA_KAPAL := {"ks07": Vector3(0.72, 0.73, 0.73), "pr11": Vector3(0.60, 0.575, 0.52), "gx01": Vector3(0.50, 0.49, 0.45)}
+## Letak kabin di kerangka kapal terhadap kabin KS-07S; kabin yang sama dipakai ketiga kapal (di web PR-11 juga memakai kokpit KS-07).
+const GESER_KABIN := {"ks07": Vector3.ZERO, "pr11": Vector3(0, 0.15, -1.25), "gx01": Vector3(0, -0.62, -5.18)}
+## Bagian lambung yang tidak digambar saat dilihat dari kursi pilot: [bak kokpit dari, sampai, gelembung dari, sampai].
+const LUBANG := {"pr11": [Vector3(-0.585, 0.05, -4.25), Vector3(0.585, 2.0, -2.05), Vector3(-0.74, 0.80, -5.7), Vector3(0.74, 1.6, -1.0)], "gx01": [Vector3(-0.62, -0.74, -8.2), Vector3(0.62, 0.45, -5.95), Vector3.ZERO, Vector3.ZERO]}
+const KOTAK := {"ks07": Vector3(5.6, 2.2, 5.6), "pr11": Vector3(7.3, 2.2, 10.0), "gx01": Vector3(5.6, 2.4, 14.2)}
+const JAUH_PILIH := {"ks07": 20.0, "pr11": 27.0, "gx01": 35.0}
 
 var main
 var luar: Luar
@@ -30,6 +38,10 @@ var karah := -1
 var _bas := Basis.IDENTITY
 # kapal
 var kapal: Node3D
+var pilihan := "ks07"                                      # kapal pemain, ikut tersimpan
+var jarak_kejar := 24.0                                    # kamera belakang, diatur roda tetikus (12 sampai 90 m)
+var _cad: Node3D
+var _kabin: Node3D
 var p := Vector3.ZERO
 var q := Quaternion.IDENTITY
 var v := Vector3.ZERO
@@ -141,15 +153,6 @@ func _bangun() -> void:
 	lk.position = Vector3(0, 0.9, 0.3)
 	kapsul.add_child(lk)
 	# kapal: pemain di sandaran 1, terjadwal di 2, kargo di 3, cadangan di 4, kapal tunda berpatroli
-	_bahan_mesin = luar.bahan("luar", kaku)
-	_bahan_ai = luar.bahan("luar", {"kaku": true, "warna": Vector3(0.60, 0.575, 0.52)})
-	kapal = _wahana("ks07", _bahan_mesin)
-	dok.add_child(kapal)
-	_ai = _wahana("pr11", _bahan_ai)
-	dok.add_child(_ai)
-	var cad := _wahana("gx01", luar.bahan("luar", {"kaku": true, "warna": Vector3(0.50, 0.49, 0.45)}))
-	dok.add_child(cad)
-	cad.transform = Transform3D(Basis(sandaran(3)[1]), sandaran(3)[0])
 	var kg := Node3D.new()
 	dok.add_child(kg)
 	kg.transform = Transform3D(Basis(sandaran(2)[1]), sandaran(2)[0] - Basis(sandaran(2)[1]).y * 5.35)
@@ -202,6 +205,7 @@ func _bangun() -> void:
 		dok.add_child(t)
 	_panduan()
 	_layar_kokpit()
+	_susun_kapal()
 	_gelap = ColorRect.new()
 	_gelap.color = Color(0, 0, 0, 0)
 	_gelap.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -219,6 +223,71 @@ func _pasang(m: Mesh, b: Material, induk: Node, lapis: int) -> MeshInstance3D:
 	n.layers = lapis
 	induk.add_child(n)
 	return n
+
+
+## Kapal pilihan di sandaran 1, dua lainnya terjadwal di sandaran 2 dan cadangan di sandaran 4 (urutan armada seperti versi web).
+func _susun_kapal() -> void:
+	if _kabin.get_parent():
+		_kabin.get_parent().remove_child(_kabin)
+	for n in [kapal, _ai, _cad]:
+		if n:
+			n.queue_free()
+	var id := susunan()
+	_bahan_mesin = luar.bahan("luar", {"kaku": true, "warna": WARNA_KAPAL[id[0]]})
+	_bahan_ai = luar.bahan("luar", {"kaku": true, "warna": WARNA_KAPAL[id[1]]})
+	kapal = _wahana(id[0], _bahan_mesin)
+	dok.add_child(kapal)
+	_ai = _wahana(id[1], _bahan_ai)
+	dok.add_child(_ai)
+	_cad = _wahana(id[2], luar.bahan("luar", {"kaku": true, "warna": WARNA_KAPAL[id[2]]}))
+	dok.add_child(_cad)
+	_cad.transform = Transform3D(Basis(sandaran(3)[1]), sandaran(3)[0])
+	kapal.add_child(_kabin)
+	_kabin.position = GESER_KABIN[pilihan]
+	for n in _kabin.find_children("Pinjam*", "", false, false):
+		_kabin.remove_child(n)
+		n.queue_free()
+	if pilihan != "ks07":                                  # kokpit KS-07S dipasang di badan kapal lain
+		var k := KS07SModel.new()
+		k.name = "Pinjam"
+		k.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, TURUN_KS, 0))
+		_kabin.add_child(k)
+		for g in k.find_children("*", "GeometryInstance3D", true, false):
+			g.layers = Luar.LAPIS_DOK
+			g.visible = str(g.name) == "SM_KS07S_Kokpit" or (pilihan == "pr11" and str(g.name) == "SM_KS07S_Kanopi")
+		for c in k.find_children("*", "CollisionObject3D", true, false):
+			c.queue_free()
+		for i in range(2):
+			_bahan_mesin.set_shader_parameter(["bak_a", "bak_b"][i], LUBANG[pilihan][i])
+			_bahan_mesin.set_shader_parameter(["gel_a", "gel_b"][i], LUBANG[pilihan][i + 2])
+	_pandu.scale = KOTAK[pilihan] / KOTAK["ks07"]
+
+
+func susunan() -> Array:
+	return [pilihan] + URUT.filter(func(x): return x != pilihan)
+
+
+func nama() -> String:
+	return NAMA_KAPAL[pilihan][0]
+
+
+func mata() -> Vector3:
+	return MATA + GESER_KABIN[pilihan]
+
+
+## Ganti kapal pemain; hanya di pandangan sandaran atau saat tidak sedang di kapal.
+func pilih_kapal(id: String) -> bool:
+	if id == pilihan or not NAMA_KAPAL.has(id) or mode in ["masuk", "sandar", "lepas", "terbang", "auto"]:
+		return false
+	pilihan = id
+	if siap:
+		_susun_kapal()
+	return true
+
+
+func roda(naik: bool) -> void:
+	if belakang:
+		jarak_kejar = clampf(jarak_kejar * (0.9 if naik else 1.11), 12.0, 90.0)
 
 
 func _wahana(id: String, b: ShaderMaterial) -> Node3D:
@@ -272,6 +341,8 @@ func _panduan() -> void:
 
 
 func _layar_kokpit() -> void:
+	_kabin = Node3D.new()
+	_kabin.name = "Kabin"
 	_layar = SubViewport.new()
 	_layar.size = Vector2i(768, 256)
 	_layar.disable_3d = true
@@ -301,14 +372,14 @@ func _layar_kokpit() -> void:
 		# kerangka model: hidung +X; muka layar menghadap pilot (-X), lalu miring 24 derajat ke atas
 		var B := Basis(Vector3.UP, tl) * Basis(Vector3.BACK, deg_to_rad(24.0)) * Basis(Vector3.UP, -PI * 0.5)
 		n.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, TURUN_KS, 0)) * Transform3D(B, c + B * Vector3(0, 0.006, 0.0165))
-		kapal.add_child(n)
+		_kabin.add_child(n)
 	var l := OmniLight3D.new()                              # lampu kabin redup
 	l.light_color = Color(1.0, 0.86, 0.68)
 	l.light_energy = 0.55
 	l.omni_range = 2.6
 	l.light_cull_mask = Luar.LAPIS_DOK
 	l.position = MATA + Vector3(0, 0.12, 0.35)
-	kapal.add_child(l)
+	_kabin.add_child(l)
 
 
 # ---------- masuk dan keluar ----------
@@ -362,7 +433,7 @@ func ke_dermaga() -> void:
 	_t = 0.0
 	belakang = false
 	_lihat = Vector2(0, -0.05)
-	pesan.emit("Modul dermaga: KS-07S siaga di sandaran 1. E naik, L kembali ke terowongan.")
+	pesan.emit("Modul dermaga: tiga wahana siaga. Panah kiri / kanan atau 1-3 memilih wahana, E naik, L kembali ke terowongan.")
 
 
 func _duduk() -> void:
@@ -371,7 +442,7 @@ func _duduk() -> void:
 	belakang = false
 	_lihat = Vector2(0, -0.05)
 	_gelap.color.a = 0.0
-	pesan.emit("Di kokpit KS-07S. E = lepas sandar, L = keluar ke terowongan.")
+	pesan.emit("Di kokpit %s. E = lepas sandar, L = keluar ke terowongan." % nama())
 
 
 ## Selesai total: kembali jadi pejalan kaki (dipakai saat pindah tempat).
@@ -405,7 +476,7 @@ func aksi() -> Array:
 			var sisa := kz - Z_DOK if karah < 0 else Z_HUB - kz
 			return ["lewati" if karah < 0 else "", "Kapsul terowongan: %.1f m/s, sisa %d m. %s" % [kv, int(sisa), "E langsung ke dermaga, Shift 5x" if karah < 0 else "Shift 5x"]]
 		"pilih":
-			return ["naik", "Naik ke KS-07S di sandaran 1 (L kembali ke terowongan)"]
+			return ["naik", "Naik ke %s · %d awak · %s m · panah atau 1-3 ganti wahana, L kembali" % [NAMA_KAPAL[pilihan][1], NAMA_KAPAL[pilihan][2], NAMA_KAPAL[pilihan][3]]]
 		"masuk":
 			return ["duduk_kapal", "Langsung duduk di kursi pilot"]
 		"sandar":
@@ -448,6 +519,17 @@ func boleh_sandar() -> bool:
 
 
 func tombol(k: int) -> bool:
+	if mode == "pilih":
+		var i: int = URUT.find(pilihan)
+		if k in [KEY_RIGHT, KEY_D]:
+			pilih_kapal(URUT[(i + 1) % 3])
+			return true
+		if k in [KEY_LEFT, KEY_A]:
+			pilih_kapal(URUT[(i + 2) % 3])
+			return true
+		if k in [KEY_1, KEY_2, KEY_3]:
+			pilih_kapal(URUT[k - KEY_1])
+			return true
 	match k:
 		KEY_E, KEY_ENTER:
 			var a := aksi()
@@ -652,7 +734,7 @@ func _kamera_pilih() -> Transform3D:                       # di kerangka dermaga
 	var a: float = SUDUT[0]
 	var u := Vector3(cos(a), sin(a), 0)
 	var tg := Vector3(-sin(a), cos(a), 0)
-	var R := 25.0
+	var R: float = JAUH_PILIH[pilihan]
 	var c: Vector3 = sandaran(0)[0] - u * 0.4
 	var ph := 0.5 + 0.55 * sin(_t * 0.32)
 	var pos := c + tg * R * 0.85 * cos(ph) - Vector3(0, 0, 1) * R * 0.85 * sin(ph) + u * 0.24 * R
@@ -668,9 +750,9 @@ func kamera_dunia(dt: float) -> Transform3D:
 		return D * _kamera_pilih()
 	var S := Transform3D(Basis(q), p)
 	if mode == "masuk":
-		var mata := S * MATA
-		var atas := S * Vector3(MATA.x, 7.0, MATA.z)
-		var qt := Basis.looking_at(mata - atas, q * Vector3(0, 0, -1)).get_rotation_quaternion()
+		var kursi := S * mata()
+		var atas := S * Vector3(mata().x, 7.0, mata().z)
+		var qt := Basis.looking_at(kursi - atas, q * Vector3(0, 0, -1)).get_rotation_quaternion()
 		var qd := (S.basis * Basis.from_euler(Vector3(_lihat.y, _lihat.x, 0))).get_rotation_quaternion()
 		if _t < 3.2:
 			var k := _sm(_t / 3.2)
@@ -678,19 +760,19 @@ func kamera_dunia(dt: float) -> Transform3D:
 		var u := minf(1.0, (_t - 3.2) / 2.4)
 		var k2 := _sm(u)
 		_gelap.color.a = clampf(1.0 - absf(u - 0.45) / 0.2, 0.0, 1.0)
-		return D * Transform3D(Basis(qt.slerp(qd, k2)), atas.lerp(mata, k2))
+		return D * Transform3D(Basis(qt.slerp(qd, k2)), atas.lerp(kursi, k2))
 	var tt := Time.get_ticks_msec() * 0.061
 	var vib := 0.0012 * mesin * sqrt(dorong) + 0.0006 * belok if mode == "terbang" else 0.0
 	_kepala = _kepala.lerp((-0.006 * _akel).limit_length(0.09), 1.0 - exp(-dt / 0.15))
 	if not belakang:
-		var pos := S * (MATA + _kepala + Vector3(vib * sin(tt), vib * sin(1.37 * tt + 2.0), 0))
+		var pos := S * (mata() + _kepala + Vector3(vib * sin(tt), vib * sin(1.37 * tt + 2.0), 0))
 		return D * Transform3D(S.basis * Basis.from_euler(Vector3(_lihat.y + 0.6 * vib * sin(1.7 * tt), _lihat.x + 0.6 * vib * sin(1.3 * tt + 1.0), 0)), pos)
 	if not _qk_ada:
 		_qk = q
 		_qk_ada = true
 	_qk = _qk.slerp(q, 1.0 - exp(-dt / 0.25))
 	var E := Basis.from_euler(Vector3(-0.7 * _lihat.y, _lihat.x, 0))
-	return D * Transform3D(Basis(_qk) * E * Basis(Vector3.RIGHT, -0.12), p + Basis(_qk) * (E * Vector3(0, 7.0 * 24.0 / 34.0, 24.0) + 12.0 * _kepala))
+	return D * Transform3D(Basis(_qk) * E * Basis(Vector3.RIGHT, -0.12), p + Basis(_qk) * (E * Vector3(0, 7.0 / 34.0, 1.0) * jarak_kejar * (1.0 if pilihan == "ks07" else 1.5) + 12.0 * _kepala))
 
 
 func kamera() -> Transform3D:
@@ -733,6 +815,12 @@ func perbarui(dt: float) -> void:
 	if not siap or not visible:
 		return
 	dok.basis = luar.inersia()
+	if pilihan != "ks07":
+		var dalam := not belakang and (mode in ["sandar", "lepas", "terbang", "auto"] or (mode == "masuk" and _t > 4.2))
+		_bahan_mesin.set_shader_parameter("dalam", dalam)
+		_kabin.visible = dalam
+	else:
+		_kabin.visible = true
 	var a := TAU * _T / 420.0
 	_tunda.transform = Transform3D(Basis.looking_at(Vector3(-sin(a), cos(a), 0), Vector3(0, 0, 1)), Vector3(900.0 * cos(a), 900.0 * sin(a), -4450.0 + 180.0 * sin(a * 0.5)))
 	var j := jadwal(_T)
@@ -839,4 +927,5 @@ func papan() -> Array:
 	var j := jadwal(_T)
 	var mm := func(s: float) -> String: return "%d:%02d" % [int(s) / 60, int(s) % 60]
 	var st: String = {"sandar": "NAIK · " + mm.call(j[1]), "berangkat": "BERANGKAT", "tiba": "TIBA · " + mm.call(j[1]), "pergi": "DI JALAN"}[j[0]]
-	return [["KS-07S", "Orbit %s (bebas)" % main.cahaya.angkasa.nama, "B1", "SIAP · GERBANG B1" if mode in ["", "kapsul", "pilih"] else ("NAIK" if mode in ["masuk", "sandar"] else "TERBANG")], ["PR-11", "Terjadwal · " + main.cahaya.angkasa.BULAN[0][0], "B2", st], ["CG-3", "Kargo · " + main.cahaya.angkasa.BULAN[1][0], "B3", "BONGKAR MUAT"], ["TG-1", "Kapal tunda · patroli", "-", "BERTUGAS"], ["GX-01", "Wahana cadangan · parkir", "B4", "SIAGA"]]
+	var u := susunan()
+	return [[NAMA_KAPAL[u[0]][0], "Orbit %s (bebas)" % main.cahaya.angkasa.nama, "B1", "SIAP · GERBANG B1" if mode in ["", "kapsul", "pilih"] else ("NAIK" if mode in ["masuk", "sandar"] else "TERBANG")], [NAMA_KAPAL[u[1]][0], "Terjadwal · " + main.cahaya.angkasa.BULAN[0][0], "B2", st], ["CG-3", "Kargo · " + main.cahaya.angkasa.BULAN[1][0], "B3", "BONGKAR MUAT"], ["TG-1", "Kapal tunda · patroli", "-", "BERTUGAS"], [NAMA_KAPAL[u[2]][0], "Wahana cadangan · parkir", "B4", "SIAGA"]]

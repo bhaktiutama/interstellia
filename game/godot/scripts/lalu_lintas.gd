@@ -49,6 +49,7 @@ class Bus:
 	var dir := 1.0
 	var si := 0
 	var tunggu := 0.0
+	var ditahan := 0.0
 	var sd := 0
 	var keluar := 1000.0
 	var lat := 7.0
@@ -438,6 +439,9 @@ func _bus(l: Lajur, B: Bus, j: int, h: float, tambah: float) -> float:
 	if B.tunggu > 0.0:
 		B.tunggu -= h
 		tambah = -9.0
+		if B.tunggu < 2.0 and B.ditahan < 20.0 and _titik.x != 0.0 and Vector2(Stasiun.bungkus(_titik.x - hb[B.si][2]), _titik.y - hb[B.si][3]).length() < 6.0:
+			B.tunggu = 2.0                                     # pintu ditahan untuk pemain di halte, paling lama 20 detik
+			B.ditahan += h
 		if B.tunggu <= 0.0:
 			B.tunggu = 0.0
 			B.si = (B.si + 1) % nb
@@ -451,6 +455,7 @@ func _bus(l: Lajur, B: Bus, j: int, h: float, tambah: float) -> float:
 			tambah = minf(tambah, -A * ss * ss)
 		if ds < 2.5 and l.v[j] < 0.6:
 			B.sd = (B.sd * 16807) % 2147483647
+			B.ditahan = 0.0
 			B.tunggu = 15.0 + 10.0 * B.sd / 2147483647.0
 	var k := 1.0
 	if B.tunggu > 0.0:

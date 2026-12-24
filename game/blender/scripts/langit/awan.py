@@ -15,42 +15,66 @@ N = int(os.environ.get("AWAN_N", 224))
 
 
 def derau3(rng, n, sel):
-    """Derau nilai halus yang berulang, sel = jumlah sel per sisi."""
-    g = rng.random((sel, sel, sel)).astype(np.float32)
-    g = np.pad(g, ((0, 1),) * 3, mode="wrap")
+    """Derau gradien (Perlin) yang berulang, sel = jumlah sel per sisi: tidak meninggalkan kotak-kotak seperti derau nilai."""
+    g = rng.normal(size=(3, sel, sel, sel)).astype(np.float32)
+    g /= np.maximum(np.sqrt((g * g).sum(0)), 1e-6)
     x = np.arange(n) * sel / n
     i = x.astype(int)
     f = (x - i).astype(np.float32)
-    f = f * f * (3 - 2 * f)
-    a = g[i] * (1 - f)[:, None, None] + g[i + 1] * f[:, None, None]
-    a = a[:, i] * (1 - f)[None, :, None] + a[:, i + 1] * f[None, :, None]
-    return a[:, :, i] * (1 - f) + a[:, :, i + 1] * f
+    u = f * f * f * (f * (f * 6 - 15) + 10)
+    out = 0
+    for a in (0, 1):
+        for b in (0, 1):
+            for c in (0, 1):
+                A, B, C = (i + a) % sel, (i + b) % sel, (i + c) % sel
+                G = g[:, A][:, :, B][:, :, :, C]
+                h = G[0] * (f - a)[:, None, None] + G[1] * (f - b)[None, :, None] + G[2] * (f - c)[None, None, :]
+                out = out + h * (u if a else 1 - u)[:, None, None] * (u if b else 1 - u)[None, :, None] * (u if c else 1 - u)[None, None, :]
+    return out
 
 
 def gumpalan(no):
-    """Kepekatan (y, x, z): dasar agak rata, puncak bergumpal seperti kembang kol."""
+    """Kepekatan (y, x, z): dasar rata berserabut, puncak kembang kol dari gumpal kecil yang tumbuh di atas gumpal besar (tiga tingkat)."""
     rng = np.random.default_rng(100 + no)
-    y, x, z = np.meshgrid(*[np.linspace(-1, 1, N, dtype=np.float32)] * 3, indexing="ij")
-    d = np.full((N, N, N), -1.0, np.float32)
-    nb = 26 + 5 * (no % 4)
+    s = np.linspace(-1, 1, N, dtype=np.float32)
+    d = np.full((N, N, N), -1.0, np.float32)                             # jarak ke permukaan gabungan bola, positif di dalam
+
+    def bola(c, r):
+        i0 = [max(0, int((q - r * 1.5 + 1) / 2 * N)) for q in c]
+        i1 = [min(N, int((q + r * 1.5 + 1) / 2 * N) + 2) for q in c]
+        S = tuple(slice(p, q) for p, q in zip(i0, i1))
+        y, x, z = np.meshgrid(*[s[q] for q in S], indexing="ij")
+        d[S] = np.maximum(d[S], r - np.sqrt((y - c[0]) ** 2 + (x - c[1]) ** 2 + (z - c[2]) ** 2))
+
     lebar, tinggi = [(0.60, 0.34), (0.52, 0.44), (0.66, 0.26), (0.48, 0.50), (0.62, 0.38), (0.56, 0.30), (0.50, 0.40), (0.64, 0.32)][no]
-    for q in range(nb):
+    for q in range(15 + 3 * (no % 4)):
         a, r = rng.uniform(0, 2 * np.pi), np.sqrt(rng.random())
-        cx, cz = 0.92 * lebar * r * np.cos(a), lebar * 0.85 * r * np.sin(a)
-        rb = rng.uniform(0.24, 0.42) * (1.15 - 0.45 * r)
-        cy = -0.34 + rb * 0.6 + tinggi * (1 - r * r) * rng.random() ** 0.7
-        d = np.maximum(d, 1 - ((x - cx) ** 2 + (y - cy) ** 2 * 1.15 + (z - cz) ** 2) / rb ** 2)
-    e = np.zeros_like(d)
-    am = 0.5
-    for sel in (5, 11, 23, 47):
+        c1 = (-0.36 + tinggi * (1 - r * r) * rng.random() ** 0.6, lebar * 1.1 * r * np.cos(a), lebar * 0.8 * r * np.sin(a))
+        r1 = rng.uniform(0.20, 0.33) * (1.12 - 0.45 * r)
+        c1 = (c1[0] + r1 * 0.4,) + c1[1:]
+        bola(c1, r1)
+        for k in range(9):
+            v = rng.normal(size=3)
+            v[0] = abs(v[0]) * 0.9 - 0.15
+            v /= np.linalg.norm(v)
+            r2 = r1 * rng.uniform(0.30, 0.52)
+            c2 = tuple(np.array(c1) + v * (r1 - r2 * 0.25))
+            bola(c2, r2)
+            for m in range(5):
+                w = v + rng.normal(size=3) * 0.75
+                w /= np.linalg.norm(w)
+                r3 = r2 * rng.uniform(0.28, 0.5)
+                bola(tuple(np.array(c2) + w * (r2 - r3 * 0.2)), r3)
+    e = 0
+    for sel, am in ((4, 0.055), (9, 0.042), (19, 0.026), (41, 0.015)):
         v = derau3(rng, N, sel)
-        e += am * (np.abs(v * 2 - 1) if sel > 6 else v)
-        am *= 0.55
-    e = (e - e.mean()) / e.std()
-    d = nd.gaussian_filter(d, 2.0) * 0.9 + 0.10 - 0.17 * e
-    dasar = np.clip((y + 0.42 + 0.03 * e) / 0.10, 0, 1)
-    tepi = np.clip((0.97 - np.maximum(np.maximum(np.abs(x), np.abs(z)), np.abs(y))) / 0.12, 0, 1)
-    return np.clip(d * 1.9, 0, 1) * dasar * tepi
+        e = e + am * (v * 1.6 if sel < 6 else 0.35 - np.abs(v) * 2.2)
+    d = nd.gaussian_filter(d, 1.0) - e * 0.9
+    y = s[:, None, None]
+    dasar = np.clip((y + 0.42 + 1.6 * e) / 0.09, 0, 1)
+    x = np.abs(s)
+    tepi = np.clip((0.97 - np.maximum(np.maximum(x[None, :, None], x[None, None, :]), x[:, None, None])) / 0.12, 0, 1)
+    return np.clip(d / 0.085 + 0.12, 0, 1) ** 1.4 * dasar * tepi
 
 
 def cahaya(p, sumbu, dari):

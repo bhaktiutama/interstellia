@@ -616,6 +616,19 @@ func _buat_mulai() -> Control:
 		if satu == null:
 			satu = t
 	satu.grab_focus()
+	var pl: String = main.cahaya.angkasa.planet            # pilihan awal: planet dan kapal pemain, seperti layar mulai versi web
+	for q in [["Planet", [["Saturnus", "saturnus"], ["Jupiter", "jupiter"]], pl, func(x): main.ganti_planet(x)], ["Wahana", Pelabuhan.URUT.map(func(x): return [Pelabuhan.NAMA_KAPAL[x][0], x]), main.pelabuhan.pilihan, func(x): main.pelabuhan.pilih_kapal(x)]]:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 6)
+		var l := _label(Bahasa.t(q[0]), 14, REDUP)
+		l.custom_minimum_size.x = 72
+		h.add_child(l)
+		for o in q[1]:
+			var b := _tombol(o[0], func(): q[3].call(o[1]); buka("mulai"), 100.0)
+			if o[1] == q[2]:
+				b.add_theme_color_override("font_color", AKSEN)
+			h.add_child(b)
+		v.add_child(h)
 	return c
 
 

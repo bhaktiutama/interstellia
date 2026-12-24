@@ -120,7 +120,11 @@ func _ready() -> void:
 				main.layar.peta_m.ke_saya()
 				main.layar.peta_m.zoom = float(ql[2])
 			k += "-" + ql[0]
+		RenderingServer.render_loop_enabled = false        # bingkai pemanasan tidak digambar: di prosesor tanpa GPU tiap gambar makan belasan detik
 		for i in range(int(ambil.call("--bingkai", "8"))):
+			await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+		for i in range(int(ambil.call("--gambar", "2"))):
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(out.path_join("gd-%s%s.png" % [k, "" if jam < 18.0 else "-malam"]))
 		var r := RenderingServer

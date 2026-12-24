@@ -29,6 +29,7 @@ func _ready() -> void:
 	var pb := Pelabuhan.new()
 	m.add_child(pb)
 	pb.pasang(m, l)
+	pb.pilihan = ambil.call("--wahana", "ks07")
 	if not a.has("--tanpa-dok"):
 		pb._bangun()
 	pb._T = float(ambil.call("--dok", "60"))

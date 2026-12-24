@@ -150,6 +150,10 @@ func _tombol_naik(t: int) -> bool:
 		lakukan()
 	elif duduk and t in [KEY_W, KEY_A, KEY_S, KEY_D]:
 		berdiri()
+	elif t == KEY_V and naik_bus:
+		_kursi_bus.ganti_kamera()
+		naik_bus.simpul.kaca.set_shader_parameter("dalam", 0.0 if _kursi_bus.luar else 1.0)
+		pesan.emit("Kamera: luar bus" if _kursi_bus.luar else "Kamera: mata penumpang")
 	return true
 
 

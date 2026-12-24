@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "stasiun.gdshaderinc"
+#include "pantulan.gdshaderinc"
 // Permukaan silinder: titik diangkat dari peta tinggi 1.568 x 2.001 (4 m), warna dari peta lahan versi web (3,07 m per piksel),
 // tepi jalan dari peta jalan (kontur 0,5), baris tanam dari peta ladang. petak = (s awal, za awal, lebar s, panjang za).
 instance uniform vec4 petak;
@@ -117,6 +118,12 @@ void fragment() {
 		}
 		if (hijau > 0.3 && tani.b < 0.2 && v_sz.z > -0.4) col *= mix(0.60, 1.0, smoothstep(30.0, 78.0, jarak));   // tanah di sela helai rumput (tumbuhan.gd)
 		if (hijau > 0.3 && tani.b < 0.4) col = mix(col, col * vec3(1.12, 0.97, 0.7), smoothstep(0.45, 0.8, d0) * 0.6);
+		float hut = smoothstep(-4.0, 10.0, 234.0 - abs(bungkus(P.x - 2658.2))) * smoothstep(-4.0, 10.0, 340.0 - abs(P.y - 4600.0));   // lantai hutan: serasah daun, humus, dan lumut
+		if (hut > 0.0 && hijau > 0.3 && jarak < 160.0) {
+			vec4 b; vec2 bn; vec2 kr; bahan(5.0, 1.6, P, d1, b, bn, kr); float lm = smoothstep(0.58, 0.74, texture(derau, P / 9.0).b); float lb2 = texture(derau, P / 0.31).g;
+			vec3 ser = mix(vec3(0.20, 0.125, 0.062), vec3(0.30, 0.20, 0.095), lb2) * (0.70 + 0.55 * d1) * (0.55 + 0.9 * dot(b.rgb, vec3(0.33)) / 0.12) * kr.y; ser = mix(ser, vec3(0.085, 0.13, 0.035) * (0.7 + 0.7 * lb2), lm * 0.75);
+			float kh = hut * (1.0 - smoothstep(90.0, 160.0, jarak)); col = mix(col, clamp(ser, 0.02, 0.4), kh * 0.9); n = normalize(n + (T * bn.x + vec3(0.0, 0.0, 1.0) * bn.y) * kh * 0.5);
+		}
 		// alas isian lahan kosong (isian_kota.gd): 1 ubin, 2 aspal, 3 lapangan, 4 tanah
 		float alas = texelFetch(st_isian, ivec2(P), 0).r * 255.0;
 		if (alas > 0.5) {
@@ -217,7 +224,8 @@ void fragment() {
 	IRRADIANCE = vec4(cahaya_rata(v_dunia, n), 1.0);
 	vec3 Rr = reflect(normalize(v_dunia - CAMERA_POSITION_WORLD), n);
 	float gl = max(dot(normalize(vec3(Rr.xy, 0.0) + 1e-5), up), 0.0);
-	RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) + (air ? st_garis * (6.0 * pow(gl, 900.0) + 0.25 * pow(gl, 40.0)) : vec3(0.0)), 1.0);
+	if (air) { vec3 ra = normalize(Rr + up * 0.02); if (dot(ra, up) < 0.02) ra = normalize(ra + up * (0.02 - dot(ra, up))); RADIANCE = vec4(pantulan(v_dunia, ra, 0.10 + 0.25 * smoothstep(20.0, 600.0, jarak)) * 0.92, 1.0); }
+	else RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) + (air ? st_garis * (6.0 * pow(gl, 900.0) + 0.25 * pow(gl, 40.0)) : vec3(0.0)), 1.0);
 	FOG = vec4(st_kabut, kabut_di(jarak));
 }
 

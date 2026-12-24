@@ -20,6 +20,7 @@ var _tadi_pijak := false
 var camera: Camera3D
 var ray: RayCast3D
 var _pitch := 0.0
+var _sandar := 0.0
 var bola: Bola
 var otomatis := false                                      # O: maju terus
 var berenang := false
@@ -296,7 +297,7 @@ func _kepala(dt: float) -> void:
 		gl = s * deg_to_rad(1.4) * sin(TAU * 0.31 * b["t"])
 		ox = 0.0
 		ang = s * deg_to_rad(0.8) * sin(TAU * 0.42 * b["t"] + 1.2)
-	camera.transform = Transform3D(Basis(Vector3.RIGHT, _pitch + ang) * Basis(Vector3.BACK, gl), Vector3(ox, 1.7 + oy, 0))
+	camera.transform = Transform3D(Basis(Vector3.RIGHT, _pitch + ang) * Basis(Vector3.BACK, gl), Vector3(ox, 1.7 + oy, 0) + _condong(dt))
 
 
 ## Arah tombol gerak di kerangka badan, panjang 0 atau 1.
@@ -324,3 +325,16 @@ func berat() -> float:
 		return kendaraan.berat()
 	var up := Stasiun.atas(global_position)
 	return Stasiun.berat(global_position, velocity.dot(Vector3(up.y, -up.x, 0.0))) if berpijak else 0.0
+
+
+## Bersandar di pagar dek pandang: mata maju 0,85 m dan turun 0,15 m kalau melihat ke bawah dekat pagar (versi web deckLean).
+func _condong(dt: float) -> Vector3:
+	var mau := 0.0
+	var k := Stasiun.koord(global_position)
+	if aksi and aksi.hub.di_dek and k.z > 100.0:
+		var d := Vector2(Stasiun.bungkus(k.x - Hub.DEK.x) * (Stasiun.R - k.z) / Stasiun.R, k.y - Hub.DEK.y)
+		var n := Vector2(signf(d.x), 0) if absf(d.x) >= absf(d.y) else Vector2(0, signf(d.y))
+		var jr := 8.0 - maxf(absf(d.x), absf(d.y))
+		mau = smoothstep(1.3, 0.6, jr) * smoothstep(0.2, 0.6, Vector2(sin(arah), cos(arah)).dot(n)) * smoothstep(-0.15, -0.6, _pitch)
+	_sandar += (mau - _sandar) * (1.0 - exp(-dt / 0.35))
+	return Vector3(0, -0.15, -0.85) * _sandar

@@ -137,6 +137,10 @@ func _ready() -> void:
 	for i in range(320):
 		await get_tree().process_frame
 	pl.kendaraan.langkah(0.016)
+	pl.kendaraan.tombol(KEY_V)
+	pl.kendaraan.langkah(0.016)
+	cek("kamera luar bus 20 m", pl.camera.global_position.distance_to(B.simpul.global_position) > 14.0, "%.1f m" % pl.camera.global_position.distance_to(B.simpul.global_position))
+	pl.kendaraan.tombol(KEY_V)
 	main.aksi.lepas()
 	cek("turun dari bus", pl.kendaraan == null)
 	# lift dan hub
@@ -175,6 +179,13 @@ func _ready() -> void:
 	kk = Stasiun.koord(pl.global_position)
 	cek("berdiri di dek 175 m", absf(kk.z - 175.0) < 0.3, "h %.2f" % kk.z)
 	cek("berat di dek 0,825 g", absf(pl.berat() - 0.825) < 0.02, "%.3f" % pl.berat())
+	pl.global_position = Stasiun.pos(Hub.DEK.x, Hub.DEK.y - 7.4, Hub.DEK.z + 0.05)
+	pl.arah = PI
+	pl.angguk(-0.9)
+	for i in range(120):
+		await get_tree().process_frame
+	var cd := Stasiun.koord(pl.camera.global_position)
+	cek("condong 0,85 m di pagar dek", absf(Hub.DEK.y - 7.4 - 0.85 - cd.y) < 0.15, "%.2f m" % (Hub.DEK.y - 7.4 - cd.y))
 	main.aksi.lakukan()
 	# bangku
 	var d: PackedFloat32Array = main.peta._set["p_bench"]["data"]

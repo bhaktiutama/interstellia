@@ -17,7 +17,7 @@ void vertex() {
 	vec2 uv = vec2(P.x / KEL, 1.0 - P.y / 8000.0);
 	vec3 lahan = textureLod(st_lahan, uv, 0.0).rgb;
 	float mx = max(lahan.r, max(lahan.g, lahan.b)); float mn = min(lahan.r, min(lahan.g, lahan.b));
-	float veg = smoothstep(0.15, 0.3, (mx - mn) / max(mx, 1e-3)) * step(lahan.r, 1.06 * lahan.g) * (1.0 - smoothstep(0.7, 0.9, lahan.b / max(lahan.g, 1e-3)));
+	float veg = smoothstep(0.15, 0.3, (mx - mn) / max(mx, 1e-3)) * max(step(lahan.r, 1.06 * lahan.g), 0.8 * step(lahan.r, 1.36 * lahan.g) * step(lahan.b, 0.34 * lahan.g)) * (1.0 - smoothstep(0.7, 0.9, lahan.b / max(lahan.g, 1e-3)));
 	vec2 jl = textureLod(st_jalan, uv, 0.0).rg; veg *= 1.0 - smoothstep(0.22, 0.34, max(jl.r, jl.g));
 	if (texelFetch(st_isian, ivec2(P), 0).r > 0.0) veg = 0.0;                  // alas taman, parkir, dan kebun (isian_kota.gd)
 	// jalan tanah ladang: rumput pendek di punggung tengah dan di tepinya yang tidak rata
@@ -32,12 +32,14 @@ void vertex() {
 	veg *= step(kode_ladang(P).b, 0.2) * step(16.5, KEL * 0.5 - abs(bungkus(P.x)));
 	float jk = jarak_kosong(P); veg *= step(0.02, jk);
 	float h = tinggi_halus(P); veg *= step(-0.4, h);
+	float kering = step(1.06 * lahan.g, lahan.r); lahan = mix(lahan, mix(vec3(0.30, 0.27, 0.13), vec3(0.24, 0.27, 0.10), smoothstep(0.4, 0.7, textureLod(derau, P / 9.0, 0.0).b)), kering * 0.85);
+	if (abs(bungkus(P.x - 2658.2)) < 234.0 && abs(P.y - 4600.0) < 340.0) { float gr = textureLod(derau, P / 9.0, 0.0).b; veg *= step(acak(id + vec2(17.0, 53.0)), 0.04 + 0.60 * smoothstep(0.55, 0.75, gr)); pendek = 0.8; lahan = mix(lahan, vec3(0.20, 0.34, 0.09), 0.5); }   // di bawah tajuk rumput hanya tumbuh berkelompok
 	k *= step(0.5, veg);
 	if (k < 0.03) { VERTEX = vec3(0.0); }
 	else {
 		float t = COLOR.a;
 		float g0 = textureLod(derau, P / 31.0, 0.0).r; float g1 = textureLod(derau, P / 6.5, 0.0).g;
-		float padang = smoothstep(0.8, 2.5, h);
+		float padang = max(smoothstep(0.8, 2.5, h), 0.5 * kering);
 		float tepi = 1.0 - smoothstep(0.05, 0.55, jk);             // tidak terpotong di kaki dinding dan pagar
 		float tg = mix(0.070 + 0.060 * smoothstep(0.35, 0.75, g1) + 0.035 * g0 + 0.10 * tepi, 0.34 + 0.34 * g0, padang) * (0.7 + 0.6 * h3) * pendek * mix(0.35, 1.0, k);
 		float lb = mix(0.155, 0.22, padang) * (0.85 + 0.35 * h1) * sqrt(sel.x / 0.22);

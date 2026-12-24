@@ -99,7 +99,12 @@ void fragment() {
 			vec4 ka = texture(kota_dasar, vec3(v_lok.xz / 2.0, 4.0)); float d1 = texture(derau, v_lok.xz * 0.06 + sd).r; float d2 = texture(derau, v_lok.xz * 0.021 + sd).b;
 			vec3 krk = vec3(0.21, 0.205, 0.195) * ka.rgb * 1.99; vec3 aspal = vec3(0.045, 0.046, 0.050) * (0.8 + 0.5 * d1); vec3 putih = vec3(0.42, 0.42, 0.41) * (0.75 + 0.4 * d1);
 			col = (sd < 0.45 ? krk : sd < 0.75 ? aspal : putih) * (0.75 + 0.5 * d2); col *= 1.0 - 0.35 * ss(0.55, 0.75, d2);
-			float tp = min(v_uk.x * 0.5 - abs(v_lok.x), v_uk.z * 0.5 - abs(v_lok.z)); col = mix(col, vec3(0.34, 0.335, 0.31), step(tp, 0.45));
+			float tp = min(v_uk.x * 0.5 - abs(v_lok.x), v_uk.z * 0.5 - abs(v_lok.z));
+			if (H < 22.0 && v_uk.x * v_uk.z > 150.0 && fract(sd * 7.31) < 0.14 && kota(g)) {      // atap hijau: hamparan sedum dalam bak, tepi kerikil (web g34, peluang 0,14)
+				float d3 = texture(derau, v_lok.xz * 0.9 + sd).g; float d4 = texture(derau, v_lok.xz * 0.23 + sd).b; vec3 sed = mix(vec3(0.075, 0.13, 0.03), vec3(0.17, 0.20, 0.05), d3); sed = mix(sed, vec3(0.24, 0.10, 0.06), ss(0.55, 0.75, d4) * 0.7);
+				float gr = step(min(abs(fract(v_lok.x / 6.0) - 0.5) * 6.0, 9.0), 0.0); vec2 bk = abs(fract(v_lok.xz / 1.2) - 0.5); col = mix(sed * (0.6 + 0.8 * d3), vec3(0.20, 0.19, 0.17) * (0.7 + 0.6 * d3), step(tp, 1.1) + gr); col *= 1.0 - 0.25 * ss(0.485, 0.495, max(bk.x, bk.y)); kasar = 0.95;
+			}
+			col = mix(col, vec3(0.34, 0.335, 0.31), step(tp, 0.45));
 		} else {
 			vec3 nr = normalize(v_nl / v_uk); bool az = abs(nr.z) > abs(nr.x); float naik_ = v_lok.y / max(length(nr.xz), 0.05);
 			vec2 ua = vec2(az ? v_lok.x : v_lok.z, naik_); vec3 dr = texture(derau, ua * 0.055 + float(v_kt.x) * 0.137).rgb; float dr2 = texture(derau, ua * 0.43).b;

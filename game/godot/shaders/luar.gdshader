@@ -9,6 +9,11 @@ uniform int peran = 0;             // 0 selalu, 1 dekat, 2 jauh
 uniform vec3 warna = vec3(0.7);
 uniform float semburan = 0.0;      // terang nosel mesin kapal
 uniform vec3 semburan_w = vec3(1.5, 1.1, 2.4);
+uniform bool dalam = false;        // dilihat dari kursi pilot: gelembung kaca dan isi bak kokpit tidak digambar
+uniform vec3 bak_a = vec3(0.0);
+uniform vec3 bak_b = vec3(0.0);
+uniform vec3 gel_a = vec3(0.0);
+uniform vec3 gel_b = vec3(0.0);
 varying vec3 v_l;
 varying vec3 v_nl;
 varying flat vec3 v_w;
@@ -26,6 +31,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (dalam && (v_b == 15.0 || (all(greaterThan(v_l, bak_a)) && all(lessThan(v_l, bak_b))) || (all(greaterThan(v_l, gel_a)) && all(lessThan(v_l, gel_b))))) discard;
 	vec3 n = normalize(v_nl) * (FRONT_FACING ? 1.0 : -1.0), an = abs(n); vec3 t, b; vec2 q;
 	if (an.y >= an.x && an.y >= an.z) { q = v_l.xz; t = vec3(1.0, 0.0, 0.0); b = vec3(0.0, 0.0, 1.0); }
 	else if (an.x >= an.z) { q = v_l.zy; t = vec3(0.0, 0.0, 1.0); b = vec3(0.0, 1.0, 0.0); }

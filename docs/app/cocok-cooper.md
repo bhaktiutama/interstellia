@@ -12,10 +12,10 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 
 | Keadaan | Jumlah baris |
 |---|---|
-| jadi | 653 |
+| jadi | 655 |
 | cara lain | 7 |
-| sebagian | 21 |
-| belum | 7 |
+| sebagian | 22 |
+| belum | 4 |
 | khusus web | 45 |
 
 ## Bagian 1
@@ -302,7 +302,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 38 | Berat terasa (HUD) | jadi |  |
 | 39 | Klakson, benturan | jadi |  |
 | 40 | Dek pandang menara 175 m | jadi |  |
-| 41 | Condong di pagar dek | belum | mata belum maju saat bersandar di pagar dek |
+| 41 | Condong di pagar dek | jadi |  |
 | 42 | Lift ke sumbu | jadi |  |
 | 43 | Kabin lift padat | jadi |  |
 | 44 | Hub nol-g (melayang) | jadi |  |
@@ -427,9 +427,9 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 1 | 7 jenis kendaraan (sedan, hatchback, SUV, van, pickup, taksi, bus) | jadi |  |
 | 2 | Cat mobil per kendaraan | jadi |  |
 | 3 | Cat solid atau metalik, lapisan bening | jadi |  |
-| 4 | Celah panel, kotor bawah bodi, plat 7 ruas, gril, celah lampu | jadi |  |
+| 4 | Celah panel, kotor bawah bodi, plat 7 ruas, gril, celah lampu | sebagian | celah panel dan kotor bawah ada, pelat nomor tanpa ruas huruf penuh |
 | 5 | Kaca mobil: tint per mobil, siluet kursi, cermin spion | jadi |  |
-| 6 | Atap dua warna, spion hitam, sirip antena, sunroof | jadi |  |
+| 6 | Atap dua warna, spion hitam, sirip antena, sunroof | sebagian | spion hitam dan antena ada, sunroof belum |
 | 7 | Velg 5 jari, 6 jari, turbin 10 bilah; berputar | jadi |  |
 | 8 | Lampu depan DRL siang, malam terang | jadi |  |
 | 9 | Lampu belakang dan lampu rem | jadi |  |
@@ -443,7 +443,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 17 | Patuh lampu lalu lintas dan perlintasan trem | jadi |  |
 | 18 | Jumlah mobil ikut jam | jadi |  |
 | 19 | Bus kota 3 jalur, 24 bus, 72 halte [uji] | jadi |  |
-| 20 | Bus menepi ke kerb | belum | bus berhenti di lajurnya, belum menepi ke kerb |
+| 20 | Bus menepi ke kerb | jadi |  |
 | 21 | Lampu jalan (4.228 tiang [uji]) | jadi |  |
 | 22 | Lampu tiang cincin struktur (1.092 kepala [uji]) | jadi |  |
 | 23 | Kepala lampu menyala, kolam cahaya di tanah | jadi |  |
@@ -611,7 +611,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 95 | Angin menguat saat mendung | jadi |  |
 | 96 | Air mancur Coriolis | jadi |  |
 | 97 | Plakat air mancur | jadi |  |
-| 98 | Label bantuan (`setLabText`) dan papan kolom | sebagian | papan plakat dan Lab fisika ada, papan kolom belum |
+| 98 | Label bantuan (`setLabText`) dan papan kolom | jadi |  |
 
 ## Bagian 7
 
@@ -784,7 +784,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 81 | Peta cahaya sekitar (bake) | jadi |  |
 | 82 | Pemanasan shader dan bilah muat | jadi |  |
 | 83 | Pilih kualitas: Ultra, Tinggi, Sedang, Rendah, Hemat + otomatis | jadi |  |
-| 84 | Pilih wahana di layar awal | belum | pilihan wahana di layar awal belum; hanya KS-07S yang bisa diterbangkan |
+| 84 | Pilih wahana di layar awal | jadi |  |
 | 85 | Pilih planet Saturnus / Jupiter, resolusi peta Jupiter | jadi |  |
 | 86 | Bahasa Indonesia / Inggris | jadi |  |
 | 87 | Pesan galat, diagnosa `?off=`, pengukur GPU, hook `__station` | khusus web |  |

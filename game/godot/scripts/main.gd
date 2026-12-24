@@ -381,6 +381,10 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var rd := event as InputEventMouseButton
+	if siap and rd and rd.pressed and rd.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and pelabuhan.aktif() and layar.layar == "":
+		pelabuhan.roda(rd.button_index == MOUSE_BUTTON_WHEEL_UP)
+		return
 	if luar and luar.aktif and siap and layar.layar == "":
 		var mm := event as InputEventMouseMotion
 		if mm and (mm.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT) or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
@@ -516,7 +520,7 @@ func mulai(lanjut: bool) -> void:
 func simpan() -> void:
 	if tur and tur.aktif:                                 # selama tur keadaan pemain disimpan dulu
 		return
-	var d := {"planet": cahaya.angkasa.planet, "orbit": cahaya.angkasa.t, "cuaca": awan.mode, "keadaan": awan.keadaan}
+	var d := {"planet": cahaya.angkasa.planet, "wahana": pelabuhan.pilihan, "orbit": cahaya.angkasa.t, "cuaca": awan.mode, "keadaan": awan.keadaan}
 	if player.kendaraan == null and rumah.kini == null and not hub.di_dek:
 		var k := Stasiun.koord(player.global_position)
 		d["pos"] = [k.x, k.y, rad_to_deg(player.arah)]
@@ -528,6 +532,7 @@ func muat() -> void:
 	if d.has("cuaca"):
 		awan.mode = d["cuaca"]
 		awan.keadaan = d["keadaan"]
+	pelabuhan.pilih_kapal(d.get("wahana", "ks07"))
 	if d.get("planet", "saturnus") != cahaya.angkasa.planet:
 		cahaya.angkasa.pilih(d["planet"])
 	if d.has("orbit"):
