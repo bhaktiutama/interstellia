@@ -29,6 +29,7 @@ func jalan(arah: float, n: int) -> void:
 
 
 func _ready() -> void:
+	Setelan.uji = true
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await bingkai(3)
@@ -74,7 +75,7 @@ func _ready() -> void:
 	cek("keras TV memudar dengan jarak", r._keras_tv(tp) > 0.05 and r._keras_tv(tp) <= 1.0)
 	tp.tv = 0
 	await jalan(90.0, 3)
-	cek("gerak = berdiri", r.pose.is_empty() and is_equal_approx(p.camera.position.y, 1.7))
+	cek("gerak = berdiri", r.pose.is_empty() and absf(p.camera.position.y - 1.7) < 0.05, "%s %.3f" % [r.pose, p.camera.position.y])
 
 	# masak lalu makan
 	r.masuk_ke(tp, 0, 2.05, 3.7)

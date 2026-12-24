@@ -28,6 +28,7 @@ var _model: Array = []                 # {nama, H, W, L, sel, tempat, mm1, mm2, 
 var _dari := PackedInt32Array()        # pohon -> model
 var _mat: Array[ShaderMaterial] = []
 var _jauh: ShaderMaterial
+var _rindang: ImageTexture
 var _akhir := Vector3(1e9, 0, 0)
 var _akhir_r := Vector3(1e9, 0, 0)
 var _dekat: Array = []                 # [indeks pohon, akar, jarak]
@@ -107,6 +108,7 @@ func pasang_data(data: PackedFloat32Array, hanya: Array = []) -> void:
 		var s := Vector3(_data[o + 1], _data[o + 5], _data[o + 9]).length()
 		_dari[i] = no[j + "_b"] if HUTAN.has(j) and s > HUTAN[j] else no[j]
 	_pasang_jauh(n)
+	_pasang_rindang(n)
 
 
 func _muat(j: String) -> Dictionary:
@@ -223,6 +225,53 @@ func _pasang_jauh(n: int) -> void:
 	x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	x.custom_aabb = AABB(Vector3(-1100, -1100, -4100), Vector3(2200, 2200, 8200))
 	add_child(x)
+
+
+## Bayangan tajuk semua pohon di peta seluruh stasiun, dilukis sekali saat mulai. Bayangan sungguhan hanya sampai 46 m;
+## tanpa peta ini pohon jauh tampak melayang di rumput yang rata terangnya.
+func _pasang_rindang(n: int) -> void:
+	if DisplayServer.get_name() == "headless" or n < 1000:
+		return
+	var vp := SubViewport.new()
+	vp.size = Vector2i(3142, 4000)                         # satu titik = 2 m
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	vp.disable_3d = true
+	vp.transparent_bg = false
+	var latar := ColorRect.new()
+	latar.color = Color.BLACK
+	latar.size = vp.size
+	vp.add_child(latar)
+	var q := QuadMesh.new()
+	q.size = Vector2(2, 2)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_2D
+	mm.use_custom_data = true
+	mm.mesh = q
+	mm.instance_count = n
+	for i in range(n):
+		var o := i * 20
+		var k := Stasiun.koord(Vector3(_data[o + 3], _data[o + 7], _data[o + 11]))
+		var s := Vector3(_data[o + 1], _data[o + 5], _data[o + 9]).length()
+		var r := maxf(_data[o + 18] * s * 0.5 * 1.08, 1.0)
+		mm.set_instance_transform_2d(i, Transform2D(Vector2(r, 0), Vector2(0, r), Vector2(fposmod(k.x, Stasiun.KEL) / Stasiun.KEL * 3142.0, k.y * 0.5)))
+		mm.set_instance_custom_data(i, Color(fposmod(k.x * 0.37, 1.0), fposmod(k.y * 0.61, 1.0), 0, 0))
+	var x := MultiMeshInstance2D.new()
+	x.multimesh = mm
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/rindang.gdshader")
+	x.material = m
+	vp.add_child(x)
+	add_child(vp)
+	for i in range(3):
+		await RenderingServer.frame_post_draw
+	var g := vp.get_texture().get_image()
+	vp.queue_free()
+	if g == null or g.is_empty():
+		return
+	g.convert(Image.FORMAT_R8)
+	g.generate_mipmaps()
+	_rindang = ImageTexture.create_from_image(g)
+	RenderingServer.global_shader_parameter_set("st_rindang", _rindang)
 
 
 func _pilih(p: Vector3) -> void:

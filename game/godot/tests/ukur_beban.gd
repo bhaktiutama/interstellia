@@ -19,6 +19,7 @@ func tri(m: Mesh) -> int:
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	var i := a.find("--titik")
+	Setelan.uji = true
 	Setelan.isi["otomatis"] = false                      # mutu dikunci: tanpa ini mesin foto yang lambat menurunkan mutu dan skala gambar sendiri
 	Setelan.isi["skala_dinamis"] = false
 	var main: Node = load("res://scenes/main.tscn").instantiate()

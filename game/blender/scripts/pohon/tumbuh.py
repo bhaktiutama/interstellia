@@ -12,23 +12,23 @@ from ranting import R as RANTING, dasar, satuan
 
 # jenis: tinggi, jari-jari tajuk (tengah pohon di peta web), pangkal tajuk / tinggi, jari-jari batang, bentuk amplop, cara tumbuh, dan sifatnya
 P = {
-    "oak": dict(H=10.05, W=4.35, cb=0.24, rb=0.34, s="oval", titik=1700, gugus=30, pucuk=0.45, naik=0.10, kisut=0.24, rapat=1.05),
-    "elm": dict(H=15.2, W=5.9, cb=0.28, rb=0.36, s="vas", titik=1900, gugus=44, pucuk=0.30, naik=0.34, kisut=0.10, rapat=2.0, kulai=0.30),
-    "maple": dict(H=8.6, W=4.0, cb=0.22, rb=0.33, s="oval", titik=1900, gugus=30, pucuk=0.50, naik=0.22, kisut=0.10, rapat=1.35),
+    "oak": dict(lob=16, H=10.05, W=4.35, cb=0.24, rb=0.34, s="oval", titik=1700, gugus=30, pucuk=0.45, naik=0.10, kisut=0.24, rapat=1.5),
+    "elm": dict(lob=18, H=15.2, W=5.9, cb=0.28, rb=0.36, s="vas", titik=1900, gugus=44, pucuk=0.30, naik=0.34, kisut=0.10, rapat=2.0, kulai=0.30),
+    "maple": dict(lob=20, H=8.6, W=4.0, cb=0.22, rb=0.33, s="oval", titik=1900, gugus=30, pucuk=0.50, naik=0.22, kisut=0.10, rapat=1.75),
     "poplar": dict(H=19.5, W=2.5, cb=0.07, rb=0.30, s="kolom", cara="karang", jarak=0.42, isi=2, el=(1.05, 1.22), panjang=2.5, anak=0.30, naik=0.10, rapat=1.0),
-    "birch": dict(H=18.8, W=4.55, cb=0.28, rb=0.21, s="oval", titik=1500, gugus=44, pucuk=0.94, naik=0.30, kisut=0.08, rapat=2.0, kulai=0.45),
+    "birch": dict(lob=26, jl=(0.36, 0.54), H=18.8, W=4.55, cb=0.28, rb=0.21, s="oval", titik=1500, gugus=44, pucuk=0.94, naik=0.30, kisut=0.08, rapat=2.0, kulai=0.45),
     "pine": dict(H=15.5, W=4.9, cb=0.30, rb=0.30, s="pinus", cara="karang", jarak=0.62, isi=5, el=(-0.04, 0.80), panjang=1.0, anak=0.50, naik=0.26, rapat=0.52),
     "willow": dict(H=12.35, W=6.5, cb=0.24, rb=0.42, s="kubah", titik=700, gugus=30, pucuk=0.40, naik=0.25, kisut=0.14, rapat=1.0, juntai=True),
-    "bunga": dict(H=6.7, W=3.5, cb=0.26, rb=0.22, s="vas", titik=900, gugus=26, pucuk=0.30, naik=0.25, kisut=0.14, rapat=1.0),
-    "aspen": dict(H=14.2, W=3.2, cb=0.34, rb=0.19, s="oval", titik=1000, gugus=30, pucuk=0.94, naik=0.24, kisut=0.09, rapat=1.5),
-    "beech": dict(H=14.2, W=5.5, cb=0.14, rb=0.36, s="oval", titik=1900, gugus=46, pucuk=0.70, naik=0.18, kisut=0.09, rapat=1.6, kulai=0.10),
-    "basswood": dict(H=14.3, W=5.0, cb=0.14, rb=0.32, s="oval", titik=1500, gugus=38, pucuk=0.80, naik=0.14, kisut=0.10, rapat=1.0, kulai=0.15),
-    "chestnut": dict(H=12.7, W=6.5, cb=0.20, rb=0.42, s="oval", titik=1700, gugus=40, pucuk=0.45, naik=0.14, kisut=0.14, rapat=1.4),
-    "ash": dict(H=14.4, W=5.7, cb=0.28, rb=0.31, s="oval", titik=950, gugus=36, pucuk=0.60, naik=0.34, kisut=0.09, rapat=1.2),
-    "walnut": dict(H=12.4, W=6.2, cb=0.27, rb=0.37, s="kubah", titik=800, gugus=34, pucuk=0.45, naik=0.22, kisut=0.13, rapat=1.15),
-    "hickory": dict(H=15.0, W=5.0, cb=0.28, rb=0.29, s="oval", titik=950, gugus=34, pucuk=0.88, naik=0.12, kisut=0.15, rapat=0.9),
-    "blacklocust": dict(H=13.4, W=5.5, cb=0.36, rb=0.29, s="oval", titik=850, gugus=28, pucuk=0.60, naik=0.34, kisut=0.22, rapat=1.35),
-    "honeylocust": dict(H=11.5, W=6.2, cb=0.32, rb=0.29, s="payung", titik=1000, gugus=30, pucuk=0.40, naik=0.10, kisut=0.14, rapat=1.6),
+    "bunga": dict(lob=13, H=6.7, W=3.5, cb=0.26, rb=0.22, s="vas", titik=900, gugus=26, pucuk=0.30, naik=0.25, kisut=0.14, rapat=1.7),
+    "aspen": dict(lob=20, H=14.2, W=3.2, cb=0.34, rb=0.19, s="oval", titik=1000, gugus=30, pucuk=0.94, naik=0.24, kisut=0.09, rapat=1.8),
+    "beech": dict(lob=20, H=14.2, W=5.5, cb=0.14, rb=0.36, s="oval", titik=1900, gugus=46, pucuk=0.70, naik=0.18, kisut=0.09, rapat=2.0, kulai=0.10),
+    "basswood": dict(lob=20, H=14.3, W=5.0, cb=0.14, rb=0.32, s="oval", titik=1500, gugus=38, pucuk=0.80, naik=0.14, kisut=0.10, rapat=1.4, kulai=0.15),
+    "chestnut": dict(lob=18, H=12.7, W=6.5, cb=0.20, rb=0.42, s="oval", titik=1700, gugus=40, pucuk=0.45, naik=0.14, kisut=0.14, rapat=1.4),
+    "ash": dict(lob=15, H=14.4, W=5.7, cb=0.28, rb=0.31, s="oval", titik=950, gugus=36, pucuk=0.60, naik=0.34, kisut=0.09, rapat=1.2),
+    "walnut": dict(lob=13, H=12.4, W=6.2, cb=0.27, rb=0.37, s="kubah", titik=800, gugus=34, pucuk=0.45, naik=0.22, kisut=0.13, rapat=1.15),
+    "hickory": dict(lob=15, H=15.0, W=5.0, cb=0.28, rb=0.29, s="oval", titik=950, gugus=34, pucuk=0.88, naik=0.12, kisut=0.15, rapat=1.2),
+    "blacklocust": dict(H=13.4, W=5.5, cb=0.36, rb=0.29, s="oval", titik=850, gugus=28, pucuk=0.60, naik=0.34, kisut=0.22, rapat=1.6),
+    "honeylocust": dict(lob=13, H=11.5, W=6.2, cb=0.32, rb=0.29, s="payung", titik=1000, gugus=30, pucuk=0.40, naik=0.10, kisut=0.14, rapat=1.85),
     "fir": dict(H=16.05, W=4.1, cb=0.05, rb=0.24, s="kerucut", cara="karang", jarak=0.46, isi=5, el=(-0.12, 0.70), panjang=1.0, anak=0.62, naik=0.16, rapat=1.0),
     "hemlock": dict(H=14.95, W=5.1, cb=0.06, rb=0.26, s="kerucut", cara="karang", jarak=0.46, isi=3, el=(-0.02, 0.75), panjang=1.0, anak=0.60, naik=-0.26, rapat=1.0),
     "arborvitae": dict(H=9.15, W=2.0, cb=0.03, rb=0.17, s="kolom", cara="karang", jarak=0.17, isi=3, el=(0.42, 0.95), panjang=1.25, anak=0.46, naik=0.42, rapat=1.0),
@@ -75,6 +75,25 @@ class Pohon:
         (s.karang if c.get("cara") == "karang" else s.koloni)()
         s.jari()
 
+    def lob(s):
+        """Tajuk kecil tiap dahan besar: (pusat, tiga jari-jari). Ukurannya sangat beragam, satu sisi lebih berat, dan satu dua sektor sengaja kosong."""
+        c, rng = s.c, s.rng
+        n = c.get("lob", 16)
+        berat, kosong = rng.uniform(0, 6.283, 2)
+        out = [(np.array([0.10 * s.W * math.cos(berat), s.y0 + 0.80 * s.T, 0.10 * s.W * math.sin(berat)]), np.array([0.44 * s.W, 0.20 * s.T, 0.44 * s.W]))]
+        a0 = rng.uniform(0, 6.283)
+        for i in range(n):
+            a = a0 + i * 2.39996 + rng.normal(0, 0.28)
+            t = 0.10 + 0.80 * (i + 0.5) / n + rng.normal(0, 0.05)
+            sisi = math.cos(a - berat)
+            if math.cos(a - kosong) > 0.80 and 0.15 < t < 0.70 and rng.random() < 0.6:
+                continue
+            R = float(s.r(s.y0 + np.clip(t, 0.05, 0.95) * s.T)) * (0.94 + 0.10 * sisi)
+            jl = s.W * rng.uniform(*c.get("jl", (0.27, 0.47))) * (1.0 + 0.12 * sisi) * (0.85 if t > 0.75 else 1.0)
+            q = max(R - jl * rng.uniform(0.80, 1.05), 0.15 * s.W)
+            out.append((np.array([q * math.cos(a), s.y0 + t * s.T, q * math.sin(a)]), np.array([jl, min(jl * rng.uniform(0.55, 0.85), 0.24 * s.T), jl])))
+        return out
+
     # ---------- koloni ruang ----------
     def koloni(s):
         c, rng = s.c, s.rng
@@ -86,8 +105,13 @@ class Pohon:
         a = np.arctan2(S[:, 2], S[:, 0])
         ph = rng.uniform(0, 6.283, 4)
         yh = (S[:, 1] - s.y0) / s.T * 6.283
-        lbh = 0.90 + 0.13 * np.sin(2 * a + ph[0] + yh * 0.55) + 0.12 * np.sin(3 * a + ph[1] - yh * 0.85) + 0.09 * np.sin(5 * a + ph[2] + yh * 1.7) + 0.06 * np.sin(yh * 2.3 + ph[3])   # siluet berlekuk, tidak bulat rata
-        rh = rh / np.clip(lbh, 0.55, 1.10) * 1.02
+        # Tajuk pohon sungguhan = beberapa dahan besar yang masing-masing memegang tajuk kecil sendiri. Titik cahaya hanya ada di dalam tajuk-tajuk kecil itu,
+        # jadi garis luarnya bertonjolan, ada celah langit di antaranya, dan tidak ada dua sisi yang sama.
+        lob = s.lob()
+        dl = np.full(len(S), 9.0)
+        for q, jl in lob:
+            dl = np.minimum(dl, np.linalg.norm((S - q) / jl, axis=1))
+        rh = np.where(dl < 1 + 0.16 * np.sin(5 * a + ph[0] + yh * 2.1), rh / 1.06, 9.0)
         t = (S[:, 1] - s.y0) / s.T
         k = rh < 1
         S, rh, t = S[k], rh[k], t[k]
@@ -95,7 +119,7 @@ class Pohon:
         G = G[cKDTree(G).query(G, 4)[0][:, 1:].mean(1).argsort()[::-1][:c["gugus"]]]      # pilih yang berjauhan
         d = cKDTree(G).query(S)[0]
         sg = (s.W ** 2 * s.T / c["gugus"]) ** (1 / 3) * 0.62
-        w = np.exp(-(d / sg) ** 2) * (0.32 + 0.68 * np.clip(np.maximum(rh, np.abs(2 * t - 1)), 0, 1) ** 1.5) + 0.03
+        w = np.exp(-(d / sg) ** 2) * (0.25 + 0.75 * np.clip(dl[k], 0, 1) ** 2) * np.where((dl[k] < 0.8) & (t < 0.75) & (rh < 0.35), 0.3, 1.0) + 0.02
         A = S[rng.choice(len(S), min(n, len(S)), replace=False, p=w / w.sum())]
         # batang utama
         yp = s.H * (c["pucuk"] if c["pucuk"] > 0.6 else max(c["cb"] + 0.10, c["pucuk"]))

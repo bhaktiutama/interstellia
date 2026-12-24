@@ -11,15 +11,15 @@ from PIL import Image
 
 # jenis: panjang ranting, jumlah daun, susunan, sudut tangkai dari ranting (derajat), kulai (0..1), ukuran daun (min, maks), lipat, lengkung
 R = {
-    "oak": dict(L=0.30, n=15, s="spiral", a=58, kulai=0.30, uk=(0.70, 1.10), lipat=0.16, lk=0.55, ujung=0.6), "elm": dict(L=0.42, n=17, s="dua", a=58, kulai=0.22, uk=(0.62, 1.10), lipat=0.22, lk=0.35),
-    "maple": dict(L=0.32, n=14, s="hadap", a=55, kulai=0.50, uk=(0.70, 1.12), lipat=0.12, lk=0.50, ujung=0.3), "poplar": dict(L=0.46, n=24, s="spiral", a=50, kulai=0.35, uk=(0.75, 1.15), lipat=0.10, lk=0.25),
-    "birch": dict(L=0.40, n=18, s="dua", a=52, kulai=0.55, uk=(0.65, 1.12), lipat=0.14, lk=0.35), "aspen": dict(L=0.28, n=16, s="spiral", a=48, kulai=0.45, uk=(0.80, 1.15), lipat=0.06, lk=0.15),
-    "beech": dict(L=0.38, n=16, s="dua", a=55, kulai=0.15, uk=(0.65, 1.08), lipat=0.14, lk=0.25), "basswood": dict(L=0.38, n=11, s="dua", a=55, kulai=0.50, uk=(0.65, 1.12), lipat=0.12, lk=0.35),
-    "chestnut": dict(L=0.38, n=13, s="spiral", a=60, kulai=0.35, uk=(0.70, 1.12), lipat=0.20, lk=0.50), "willow": dict(L=0.90, n=44, s="spiral", a=28, kulai=0.10, uk=(0.65, 1.08), lipat=0.10, lk=0.35),
+    "oak": dict(L=0.46, n=9, tunas=5, s="spiral", a=58, kulai=0.30, uk=(0.70, 1.10), lipat=0.16, lk=0.55, ujung=0.6), "elm": dict(L=0.52, n=13, tunas=6, s="dua", a=58, kulai=0.22, uk=(0.62, 1.10), lipat=0.22, lk=0.35),
+    "maple": dict(L=0.48, n=10, tunas=5, s="hadap", a=55, kulai=0.50, uk=(0.70, 1.12), lipat=0.12, lk=0.50, ujung=0.3), "poplar": dict(L=0.52, n=13, tunas=5, s="spiral", a=50, kulai=0.35, uk=(0.75, 1.15), lipat=0.10, lk=0.25),
+    "birch": dict(L=0.52, n=12, tunas=7, s="dua", a=52, kulai=0.55, uk=(0.65, 1.12), lipat=0.14, lk=0.35), "aspen": dict(L=0.44, n=11, tunas=6, s="spiral", a=48, kulai=0.45, uk=(0.80, 1.15), lipat=0.06, lk=0.15),
+    "beech": dict(L=0.50, n=11, tunas=6, s="dua", a=55, kulai=0.15, uk=(0.65, 1.08), lipat=0.14, lk=0.25), "basswood": dict(L=0.52, n=8, tunas=5, s="dua", a=55, kulai=0.50, uk=(0.65, 1.12), lipat=0.12, lk=0.35),
+    "chestnut": dict(L=0.52, n=10, tunas=5, s="spiral", a=60, kulai=0.35, uk=(0.70, 1.12), lipat=0.20, lk=0.50), "willow": dict(tunas=0, L=0.90, n=44, s="spiral", a=28, kulai=0.10, uk=(0.65, 1.08), lipat=0.10, lk=0.35),
     "bunga": dict(L=0.36, n=46, s="bunga", a=62, kulai=0.30, uk=(0.80, 1.10), lipat=-0.22, lk=0.0),
-    "ash": dict(L=0.28, n=8, s="hadap", a=55, kulai=0.35, uk=(0.75, 1.08), lipat=0.10, lk=0.45), "walnut": dict(L=0.32, n=7, s="spiral", a=58, kulai=0.35, uk=(0.70, 1.05), lipat=0.12, lk=0.60),
-    "hickory": dict(L=0.26, n=7, s="spiral", a=58, kulai=0.45, uk=(0.75, 1.08), lipat=0.12, lk=0.45, ujung=0.4), "blacklocust": dict(L=0.34, n=9, s="spiral", a=60, kulai=0.40, uk=(0.70, 1.08), lipat=0.10, lk=0.45),
-    "honeylocust": dict(L=0.32, n=13, s="spiral", a=60, kulai=0.30, uk=(0.70, 1.10), lipat=0.14, lk=0.40),
+    "ash": dict(L=0.50, n=8, tunas=4, s="hadap", a=55, kulai=0.35, uk=(0.75, 1.08), lipat=0.10, lk=0.45), "walnut": dict(L=0.52, n=7, tunas=3, s="spiral", a=58, kulai=0.35, uk=(0.70, 1.05), lipat=0.12, lk=0.60),
+    "hickory": dict(L=0.48, n=7, tunas=3, s="spiral", a=58, kulai=0.45, uk=(0.75, 1.08), lipat=0.12, lk=0.45, ujung=0.4), "blacklocust": dict(L=0.50, n=9, tunas=4, s="spiral", a=60, kulai=0.40, uk=(0.70, 1.08), lipat=0.10, lk=0.45),
+    "honeylocust": dict(L=0.48, n=11, tunas=5, s="spiral", a=60, kulai=0.30, uk=(0.70, 1.10), lipat=0.14, lk=0.40),
     "pine": dict(L=0.20, n=20, s="tajam", uk=(0.80, 1.10)), "fir": dict(L=0.66, n=0, s="semprot", uk=(0.9, 1.1)), "hemlock": dict(L=0.66, n=0, s="semprot", uk=(0.9, 1.1)),
     "arborvitae": dict(L=0.46, n=26, s="kipas", uk=(0.8, 1.15)), "redcedar": dict(L=0.42, n=40, s="rimbun", uk=(0.7, 1.1)),
 }
@@ -164,32 +164,53 @@ def ranting(j, h, v):
     if s in ("spiral", "dua", "hadap"):
         r0 = 0.0024 + 0.004 * L
         batang(m, U, r0, r0 * 0.45, 5)
-        N = c["n"]
         uj = c.get("ujung", 0.0)
-        for i in range(N):
-            f = (i // 2 * 2 + 0.6) / N if s == "hadap" else (i + 0.6) / N
-            f = 0.10 + 0.90 * f
-            f = f * (1 - uj) + (1 - (1 - f) ** 2.2) * uj
+        gt = sum(map(ord, j)) % 7
+
+        def daun(tk_, ar_, N, f0, urut):
+            """Daun di satu poros: susunannya menurut jenis, tiap helai membawa nomor acak sendiri (untuk warna musim)."""
+            for i in range(N):
+                f = (i // 2 * 2 + 0.6) / N if s == "hadap" else (i + 0.6) / N
+                f = f0 + (1 - f0) * f
+                f = f * (1 - uj) + (1 - (1 - f) ** 2.2) * uj
+                d = ar_(f)
+                if s == "dua":
+                    fi = (0.0 if i % 2 else math.pi) + rng.normal(0, 0.45)
+                elif s == "hadap":
+                    fi = (i % 2) * math.pi + (i // 2 % 2) * math.pi / 2 + rng.normal(0, 0.18)
+                else:
+                    fi = (i + urut) * 2.39996 + rng.normal(0, 0.2)
+                x = satuan(np.cross(d, up) + 1e-6)
+                z = np.cross(x, d)
+                keluar = x * math.cos(fi) + z * math.sin(fi)
+                a = math.radians(c["a"]) * (1 - 0.55 * max(0, f - 0.6) / 0.4) + rng.normal(0, 0.16)
+                e = d * math.cos(a) + keluar * math.sin(a)
+                # tangkai memutar helai supaya muka atasnya ke cahaya, tetapi tidak pernah serempak
+                e = satuan(e * [1, 1, 0.70] - up * c["kulai"] * rng.uniform(0.3, 1.5) + rng.normal(0, 0.10, 3))
+                nz = satuan(up + rng.normal(0, 0.42, 3) + keluar * 0.30)
+                kecil = 1 - 0.30 * abs(f - 0.55) / 0.55
+                helai(m, h, int(rng.integers(ns)), tk_(f), e, nz, uk() * kecil, c["lipat"] * rng.uniform(0.5, 1.6), c["lk"] * rng.uniform(0.3, 1.7), rng, 3)
+
+        # poros utama lalu tunas samping bertingkat: cabang, ranting, tunas, daun
+        daun(tk, ar, c["n"], 0.22, 0)
+        nt = c.get("tunas", 5)
+        for i in range(nt):
+            f = 0.10 + 0.66 * (i + rng.uniform(0.1, 0.9)) / nt
             d = ar(f)
-            if s == "dua":
-                fi = 0.0 if i % 2 else math.pi
-                fi += rng.normal(0, 0.22)
-            elif s == "hadap":
-                fi = (i % 2) * math.pi + (i // 2 % 2) * math.pi / 2 + rng.normal(0, 0.18)
-            else:
-                fi = i * 2.39996 + rng.normal(0, 0.2)
             x = satuan(np.cross(d, up))
-            z = np.cross(x, d)
-            keluar = x * math.cos(fi) + z * math.sin(fi)
-            a = math.radians(c["a"]) * (1 - 0.55 * max(0, f - 0.6) / 0.4) + rng.normal(0, 0.10)
-            e = d * math.cos(a) + keluar * math.sin(a)
-            # tangkai memutar helai supaya muka atasnya ke cahaya; daun bawah dan atas mendatar ke samping
-            e = satuan(e * [1, 1, 0.55] - up * c["kulai"] * rng.uniform(0.4, 1.3))
-            nz = satuan(up + rng.normal(0, 0.30, 3) + keluar * 0.25)
-            kecil = 1 - 0.30 * abs(f - 0.55) / 0.55
-            helai(m, h, int(rng.integers(ns)), tk(f), e, nz, uk() * kecil, c["lipat"] * rng.uniform(0.5, 1.6), c["lk"] * rng.uniform(0.3, 1.7), rng)
-        if j in ("elm", "birch", "beech", "aspen", "poplar", "honeylocust"):    # daun pucuk
-            helai(m, h, 0, tk(1.0), ar(1.0) - up * c["kulai"] * 0.4, up, 0.62, c["lipat"], c["lk"], rng)
+            fi = (0.0 if i % 2 else math.pi) + rng.normal(0, 0.75) if s != "spiral" else (i + gt) * 2.39996 + rng.normal(0, 0.3)
+            o = x * math.cos(fi) + np.cross(x, d) * math.sin(fi) * 0.8
+            Lt = L * c.get("tl", 0.50) * (1 - 0.55 * f) * rng.uniform(0.75, 1.2)
+            e = satuan(d * 0.72 + o * 0.70 + up * 0.06)
+            q0 = tk(f)
+            tt = np.linspace(0, 1, 5)
+            Ut = np.stack([q0 + e * Lt * w + (np.array([0, 0.25, -0.18 - 0.5 * c["kulai"]]) * Lt * w ** 2) for w in tt])
+            batang(m, Ut, r0 * 0.50, r0 * 0.24, 3)
+            tk2 = lambda w, Ut=Ut: np.array([np.interp(w, tt, Ut[:, q]) for q in range(3)])
+            ar2 = lambda w, tk2=tk2: satuan(tk2(min(w + 0.1, 1.0)) - tk2(max(w - 0.1, 0.0)))
+            daun(tk2, ar2, max(3, int(round(c["n"] * Lt / L * 1.35))), 0.14, i)
+            helai(m, h, 0, tk2(1.0), ar2(1.0) - up * c["kulai"] * 0.4, up + rng.normal(0, 0.3, 3), 0.66, c["lipat"], c["lk"], rng, 3)
+        helai(m, h, 0, tk(1.0), ar(1.0) - up * c["kulai"] * 0.4, up, 0.70, c["lipat"], c["lk"], rng, 3)
     elif s == "bunga":
         batang(m, U, 0.0042, 0.0022, 5)
         g = 0

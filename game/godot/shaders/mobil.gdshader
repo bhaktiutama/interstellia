@@ -6,6 +6,7 @@ render_mode cull_disabled;
 // CUSTOM0 = (akar warna linear, bahan x 16 / 255); UV = (AO, keterbukaan); UV2 = panel instrumen, layar, dan potongan gambar spion.
 // Bahan: 0 cat, 1 krom, 2 velg, 3 kilap, 4 plastik, 5 ban, 6 segel karet, 7 kulit jok, 8 dasbor, 9 plafon kain, 10 karpet, 11 layar, 12 lampu, 13 lampu rem, 14 sein, 15 logam.
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
+#include "pantulan_jalan.gdshaderinc"
 uniform sampler2D panel : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D spion : source_color, filter_linear, repeat_disable;
 uniform vec3 warna = vec3(1.0);           // cat mobil yang dikemudikan
@@ -40,16 +41,12 @@ void vertex() {
 	if (pelat.x > 0.0 && v_k == 4 && abs(CUSTOM0.r - 0.126) < 0.010 && abs(CUSTOM0.g - 0.1456) < 0.010 && abs(CUSTOM0.b - 0.2057) < 0.010) VERTEX = vec3(0.0);      // angka timbul yang sama di semua mobil diganti huruf_pelat
 	v_acak = jalan ? fract(COLOR.r * 7.3 + COLOR.g * 3.1 + COLOR.b * 5.7) : benih_letak(MODEL_MATRIX[3].xyz);
 	if (benih >= 0.0) v_acak = benih;
+	VERTEX = bayang_jauh(VERTEX, v_dunia, MODEL_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
 
 float tri(vec3 p, vec3 b, int c) { vec2 u = b.x > b.y && b.x > b.z ? p.zy : (b.y > b.z ? p.xz : p.xy); return texture(derau, u)[c]; }      // satu bidang saja: polanya acak, jadi sambungannya tidak terlihat
 
-vec3 langit_kota(vec3 r, float kasar, vec3 up3) {            // pantulan stasiun dengan deret gedung samar di cakrawala
-	float up = dot(r, up3); vec3 e = pantulan(v_dunia, r, kasar); vec3 cahaya = st_garis * 0.55 + st_ambien;
-	float gd = texture(derau, vec2(atan(r.z, length(r.xy)) * 0.9 + v_dunia.z * 0.004, 0.31)).r; float lunak = 0.05 + kasar * 0.6;
-	float kota = (1.0 - smoothstep(0.30 + 0.30 * gd, 0.30 + 0.30 * gd + lunak, up)) * smoothstep(-0.02, 0.03, up);
-	e = mix(e, vec3(0.24, 0.20, 0.17) * cahaya * (0.5 + 0.7 * gd), kota * 0.75); return mix(e, vec3(0.10, 0.098, 0.092) * cahaya, 1.0 - smoothstep(-0.10, 0.02, up));
-}
+vec3 langit_kota(vec3 r, float kasar, vec3 up3) { return pantulan_jalan(v_dunia, r, kasar, 1.6); }      // gedung, pohon, dan aspal yang sebenarnya di sekitar mobil
 
 void fragment() {
 	int k = v_k; vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec3 V = normalize(CAMERA_POSITION_WORLD - v_dunia); float jarak = length(CAMERA_POSITION_WORLD - v_dunia);

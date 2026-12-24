@@ -62,7 +62,7 @@ void fragment() {
 	vec3 px = dFdx(v_dunia); vec3 py = dFdy(v_dunia); vec2 ux = dFdx(UV); vec2 uy = dFdy(UV);
 	float det = ux.x * uy.y - ux.y * uy.x; float sg = det < 0.0 ? -1.0 : 1.0;
 	vec3 Tu = normalize((px * uy.y - py * ux.y) * sg + vec3(1e-7)); vec3 Bv = normalize((px * uy.x - py * ux.x) * sg + vec3(1e-7));   // Bv = -dP/dv: ke atas gambar
-	vec3 col; float ao = v_ao.x; if (tingkat > 0 && v_jenis > 0.5) ao = mix(ao, ao * ao, 0.7) * 1.05; float tembus = 0.0;      // dalam dan bawah tajuk lebih gelap, dahan yang menonjol tetap terang
+	vec3 col; float ao = v_ao.x; if (tingkat > 0 && v_jenis > 0.5) ao = mix(ao, ao * ao, 0.45) * 1.05; float tembus = 0.0;      // dalam dan bawah tajuk lebih gelap, dahan yang menonjol tetap terang
 	if (v_jenis > 0.5) {
 		vec4 c = texture(daun, UV); vec4 m = texture(daun_r, UV);
 		float ld = textureQueryLod(daun, UV).x;
@@ -71,17 +71,17 @@ void fragment() {
 		vec2 nt = m.rg * 2.0 - 1.0;
 		vec3 nd = normalize(Tu * nt.x + Bv * nt.y + g * sqrt(max(1.0 - dot(nt, nt), 0.05)));
 		float blk = dot(g, V) < 0.0 ? 1.0 : 0.0;                              // muka bawah daun terlihat
-		float hijau = smoothstep(0.02, 0.10, m.b); tembus = m.b;
-		// dari jauh satu kartu ranting tidak boleh terbaca sebagai satu daun besar: beda antar kartu diredam, beda antar daun kecil ditambah
-		float jh = tingkat == 0 ? 0.0 : smoothstep(7.0, 26.0, length(CAMERA_POSITION_WORLD - v_dunia)); vec2 kc = floor(UV * (tingkat == 2 ? 230.0 : 130.0)); float bt = fract(sin(dot(kc + v_ac.xy * 97.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-		col = c.rgb * mix(mix(vec3(0.90, 0.97, 0.95), vec3(1.10, 1.03, 0.84), v_ac.x), vec3(1.0), mekar) * mix(0.88 + 0.06 * jh, 1.10 - 0.06 * jh, v_ac.y) * (1.0 + bt * 0.55 * jh * (1.0 - smoothstep(1.0, 3.5, ld)));
+		// tiap helai punya nomor acak: di kartu tersimpan di saluran biru (0,3..1, kayu 0), di helai sungguhan dari fasenya
+		float hijau = smoothstep(0.02, 0.10, m.b); float id = tingkat == 0 ? v_ao.y : clamp((m.b - 0.30) / 0.70, 0.0, 1.0); tembus = tingkat == 0 ? m.b : hijau * (0.42 + 0.30 * fract(id * 7.3));
+		float jh = tingkat == 0 ? 0.0 : smoothstep(9.0, 40.0, length(CAMERA_POSITION_WORLD - v_dunia)); float id2 = fract(id * 13.7 + v_ac.x);
+		col = c.rgb * mix(mix(vec3(0.92, 0.98, 0.95), vec3(1.08, 1.02, 0.86), v_ac.x), vec3(1.0), mekar) * mix(0.93, 1.07, v_ac.y) * mix(1.0, 0.80 + 0.42 * id2, hijau);
 		if (mekar > 0.5) col *= mix(vec3(1.0), v_musim.rgb * 1.25, 0.45 * step(0.01, v_musim.r));
-		else { vec4 ms = v_musim; float r = mix(v_ac.y, clamp(v_ac.y + bt * 0.8, 0.0, 1.0), jh) * 0.8; ms.a = step(0.004, ms.a) * smoothstep(r - 0.15, r + 0.25, ms.a) * hijau; col = musim(col, ms); }
-		col = kalem(col); col *= mix(vec3(1.0), min(bawah, vec3(2.1, 1.9, 2.8)), blk * hijau * (tingkat == 0 ? 1.0 : mix(0.7, 0.22, jh)));
+		else col = musim_helai(col, v_musim, id, v_ac.xy, hijau);
+		col = kalem(col); col *= mix(vec3(1.0), min(bawah, vec3(1.9, 1.7, 2.3)), blk * hijau * (tingkat == 0 ? 1.0 : mix(0.55, 0.20, jh)));
 		if (dot(nd, V) < 0.0) nd = -nd;
-		if (tingkat > 0) { vec3 nb = dot(n, V) < 0.0 ? -n * 0.25 : n; nd = normalize(nd * mix(0.62, 0.36, jh) + nb * mix(0.55, 0.80, jh)); }
-		n = nd; ao *= mix(0.45, 1.0, m.a);
-		ROUGHNESS = mix(kilap + 0.08, 0.70, blk) + 0.06 * min(ld, 4.0); SPECULAR = 0.30;
+		if (tingkat > 0) { vec3 nb = dot(n, V) < 0.0 ? -n * 0.25 : n; nd = normalize(nd * mix(0.46, 0.28, jh) + nb * mix(0.72, 0.90, jh)); }
+		n = nd; ao *= mix(0.55, 1.0, m.a);
+		ROUGHNESS = mix(kilap + 0.14, 0.74, blk) + 0.06 * min(ld, 4.0); SPECULAR = tingkat == 0 ? 0.26 : mix(0.16, 0.05, jh);
 	} else if (tingkat == 0) {
 		col = kayu; ROUGHNESS = 0.7; SPECULAR = 0.3;
 	} else {
@@ -92,7 +92,7 @@ void fragment() {
 	}
 	col = mix(col, vec3(dot(col, vec3(0.3, 0.6, 0.1))) * vec3(1.06, 1.02, 0.80), 0.42 * st_malam);      // di bawah lampu malam mata melihat daun lebih kusam
 	ALBEDO = col; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	vec3 cr = cahaya_rata(v_dunia, n) + cahaya_rata(v_dunia, -n) * tembus * mix(vec3(0.55, 0.62, 0.15), vec3(0.45), mekar);
+	vec3 cr = cahaya_rata(v_dunia, n) + cahaya_rata(v_dunia, -n) * tembus * mix(mix(vec3(0.60, 0.68, 0.18), vec3(0.95, 0.80, 0.40), clamp(v_musim.a * 1.2, 0.0, 1.0)), vec3(0.45), mekar);
 	IRRADIANCE = vec4(cr * ao, 1.0); RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * ao * (v_jenis > 0.5 ? 0.35 : 0.8), 1.0);
 	FOG = vec4(st_kabut, kabut_di(length(v_dunia - CAMERA_POSITION_WORLD)));
 	SSS_STRENGTH = 0.0; AO = 1.0; BACKLIGHT = vec3(tembus);
@@ -100,12 +100,12 @@ void fragment() {
 
 // Muka daun yang menghadap garis cahaya memantulkan, muka sebaliknya bersinar tembus (hijau kekuningan, tulang daun gelap).
 void light() {
-	float tb = v_jenis > 0.5 ? BACKLIGHT.g : 0.0; float bk = clamp(v_ao.x, 0.0, 1.0); if (tingkat > 0 && v_jenis > 0.5) bk = min(mix(bk, bk * bk, 0.7) * 1.05, 1.0);
+	float tb = v_jenis > 0.5 ? BACKLIGHT.g : 0.0; float bk = clamp(v_ao.x, 0.0, 1.0); if (tingkat > 0 && v_jenis > 0.5) bk = min(mix(bk, bk * bk, 0.45) * 1.05, 1.0);
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 L = normalize((VIEW_MATRIX * vec4(atas_di(v_dunia), 0.0)).xyz); float d = dot(NORMAL, L);
 		float at = v_jenis > 0.5 ? max(ATTENUATION, 0.06 + 0.36 * bk) * (0.35 + 0.65 * bk) : mix(ATTENUATION, 1.0, 0.12) * (0.4 + 0.6 * bk);
 		DIFFUSE_LIGHT += st_garis * at * (v_jenis > 0.5 ? 0.14 + 0.86 * max(d, 0.0) : max(0.25 + 0.75 * d, 0.05));
-		DIFFUSE_LIGHT += st_garis * at * max(-d * 0.85 + 0.15, 0.0) * tb * mix(vec3(1.55, 1.75, 0.40), vec3(1.15, 1.08, 1.05), mekar);
+		DIFFUSE_LIGHT += st_garis * at * max(-d * 0.75 + 0.30, 0.0) * tb * mix(mix(vec3(1.55, 1.75, 0.40), vec3(1.75, 1.35, 0.55), clamp(v_musim.a * 1.2, 0.0, 1.0)), vec3(1.15, 1.08, 1.05), mekar);
 		vec3 H = normalize(L + VIEW); float a = max(ROUGHNESS * ROUGHNESS, 0.02); float nh = max(dot(NORMAL, H), 0.0); float q = nh * nh * (a * a - 1.0) + 1.0;
 		SPECULAR_LIGHT += st_garis * min(a * a / (3.14159 * q * q) * 0.25, 5.0) * 0.04 * max(d, 0.0) * at;
 	} else {

@@ -15,6 +15,7 @@ void vertex() {
 	if (b >= 256) {                                          // seragam baseball: tuan rumah krem, tamu biru tua, wasit hitam (lapangan_main.gd)
 		int t = b - 256; v_atas_w = t == 0 ? vec3(0.76, 0.74, 0.68) : (t == 1 ? vec3(0.075, 0.125, 0.27) : vec3(0.035)); v_bawah_w = t == 0 ? vec3(0.72, 0.70, 0.64) : (t == 1 ? vec3(0.44, 0.45, 0.47) : vec3(0.16));
 	}
+	VERTEX = bayang_jauh(VERTEX, v_dunia, MODEL_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
 
 void fragment() {

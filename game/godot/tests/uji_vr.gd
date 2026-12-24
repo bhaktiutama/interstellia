@@ -66,6 +66,7 @@ func _ready() -> void:
 	ModeVR.tiruan = {"kepala": kepala, "kosong": true}
 	Setelan.muat()
 	if arg("--mutu") != "":
+		Setelan.uji = true
 		Setelan.isi["mutu"] = int(arg("--mutu"))
 	Setelan.isi["vr_belok"] = 30
 	Setelan.isi["vr_vinyet"] = 1

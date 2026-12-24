@@ -227,6 +227,9 @@ func musim(m: String) -> void:
 	pohon.suasana = m
 	add_child(pohon)
 	pohon.pasang(peta)
+	var pp := PetaPantul.new()
+	add_child(pp)
+	pp.pasang(peta, pohon._data)
 	pohon.pengali = pl
 	gugur.pohon = pohon
 

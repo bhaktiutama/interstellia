@@ -1,0 +1,28 @@
+shader_type spatial;
+render_mode unshaded, blend_premul_alpha, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "stasiun.gdshaderinc"
+#include "awan_lapis.gdshaderinc"
+// Menempelkan awan bervolume ke layar menurut arah pandang, jadi benar juga untuk dua mata headset. Benda yang lebih dekat dari awan menutupinya.
+uniform sampler2D kedalaman : hint_depth_texture, filter_nearest, repeat_disable;
+uniform sampler2D awan : filter_linear, repeat_disable;
+uniform mat3 arah; uniform vec2 bidang = vec2(1.0); uniform vec2 ukuran = vec2(640.0, 400.0);
+
+void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
+
+vec4 ambil(vec2 uv, float sisi) {              // rata 4 cuplikan: menghilangkan butir langkah penelusuran
+	vec2 px = 1.0 / ukuran; vec4 v = vec4(0.0);
+	for (int i = 0; i < 4; i++) { vec2 q = clamp(uv + px * (vec2(float(i & 1), float(i >> 1)) * 1.5 - 0.75), px, 1.0 - px); v += textureLod(awan, vec2((q.x + sisi) * 0.5, q.y), 0.0); }
+	return v * 0.25;
+}
+
+void fragment() {
+	float z = texture(kedalaman, SCREEN_UV).r; vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0); p.xyz /= p.w;
+	vec3 d = (INV_VIEW_MATRIX * vec4(p.xyz, 0.0)).xyz; float D = z <= 0.0 ? 1e6 : length(d); d = normalize(d);
+	vec4 s = potongan_awan(CAMERA_POSITION_WORLD, d); vec3 k = transpose(arah) * d; vec2 uv = vec2(k.x, k.y) / max(-k.z, 1e-3) / bidang; vec4 a = vec4(0.0);
+	if (-k.z > 0.0 && max(abs(uv.x), abs(uv.y)) < 1.0) {
+		uv = vec2(uv.x * 0.5 + 0.5, 0.5 - uv.y * 0.5);
+		if (s.y > s.x && D > s.x) a = ambil(uv, 0.0) * smoothstep(s.x, mix(s.x, s.y, 0.35) + 1.0, D);
+		if (s.w > s.z && D > s.z && a.a < 0.985) a += ambil(uv, 1.0) * smoothstep(s.z, mix(s.z, s.w, 0.5) + 1.0, D) * (1.0 - a.a);
+	}
+	ALBEDO = a.rgb; ALPHA = a.a;
+}

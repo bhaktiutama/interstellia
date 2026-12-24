@@ -6,6 +6,7 @@ var main
 
 
 func _ready() -> void:
+	Setelan.uji = true
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	_uji.call_deferred()

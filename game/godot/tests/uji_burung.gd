@@ -10,6 +10,7 @@ func cek(n: String, ok: bool, ket := "") -> void:
 
 
 func _ready() -> void:
+	Setelan.uji = true
 	var main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	for i in range(8):

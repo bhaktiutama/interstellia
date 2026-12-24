@@ -25,24 +25,19 @@ for i in range(7):                                                      # mobil 
     t0 = rn.random() * T; n = int(5 * S); e = np.sin(np.linspace(0, np.pi, n)) ** 3; y = fil(putih(5), 'bandpass', [180, 620]) * e * rn.uniform(.5, 1.3); kota = np.roll(ke(np.roll(kota, -int(t0 * S)), 0, y), int(t0 * S))
 simpan('kota', kota, .7)
 x = np.arange(4 * S) / S; dg = .6 * np.sin(2 * np.pi * 50 * x) + .3 * np.sin(2 * np.pi * 100 * x + .4) + .12 * np.sin(2 * np.pi * 150 * x) + .06 * np.sin(2 * np.pi * 300 * x) * (1 + .3 * np.sin(2 * np.pi * .5 * x)); simpan('dengung', dg + .05 * pita(4, 1, 200, 900), .5)
-hj = pita(12, .3, 1500, 6000, .8) + .5 * pita(12, 1, 200, 700, .5)
-for i in range(1400): t0 = rn.random() * 11.9; ke(hj, t0, nada(rn.uniform(900, 4200), .03, rn.uniform(.003, .009)) * rn.uniform(.5, 2.6))
-simpan('hujan', hj, .7); simpan('hujan_teduh', fil(np.tile(hj, 2), 'lowpass', 900)[len(hj):], .6)
+# hujan, sungai, dan air mancur: hujan.py
 rm = np.zeros(int(14 * S))                                              # keramaian: suku kata bergumam tanpa kata
 for i in range(420):
     f0 = rn.choice([110, 125, 140, 190, 210, 230]) * rn.uniform(.92, 1.1); d = rn.uniform(.09, .26); n = int(d * S); tt = np.arange(n) / S; src = sum(np.sin(2 * np.pi * f0 * h * (1 + .03 * np.sin(2 * np.pi * 3 * tt)) * tt + rn.random() * 6) / h for h in range(1, 14)); F1, F2 = rn.uniform(300, 750), rn.uniform(900, 2200)
     y = (fil(src, 'bandpass', [F1 * .8, F1 * 1.25]) + .6 * fil(src, 'bandpass', [F2 * .88, F2 * 1.12])) * np.hanning(n); ke(rm, rn.random() * 13.7, y * rn.uniform(.3, 1))
 simpan('ramai', fil(rm, 'lowpass', 2600) + .03 * rm.std() * pita(14, 1, 300, 1200), .6)
-sg = pita(T, .8, 300, 2600, .7) * ayun(T, .7, .55, 1); 
-for i in range(900): ke(sg, rn.random() * 15.8, nada(rn.uniform(350, 1500), .06, .015) * rn.uniform(.2, .9))
-simpan('sungai', sg, .6)
 jk = np.zeros(int(8 * S))                                                # jangkrik: rentetan empat denyut
 for ek in range(9):
     f, v, t0, jeda = rn.uniform(4100, 4900), rn.uniform(.2, 1), rn.random() * .5, rn.uniform(.42, .78)
     while t0 < 7.75:
         for q in range(4): n = int(.022 * S); ke(jk, t0 + q * .045, np.sin(2 * np.pi * f * np.arange(n) / S) * np.hanning(n) * v)
         t0 += jeda * rn.uniform(.96, 1.05)
-simpan('jangkrik', jk, .5); simpan('air_mancur', pita(8, .2, 1200, 7000, .8) + .7 * pita(8, .8, 250, 900, .5) * ayun(8, .5, .7, 1), .6)
+simpan('jangkrik', jk, .5)
 # burung: 10 kicauan
 for i in range(10):
     x = np.zeros(int(1.6 * S)); t0 = .02; d0 = rn.uniform(2600, 4800); gaya = i % 5

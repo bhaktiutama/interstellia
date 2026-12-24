@@ -44,7 +44,7 @@ func pasang(m) -> void:
 		AudioServer.add_bus_effect(AudioServer.bus_count - 1, _gema)
 	else:
 		_gema = AudioServer.get_bus_effect(AudioServer.get_bus_index("Ruang"), 0)
-	for nama in ["angin", "daun", "kota", "dengung", "hujan", "hujan_teduh", "ramai", "sungai", "jangkrik", "air_mancur", "mesin_wahana", "rcs", "kabin"]:
+	for nama in ["angin", "daun", "kota", "dengung", "hujan", "hujan_deras", "hujan_teduh", "hujan_logam", "hujan_air", "ramai", "sungai", "jangkrik", "air_mancur", "mesin_wahana", "rcs", "kabin"]:
 		var p := AudioStreamPlayer.new()
 		p.stream = gelung(nama)
 		p.volume_db = -80.0
@@ -117,7 +117,7 @@ func _atur(nama: String, v: float, dt: float, tau := 0.8) -> void:
 		return
 	p.volume_db = linear_to_db(_v[nama])
 	if not p.playing and not mati:
-		p.play(randf() * 3.0)
+		p.play(randf() * p.stream.get_length() * 0.9)
 
 
 static func _ss(a: float, b: float, x: float) -> float:
@@ -156,14 +156,20 @@ func perbarui(dt: float) -> void:
 	_atur("kota", dalam * di_rumah * kota * kota * (0.10 + 0.24 * siang), dt)
 	_atur("dengung", dalam * (0.05 if k.y < 150.0 or k.y > 7850.0 or (k.y > 6400.0 and k.y < 6900.0) else 0.0), dt)
 	var rk: float = main.hujan.k * dalam * tinggi
-	_atur("hujan", rk * 0.30 * (1.0 - teduh) * di_rumah, dt)
-	_atur("hujan_teduh", rk * 0.16 * maxf(teduh, 0.0 if main.rumah.kini == null else 1.0), dt)
+	# hujan: rintik lalu lapisan deras di luar, ketukan tumpul di atap rumah, ketukan rapat di pelat mobil dan aula, desis di permukaan air
+	var ruang: float = 0.0 if main.rumah.kini == null else 1.0
+	var terbuka := (1.0 - teduh) * di_rumah
+	_atur("hujan", rk * 0.42 * terbuka, dt)
+	_atur("hujan_deras", rk * rk * 0.34 * terbuka, dt)
+	_atur("hujan_logam", rk * 0.30 * teduh, dt)
+	_atur("hujan_teduh", rk * 0.30 * ruang * (1.0 - teduh), dt)
 	_atur("ramai", dalam * di_rumah * 0.16 * minf(1.0, main.orang.sekitar.size() / 24.0) * (0.35 + 0.65 * siang), dt)
 	var ds := absf(k.y - Peta.sungai(k.x))
-	_atur("sungai", dalam * tinggi * 0.22 * pow(clampf(1.0 - ds / 90.0, 0.0, 1.0), 2.0), dt)
+	_atur("sungai", dalam * tinggi * 0.28 * pow(clampf(1.0 - ds / 90.0, 0.0, 1.0), 2.0), dt)
+	_atur("hujan_air", rk * 0.22 * terbuka * clampf(1.0 - ds / 45.0, 0.0, 1.0), dt)
 	_atur("jangkrik", dalam * di_rumah * alam * tinggi * 0.07 * maxf(0.0, 1.0 - siang * 2.5) * (1.0 - main.hujan.k), dt)
 	var dm := Vector2(Stasiun.bungkus(k.x - 40.7), k.y - 647.39).length()
-	_atur("air_mancur", dalam * tinggi * 0.30 * pow(clampf(1.0 - dm / 60.0, 0.0, 1.0), 2.0), dt)
+	_atur("air_mancur", dalam * tinggi * 0.42 * pow(clampf(1.0 - dm / 60.0, 0.0, 1.0), 2.0), dt)
 	# wahana
 	var pb: Pelabuhan = main.pelabuhan
 	var naik: bool = pb.mode in ["sandar", "lepas", "terbang", "auto"]

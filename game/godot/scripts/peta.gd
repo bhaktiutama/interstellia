@@ -20,6 +20,8 @@ var rumah_pemain := RumahPemain.new()
 var _set := {}                   # nama -> {mesh, data, sel, jarak, lebar}
 var _mat := {}
 var denah_baseball: Texture2D       # gambar lapangan baseball, juga dibaca rumput
+var halaman_cpu: Image                    # masker halaman (data/halaman.bin): r beton, g aspal parkir
+var jalur_cpu: Image                      # jarak ke jalur kerikil taman (data/jalur.bin)
 var lahan_cpu: Image              # peta warna lahan, untuk jenis permukaan jalan kendaraan
 var _pijak: PackedByteArray      # tinggi pijakan (half float), dek jembatan = 0
 var _sel_aktif := {}             # id sel -> Node3D
@@ -211,6 +213,12 @@ func _buat_tanah() -> void:
 	RenderingServer.global_shader_parameter_set("st_tinggi", tek_tinggi)
 	RenderingServer.global_shader_parameter_set("st_ladang", ladang)
 	RenderingServer.global_shader_parameter_set("st_jalan", jalan)
+	halaman_cpu = Image.create_from_data(6284, 2224, false, Image.FORMAT_RG8, FileAccess.get_file_as_bytes("res://data/halaman.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP))
+	var hm := halaman_cpu.duplicate()
+	hm.generate_mipmaps()
+	RenderingServer.global_shader_parameter_set("st_halaman", ImageTexture.create_from_image(hm))
+	jalur_cpu = Image.create_from_data(3142, 1650, false, Image.FORMAT_R8, FileAccess.get_file_as_bytes("res://data/jalur.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP))
+	RenderingServer.global_shader_parameter_set("st_jalur", ImageTexture.create_from_image(jalur_cpu))
 	derau = _derau()
 	_mat["padat"].set_shader_parameter("derau", derau)
 	for q in ["gedung", "gedung_bayang"]:
@@ -299,7 +307,50 @@ func air(s: float, za: float) -> Vector2:
 	return Vector2.ZERO
 
 
+## Cakupan beton atau aspal halaman (pelataran toko, teras, parkiran) di titik itu, 0..1.
+func halaman(s: float, za: float) -> float:
+	if za <= 261.0 or za >= 2485.0:
+		return 0.0
+	var q := halaman_cpu.get_pixel(mini(int(fposmod(s, Stasiun.KEL)), 6283), int(za - 261.0))
+	return maxf(q.r, q.g)
+
+
+## Jarak ke tepi jalur kerikil taman (m), negatif di dalam jalur. Sama dengan jalur_d() di halaman.gdshaderinc.
+func jalur(s: float, za: float) -> float:
+	if za < 1.0 or za > 3298.0:
+		return 6.0
+	return (jalur_cpu.get_pixel(mini(int(fposmod(s, Stasiun.KEL) * 0.5), 3141), int(za * 0.5)).r - 0.5) * 12.0
+
+
+## Trotoar kota 5 m di kedua sisi jalan arteri: jarak dari tepi jalan, -1 = bukan trotoar. Sama dengan trotoar_d() di halaman.gdshaderinc.
+static func trotoar(s: float, za: float) -> float:
+	if za < 225.0 or za > 2517.0 or absf(Stasiun.bungkus(s)) > Stasiun.KEL * 0.5 - 30.0:
+		return -1.0
+	var art := Stasiun.KEL / 26.0
+	var ks := floorf(s / art + 0.5)
+	var ds := absf(s - ks * art)
+	var km := fposmod(ks, 26.0)
+	var jl := 20.0 if km < 0.5 or km > 25.5 else 12.0
+	var kz := floorf(za / 250.0 + 0.5)
+	var dz := absf(za - kz * 250.0)
+	var cincin := kz == 4.0 or kz == 8.0
+	var ar := kz >= 1.0 and kz <= 10.0 and not cincin
+	if ds < jl or (ar and dz < 12.0) or (cincin and dz < 8.5):
+		return -1.0
+	var d := minf(ds - jl if ds - jl < 5.0 else 1e3, dz - 12.0 if ar and dz - 12.0 < 5.0 else 1e3)
+	return d if d < 5.0 else -1.0
+
+
+## Tempat yang tidak boleh ditumbuhi atau diisi: halaman beton dan aspal, trotoar, jalur taman.
+func terlarang(s: float, za: float) -> bool:
+	return halaman(s, za) > 0.35 or trotoar(s, za) >= 0.0 or jalur(s, za) < 0.4
+
+
 func jenis_tanah(s: float, za: float) -> String:
+	if halaman(s, za) > 0.5 or trotoar(s, za) >= 0.0:
+		return "keras"
+	if jalur(s, za) < 0.0:
+		return "tanah"
 	var x := clampi(int(fposmod(s, Stasiun.KEL) / Stasiun.KEL * lahan_cpu.get_width()), 0, lahan_cpu.get_width() - 1)
 	var y := clampi(int((1.0 - za / Stasiun.L) * lahan_cpu.get_height()), 0, lahan_cpu.get_height() - 1)
 	var c := lahan_cpu.get_pixel(x, y)
@@ -659,7 +710,7 @@ func _buat_sel(id: int) -> void:
 # ---------- tabrakan ----------
 func _siapkan_kolisi() -> void:
 	_kol_data = blok("kolisi").to_float32_array()
-	_kol_data.append_array(isian.kolisi())
+	_kol_data.append_array(isian.kolisi(self))
 	for i in range(_kol_data.size() / 5):
 		var s := _kol_data[i * 5]
 		var za := _kol_data[i * 5 + 1]

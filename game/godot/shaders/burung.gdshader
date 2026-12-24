@@ -20,6 +20,7 @@ void vertex() {
 		float a = m * 1.75 * t; vec2 q = VERTEX.zy - vec2(0.055, 0.165); float ca = cos(a); float sa = sin(a); VERTEX.zy = vec2(0.055, 0.165) + vec2(ca * q.x + sa * q.y, -sa * q.x + ca * q.y) + vec2(0.0, -0.045 * m * t);
 	}
 	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX = bayang_jauh(VERTEX, v_dunia, MODEL_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
 void fragment() {
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL + vec3(1e-5), 0.0)).xyz); vec3 V = normalize(CAMERA_POSITION_WORLD - v_dunia); if (dot(n, V) < 0.0) n = -n; float jarak = length(CAMERA_POSITION_WORLD - v_dunia); vec3 up = atas_di(v_dunia); vec3 col = v_w; float kasar = 0.62;

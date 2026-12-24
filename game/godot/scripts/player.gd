@@ -35,6 +35,12 @@ var orang: Orang = null          # pejalan kaki yang tidak boleh ditembus
 var mobil: Node = null          # mobil parkir yang bisa dikemudikan (mobil.gd)
 var aksi: AksiStasiun = null    # trem, bus, bangku, lift, dek, plakat
 var rumah: RumahPemain = null   # rumah pemain: gerak di dalam dan aksi E
+var _gp_lalu := Vector3.ZERO    # letak badan di dua denyut fisika terakhir, untuk kamera yang mulus di antaranya
+var _gp_kini := Vector3.ZERO
+var _kam_ang := 0.0
+var _kam_gl := 0.0
+var _kam_p := Vector3(0, 1.7, 0)
+var _kam_ada := false
 var kendaraan: Node = null      # kendaraan yang sedang dinaiki (motor.gd)
 var _kapsul: CapsuleShape3D
 var _bentuk: CollisionShape3D
@@ -102,7 +108,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		aksi.lakukan()
 		return
 	if kendaraan and k.physical_keycode != KEY_ESCAPE:
-		kendaraan.tombol(k.physical_keycode)
+		if not kendaraan is Pelabuhan:                       # tombol wahana antariksa ditangani main.gd; dipanggil dua kali berarti V dan X langsung batal sendiri
+			kendaraan.tombol(k.physical_keycode)
 		return
 	match k.physical_keycode:
 		KEY_E:
@@ -205,10 +212,42 @@ func terhalang(p: Vector2, q: Vector2) -> bool:
 	return test_move(Transform3D(global_basis, Stasiun.pos(p.x, p.y, h)), Stasiun.pos(q.x, q.y, h) - Stasiun.pos(p.x, p.y, h))
 
 
+## Kendaraan melangkah tiap bingkai gambar, bukan tiap denyut fisika 60 Hz: kabin, dunia, dan kamera selalu berasal dari saat yang sama.
+func _process(delta: float) -> void:
+	if not is_physics_processing():                          # tur, kamera luar, dan menu mengatur letak pemain sendiri
+		return
+	if kendaraan:
+		var sisa := minf(delta, 0.25)
+		while sisa > 1e-6 and kendaraan:
+			var h := minf(sisa, 1.0 / 60.0)
+			kendaraan.langkah(h)
+			sisa -= h
+		_gp_kini = global_position
+		_gp_lalu = global_position
+		return
+	if _kam_ada:                                             # berjalan kaki: badan bergerak 60 kali per detik, kamera meluncur mulus di antaranya
+		var d := _gp_lalu - _gp_kini
+		var f := Engine.get_physics_interpolation_fraction()
+		camera.transform = Transform3D(Basis(Vector3.RIGHT, _pitch + _kam_ang) * Basis(Vector3.BACK, _kam_gl), _kam_p)
+		if d.length_squared() < 4.0 and global_position.is_equal_approx(_gp_kini):
+			camera.global_position += d * (1.0 - f)
+
+
+## Dipanggil main.gd setelah semua benda bergerak: kamera di trem, kereta, lift, dan wahana dipasang lagi ke kerangka kendaraan bingkai ini.
+func segarkan_kamera() -> void:
+	if kendaraan and not kendaraan is Motor and is_physics_processing():
+		camera.global_transform = kendaraan.kamera()
+
+
 func _physics_process(delta: float) -> void:
 	if kendaraan:
-		kendaraan.langkah(delta)
 		return
+	_gp_lalu = global_position
+	_jalan(delta)
+	_gp_kini = global_position
+
+
+func _jalan(delta: float) -> void:
 	_tegakkan()
 	var up := Stasiun.atas(global_position)
 	var v_atas := velocity.dot(up)
@@ -303,7 +342,11 @@ func _kepala(dt: float) -> void:
 		gl = s * deg_to_rad(1.4) * sin(TAU * 0.31 * b["t"])
 		ox = 0.0
 		ang = s * deg_to_rad(0.8) * sin(TAU * 0.42 * b["t"] + 1.2)
-	camera.transform = Transform3D(Basis(Vector3.RIGHT, _pitch + ang) * Basis(Vector3.BACK, gl), Vector3(ox, 1.7 + oy, 0) + _condong(dt))
+	_kam_ang = ang
+	_kam_gl = gl
+	_kam_p = Vector3(ox, 1.7 + oy, 0) + _condong(dt)
+	_kam_ada = true
+	camera.transform = Transform3D(Basis(Vector3.RIGHT, _pitch + ang) * Basis(Vector3.BACK, gl), _kam_p)
 
 
 ## Arah tombol gerak di kerangka badan, panjang 0 atau 1.

@@ -14,7 +14,7 @@ const PARKIR := Vector2(252.0, 7282.0)
 ## Tempat mulai: di halaman, menghadap ladang.
 const MULAI := Vector3(231.3, 7280.2, 270.0)
 const TOMBOL := {KEY_1: "cooper", KEY_2: "hill", KEY_3: "corn", KEY_4: "wheat", KEY_5: "skyway", KEY_6: "baseball",
-		KEY_7: "nyc", KEY_8: "spaceport", KEY_9: "fountain", KEY_0: "forest"}
+		KEY_7: "spaceport", KEY_8: "@wahana", KEY_9: "fountain", KEY_0: "forest"}
 
 var peta: Peta
 var tumbuhan: Tumbuhan
@@ -149,6 +149,7 @@ func _susun_pemain() -> void:
 
 
 func _susun_langit() -> void:
+	add_child(GarisSumbu.new())
 	awan = Awan.new()
 	awan.name = "Awan"
 	awan.add_to_group("awan")
@@ -339,6 +340,9 @@ func ke_tempat(kunci: String) -> void:
 		ke_titik(Hub.DEK.x, Hub.DEK.y)
 		if kunci == "@dek":
 			hub.ke_dek(true)
+		elif kunci == "@wahana":                             # tombol 8 di versi web: langsung ke dermaga, memilih wahana
+			ke_titik(Pelabuhan.GERBANG.x, Pelabuhan.GERBANG.y + 1.5)
+			pelabuhan.ke_dermaga()
 		else:
 			ke_titik(Hub.S, 7.0)
 			hub.ke_hub()
@@ -482,9 +486,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				motor.ganti()
 		KEY_V:
-			if player.kendaraan == null and rumah.kini == null:
+			if (player.kendaraan == null or motor.dikendarai) and rumah.kini == null:
 				luar.buka()
 				_say(luar.hud())
+		KEY_L:                                               # di darat: langsung naik lift ke sumbu; di motor dan mobil: lampu depan
+			if mobil.dikendarai or motor.dikendarai:
+				_say((mobil if mobil.dikendarai else motor).ganti_lampu())
+			elif hub.melayang:
+				hub.turun()
+			elif player.kendaraan == null and rumah.kini == null:
+				ke_titik(Hub.S, 7.0)
+				hub.berangkat(true)
 		KEY_N:
 			_say(awan.ganti())
 		KEY_Z:
@@ -680,6 +692,7 @@ func _process(delta: float) -> void:
 		_hijau_t = 0.7
 		_hijau = peta.jenis_tanah(kp.x, kp.y) != "keras" and rumah.kini == null and not luar.aktif
 	serangga.perbarui(delta, kp, peta.tinggi(kp.x, kp.y), hujan.k, _hijau)
+	player.segarkan_kamera()
 	lampu_lapak.perbarui(delta, player.camera.global_position, cahaya.malam, cahaya.mutu)
 	if papan_halte:
 		papan_halte.perbarui(delta)

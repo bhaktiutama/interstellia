@@ -20,6 +20,7 @@ signal pesan(teks: String)
 var peta: Peta
 var pemain                                                # CharacterBody3D dengan player.gd
 var dikendarai := false
+var lampu := 0                                           # tombol L: 0 otomatis menurut gelap, 1 menyala terus, 2 padam
 var terparkir := false
 var s := 0.0
 var za := 0.0
@@ -316,6 +317,16 @@ func tombol(k: int) -> bool:
 	return false
 
 
+func ganti_lampu() -> String:
+	lampu = (lampu + 1) % 3
+	return ["Lampu depan otomatis.", "Lampu depan menyala.", "Lampu depan padam."][lampu]
+
+
+## Kuat lampu depan 0..1; siang hari lampu yang dinyalakan tetap terlihat.
+func kuat_lampu(malam: float) -> float:
+	return [malam, maxf(malam, 0.35), 0.0][lampu]
+
+
 func klakson() -> void:
 	if peta.has_meta("burung"):
 		(peta.get_meta("burung") as Burung).kejutkan(s, za)
@@ -551,8 +562,8 @@ func _process(delta: float) -> void:
 		_mat[nm].set_shader_parameter("hidup", hidup)
 		_mat[nm].set_shader_parameter("rem", ngerem)
 		_mat[nm].set_shader_parameter("gigi", gigi)
-	_lampu.visible = dikendarai and malam > 0.02
-	_lampu.light_energy = 90.0 * malam
+	_lampu.visible = dikendarai and kuat_lampu(malam) > 0.02
+	_lampu.light_energy = 90.0 * kuat_lampu(malam)
 	_rem.visible = dikendarai and (malam > 0.02 or ngerem > 0.0)
 	_rem.light_energy = (0.5 + 2.5 * ngerem) * malam
 

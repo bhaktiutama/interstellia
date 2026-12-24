@@ -17,6 +17,7 @@ func _ready() -> void:
 		simpanan[f] = FileAccess.get_file_as_bytes(f) if FileAccess.file_exists(f) else null
 		if simpanan[f] != null:
 			DirAccess.remove_absolute(f)
+	Setelan.uji = true
 	Setelan.isi["bahasa"] = "id"
 	var m = load("res://scenes/main.tscn").instantiate()
 	add_child(m)

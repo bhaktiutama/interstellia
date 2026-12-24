@@ -15,6 +15,7 @@ func langkah(n: int) -> void:
 
 
 func _ready() -> void:
+	Setelan.uji = true
 	var main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await langkah(6)

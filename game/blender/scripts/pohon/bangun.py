@@ -143,7 +143,7 @@ def bahan(warna, rinci, pakai_ao=True):
     ao.samples = 1
     ao.inputs["Distance"].default_value = 0.16
     g = nw("ShaderNodeCombineXYZ")
-    L(mat("MULTIPLY", s.outputs[2], k.outputs[0]), g.inputs[0])
+    L(mat("MULTIPLY", mat("ADD", 0.30, mat("MULTIPLY", k.outputs[2], 0.70)), k.outputs[0]), g.inputs[0])      # nomor acak tiap helai 0,3..1 (kayu 0): warna musim per daun di shader
     L(mat("MULTIPLY", ao.outputs[1] if pakai_ao else 1.0, k.outputs[1]), g.inputs[1])
     al = mat("MAXIMUM", mat("SUBTRACT", 1.0, k.outputs[0]), mat("GREATER_THAN", tx[0].outputs[1], 0.45))
     em, tr, mx, out = nw("ShaderNodeEmission"), nw("ShaderNodeBsdfTransparent"), nw("ShaderNodeMixShader"), nw("ShaderNodeOutputMaterial")
@@ -241,11 +241,11 @@ Bs = np.stack([EX, EY, EZ], -1)                                  # kolom = sumbu
 pusat = np.array([0, p.y0 + 0.36 * p.T, 0])
 luar = satuan((O + EY * 0.15 - pusat) / [p.W, p.T * 0.62, p.W])
 luar = satuan(luar + [0, 0.12, 0])
-jam("tumbuh, %d ranting, %d daun" % (len(TP), sum((rt[v][4][:, 0] > 0.5).sum() for v in VR) // 15))
+jam("tumbuh, %d ranting, %d daun" % (len(TP), sum((rt[v][4][:, 0] > 0.5).sum() for v in VR) // (15 if p.c.get("cara") == "karang" or D0 in ("willow", "bunga") else 12)))
 
 
 # kelompok dahan untuk jarak menengah
-ng = int(np.clip(len(TP) // 8, 40, 520))
+ng = int(np.clip(len(TP) // 7, 40, 850))
 np.random.seed(5)
 Cg, lb = kmeans2(O + EY * RT.R[J]["L"] * 0.4, ng, minit="++", seed=5)
 klp = [np.where(lb == i)[0] for i in range(ng)]
@@ -260,37 +260,33 @@ for k in klp:
 
 
 def dahan(v):
-    """Dahan contoh untuk kartu jarak menengah: poros melengkung dengan ranting selang-seling, padat seperti ujung dahan sungguhan."""
-    g = np.random.default_rng(31 + v)
-    Lr = RT.R[J]["L"]
-    ju = p.c.get("juntai")
-    jarang = D0 in ("elm", "birch", "beech", "aspen", "poplar", "bunga", "blacklocust", "honeylocust")      # ranting berdaun kecil: lebih rapat
-    n = 15 if ju else (20 if jarang else 12) if Lr < 0.5 else 11
-    Ld = Lr * (1.6 if ju else (0.17 if jarang else 0.28) * n if Lr < 0.5 else 2.4)
+    """Dahan contoh untuk kartu jarak menengah: gerombol ranting sungguhan dari tajuk pohon ini sendiri, daunnya seukuran asli."""
+    isi = np.array([len(k) for k in klp])
+    jk = np.array([np.linalg.norm(O[k] + EY[k] * RT.R[J]["L"] * 0.4 - kr[i][0], axis=1).max() for i, k in enumerate(klp)])
+    nilai = np.abs(isi - np.percentile(isi, 72)) / isi.mean() + np.abs(jk - np.median(jk)) / np.median(jk)
+    i = int(np.argsort(nilai)[v * 3])
+    asal, M = kr[i]
     m = RT.Jala()
-    t = np.linspace(0, 1, 9)
-    U = np.stack([g.normal(0, 0.06) * Ld * t ** 2, t * Ld, -0.10 * Ld * t ** 2], 1)
-    RT.batang(m, U if not ju else U * [1, 0.2, 1], 0.012 if not ju else 0.003, 0.004 if not ju else 0.002, 5)
-    out = [[x] for x in m.d()]
-    k = len(out[0][0])
-    for i in range(n + 1):
-        f = 0.12 + 0.88 * i / n
-        o = np.array([np.interp(f, t, U[:, q]) for q in range(3)])
-        sg = 0 if i == n else (1 if i % 2 else -1)
-        ey = satuan([sg * g.uniform(0.35, 1.1), 0.75, g.normal(0, 0.55)])
-        if ju:
-            ey = satuan([g.normal(0, 0.10), 1.0, g.normal(0, 0.10)])
-            o = np.array([g.uniform(-0.75, 0.75) * Lr, g.uniform(0, 1.0) * Lr, g.uniform(-0.55, 0.55) * Lr])
-        ez = satuan(np.array([0, 0, 1.0]) + g.normal(0, 0.25, 3))
-        ez = satuan(ez - ey * (ez @ ey))
-        M = np.stack([np.cross(ey, ez), ey, ez], -1)
-        V, N, T, U_, K, F = rt[i % 2]
-        for q, x in enumerate((V @ M.T + o, N @ M.T, T @ M.T, U_, K, F + k)):
-            out[q].append(x)
+    # kayu halus di dalam gerombol
+    dk = np.where((np.linalg.norm(p.X - asal, axis=1) < jk[i] + 0.1) & (p.I >= 0) & (p.Rj < 0.025))[0]
+    pakai = set()
+    for q in klp[i]:
+        n = int(dk[np.linalg.norm(p.X[dk] - O[q], axis=1).argmin()]) if len(dk) else -1
+        for _ in range(5):
+            if n < 1 or n in pakai or np.linalg.norm(p.X[p.I[n]] - asal) > jk[i] * 0.8:
+                break
+            pakai.add(n)
+            RT.batang(m, (np.array([p.X[p.I[n]], p.X[n]]) - asal) @ M, max(p.Rj[p.I[n]] * 0.9, 0.003), max(p.Rj[n], 0.003), 4)
+            n = int(p.I[n])
+    out = [[x] for x in m.d()] if pakai else [[] for _ in range(6)]
+    k = len(out[0][0]) if pakai else 0
+    for q in klp[i]:
+        V, N, T, U_, K, F = rt[VR[q]]
+        B = M.T @ Bs[q]
+        for w, x in enumerate(((V * SK[q]) @ B.T + (O[q] - asal) @ M, N @ B.T, T @ B.T, U_, K, F + k)):
+            out[w].append(x)
         k += len(V)
-    out = [np.concatenate(x) for x in out]
-    out[0] = out[0] - (out[0].min(0) + out[0].max(0)) / 2
-    return out
+    return [np.concatenate(x) for x in out]
 
 
 benda = [rt[0], rt[1], dahan(0), dahan(1)]
@@ -309,7 +305,7 @@ for b, (V, N, T, U, K, F) in enumerate(benda):
         a, z = np.minimum(a, z), np.maximum(a, z)
         kol, brs = (b % 2) * 2 + sd, b // 2
         X = np.stack([(q[:, 0] - a[0]) / (z[0] - a[0]) + kol - 2, (q[:, 1] - a[1]) / (z[1] - a[1]) + (1 - brs) - 1, q[:, 2]], 1)
-        kum[0].append(X), kum[1].append(N @ ax.T), kum[2].append(T @ ax.T), kum[3].append(U * [1, 1]), kum[4].append(np.stack([K[:, 0], np.ones(len(K)), 0 * K[:, 0]], 1)), kum[5].append(F + nv)
+        kum[0].append(X), kum[1].append(N @ ax.T), kum[2].append(T @ ax.T), kum[3].append(U * [1, 1]), kum[4].append(np.stack([K[:, 0], np.ones(len(K)), K[:, 1]], 1)), kum[5].append(F + nv)
         nv += len(V)
 kum = [np.concatenate(x) for x in kum]
 S = siap()
@@ -475,7 +471,7 @@ for i, k in enumerate(klp):
     V = np.concatenate([(np.array([BB[VR[q]][0], BB[VR[q]][1]]) * SK[q]) @ Bs[q].T + O[q] for q in k])
     Lk = (V - kr[i][0]) @ kr[i][1]
     lo, hi = np.array(BB[b][0]), np.array(BB[b][1])
-    sk = np.clip(np.percentile(np.abs(Lk), 90, 0) / np.maximum(np.maximum(-lo, hi) * 0.80, 0.05), 0.5, 2.6)
+    sk = np.clip(np.percentile(np.abs(Lk), 90, 0) / np.maximum(np.maximum(-lo, hi) * 0.86, 0.05), 0.72, 1.35)
     kartu(L2, b, kr[i][0], kr[i][1], sk, satuan(luar[k].mean(0)), float(ao[k].mean()), fs[i], lentur(kr[i][0][1]))
 D1, D2 = L1.d(), L2.d()
 jam("jala: LOD1 %d segitiga (kayu %d), LOD2 %d (kayu %d), ranting %d dan %d" % (len(D1[6]), n1, len(D2[6]), n2, len(rt[0][5]), len(rt[1][5])))

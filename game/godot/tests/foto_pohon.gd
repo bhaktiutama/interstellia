@@ -109,7 +109,7 @@ func _ready() -> void:
 		if sd.has("kulit"):
 			await muat.call(j + "-kulit", t * Vector3(0.6, 1.6, -1.9), t * Vector3(0, 1.3, 0), up)
 		if sd.has("main"):
-			await muat.call(j + "-main", t * (Vector3(0.3, 0, -1).normalized() * (H * 1.15 + 3.0) + Vector3(0, 2.0, 0)), t * Vector3(0, H * 0.47, 0), up)
+			await muat.call(j + "-main", t * (Vector3(0.3, 0, -1).normalized() * (H * 1.15 * float(OS.get_environment("DKT") if OS.has_environment("DKT") else "1") + 3.0) + Vector3(0, 2.0, 0)), t * Vector3(0, H * 0.47, 0), up)
 		if sd.has("sedang"):
 			await muat.call(j + "-sedang", t * (Vector3(0.3, 0, -1).normalized() * 45.0 + Vector3(0, 2.0, 0)), t * Vector3(0, H * 0.5, 0), up)
 		if sd.has("jauh"):

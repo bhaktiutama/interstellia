@@ -63,6 +63,7 @@ func pasang(p: Peta, pl) -> void:
 	m.multimesh = _tanda
 	m.material_override = g
 	m.custom_aabb = _garis.custom_aabb
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 
 

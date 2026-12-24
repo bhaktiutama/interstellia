@@ -40,6 +40,7 @@ var _bas := Basis.IDENTITY
 # kapal
 var kapal: Node3D
 var pilihan := "ks07"                                      # kapal pemain, ikut tersimpan
+var _samping := 1.0
 var jarak_kejar := 24.0                                    # kamera belakang, diatur roda tetikus (12 sampai 90 m)
 var _cad: Node3D
 var _kabin: Node3D
@@ -775,7 +776,8 @@ func kamera_dunia(dt: float) -> Transform3D:
 		_qk = q
 		_qk_ada = true
 	_qk = _qk.slerp(q, 1.0 - exp(-dt / 0.25))
-	var E := Basis.from_euler(Vector3(-0.7 * _lihat.y, _lihat.x, 0))
+	_samping = lerpf(_samping, 1.0 if mode == "sandar" else 0.0, 1.0 - exp(-dt / 0.9))          # di sandaran kamera menyerong supaya wahana tidak tertutup rangka dok
+	var E := Basis.from_euler(Vector3(-0.7 * _lihat.y + 0.14 * _samping, _lihat.x - 0.92 * _samping, 0))
 	return D * Transform3D(Basis(_qk) * E * Basis(Vector3.RIGHT, -0.12), p + Basis(_qk) * (E * Vector3(0, 7.0 / 34.0, 1.0) * jarak_kejar * (1.0 if pilihan == "ks07" else 1.5) + 12.0 * _kepala))
 
 

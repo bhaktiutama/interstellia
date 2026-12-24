@@ -1,11 +1,13 @@
 class_name Awan
 extends Node3D
 ## Awan dan cuaca: gugus, hanyut, dan mesin cuaca memakai angka acak dan rumus versi web (docs/app/inventaris/copper3.md 2.11), jadi letak awannya sama.
-## Gambarnya baru: gumpalan volume dari game/blender/scripts/langit/awan.py. Peta tutupan awan dipakai untuk bayangan di tanah, pantulan, dan hujan.
+## Gambarnya volume sungguhan: tiap piksel menelusuri lapisan awan (shaders/awan_volume.gdshader, setengah ukuran layar), lalu ditempel ke layar menurut
+## jarak benda (awan_tempel.gdshader). Peta tutupan awan dipakai untuk bayangan di tanah, pantulan, dan hujan.
 
 const MODE := [["auto", "Otomatis"], ["cerah", "Cerah"], ["berawan", "Berawan"], ["mendung", "Mendung"]]
 const SASARAN := {"cerah": 0.14, "berawan": 0.5, "mendung": 0.93}
 const PETA := Vector2i(512, 1024)
+const LAPIS := 1 << 16                                    # gambar awan yang ditempel ke layar: tidak masuk cermin dan spion
 
 var mode := "auto"
 var keadaan := "berawan"
@@ -15,13 +17,21 @@ var gugus: Array = []
 var jumlah := 0
 var _tunggu := 300.0
 var _T := 0.0
-var _mm: MultiMesh
-var _bahan: ShaderMaterial
+var _bentuk: SubViewport                                  # peta bentuk awan: R lebat, G lebat x tinggi dasar
+var _lukis_b: Node2D
+var _hasil: SubViewport                                   # gambar awan: kiri sisi dekat, kanan sisi seberang
+var _bv: ShaderMaterial
+var _tempel: ShaderMaterial
+var _ujung: MeshInstance3D
+var _puf := PackedFloat32Array()                          # u, v, rx, ry, lebat, tinggi dasar tiap gumpalan
+var _sejak := 0.0
+var skala := 0.5                                          # ukuran gambar awan terhadap layar (setelan)
 var _layar: SubViewport
 var _lukis: Node2D
 var _cakram: Texture2D
+var _gumpal: Texture2D
+var main_vr = null                                        # mode_vr.gd bila game dijalankan untuk headset
 var _dt := 0.0
-var _peta_dt := 0.0
 var _isi := PackedVector4Array()                          # u, v, rx, ry tiap gumpalan di peta tutupan
 var _al := PackedFloat32Array()
 
@@ -41,24 +51,7 @@ func _ready() -> void:
 			g["isi"].append({"ds": (rr.call() - 0.5) * 150.0, "dz": (rr.call() - 0.5) * 190.0, "dh": (rr.call() - 0.5) * 30.0, "uk": 80.0 + rr.call() * 70.0, "ph": rr.call() * TAU, "bentuk": int(floor(rr.call() * 4.0)) + 4 * (jumlah % 2), "no": jumlah})
 			jumlah += 1
 		gugus.append(g)
-	_bahan = ShaderMaterial.new()
-	_bahan.shader = load("res://shaders/awan.gdshader")
-	_bahan.set_shader_parameter("awan_a", load("res://assets/langit/T_Awan_A.webp"))
-	_bahan.set_shader_parameter("awan_b", load("res://assets/langit/T_Awan_B.webp"))
-	_bahan.render_priority = 5
-	var qm := QuadMesh.new()
-	qm.size = Vector2(1.55, 1.55)                          # gumpalan mengisi sekitar dua pertiga petak gambar
-	_mm = MultiMesh.new()
-	_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_mm.use_custom_data = true
-	_mm.mesh = qm
-	_mm.instance_count = jumlah
-	var n := MultiMeshInstance3D.new()
-	n.multimesh = _mm
-	n.material_override = _bahan
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.custom_aabb = AABB(Vector3(-1000, -1000, -4000), Vector3(2000, 2000, 8000))
-	add_child(n)
+	_susun_volume()
 	_layar = SubViewport.new()
 	_layar.size = PETA
 	_layar.disable_3d = true
@@ -82,6 +75,13 @@ func _ready() -> void:
 	w.set_color(1, Color.BLACK)
 	gr.gradient = w
 	_cakram = gr
+	var im := Image.create_empty(64, 64, false, Image.FORMAT_RGBAF)           # gumpalan bentuk: puncak bulat, tepi landai
+	for y in range(64):
+		for x in range(64):
+			var d := Vector2(x - 31.5, y - 31.5).length() / 31.5
+			var v := pow(maxf(0.0, 1.0 - d * d), 1.5)
+			im.set_pixel(x, y, Color(v, v, v, 1.0))
+	_gumpal = ImageTexture.create_from_image(im)
 	RenderingServer.global_shader_parameter_set("st_awan", _layar.get_texture())
 	hitung(0.0)
 	_perbarui_peta()
@@ -97,14 +97,12 @@ func percepat(w: float) -> void:
 func perbarui(dt: float, laju: float) -> void:
 	var k := clampf(laju * 60.0, 1.0, 20.0)
 	_dt += dt * k
-	_peta_dt -= dt
-	if _dt < 0.1 * k:
+	_sejak += dt * k
+	if _dt < 1.0:
 		return
 	hitung(_dt)
 	_dt = 0.0
-	if _peta_dt <= 0.0:
-		_perbarui_peta()
-		_peta_dt = clampf(3.0 / k, 0.25, 1.5)
+	_perbarui_peta()
 
 
 func hitung(w: float) -> void:
@@ -118,10 +116,9 @@ func hitung(w: float) -> void:
 	tutup += clampf(t - tutup, -w / 120.0, w / 120.0)
 	pekat = _ss(0.55, 1.0, tutup)
 	var grow := 1.0 + 0.9 * pekat
-	var mt := get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else Vector3.ZERO
-	var urut := []
 	_isi.clear()
 	_al.clear()
+	_puf.clear()
 	for g in gugus:
 		g["za"] += (1.8 + 0.6 * sin(g["th"] * 3.0 + _T * 0.002)) * w
 		g["th"] += (g["vs"] + 0.5 * sin(g["za"] / 1200.0 + _T * 0.001)) / (Stasiun.R - g["h"]) * w
@@ -137,25 +134,124 @@ func hitung(w: float) -> void:
 			var a: float = g["w"] * (0.8 + 0.2 * br)
 			var th: float = g["th"] + p["ds"] * grow / (Stasiun.R - g["h"])
 			var za: float = g["za"] + p["dz"] * grow
-			var rj: float = Stasiun.R - g["h"] - p["dh"]
-			var o := Vector3(rj * cos(th), rj * sin(th), za - 4000.0)
-			urut.append([-o.distance_squared_to(mt), o, uk, p["bentuk"], a, 0.35 * sin(p["ph"] + _T * 0.0015), p["ph"]])
 			var hh: float = g["h"] + p["dh"]
 			_isi.append(Vector4(fposmod(th / TAU, 1.0) * PETA.x, (1.0 - za / Stasiun.L) * PETA.y, 0.35 * uk / Stasiun.KEL * PETA.x, 0.35 * uk * (1.0 + hh / 300.0) / Stasiun.L * PETA.y))
 			_al.append(minf(1.0, g["w"] * a))
-	urut.sort_custom(func(x, y): return x[0] < y[0])               # dari yang terjauh
-	var b := PackedFloat32Array()
-	for x in urut:
-		b.append_array([x[2], 0, 0, x[1].x, 0, x[2], 0, x[1].y, 0, 0, x[2], x[1].z, x[3], x[4], x[5], x[6]])
-	_mm.visible_instance_count = urut.size()
-	b.resize(jumlah * 16)
-	_mm.buffer = b
-	_bahan.set_shader_parameter("mendung", pekat)
+			_puf.append_array([fposmod(th / TAU, 1.0) * PETA.x, (1.0 - za / Stasiun.L) * PETA.y, 0.78 * uk / Stasiun.KEL * PETA.x, 0.78 * uk / Stasiun.L * PETA.y, minf(1.0, g["w"] * a), clampf((hh - 240.0) / 200.0, 0.0, 1.0)])
+	_bv.set_shader_parameter("mendung", pekat)
+	_bv.set_shader_parameter("waktu", fposmod(_T, 14000.0))
 
 
 func _perbarui_peta() -> void:
 	_lukis.queue_redraw()
 	_layar.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_lukis_b.queue_redraw()
+	_bentuk.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_sejak = 0.0
+
+
+func _susun_volume() -> void:
+	_bentuk = SubViewport.new()
+	_bentuk.size = PETA
+	_bentuk.disable_3d = true
+	_bentuk.use_hdr_2d = true
+	_bentuk.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_bentuk.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	add_child(_bentuk)
+	_lukis_b = Node2D.new()
+	var cm := CanvasItemMaterial.new()
+	cm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_lukis_b.material = cm
+	_bentuk.add_child(_lukis_b)
+	_lukis_b.draw.connect(_gambar_bentuk)
+	_bv = ShaderMaterial.new()
+	_bv.shader = load("res://shaders/awan_volume.gdshader")
+	_bv.set_shader_parameter("peta", _bentuk.get_texture())
+	_bv.set_shader_parameter("derau3", _derau3())
+	_hasil = SubViewport.new()
+	_hasil.disable_3d = true
+	_hasil.use_hdr_2d = true
+	_hasil.transparent_bg = true
+	_hasil.size = Vector2i(1280, 400)
+	_hasil.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_hasil)
+	var kr := ColorRect.new()
+	kr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	kr.material = _bv
+	_hasil.add_child(kr)
+	_tempel = ShaderMaterial.new()
+	_tempel.shader = load("res://shaders/awan_tempel.gdshader")
+	_tempel.render_priority = 5
+	_tempel.set_shader_parameter("awan", _hasil.get_texture())
+	_ujung = MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2.ONE
+	_ujung.mesh = qm
+	_ujung.material_override = _tempel
+	_ujung.extra_cull_margin = 16384.0
+	_ujung.layers = LAPIS
+	_ujung.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ujung)
+	RenderingServer.frame_pre_draw.connect(_ikut_kamera)
+
+
+## Letak dan arah pandang gambar awan disamakan dengan kamera tepat sebelum bingkai digambar.
+func _ikut_kamera() -> void:
+	var k := get_viewport().get_camera_3d()
+	if k == null:
+		return
+	var ukur := get_viewport().get_visible_rect().size
+	var t := k.global_transform
+	var b := Vector2.ONE
+	if ModeVR.siap() and main_vr:                         # dua mata memakai satu gambar: awan terdekat 215 m, bedanya tidak terlihat
+		t = main_vr.kepala.global_transform
+		b = Vector2(1.45, 1.35)
+		ukur = Vector2(1500, 1400)
+	else:
+		var tg := tan(deg_to_rad(k.fov) * 0.5)
+		b = Vector2(tg * ukur.x / ukur.y, tg) if k.keep_aspect == Camera3D.KEEP_HEIGHT else Vector2(tg, tg * ukur.y / ukur.x)
+		b *= 1.03
+	var u := Vector2i(maxi(int(ukur.x * skala), 160), maxi(int(ukur.y * skala), 90))
+	if _hasil.size != Vector2i(u.x * 2, u.y):
+		_hasil.size = Vector2i(u.x * 2, u.y)
+		_tempel.set_shader_parameter("ukuran", Vector2(u))
+	for m: ShaderMaterial in [_bv, _tempel]:
+		m.set_shader_parameter("arah", t.basis.orthonormalized())
+		m.set_shader_parameter("bidang", b)
+	_bv.set_shader_parameter("mata", t.origin)
+	_bv.set_shader_parameter("geser", 1.8 * _sejak)
+
+
+func _derau3() -> ImageTexture3D:
+	var d := FileAccess.get_file_as_bytes("res://data/awan_derau.bin")
+	var im: Array[Image] = []
+	var n := 96
+	var o := 0
+	while n >= 1:
+		for i in range(n):
+			im.append(Image.create_from_data(n, n, false, Image.FORMAT_RG8, d.slice(o, o + n * n * 2)))
+			o += n * n * 2
+		n /= 2
+	var t := ImageTexture3D.new()
+	t.create(Image.FORMAT_RG8, 96, 96, 96, true, im)
+	return t
+
+
+## Mutu gambar awan: ukuran terhadap layar, panjang langkah, dan jumlah langkah terbanyak (setelan.gd).
+func atur(mutu: int) -> void:
+	skala = [0.75, 0.55, 0.5, 0.42, 0.34][mutu]
+	_bv.set_shader_parameter("langkah", [0.024, 0.030, 0.036, 0.046, 0.06][mutu])
+	_bv.set_shader_parameter("batas", [190, 150, 120, 92, 70][mutu])
+
+
+func _gambar_bentuk() -> void:
+	for i in range(0, _puf.size(), 6):
+		var a := _puf[i + 4] * 0.85
+		var c := Color(a, a * _puf[i + 5], 0.0)
+		var rx := _puf[i + 2]
+		var ry := _puf[i + 3]
+		for dx in ([0, PETA.x] if _puf[i] - rx < 0.0 else [0, -PETA.x] if _puf[i] + rx > PETA.x else [0]):
+			_lukis_b.draw_texture_rect(_gumpal, Rect2(_puf[i] - rx + dx, _puf[i + 1] - ry, rx * 2.0, ry * 2.0), false, c)
 
 
 func _gambar_peta() -> void:

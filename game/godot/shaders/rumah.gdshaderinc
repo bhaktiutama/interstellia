@@ -48,16 +48,6 @@ void atap_rumah(int g, int n, vec2 uv, vec3 dr, float dr2, out vec3 col, out flo
 	col *= 1.0 - 0.28 * smoothstep(0.5, 0.8, texture(derau, vec2(uv.x * 0.55, uv.y * 0.03) + float(n) * 0.07).g) * (0.4 + tua);
 }
 
-// Deret rumah di seberang jalan (21 m) dan pohonnya di kaca jendela rumah.
-vec3 pantul_perumahan(vec3 jauh, vec3 rl, float u, float y, int n, float kasar) {
-	if (rl.z < 0.02) return jauh;
-	float t = 21.0 / rl.z; float hh = y + rl.y * t; float a = u + rl.x * t; vec3 cahaya = st_garis * 0.62 + st_ambien;
-	if (hh < 0.0) return (abs(t * rl.z - 10.0) < 0.0 ? vec3(0.1) : vec3(0.075, 0.095, 0.045)) * cahaya;
-	int b = int(floor(a / 12.0)) + n * 3; float lk = fract(a / 12.0); float h = acak(b, 54) < 0.5 ? 5.6 : 8.5; float puncak_ = h + 2.4 * (1.0 - abs(lk - 0.45) / 0.45); float tepi = 0.7 + kasar * 9.0;
-	float rumah = (1.0 - smoothstep(puncak_ - tepi, puncak_ + tepi, hh)) * step(lk, 0.9); float poh = acak(b, 55) < 0.7 ? 1.0 - smoothstep(2.0, 2.0 + tepi * 1.5, length(vec2(a - (floor(a / 12.0) + 0.92) * 12.0, (hh - 5.0) * 0.8))) : 0.0;
-	vec3 w = hh > h ? vec3(0.13, 0.12, 0.12) : vec3(0.50, 0.47, 0.41) * (0.7 + 0.5 * acak(b, 56)); vec2 f = abs(fract(vec2(a / 3.0, hh / 2.9)) - 0.5); if (hh < h) w = mix(w, vec3(0.10, 0.11, 0.12), 0.75 * (1.0 - smoothstep(0.10, 0.30, f.x)) * (1.0 - smoothstep(0.14, 0.36, f.y)));
-	vec3 c = mix(jauh, w * cahaya * 0.8, rumah); return mix(c, vec3(0.045, 0.085, 0.022) * cahaya, poh);
-}
 
 // ---- bangunan industri (gaya 4, 10: gudang dan hanggar; 6: tangki dan silo) ----
 bool industri(int g) { return g == 4 || g == 10 || g == 6; }

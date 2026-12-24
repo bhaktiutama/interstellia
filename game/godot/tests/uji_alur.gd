@@ -14,6 +14,7 @@ func check(name: String, ok: bool, info := "") -> void:
 
 
 func _ready() -> void:
+	Setelan.uji = true
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await get_tree().process_frame

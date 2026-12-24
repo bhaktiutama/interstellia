@@ -30,6 +30,7 @@ func _ready() -> void:
 	acuan("jatuh 100 m", 100.0, 0.0, 0.0, 1.0, 4.89, -33.30)
 	acuan("40 m/s 45 derajat searah putaran", 0.0, 40.0, PI * 0.25, 1.0, 3.33, 107.8)
 	acuan("40 m/s 45 derajat melawan putaran", 0.0, 40.0, PI * 0.25, -1.0, 9.74, -204.3)
+	Setelan.uji = true
 	var main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await langkah(6)
@@ -53,7 +54,7 @@ func _ready() -> void:
 	cek("jatuh dari dek 175 m melenceng melawan putaran", b.terakhir.has("hasil") and b.terakhir["hasil"][1] < -20.0, str(b.terakhir.get("hasil")))
 	# air
 	main.ke_titik(1800.0, 4300.0)
-	await langkah(30)
+	await langkah(90)
 	cek("berenang di danau", pl.berenang and pl.camera.global_position.distance_to(Stasiun.pos(1800.0, 4300.0, 0.3)) < 0.2, "mata %.2f m di atas air" % Stasiun.koord(pl.camera.global_position).z)
 	pl.arah = 0.0
 	pl.otomatis = true

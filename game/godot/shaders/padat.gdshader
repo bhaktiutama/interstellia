@@ -8,6 +8,7 @@ varying vec3 v_dunia;
 void vertex() {
 	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_w = COLOR;
+	VERTEX = bayang_jauh(VERTEX, v_dunia, MODEL_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
 
 void fragment() {

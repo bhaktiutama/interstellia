@@ -35,6 +35,7 @@ func datangi(main: Node, p: Vector2, geser := 1.9) -> void:
 
 
 func _ready() -> void:
+	Setelan.uji = true
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await get_tree().process_frame
@@ -166,20 +167,35 @@ func _ready() -> void:
 	ada = pt.perabot.mobil_dekat(p0.x - 1.9, p0.y, PI / 2.0)
 	cek("tempat parkir asal tetap kosong", ada.is_empty() or Vector2(ada["s"], ada["za"]).distance_to(p0) > 0.5)
 	# menabrak mobil parkir lain
-	var pa: Vector2 = l1[l1.size() / 2 + 3]
-	await datangi(main, pa)
-	var ps := {}
-	for x in pt._kol_aktif:
-		for c in pt._kol_aktif[x].get_children():
-			ps[c.get_meta("no", -1)] = true
-	m.taruh_uji(pa.x, pa.y - 14.0, 0.0)
+	var pa: Vector2
+	var sisi := 0.0
+	for i in range(l1.size() / 2 + 3, l1.size()):              # mobil parkir yang lorong di depan atau belakangnya kosong
+		pa = l1[i]
+		await datangi(main, pa)
+		var bebas := {1.0: true, -1.0: true}
+		var ada_dia := false
+		for x in pt._kol_aktif:
+			for c in pt._kol_aktif[x].get_children():
+				var kc := Stasiun.koord(c.global_position)
+				var dx := Stasiun.bungkus(kc.x - pa.x)
+				ada_dia = ada_dia or (absf(kc.y - pa.y) < 0.3 and absf(dx) < 0.3)
+				if absf(kc.y - pa.y) < 2.2 and absf(dx) > 0.5 and absf(dx) < 16.0:
+					bebas[signf(dx)] = false
+		sisi = 0.0 if not ada_dia else 1.0 if bebas[1.0] else -1.0 if bebas[-1.0] else 0.0
+		if sisi != 0.0:
+			break
+	await datangi(main, l1[l1.size() / 2 - 40])                   # mobil yang dikemudikan harus mobil lain, bukan yang akan ditabrak
+	if not m.dikendarai:
+		m.taruh_uji(l1[l1.size() / 2 - 40].x, l1[l1.size() / 2 - 40].y, 0.0)
+	m.taruh_uji(pa.x + 14.0 * sisi, pa.y, -PI / 2.0 * sisi)
 	m.gas_uji = 1.0
 	var tb := 0.0
 	for i in range(240):
 		await get_tree().physics_frame
 		tb = maxf(tb, m.guncang)
 	m.gas_uji = 0.0
-	cek("mobil parkir lain menghentikan mobil", tb > 0.2 and m.za < pa.y - 3.4, "berhenti %.2f m sebelum pusatnya, guncang %.2f" % [pa.y - m.za, tb])
+	var jr := absf(Stasiun.bungkus(m.s - pa.x))
+	cek("mobil parkir lain menghentikan mobil", tb > 0.2 and jr > 3.4 and jr < 7.0, "berhenti %.2f m dari pusatnya, guncang %.2f" % [jr, tb])
 	# C keluar, lalu C memanggil motor seperti biasa
 	m.v = 0.0
 	main.mobil.turun()

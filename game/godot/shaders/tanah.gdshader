@@ -8,8 +8,10 @@ uniform sampler2D tinggi : filter_nearest, repeat_enable;
 uniform sampler2D lahan : source_color, filter_linear, repeat_enable;
 global uniform float st_basah;
 global uniform sampler2D st_isian : filter_nearest;
+#include "halaman.gdshaderinc"
 uniform sampler2D jalan : filter_linear, repeat_enable;
 uniform sampler2D teduh : filter_linear_mipmap, repeat_enable, hint_default_black;     // ekspor/teduh.py: R kaki dinding, G jalan sempit
+global uniform sampler2D st_rindang : filter_linear_mipmap, repeat_enable;      // bayangan tajuk pohon seluruh stasiun (pohon_nyata.gd), dipakai di luar jangkauan bayangan sungguhan
 global uniform float st_siklus;            // siklus tanam 96 jam, 0..1
 uniform sampler2D ladang : filter_nearest, repeat_disable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
@@ -49,12 +51,33 @@ void bahan(float lapis, float ukuran, vec2 P, float camp, out vec4 dasar, out ve
 	dasar = mix(a, b, w); nr = mix(c.rg * 2.0 - 1.0, (d.rg * 2.0 - 1.0) * m, w); kr = mix(c.ba, d.ba, w);
 }
 
+bool air_awal(vec3 c) { return c.b > c.r * 1.6 && c.b > c.g * 1.12; }
 void fragment() {
 	vec2 P = v_sz.xy;
 	if (abs(bungkus(P.x) ) > KEL * 0.5 - 15.0) discard;    // jendela Skyway
 	float jarak = length(v_dunia - CAMERA_POSITION_WORLD);
 	vec2 uv = vec2(P.x / KEL, 1.0 - P.y / 8000.0);
-	vec3 col = texture(lahan, uv).rgb;
+	vec3 lah = texture(lahan, uv).rgb; vec2 rm = texture(jalan, uv).rg;
+	// halaman kota dari masker web: warna lahan diganti sebelum penggolongan, jadi beton dan aspalnya ikut bahan yang sama dengan pelataran dan jalan
+	float parkir = 0.0; float kanstin = 0.0;
+	if (di_halaman(P)) {
+		vec2 ym = texture(st_halaman, uv_halaman(P)).rg;
+		if (max(ym.r, ym.g) > 0.02) {
+			float w = clamp((fwidth(P.x) + fwidth(P.y)) * 0.25, 0.02, 0.5); float bebas = 1.0 - smoothstep(0.3, 0.7, rm.r + rm.g); bebas *= 1.0 - smoothstep(0.0, 0.06, lah.b - max(lah.r, lah.g) * 1.1);
+			float cC = smoothstep(0.5 - w, 0.5 + w, ym.r) * bebas; parkir = smoothstep(0.5 - w, 0.5 + w, ym.g) * bebas;
+			lah = mix(lah, vec3(0.485, 0.456, 0.392), cC); lah = mix(lah, vec3(0.0685, 0.0742, 0.0844), parkir);
+			kanstin = smoothstep(0.34 - w, 0.34 + w, ym.g) * (1.0 - smoothstep(0.50 - w, 0.50 + w, ym.g)) * bebas * (1.0 - cC);      // bibir beton 15 cm di tepi parkiran
+			lah = mix(lah, vec3(0.50, 0.49, 0.46), kanstin);
+		}
+	}
+	// trotoar kota di sepanjang jalan arteri dan kanstin granitnya (dihitung, bukan dilukis di peta warna)
+	float swd = air_awal(lah) ? -1.0 : trotoar_d(P); float trot = 0.0; float kans = 0.0;
+	if (swd >= 0.0) {
+		float w = clamp((fwidth(P.x) + fwidth(P.y)) * 0.5, 0.01, 0.6); trot = 1.0; kans = 1.0 - smoothstep(0.17 - w, 0.17 + w, swd);
+		lah = mix(vec3(0.360, 0.348, 0.315), vec3(0.40, 0.39, 0.37), kans); rm = vec2(0.0);
+	}
+	float jld = jalur_d(P);
+	vec3 col = lah;
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 T = vec3(-sin(P.x / R_ST), cos(P.x / R_ST), 0.0);
 	float d0 = texture(derau, P / 97.0).r; float d1 = texture(derau, P / 11.0).g; float d2 = texture(derau, P / 1.7).b;
@@ -64,9 +87,8 @@ void fragment() {
 	float hijau = smoothstep(0.12, 0.3, jenuh);
 	float kasar = 0.95;
 	bool air = v_sz.z < -3.2 || (col.b > col.r * 1.6 && col.b > col.g * 1.12);
-	vec2 rm = texture(jalan, uv).rg;
 	float fw = clamp(fwidth(P.x) + fwidth(P.y), 0.02, 3.0) / 3.07;
-	float aspal = smoothstep(0.5 - 0.5 * fw, 0.5 + 0.5 * fw, max(rm.r, rm.g));
+	float aspal = smoothstep(0.5 - 0.5 * fw, 0.5 + 0.5 * fw, max(rm.r, rm.g)); aspal = max(aspal, parkir);
 	if (air) {
 		col = mix(vec3(0.030, 0.085, 0.085), vec3(0.012, 0.045, 0.07), smoothstep(-0.5, 1.0, d0));
 		vec2 w1 = texture(derau, P / 23.0 + vec2(TIME * 0.012, 0.0)).rg - texture(derau, P / 23.0 + vec2(TIME * 0.012 + 0.01, 0.0)).rg;
@@ -153,6 +175,7 @@ void fragment() {
 				float dl = abs(ds) < bl ? abs(ds) : abs(dz);
 				float trk = lonceng((abs(dl - 2.75) - 0.8) / 0.3) + lonceng((abs(dl - 8.25) - 0.8) / 0.3);
 				float oli = (lonceng((dl - 2.75) / 0.35) + lonceng((dl - 8.25) / 0.35)) * smoothstep(0.45, 0.7, texture(derau, P / 19.0).g);
+				{ float la = dot(b.rgb, vec3(0.333)); b.rgb *= (la > 0.095 ? 0.095 + (la - 0.095) * 0.22 : la) / max(la, 1e-3); }      // batu terang diredam: butirnya tetap ada, bukan taburan garam
 				float usang = smoothstep(0.42, 0.66, texture(derau, P / 53.0).r); b.rgb = mix(vec3(0.078, 0.077, 0.075), b.rgb, 0.40 + 0.60 * usang); bn *= 0.45 + 0.55 * usang;      // retak bahan hanya kuat di ruas yang tua
 				float lembut = smoothstep(2.0, 9.0, jarak); b.rgb = max(b.rgb, vec3(mix(0.040, 0.071, lembut))); kr.y = max(kr.y, mix(0.35, 0.96, lembut)); bn *= 1.0 - 0.92 * lembut;      // retak yang lebih tipis dari piksel tidak lagi jadi garis putus hitam
 				vec3 a2 = b.rgb * (0.82 + 0.4 * d0) * (1.0 - 0.14 * trk) * (1.0 - 0.3 * oli);
@@ -174,7 +197,7 @@ void fragment() {
 			col = mix(col, asp, aspal);
 		}
 		// jalan melingkar dan pelataran terang: beton cor per petak 3 m, sambungan, noda, retak rambut
-		vec3 ls = pow(texture(lahan, uv).rgb, vec3(0.4545)); float lum = dot(ls, vec3(0.299, 0.587, 0.114));
+		vec3 ls = pow(lah, vec3(0.4545)); float lum = dot(ls, vec3(0.299, 0.587, 0.114));
 		float sr = (max(ls.r, max(ls.g, ls.b)) - min(ls.r, min(ls.g, ls.b))) / max(max(ls.r, max(ls.g, ls.b)), 1e-3);
 		float bet = (1.0 - smoothstep(0.145, 0.165, sr)) * smoothstep(0.38, 0.46, lum) * (1.0 - aspal) * (1.0 - smoothstep(70.0, 260.0, jarak));
 		if (bet > 0.0) {
@@ -182,7 +205,7 @@ void fragment() {
 			vec2 pt = floor(P / 3.0); vec2 q = abs(fract(P / 3.0 + 0.5) - 0.5) * 3.0; vec2 fq = max(fwidth(P), 0.002);
 			float nat = max(1.0 - smoothstep(0.012, 0.016 + fq.x, q.x), 1.0 - smoothstep(0.012, 0.016 + fq.y, q.y)) * (1.0 - smoothstep(0.25, 0.9, max(fq.x, fq.y)));
 			float bibir = max(1.0 - smoothstep(0.02, 0.16, q.x), 1.0 - smoothstep(0.02, 0.16, q.y)) * (1.0 - smoothstep(20.0, 60.0, jarak));
-			vec3 c2 = texture(lahan, uv).rgb * b.rgb / vec3(0.392, 0.371, 0.328) * vec3(1.0, 0.975, 0.93) * 0.86;
+			vec3 c2 = lah * b.rgb / vec3(0.392, 0.371, 0.328) * vec3(1.0, 0.975, 0.93) * 0.86;
 			c2 *= (0.90 + 0.18 * acak2(pt + 101.0)) * (0.84 + 0.3 * d0) * (1.0 - 0.16 * smoothstep(0.5, 0.75, d1));
 			c2 *= (1.0 - 0.62 * nat) * (1.0 - 0.13 * bibir * (0.4 + d1));
 			float an = acak2(pt + 25.0) * 3.1416; vec2 fr = fract(P / 3.0) - 0.5 - 0.4 * (vec2(acak2(pt + 21.0), acak2(pt + 23.0)) - 0.5);
@@ -226,9 +249,24 @@ void fragment() {
 			col = mix(col, c3, jt); kasar = mix(kasar, k3.x, jt);
 			n = normalize(n + (T * n3.x + vec3(0.0, 0.0, 1.0) * n3.y) * jt * (1.0 - smoothstep(60.0, 200.0, jarak)));
 		}
-		// kerb di tepi jalan
-		float tepi = smoothstep(0.30, 0.42, max(rm.r, rm.g)) * (1.0 - aspal) * step(P.y, 2700.0);
-		col = mix(col, vec3(0.42, 0.42, 0.40) * (0.8 + 0.4 * d1), tepi * 0.8 * (1.0 - smoothstep(200.0, 700.0, jarak)));
+		// kanstin: garis beton 15 cm bersambungan 3 m; di arteri menempel di trotoar, di jalan lokal di tepi peta jalan
+		{
+			float lw = clamp((fwidth(P.x) + fwidth(P.y)) * 0.5, 0.01, 0.6); float red = max(rm.r, rm.g); float tj = (0.5 - red) * 3.07;      // jarak dari tepi aspal ke luar (m)
+			float tepi = trot > 0.5 ? kans : smoothstep(-lw, lw, tj) * (1.0 - smoothstep(0.16 - lw, 0.16 + lw, tj)) * step(P.y, 2700.0) * step(0.02, red);
+			vec3 kb = vec3(0.385, 0.380, 0.360) * (0.78 + 0.34 * d1 + 0.16 * d2);
+			float naik = trot > 0.5 ? swd : tj; kb *= mix(1.0, 0.42, (1.0 - smoothstep(0.0, 0.05, naik)) * (1.0 - smoothstep(6.0, 40.0, jarak)));      // muka kanstin yang jatuh ke aspal
+			tepi *= 1.0 - smoothstep(250.0, 700.0, jarak); col = mix(col, kb, tepi); kasar = mix(kasar, 0.82, tepi);
+			// talang: aspal kotor 40 cm di kaki kanstin
+			col *= 1.0 - 0.34 * aspal * smoothstep(-0.55, -0.05, tj) * (0.6 + 0.6 * d1) * (1.0 - smoothstep(60.0, 200.0, jarak));
+		}
+		// jalur taman: kerikil padat, tepi bergelombang, tanah aus dan rumput tipis di pinggirnya
+		if (jld < 1.4 && P.y < 3298.0) {
+			float g1 = texture(derau, P / 2.9).g; float g2 = texture(derau, P / 0.8).b; float pdn = jld + (g1 - 0.5) * 0.7 + (g2 - 0.5) * 0.22; float w = clamp(fwidth(jld) * 0.5, 0.04, 0.6);
+			float pm = 1.0 - smoothstep(-w, w + 0.08, pdn); float rim = (1.0 - smoothstep(0.1, 1.1, pdn)) * (1.0 - pm);
+			vec4 b; vec2 bn; vec2 kr; bahan(0.0, 1.4, P, d0, b, bn, kr); vec3 kk = b.rgb / max(dot(b.rgb, vec3(0.33)), 0.02) * 0.26 * vec3(1.05, 0.98, 0.84) * (0.55 + 0.45 * dot(b.rgb, vec3(0.33)) / 0.16) * (0.84 + 0.32 * d0); kk = clamp(kk, 0.03, 0.55) * mix(1.0, kr.y, 0.7 * (1.0 - smoothstep(8.0, 60.0, jarak)));
+			col = mix(col, vec3(0.20, 0.155, 0.10) * (0.7 + 0.6 * d2), rim * 0.70); col = mix(col, kk, pm); kasar = mix(kasar, 0.92, pm);
+			n = normalize(n + (T * bn.x + vec3(0.0, 0.0, 1.0) * bn.y) * pm * (1.0 - smoothstep(30.0, 90.0, jarak)) * 0.9);
+		}
 		// tebing sungai
 		
 		col = mix(col, vec3(0.20, 0.185, 0.16) * (0.6 + 0.8 * d1), smoothstep(0.2, 1.2, -v_sz.z));
@@ -242,6 +280,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	vec3 up = atas_di(v_dunia);
 	vec2 tdh = texture(teduh, uv).rg; float buka_t = clamp(1.0 - 0.75 * tdh.r - 0.45 * tdh.g, 0.30, 1.0); ALBEDO *= mix(1.0, buka_t, 0.35);      // kaki gedung dan jalan sempit menerima lebih sedikit cahaya pantul
+	if (!air) { float rd = texture(st_rindang, vec2(v_sz.x / KEL, v_sz.y / 8000.0)).r * smoothstep(34.0, 50.0, jarak); ALBEDO *= 1.0 - 0.72 * rd; }
 	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * buka_t, 1.0);
 	vec3 Rr = reflect(normalize(v_dunia - CAMERA_POSITION_WORLD), n);
 	float gl = max(dot(normalize(vec3(Rr.xy, 0.0) + 1e-5), up), 0.0);

@@ -12,9 +12,9 @@ const DASAR := Color(0.030, 0.042, 0.058, 0.90)
 const BANTUAN := [
 	["Dasar", [["Mouse", "Melihat"], ["W A S D", "Lari 5 m/s"], ["Shift", "Tahan: jalan pelan 1,4 m/s"], ["Spasi", "Lompat"], ["E", "Aksi: naik, duduk, buka, baca, panen"], ["M", "Peta stasiun, klik untuk pindah"], ["1 sampai 0", "Pindah ke sepuluh tempat utama"],
 		["X", "Tahan: bergerak 50 m/s untuk menjelajah"], ["H", "Sembunyikan keterangan di layar"], ["Esc", "Menu"], ["? atau F1", "Bantuan ini"]]],
-	["Jelajah", [["B", "Tahan lalu lepas: lempar bola, roda mengatur laju, Ctrl dan roda mengatur sudut"], ["G", "Jatuhkan bola"], ["O", "Jalan otomatis"], ["R", "Pulang ke Rumah Cooper"], ["V", "Kamera luar stasiun, 1 sampai 5 titik lihat, C orbit otomatis"], ["Y", "Tur sinematik 22 titik, panah kanan melompat"], ["F", "Kamera foto: klik memotret, roda fokus, 1 sampai 6 lensa, panah bukaan dan paparan, I ISO, M manual, L film"], ["Gamepad", "Stik kiri jalan, stik kanan melihat, A lompat, B aksi, X bola, Y peta, RT gas, LT rem"]]],
-	["Kendaraan", [["C", "Panggil, naik, atau turun motor"], ["E", "Masuk atau keluar mobil yang diparkir, naik trem dan bus"], ["W S A D", "Gas, rem, belok"], ["Shift", "Mode sport"], ["Spasi", "Klakson"], ["V", "Kamera kursi atau belakang"],
-		["L", "Lampu depan"], ["Lift", "E di lift alun-alun: 1 km naik ke hub tanpa berat, di sana W A S D melayang"]]],
+	["Jelajah", [["B", "Tahan lalu lepas: lempar bola, roda mengatur laju, Ctrl dan roda mengatur sudut"], ["G", "Jatuhkan bola"], ["O", "Jalan otomatis"], ["R", "Pulang ke Rumah Cooper"], ["V", "Kamera luar stasiun, 1 sampai 5 titik lihat, C orbit otomatis"], ["L", "Langsung naik lift ke sumbu"], ["7 dan 8", "Terminal spaceport, dan langsung ke dermaga wahana"], ["Y", "Tur sinematik 22 titik, panah kanan melompat"], ["F", "Kamera foto: klik memotret, roda fokus, 1 sampai 6 lensa, panah bukaan dan paparan, I ISO, M manual, L film"], ["Gamepad", "Stik kiri jalan, stik kanan melihat, A lompat, B aksi, X bola, Y peta, RT gas, LT rem"]]],
+	["Kendaraan", [["C", "Panggil, naik, atau turun motor"], ["E", "Masuk atau keluar mobil yang diparkir, naik trem dan bus"], ["W S A D", "Gas, rem, belok"], ["Shift", "Mode sport"], ["Spasi", "Klakson"], ["V", "Mobil, trem, dan kereta: kamera kursi atau luar"],
+		["L", "Lampu depan: otomatis, menyala, atau padam"], ["Lift", "E di lift alun-alun: 1 km naik ke hub tanpa berat, di sana W A S D melayang"]]],
 	["Bertani", [["E", "Tanam, siram, panen di petak yang dilihat"], ["G", "Irigasi tetes hidup atau mati"], ["Kotak kendali", "Upgrade dari bahan ekspedisi"], ["KS-07S", "E di pesawat: berangkat ekspedisi"]]],
 	["Pesawat", [["E", "Masuk kapsul di gerbang B1, duduk, dan lepas sandar"], ["W S", "Dorong maju atau mundur"], ["Panah atau mouse", "Arah hidung"], ["A D", "Guling"], ["Z C", "Dorong ke samping"], ["R F", "Dorong naik atau turun"], ["Shift", "Tenaga penuh"], ["X", "Rem"], ["E", "Sandar otomatis dalam 400 m"], ["V", "Kamera kokpit atau belakang"]]],
 	["Waktu dan cuaca", [["K", "Halaman langit: jam, cuaca, orbit, gerhana, dan bulan"], ["T dan I", "Laju orbit, lompat ke gerhana"], ["[ dan ]", "Mundur atau maju 1 jam"], ["Z", "Kecepatan waktu"], ["N", "Cuaca: otomatis, cerah, berawan, mendung"], ["Hujan", "Jatuh miring sekitar 8 derajat karena putaran stasiun"]]],
@@ -440,6 +440,19 @@ func buka(nama: String) -> void:
 		"mulai": _halaman[nama] = _buat_mulai()
 		"youtube": _halaman[nama] = _buat_youtube()
 		"vr": _halaman[nama] = _buat_vr()
+
+
+## Saat permainan dijeda main.gd ikut berhenti, jadi Esc dan F1 di menu, setelan, dan bantuan ditangani di sini.
+func _input(event: InputEvent) -> void:
+	var k := event as InputEventKey
+	if k == null or not k.pressed or k.echo or not get_tree().paused:
+		return
+	if k.physical_keycode == KEY_ESCAPE:
+		kembali()
+		get_viewport().set_input_as_handled()
+	elif k.physical_keycode in [KEY_F1, KEY_SLASH] and layar == "bantuan":
+		buka("")
+		get_viewport().set_input_as_handled()
 
 
 func kembali() -> void:

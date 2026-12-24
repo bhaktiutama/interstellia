@@ -27,6 +27,7 @@ void vertex() {
 	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_nl = NORMAL; v_w = CUSTOM0.rgb * CUSTOM0.rgb; v_k = int(CUSTOM0.a * 255.0 / 16.0 + 0.5); v_ins = COLOR.rgb;
 	vec2 pt = ikut ? st_pemain : acu; vec2 sz = vec2(bungkus(atan(MODEL_MATRIX[3].y, MODEL_MATRIX[3].x) * R_ST - pt.x), MODEL_MATRIX[3].z + 4000.0 - pt.y); float jr = length(sz); if (jr < rentang.x || jr >= rentang.y) VERTEX = vec3(0.0);
 	v_acak = fract(sin(dot(floor(MODEL_MATRIX[3].xyz * 3.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	VERTEX = bayang_jauh(VERTEX, v_dunia, MODEL_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
 
 void fragment() {

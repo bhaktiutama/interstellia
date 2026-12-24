@@ -71,7 +71,7 @@ void fragment() {
 		else { alb = vec3(0.30, 0.125, 0.070) * (0.7 + 0.5 * dr.r); kasar = 0.85; nt = n0; }
 	}
 	vec3 nd = normalize(f.T * nt.x + f.up * nt.y + f.N * nt.z); if (abs(n0.x) > 0.7 || abs(n0.y) > 0.7) nd = normalize(f.T * n0.x + f.up * n0.y + f.N * n0.z);
-	ALBEDO = alb; ROUGHNESS = kasar; METALLIC = logam; SPECULAR = spek; EMISSION = emi; NORMAL = normalize((VIEW_MATRIX * vec4(nd, 0.0)).xyz); AO = 1.0;
+	ALBEDO = max(alb, vec3(0.020)); ROUGHNESS = kasar; METALLIC = logam; SPECULAR = spek; EMISSION = emi; NORMAL = normalize((VIEW_MATRIX * vec4(nd, 0.0)).xyz); AO = 1.0;
 	v_buka = bk * mix(rumah || ind ? 0.96 : 0.80, 1.0, ss(0.0, 26.0, f.ketinggian)) * (1.0 - f.b.kaca);
 	IRRADIANCE = vec4(rata_kota(v_dunia, nd, ao, bk, f.ketinggian, rumah || ind), 1.0);
 	RADIANCE = vec4(mix(pantulan(v_dunia, reflect(-f.V, nd), max(kasar, 0.6)), st_kabut, 0.2) * ao * (1.0 - f.b.kaca) * 0.7, 1.0);

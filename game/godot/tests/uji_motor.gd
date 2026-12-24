@@ -17,6 +17,7 @@ func langkah(n: int) -> void:
 
 
 func _ready() -> void:
+	Setelan.uji = true
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await get_tree().process_frame

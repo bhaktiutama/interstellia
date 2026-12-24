@@ -64,7 +64,7 @@ func pasang(p: Peta, pl) -> void:
 	_kamera_spion.fov = 21.0
 	_kamera_spion.near = 0.1
 	_kamera_spion.far = 900.0
-	_kamera_spion.cull_mask = 0xFFFFF & ~(LAPIS | ModeVR.LAPIS_TANGAN)
+	_kamera_spion.cull_mask = 0xFFFFF & ~(LAPIS | ModeVR.LAPIS_TANGAN | Awan.LAPIS)
 	_spion.add_child(_kamera_spion)
 	for q: ShaderMaterial in [_bh, _bh_kabin]:
 		q.set_shader_parameter("spion", _spion.get_texture())
@@ -449,8 +449,8 @@ func _process(delta: float) -> void:
 	_kc.set_shader_parameter("dalam", 0.0 if belakang else 1.0)
 	_kc.set_shader_parameter("hujan", hujan_k)
 	_kc.set_shader_parameter("laju", absf(v))
-	_lampu.visible = malam > 0.02
-	_lampu.light_energy = 110.0 * malam
+	_lampu.visible = kuat_lampu(malam) > 0.02
+	_lampu.light_energy = 110.0 * kuat_lampu(malam)
 	_rem.visible = malam > 0.02
 	_rem.light_energy = (0.5 + 2.5 * ngerem) * malam
 	# spion: kamera menghadap ke belakang, digambar tiap empat bingkai dan hanya dari kursi pengemudi

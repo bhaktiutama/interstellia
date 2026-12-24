@@ -16,6 +16,13 @@ const float KEL = 6283.185307;
 const float ART = 241.660973;
 
 vec3 atas_di(vec3 p) { return vec3(-p.xy / max(length(p.xy), 0.01), 0.0); }
+// Dipanggil di akhir vertex() bahan yang tersebar di seluruh stasiun. Cahaya datang dari sumbu, jadi di peta bayangan (proyeksi sejajar) benda di sisi
+// seberang silinder dan di sumbu berada "di atas" pemain dan menjatuhkan kotak gelap yang ikut bergerak. Titik itu didorong ke bawah lantai pemain.
+vec3 bayang_jauh(vec3 v, vec3 dunia, mat4 model, mat4 kam, mat4 proyeksi) {
+	if (proyeksi[3][3] < 0.5) return v;
+	vec3 l = kam[2].xyz; if (dot(atas_di(dunia), l) > 0.5 && length(dunia.xy) > 500.0) return v;
+	return (inverse(model) * vec4(dunia - l * 6000.0, 1.0)).xyz;
+}
 float bungkus(float d) { return mod(d + KEL * 0.5, KEL) - KEL * 0.5; }
 
 // Kolam lampu jalan: analitik dari aturan letak tiang (45 m, 13,5 m dari as; boulevard 21,5 m).

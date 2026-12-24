@@ -35,6 +35,8 @@ func gabung(p: Peta) -> void:
 			var o := int(q[0]) + i * 8
 			var s := _d[o]
 			var za := _d[o + 1]
+			if p.terlarang(s, za):                    # pelataran toko dan parkiran versi web tetap kosong
+				continue
 			var t := Stasiun.di(s, za, p.tinggi(s, za) + (2.62 if nm == "isian_kontainer_atas" else 0.0), _d[o + 2])
 			t.basis.x *= _d[o + 3]
 			var id := Peta.id_sel(s, za)
@@ -62,9 +64,13 @@ func gabung(p: Peta) -> void:
 		p._set[nm] = lama
 
 
-func kolisi() -> PackedFloat32Array:
+func kolisi(p: Peta) -> PackedFloat32Array:
 	var q: Array = _h.get("kolisi", [0, 0])
-	return _d.slice(int(q[0]), int(q[0]) + int(q[1]) * 5)
+	var r := PackedFloat32Array()
+	for i in range(int(q[0]), int(q[0]) + int(q[1]) * 5, 5):
+		if not p.terlarang(_d[i], _d[i + 1]):
+			r.append_array(_d.slice(i, i + 5))
+	return r
 
 
 ## Data pohon peta ditambah pohon isian: tiap pohon baru meniru satu pohon kota yang sudah ada (ukuran, warna musim, tajuk).
@@ -81,6 +87,8 @@ func pohon(data: PackedFloat32Array, p: Peta) -> PackedFloat32Array:
 	var q: Array = _h["pohon"]
 	for i in range(int(q[1])):
 		var o := int(q[0]) + i * 4
+		if p.terlarang(_d[o], _d[o + 1]):
+			continue
 		var a := _d[o + 3]
 		var kecil := _d[o + 2] < 0.5
 		var daftar: Array = KECIL if kecil else BESAR

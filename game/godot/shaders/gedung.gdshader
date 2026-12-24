@@ -26,6 +26,7 @@ void vertex() {
 	if (ks > 0.0 && UV.x < 0.5 && (susut > 0.0 || NORMAL.y < 0.8)) VERTEX.xz *= max(vec2(1.0) - 2.0 * ks / v_uk.xz, vec2(0.02));
 	v_T = normalize(MODEL_MATRIX[0].xyz); v_U = normalize(MODEL_MATRIX[1].xyz);
 	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX = bayang_jauh(VERTEX, v_dunia, MODEL_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
 
 bool kota(int g) { return g == 0 || g == 1 || g == 2 || g == 8 || (g >= 11 && g <= 14) || g == 3 || g == 9 || g == 4 || g == 10; }
@@ -79,7 +80,7 @@ void fragment() {
 		if (rumah && f.ketinggian < 0.27 && f.b.panel + f.b.kusen + f.b.kaca < 0.3) { f.b = Bagian(0.0, 0.0, 1.0, 0.0, 0.0, 0.0); }
 		vec3 alb; vec3 emi; float kasar; float logam; float spek; fasad(f, nt, alb, emi, kasar, logam, spek);
 		vec3 nd = normalize(T * nt.x + v_U * nt.y + N * nt.z);
-		ALBEDO = alb; ROUGHNESS = kasar; METALLIC = logam; SPECULAR = spek; EMISSION = emi; NORMAL = normalize((VIEW_MATRIX * vec4(nd, 0.0)).xyz);
+		ALBEDO = max(alb, vec3(0.020)); ROUGHNESS = kasar; METALLIC = logam; SPECULAR = spek; EMISSION = emi; NORMAL = normalize((VIEW_MATRIX * vec4(nd, 0.0)).xyz);
 		v_buka = f.buka * mix(rumah || industri(g) ? 0.96 : 0.80, 1.0, ss(0.0, 26.0, f.ketinggian)) * (1.0 - f.b.kaca);
 		IRRADIANCE = vec4(rata_kota(v_dunia, nd, f.ao, f.buka, f.ketinggian, rumah || industri(g)), 1.0);
 		RADIANCE = vec4(mix(pantulan(v_dunia, reflect(-f.V, nd), max(kasar, 0.6)), st_kabut, 0.2) * f.ao * (1.0 - f.b.kaca) * 0.7, 1.0);

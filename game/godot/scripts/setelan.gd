@@ -16,7 +16,17 @@ static var _jeda := 0.0
 static var _mutu_layar := 1                               # mutu untuk layar biasa, disimpan selama main di headset
 
 
+static var _atap := 1.0
+static var _t_atap := 0.0
+static var _lancar := 0
+
+
+static var uji := false                               # adegan uji dan foto: berkas setelan pemain tidak dibaca dan tidak ditulis
+
+
 static func muat() -> void:
+	if uji:
+		return
 	if FileAccess.file_exists(BERKAS):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(BERKAS))
 		if d is Dictionary:
@@ -30,6 +40,8 @@ static func muat() -> void:
 
 
 static func simpan() -> void:
+	if uji:
+		return
 	var f := FileAccess.open(BERKAS, FileAccess.WRITE)
 	if f:
 		var d := isi.duplicate()
@@ -57,6 +69,8 @@ static func terapkan(main) -> void:
 	vp.use_taa = bool(isi["taa"]) and q[0] >= 1.0
 	main.cahaya.mode_rona = String(isi["rona"])
 	main.cahaya.mutu = int(isi["mutu"])
+	main.awan.atur(int(isi["mutu"]))
+	main.awan.main_vr = main.vr
 	main.cahaya.env.ssao_enabled = q[2]
 	main.cermin.atur(int(isi["mutu"]), Vector2(vp.get_visible_rect().size))
 	main.cahaya.env.ssr_enabled = int(isi["mutu"]) == 0      # pantulan layar hanya di Ultra; mutu lain memakai pantulan yang dihitung per bahan
@@ -93,10 +107,18 @@ static func pantau(main, dt: float) -> String:
 	_t_jendela = 0.0
 	if isi["skala_dinamis"]:
 		var s := skala
+		_t_atap += 2.0
 		if fps < 50.0:
 			skala = maxf(0.6, skala - 0.08)
+			_atap = skala                                  # batas atas sementara: tanpa ini skala naik turun terus dan gambar berkedip tiap beberapa detik
+			_t_atap = 0.0
+			_lancar = 0
 		elif fps > 57.0:
-			skala = minf(1.0, skala + 0.04)
+			_lancar += 1
+			if _lancar >= 3 and (skala + 0.04 <= _atap + 0.001 or _t_atap > 90.0):
+				skala = minf(1.0, skala + 0.04)
+				_atap = maxf(_atap, skala)
+				_lancar = 0
 		if s != skala:
 			main.get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if baris()[0] * skala < 0.999 else Viewport.SCALING_3D_MODE_BILINEAR
 			main.get_viewport().scaling_3d_scale = baris()[0] * skala

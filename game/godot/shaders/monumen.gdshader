@@ -14,6 +14,7 @@ varying vec3 v_dunia; varying vec3 v_lok; varying vec3 v_nl; varying vec3 v_w; v
 void vertex() {
 	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_lok = VERTEX; v_nl = NORMAL; v_w = COLOR.rgb * COLOR.rgb; v_k = int(COLOR.a * 255.0 / 16.0 + 0.5);
 	v_no = fract(sin(dot(floor(MODEL_MATRIX[3].xyz), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	VERTEX = bayang_jauh(VERTEX, v_dunia, MODEL_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
 
 // Ubin bintang delapan sudut 40 cm; memudar ke warna rata-ratanya di kejauhan.

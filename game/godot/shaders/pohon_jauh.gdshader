@@ -23,6 +23,7 @@ void vertex() {
 	vec2 fa = r.x + r.y < 1.0 ? f0 : f0 + 1.0; vec2 fb = f0 + vec2(1.0, 0.0); vec2 fc = f0 + vec2(0.0, 1.0);
 	v_w = r.x + r.y < 1.0 ? vec3(1.0 - r.x - r.y, r.x, r.y) : vec3(r.x + r.y - 1.0, 1.0 - r.y, 1.0 - r.x);
 	vec3 kn = d.y < 0.999 ? normalize(cross(vec3(0.0, 1.0, 0.0), d)) : vec3(1.0, 0.0, 0.0);
+	v_w = v_w * v_w * v_w * v_w; v_w /= v_w.x + v_w.y + v_w.z;      // hampir selalu satu arah pandang: garis luar dan celah langitnya tetap tajam, tidak rata-rata tiga siluet
 	vec3 P = kn * VERTEX.x + cross(d, kn) * VERTEX.y;
 	v_a = di_gambar(P, arah(fa)); v_b = di_gambar(P, arah(fb)); v_c = di_gambar(P, arah(fc));
 	v_fa = vec4(fa, fb); v_fb = vec4(fc, u.z, INSTANCE_CUSTOM.w);
@@ -42,17 +43,18 @@ void fragment() {
 		if (w < 0.02 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) continue;
 		vec3 q = vec3((f + clamp(vec2(uv.x, 1.0 - uv.y), vec2(tp), vec2(1.0 - tp))) / 8.0, v_fb.z); vec4 ci = textureLod(gambar, q, l); w *= ci.a; c += vec4(ci.rgb, 1.0) * w; m += textureLod(gambar_n, q, l) * w;
 	}
-	if (c.a * (1.0 + 0.22 * max(ld, 0.0)) < 0.42) discard; c.rgb /= c.a; m /= c.a;
+	// celah acak menempel di tajuk, bukan di layar; tajuk yang renggang tetap renggang: cakupan daun menentukan peluang titik, bukan ambang yang mengisi semua celah
+	float cak = smoothstep(0.10, 0.72, c.a); vec2 pb = floor(v_a * 128.0 / exp2(floor(l + 0.3))); float hb = fract(sin(dot(pb + v_ac * 61.0, vec2(12.9898, 78.233))) * 43758.5453); float amb = mix(0.42, 0.22 + 0.52 * hb, clamp(ld, 0.0, 1.0)); if (cak < amb || c.a < 0.04) discard; c.rgb /= c.a; m /= c.a;
 	vec3 n = normalize(v_m * (m.rgb * 2.0 - 1.0)); vec3 up = atas_di(v_dunia);
 	if (dot(n, up) < 0.0) n = normalize(n - up * dot(n, up) * 0.85);
 	vec3 col = c.rgb; float hijau = smoothstep(0.98, 1.10, c.g / max(c.r, 0.002));
 	if (v_fb.w > 0.5) col *= mix(vec3(1.0), v_musim.rgb * 1.25, 0.45 * step(0.01, v_musim.r));
-	else { vec4 ms = v_musim; ms.a = clamp(ms.a, 0.0, 1.0) * hijau; col = musim(col, ms); }
+	else { float il = fract(sin(dot(floor(v_a * 160.0 / exp2(floor(l + 0.3))) + v_ac * 37.0, vec2(39.346, 11.135))) * 24634.6345); col = musim_helai(col, v_musim, mix(il, 0.5, 0.45 * clamp(ld * 0.5, 0.0, 1.0)), mix(v_ac, vec2(0.5), 0.3), hijau); }
 	col = kalem(col); col *= mix(mix(vec3(0.92, 0.98, 0.95), vec3(1.08, 1.02, 0.86), v_ac.x), vec3(1.0), step(0.5, v_fb.w)) * mix(0.90, 1.08, v_ac.y);
 	float jh = smoothstep(150.0, 1300.0, v_jr); col = mix(col, mix(vec3(dot(col, vec3(0.30, 0.59, 0.11))), col, 0.58) * 0.86, jh);
 	ALBEDO = col; ROUGHNESS = 0.75; SPECULAR = 0.2; float ao = min(mix(m.a, m.a * m.a, 0.65) * 1.05, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * mix(0.45, 1.0, ao), 1.0); RADIANCE = vec4(st_seberang * 0.2 * ao, 1.0);
+	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * mix(0.30, 0.85, ao), 1.0); RADIANCE = vec4(st_seberang * 0.2 * ao, 1.0);
 	FOG = vec4(st_kabut, kabut_di(length(v_dunia - CAMERA_POSITION_WORLD))); AO = 1.0; BACKLIGHT = vec3(ao);
 }
 
@@ -60,6 +62,6 @@ void light() {
 	float bk = BACKLIGHT.g;
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 L = normalize((VIEW_MATRIX * vec4(atas_di(v_dunia), 0.0)).xyz); float d = dot(NORMAL, L);
-		DIFFUSE_LIGHT += st_garis * (0.12 + 0.88 * max(d, 0.0)) * (0.25 + 0.75 * bk) * mix(ATTENUATION, 1.0, 0.45);
+		DIFFUSE_LIGHT += st_garis * (0.10 + 0.90 * max(d, 0.0)) * (0.10 + 0.90 * bk) * 0.52 * mix(ATTENUATION, 1.0, 0.45);
 	} else DIFFUSE_LIGHT += (0.25 + 0.75 * max(dot(NORMAL, LIGHT), 0.0)) * ATTENUATION * LIGHT_COLOR / 3.14159;
 }

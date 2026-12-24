@@ -7,7 +7,7 @@ uniform sampler2D gambar : source_color, filter_linear_mipmap_anisotropic, repea
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 varying vec3 v_dunia;
 
-void vertex() { v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void vertex() { v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; VERTEX = bayang_jauh(VERTEX, v_dunia, MODEL_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX); }
 
 void fragment() {
 	vec2 P = UV * vec2(150.0, 180.0); vec3 t = texture(gambar, UV).rgb; float jarak = length(v_dunia - CAMERA_POSITION_WORLD); float dkt = 1.0 - smoothstep(12.0, 70.0, jarak);
