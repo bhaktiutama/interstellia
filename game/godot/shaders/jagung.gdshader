@@ -48,7 +48,7 @@ void fragment() {
 		float ig = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 		if (g.a < 0.45 || v_pudar < ig) discard;
 		vec3 m = texture(gambar_n, uv).rgb * 2.0 - 1.0; vec3 T = vec3(up.y, -up.x, 0.0);
-		n = normalize(vec3(0.0, 0.0, 1.0) * m.x + T * m.z + up * (m.y + 0.35)); col *= g.rgb;
+		n = normalize(vec3(0.0, 0.0, 1.0) * m.x + T * m.z + up * (m.y + 0.35)); col *= g.rgb * vec3(0.95, 0.80, 0.98);          // disamakan dengan model di depannya
 	}
 	vec3 V = normalize(CAMERA_POSITION_WORLD - v_dunia); if (dot(n, V) < 0.0 && !kartu) n = reflect(n, V) * 1.0;
 	float ao = mix(0.24, 1.0, pow(clamp(v_t, 0.0, 1.0), 0.7));

@@ -10,11 +10,14 @@ const RELUNG := Vector4(222.20, 227.10, 7276.7, 7284.9)
 const TANGKI := Vector2(229.79, 7275.92)
 const KENDALI := Vector2(228.7, 7285.6)
 const PETI := Vector2(228.3, 7287.1)
+const LAMPU := Vector2(227.6, 7278.1)
 const PlotScript := preload("res://scripts/plot.gd")
 const TerminalScript := preload("res://scripts/terminal.gd")
 
 var plots: Array = []
 var _bahan_tangki: ShaderMaterial
+var robot: RobotPanen
+var _lampu_kerja: Array = []
 var _model: Node3D
 var _tampil := -1
 
@@ -57,6 +60,24 @@ func pasang(peta: Peta, distrik: DistrikCooper) -> void:
 	term.set_script(TerminalScript)
 	term.name = "Terminal"
 	k.add_child(term)
+	robot = RobotPanen.new()
+	robot.name = "RobotPanen"
+	add_child(robot)
+	robot.pasang(distrik, peta, plots)
+	var lk := distrik.aset("LampuKerja", LAMPU.x, LAMPU.y, -PI / 2 + 0.55, F)
+	for sg: float in [-1.0, 1.0]:
+		var sl := SpotLight3D.new()
+		sl.position = Vector3(0.20 * sg, 2.20, 0.10)
+		sl.rotation = Vector3(-0.62, PI + 0.16 * sg, 0)
+		sl.spot_range = 13.0
+		sl.spot_angle = 52.0
+		sl.light_color = Color(1.0, 0.96, 0.87)
+		sl.shadow_enabled = sg > 0.0
+		sl.light_volumetric_fog_energy = 0.3
+		sl.distance_fade_enabled = true
+		sl.distance_fade_begin = 90.0
+		lk.add_child(sl)
+		_lampu_kerja.append(sl)
 	for i in range(2):
 		var q := distrik.aset("Peti", PETI.x, PETI.y + 0.68 * i, PI / 2 + [0.06, -0.10][i], F)
 		distrik._lantai(q, Vector3(0, 0.10, 0), Vector3(0.62, 0.20, 0.42))
@@ -103,6 +124,14 @@ func _isi_peti(q: Node3D) -> void:
 		q.add_child(n)
 		mm.append(k)
 	_isi.append(mm)
+
+
+## Lampu kerja dan robot, dipanggil main.gd tiap bingkai.
+func perbarui(delta: float, malam: float, pemain: Vector3) -> void:
+	for l: SpotLight3D in _lampu_kerja:
+		l.visible = malam > 0.02
+		l.light_energy = 16.0 * malam
+	robot.perbarui(delta, malam, pemain)
 
 
 func _process(_d: float) -> void:

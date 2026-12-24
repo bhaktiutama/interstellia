@@ -37,6 +37,11 @@ func _ready() -> void:
 			p.growth_h = float(umur[i])
 			p.state = 2 if p.growth_h >= 144.0 else 1
 	GameState.harvested = int(ambil.call("--panen", "0"))
+	if a.has("--robot"):                            # robot panen sudah dibeli, sedang memetik di petak ke-2
+		GameState.has_robot = true
+		main.ladang.robot.letak = Vector2(RobotPanen.DEPAN, LadangTani.PUSAT.y)
+		main.ladang.robot.hadap = -PI / 2
+		main.ladang.robot._antre = [[60.0, RobotPanen.RAIH]]
 	for k in String(ambil.call("--titik", "cooper")).split(","):
 		var hal := ""                          # nama@halaman: buka halaman itu (setelan, bantuan, peta, langit, fisika, jeda, mulai) di titik ini
 		if k.contains("@"):

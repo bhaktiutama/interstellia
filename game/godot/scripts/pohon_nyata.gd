@@ -161,7 +161,7 @@ func _muat(j: String) -> Dictionary:
 		m.set_shader_parameter("ganti", GANTI)
 		var rc := RINCI.x + RINCI.y * float(h["H"])
 		r["rinci"] = rc
-		m.set_shader_parameter("pudar", [Vector4(-2, -1, 1000, 1001), Vector4(-2, -1, rc - 2.5, rc), Vector4(rc - 2.5, rc, DAHAN - 4.0, DAHAN), Vector4(-2, -1, 1000, 1001)][t])
+		m.set_shader_parameter("pudar", [Vector4(-2, -1, 1000, 1001), Vector4(-2, -1, rc - 2.5, rc), Vector4(rc - 2.5, rc, DAHAN - 1.5, DAHAN), Vector4(-2, -1, 1000, 1001)][t])
 		_mat.append(m)
 		r["mat%d" % t] = m
 		if t == 0:
@@ -192,7 +192,7 @@ func _pasang_jauh(n: int) -> void:
 	_jauh.shader = load("res://shaders/pohon_jauh.gdshader")
 	_jauh.set_shader_parameter("gambar", load(F + "T_Jauh_Warna.webp"))
 	_jauh.set_shader_parameter("gambar_n", load(F + "T_Jauh_Normal.webp"))
-	_jauh.set_shader_parameter("batas", Vector2(DAHAN - 4.0, DAHAN))
+	_jauh.set_shader_parameter("batas", Vector2(DAHAN - 1.5, DAHAN))
 	var uk := PackedVector3Array()
 	for i in range(_model.size()):
 		if _model[i].is_empty():
@@ -265,8 +265,8 @@ func _pilih(p: Vector3) -> void:
 		if not m.is_empty():
 			var rc: float = m["rinci"] * _k
 			m["mat1"].set_shader_parameter("pudar", Vector4(-2, -1, rc - 2.5, rc))
-			m["mat2"].set_shader_parameter("pudar", Vector4(rc - 2.5, rc, dh * _k - 4.0, dh * _k))
-	_jauh.set_shader_parameter("batas", Vector2(dh * _k - 4.0, dh * _k))
+			m["mat2"].set_shader_parameter("pudar", Vector4(rc - 2.5, rc, dh * _k - 1.5, dh * _k))
+	_jauh.set_shader_parameter("batas", Vector2(dh * _k - 1.5, dh * _k))
 	for e in calon:
 		var i: int = e[0]
 		var d: float = e[1]

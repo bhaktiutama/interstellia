@@ -620,6 +620,7 @@ func _process(delta: float) -> void:
 	rel.perbarui(delta)
 	burung.perbarui(delta, hujan.k)
 	mesin.perbarui(delta, hujan.k, cahaya.malam)
+	ladang.perbarui(delta, cahaya.malam, player.global_position)
 	lapangan.perbarui(delta, hujan.k, cahaya.malam)
 	luar.perbarui(delta)
 	bola.perbarui(delta)

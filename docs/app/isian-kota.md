@@ -3,44 +3,44 @@
 Dibuat `game/ekspor/isian.py` (angka acak tetap, jadi hasilnya selalu sama). Semua hanya tambahan: tidak ada bangunan, jalan, pohon, atau perabot versi web yang dipindah atau dibuang. Matikan dengan menghapus `game/godot/data/isian.bin`.
 
 - Halaman belakang yang diisi: 2896 rumah (pagar kayu, piket, atau semak; kebun, gudang kecil, jemuran, meja, tong hujan, rumah kaca, ayunan, trampolin)
-- Pohon tambahan: 18635
+- Pohon tambahan: 18605
 
 | Benda | Jumlah |
 | --- | --- |
 | isian_aspal | 1272 |
-| isian_bak_bunga | 1054 |
+| isian_bak_bunga | 1053 |
 | isian_basket | 93 |
 | isian_bermain | 245 |
 | isian_gazebo | 101 |
 | isian_gudang_kebun | 412 |
-| isian_jalur | 12847 |
+| isian_jalur | 12826 |
 | isian_jemuran | 177 |
 | isian_kebun | 1300 |
-| isian_kios | 254 |
+| isian_kios | 253 |
 | isian_kontainer | 357 |
 | isian_kontainer_atas | 198 |
 | isian_lapangan | 93 |
-| isian_meja_piknik | 2345 |
+| isian_meja_piknik | 2343 |
 | isian_pagar_kayu | 6477 |
 | isian_pagar_piket | 6250 |
 | isian_parkir | 2544 |
 | isian_patung | 99 |
-| isian_rak_sepeda | 254 |
+| isian_rak_sepeda | 253 |
 | isian_rumah_kaca | 232 |
 | isian_semak | 7976 |
 | isian_tong_hujan | 147 |
-| p_bench | 6281 |
-| p_bin | 547 |
+| p_bench | 6272 |
+| p_bin | 546 |
 | p_r22carP | 534 |
 | p_r24carP1 | 347 |
 | p_r24carP2 | 375 |
 | p_r24carP3 | 124 |
 | p_r24carP4 | 190 |
-| p_t32grill | 843 |
+| p_t32grill | 842 |
 | p_t32swing | 100 |
-| p_t32table | 508 |
+| p_t32table | 506 |
 | p_t32tramp | 114 |
-| p_t32umbrella | 508 |
+| p_t32umbrella | 506 |
 
 ## Al-Battani
 

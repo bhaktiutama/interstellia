@@ -72,12 +72,14 @@ void fragment() {
 		vec3 nd = normalize(Tu * nt.x + Bv * nt.y + g * sqrt(max(1.0 - dot(nt, nt), 0.05)));
 		float blk = dot(g, V) < 0.0 ? 1.0 : 0.0;                              // muka bawah daun terlihat
 		float hijau = smoothstep(0.02, 0.10, m.b); tembus = m.b;
-		col = c.rgb * mix(mix(vec3(0.90, 0.97, 0.95), vec3(1.10, 1.03, 0.84), v_ac.x), vec3(1.0), mekar) * mix(0.88, 1.10, v_ac.y);
+		// dari jauh satu kartu ranting tidak boleh terbaca sebagai satu daun besar: beda antar kartu diredam, beda antar daun kecil ditambah
+		float jh = tingkat == 0 ? 0.0 : smoothstep(7.0, 26.0, length(CAMERA_POSITION_WORLD - v_dunia)); vec2 kc = floor(UV * (tingkat == 2 ? 230.0 : 130.0)); float bt = fract(sin(dot(kc + v_ac.xy * 97.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+		col = c.rgb * mix(mix(vec3(0.90, 0.97, 0.95), vec3(1.10, 1.03, 0.84), v_ac.x), vec3(1.0), mekar) * mix(0.88 + 0.06 * jh, 1.10 - 0.06 * jh, v_ac.y) * (1.0 + bt * 0.55 * jh * (1.0 - smoothstep(1.0, 3.5, ld)));
 		if (mekar > 0.5) col *= mix(vec3(1.0), v_musim.rgb * 1.25, 0.45 * step(0.01, v_musim.r));
-		else { vec4 ms = v_musim; float r = v_ac.y * 0.8; ms.a = step(0.004, ms.a) * smoothstep(r - 0.15, r + 0.25, ms.a) * hijau; col = musim(col, ms); }
-		col = kalem(col); col *= mix(vec3(1.0), min(bawah, vec3(2.1, 1.9, 2.8)), blk * hijau * (tingkat == 0 ? 1.0 : 0.7));
+		else { vec4 ms = v_musim; float r = mix(v_ac.y, clamp(v_ac.y + bt * 0.8, 0.0, 1.0), jh) * 0.8; ms.a = step(0.004, ms.a) * smoothstep(r - 0.15, r + 0.25, ms.a) * hijau; col = musim(col, ms); }
+		col = kalem(col); col *= mix(vec3(1.0), min(bawah, vec3(2.1, 1.9, 2.8)), blk * hijau * (tingkat == 0 ? 1.0 : mix(0.7, 0.22, jh)));
 		if (dot(nd, V) < 0.0) nd = -nd;
-		if (tingkat > 0) { vec3 nb = dot(n, V) < 0.0 ? -n * 0.25 : n; nd = normalize(nd * 0.62 + nb * 0.55); }
+		if (tingkat > 0) { vec3 nb = dot(n, V) < 0.0 ? -n * 0.25 : n; nd = normalize(nd * mix(0.62, 0.36, jh) + nb * mix(0.55, 0.80, jh)); }
 		n = nd; ao *= mix(0.45, 1.0, m.a);
 		ROUGHNESS = mix(kilap + 0.08, 0.70, blk) + 0.06 * min(ld, 4.0); SPECULAR = 0.30;
 	} else if (tingkat == 0) {

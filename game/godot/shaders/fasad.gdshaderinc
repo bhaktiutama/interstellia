@@ -127,6 +127,18 @@ vec3 isi_ruang(vec2 pr, vec3 dl, int lapis, float lod) {
 	vec3 d = vec3(dl.xy, max(-dl.z, 1e-3));                                 // z = ke dalam, kedalaman 1
 	vec2 k = (sign(d.xy) - pr) / (d.xy + sign(d.xy) * 1e-5 + vec2(1e-6)); float t = min(min(k.x, k.y), 1.0 / d.z); t = max(t, 0.0);
 	vec3 h = vec3(pr + d.xy * t, clamp(d.z * t, 0.0, 1.0));
+	if (lod < 3.0) {                                                       // alfa = kedalaman: sinar berhenti di perabot, bukan menembus sampai dinding
+		float t0 = 0.0;
+		for (int i = 1; i <= 9; i++) {
+			float t1 = t * float(i) / 10.0; vec3 q = vec3(pr + d.xy * t1, d.z * t1); vec2 w = 0.5 + 0.5 * q.xy / (1.0 + q.z); w.y = 1.0 - w.y;
+			float dl_ = q.z - textureLod(ruang, vec3(w, float(lapis)), lod).a;
+			if (dl_ > 0.012 && dl_ < 0.34) {
+				for (int j = 0; j < 4; j++) { float tm = (t0 + t1) * 0.5; q = vec3(pr + d.xy * tm, d.z * tm); w = 0.5 + 0.5 * q.xy / (1.0 + q.z); w.y = 1.0 - w.y; if (q.z > textureLod(ruang, vec3(w, float(lapis)), lod).a + 0.004) t1 = tm; else t0 = tm; }
+				h = vec3(pr + d.xy * t1, d.z * t1); break;
+			}
+			t0 = t1;
+		}
+	}
 	vec2 uv = 0.5 + 0.5 * h.xy / (1.0 + h.z); uv.y = 1.0 - uv.y;
 	return textureLod(ruang, vec3(clamp(uv, vec2(0.004), vec2(0.996)), float(lapis)), lod).rgb;
 }
@@ -193,7 +205,7 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 		vec2 mr = (vec2(acak(dn_, 61), acak(dn_, 62)) - 0.5) * (g == 1 ? 0.012 : 0.018); vec3 gl = textureLod(derau, uy * (hunian ? 0.09 : 0.06) + float(dn_ & 63) * 0.31, 3.5).rgb - 0.5;      // tingkat kabur: kaca bergelombang pelan, bukan berbintik
 		vec3 nk = normalize(vec3((mr + gl.xy * (hunian ? 0.045 : 0.020) * (1.0 - jh)) * mix(1.0, 0.45, ss(20.0, 60.0, f.jarak)), 1.0));
 		vec3 vl = vec3(dot(f.V, f.T), dot(f.V, f.up), dot(f.V, f.N)); float c = clamp(dot(vl, nk), 0.0, 1.0); rl = reflect(-vl, nk); rl.z = abs(rl.z);
-		float F = 0.075 + 0.925 * pow(1.0 - c, 5.0); if (g == 1) F = mix(F, 1.0, 0.22);
+		float F0 = mix(0.15, 0.08, st_malam); float F = F0 + (1.0 - F0) * pow(1.0 - c, 5.0); if (g == 1) F = mix(F, 1.0, 0.22);
 		vec3 rd = normalize(f.T * rl.x + f.up * rl.y + f.N * rl.z);
 		vec3 env = pantul_kota(f.p, rd, rl, f.u, f.ketinggian, n, jh * 0.25 + (g == 1 ? 0.07 : 0.03 + 0.12 * ss(15.0, 60.0, f.jarak)), f.p.z < -2700.0, g); env = cermin_kaca(f.p, f.N, f.p + f.V * f.jarak, f.T * nk.x + f.up * nk.y, env) * mix(0.55, 1.0, f.ao); env = mix(vec3(dot(env, vec3(0.3, 0.55, 0.15))), env, 0.72); env = min(env, 0.9 + (env - 0.9) * 0.12 + vec3(0.0));
 		float k5 = acak(n, 14); vec3 tn = g == 1 ? (k5 < 0.35 ? vec3(0.72, 0.86, 1.0) : k5 < 0.55 ? vec3(0.72, 0.96, 0.86) : k5 < 0.8 ? vec3(0.88, 0.90, 0.94) : vec3(1.0, 0.84, 0.66)) : vec3(0.94, 0.97, 0.96);
@@ -211,7 +223,7 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 		// lampu ruangan: siang sebagian, malam menurut peluang tiap gaya
 		float pl = clamp((g == 1 ? 0.35 : g == 0 || g == 11 ? 0.4 : hunian ? 0.48 : 0.4) * (0.4 + 1.2 * acak(n, 15)), 0.0, 0.9);
 		float hid = f.toko ? (acak(wn, 65) < 0.6 ? 1.0 : 0.06) : mix(step(fract(acak(rn_, 65) + floor(TIME / 260.0 + acak(rn_, 68)) * 0.37), pl), pl, jh); vec3 wl = hunian || f.toko ? vec3(1.0, 0.74, 0.44) : acak(rn_, 66) < 0.35 ? vec3(0.80, 0.90, 1.0) : vec3(1.0, 0.86, 0.66);
-		float terang = f.toko ? mix(0.42, 0.95, st_malam) * mix(1.0, hid, st_malam) : 0.0;
+		float terang = f.toko ? mix(0.27, 0.95, st_malam) * mix(1.0, hid, st_malam) : 0.0;
 		vec3 dalam_ = is_ * (cahaya * (f.toko ? 0.20 : 0.15) + (f.toko ? vec3(1.0, 0.88, 0.70) * terang : wl * hid * mix(0.10, 0.85, st_malam)));
 		// kerai, tirai gulung, dan gorden tepat di balik kaca
 		if (!f.toko) {

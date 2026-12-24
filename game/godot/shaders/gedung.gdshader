@@ -74,6 +74,7 @@ void fragment() {
 			}
 		} else if (rumah) f.b.trim = step(W * 0.5 - abs(f.u), 0.115);
 		else if (g == 12 || g == 13) { float yp = f.y - (H - 1.2); f.b.trim = pita(yp, 0.0, 0.25, f.fw); }
+		if (g == 3) f.ao *= 1.0 - 0.42 * (1.0 - ss(0.04, 0.60, H - f.y));                       // bayangan tritisan atap di dinding rumah jauh
 		if (rumah && W * 0.5 - abs(f.u) < 0.115) f.b = Bagian(0.0, 0.0, 1.0, 0.0, 0.0, 0.0);
 		if (rumah && f.ketinggian < 0.27 && f.b.panel + f.b.kusen + f.b.kaca < 0.3) { f.b = Bagian(0.0, 0.0, 1.0, 0.0, 0.0, 0.0); }
 		vec3 alb; vec3 emi; float kasar; float logam; float spek; fasad(f, nt, alb, emi, kasar, logam, spek);

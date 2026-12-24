@@ -25,7 +25,7 @@ var kumpulan: Array = SET
 var gaya: Array = [3, 9]
 var kecil: Array = KECIL
 var bayang: Array = ["cerobong"]
-var jangkau := 62.0
+var jangkau := 96.0
 var lod0 := 24.0
 var peta: Peta
 var rumah: Array[Rm] = []

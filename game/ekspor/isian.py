@@ -476,6 +476,18 @@ for _ in range(900):
         LETAK["peti kemas"].append((s, za))
         catat("tumpukan peti kemas", s, za)
 
+# ---- lapangan sekolah (lintasan 52 x 34 m di belakang gedung, sipil.gd) harus kosong: isian yang jatuh di dalamnya dibuang di akhir
+# supaya urutan angka acak dan semua isian lain tetap sama ----
+_g = instans("gedung_flat.b" if "gedung_flat.b" in H["blok"] else "gedung_flat", 20)
+SEKOLAH = [(float(s), float(za) + 29.0) for g, s, za, w, t, d in zip(_g[0][:, 16], *_g[1:]) if round(float(g)) == 8 and abs(t - 8) < 0.05 and abs(d - 16) < 0.05 and 25 < w < 46.5]
+def di_lapangan(s, za, m=0.0):
+    return any(abs((s - a + KEL / 2) % KEL - KEL / 2) < 27.5 + m and abs(za - c) < 19 + m for a, c in SEKOLAH)
+_n0 = sum(map(len, HASIL.values())), len(KOL), len(POHON)
+HASIL = {k: [x for x in v if not di_lapangan(x[0], x[1])] for k, v in HASIL.items()}
+KOL = [x for x in KOL if not di_lapangan(x[0], x[1])]
+POHON = [x for x in POHON if not di_lapangan(x[0], x[1], 3.0)]
+print("lapangan sekolah", len(SEKOLAH), "| dibuang", _n0[0] - sum(map(len, HASIL.values())), "benda,", _n0[1] - len(KOL), "kotak,", _n0[2] - len(POHON), "pohon")
+
 # ---- tulis ----
 JP = {"kecil": ["maple", "bunga", "birch", "ash", "honeylocust"], "besar": ["oak", "maple", "elm", "basswood", "beech", "honeylocust", "ash"]}
 ph = np.array([(s % KEL, za, 0 if j == "kecil" else 1, rng.random()) for s, za, j in POHON], np.float32)
