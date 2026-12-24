@@ -119,5 +119,30 @@ func _ready() -> void:
 	GameState.load_game(main.plots)
 	check("simpan / muat", GameState.seeds == 7 and is_equal_approx(main.plots[0].growth_h, 50.0))
 
+	# robot panen: berwujud setelah dibeli, menghampiri petak yang baru dipanennya, lalu pulang; lampu kerja menyala malam
+	var ro: RobotPanen = main.ladang.robot
+	main.player.pindah(236.0, 7290.0, 0.0)
+	main.plots[1]._robot_harvests += 1
+	var sampai := false
+	var pulang := false
+	for i in range(60 * 90):
+		main.ladang.perbarui(1.0 / 60.0, 1.0, main.player.global_position)
+		if ro.kerja == "petik" and absf(ro.letak.x - RobotPanen.DEPAN) < 0.05 and absf(ro.letak.y - LadangTani.PUSAT.y - LadangTani.PETAK_Z[1]) < 0.1:
+			sampai = true
+		if sampai and ro.letak.distance_to(RobotPanen.KANDANG) < 0.1:
+			pulang = true
+			break
+	check("robot terlihat dan memetik di petaknya", ro.visible and sampai)
+	check("robot kembali ke samping peti", pulang)
+	check("lampu kerja menyala malam", main.ladang._lampu_kerja.size() > 0 and main.ladang._lampu_kerja[0].light_energy > 1.0)
+	# kunang-kunang dan kupu-kupu hanya di dekat tumbuhan, tidak saat hujan
+	var kp := Stasiun.koord(main.player.global_position)
+	for i in range(300):
+		main.serangga.perbarui(1.0 / 60.0, kp, kp.z, 0.0, true)
+	check("serangga muncul di padang", main.serangga.visible)
+	for i in range(300):
+		main.serangga.perbarui(1.0 / 60.0, kp, kp.z, 1.0, true)
+	check("serangga hilang saat hujan", not main.serangga.visible)
+
 	print("SELESAI: %d gagal" % fails)
 	get_tree().quit(1 if fails > 0 else 0)

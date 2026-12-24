@@ -6,12 +6,14 @@ const MUTU := ["Ultra", "Tinggi", "Sedang", "Rendah", "Hemat"]
 ## Skala gambar, ukuran bayangan, SSAO, cahaya mekar, MSAA, kepadatan mobil, jarak rumput dan pohon (pengali).
 const PRESET := [[1.0, 4096, true, true, 2, 1.0, 1.0], [1.0, 4096, true, true, 1, 1.0, 1.0], [0.85, 2048, true, true, 0, 0.6, 0.85], [0.75, 2048, false, true, 0, 0.35, 0.7], [0.6, 1024, false, false, 0, 0.25, 0.55]]
 
-static var isi := {"youtube": "", "mutu": 1, "otomatis": true, "skala_dinamis": true, "suara": 0.9, "musik": 0.5, "bahasa": "id", "kepala": 1.0, "tikus": 1.0, "hud": true, "pejalan": 1.0, "burung": true, "daun": "campur", "rona": "auto", "taa": false, "layar_penuh": false}
+static var isi := {"youtube": "", "mutu": 1, "otomatis": true, "skala_dinamis": true, "suara": 0.9, "musik": 0.5, "bahasa": "id", "kepala": 1.0, "tikus": 1.0, "hud": true, "pejalan": 1.0, "burung": true, "daun": "campur", "rona": "auto", "taa": false, "layar_penuh": false,
+	"mutu_vr": 3, "vr_belok": 30, "vr_vinyet": 1, "vr_resolusi": 1.0, "vr_tajam": "otomatis", "vr_tinggi": 0.0, "vr_jalan": 0}
 static var skala := 1.0                                   # skala dinamis saat ini
 static var _t_turun := 0.0
 static var _t_jendela := 0.0
 static var _n := 0
 static var _jeda := 0.0
+static var _mutu_layar := 1                               # mutu untuk layar biasa, disimpan selama main di headset
 
 
 static func muat() -> void:
@@ -22,12 +24,19 @@ static func muat() -> void:
 				if isi.has(k):
 					isi[k] = d[k]
 	isi["mutu"] = clampi(int(isi["mutu"]), 0, 4)
+	if ModeVR.siap():                                    # headset punya mutu sendiri yang lebih ringan
+		_mutu_layar = isi["mutu"]
+		isi["mutu"] = clampi(int(isi["mutu_vr"]), 0, 4)
 
 
 static func simpan() -> void:
 	var f := FileAccess.open(BERKAS, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify(isi, "\t"))
+		var d := isi.duplicate()
+		if ModeVR.siap():
+			d["mutu_vr"] = isi["mutu"]
+			d["mutu"] = _mutu_layar
+		f.store_string(JSON.stringify(d, "\t"))
 
 
 static func baris() -> Array:
@@ -55,6 +64,8 @@ static func terapkan(main) -> void:
 	main.cahaya.env.ssr_fade_in = 0.1
 	main.cahaya.env.ssr_fade_out = 1.5
 	main.cahaya.env.glow_enabled = q[3]
+	if main.vr:
+		main.vr.terapkan()
 	main.lalu.pengali = q[5]
 	main.burung.pengali = 1.0 if isi["burung"] else 0.0
 	main.orang.pengali = [1.0, 1.0, 0.85, 0.6, 0.3][int(isi["mutu"])] * float(isi["pejalan"])
@@ -70,7 +81,7 @@ static func terapkan(main) -> void:
 
 ## Skala gambar turun bila di bawah 50 FPS dan naik lagi di atas 57; preset turun satu bila di bawah 30 FPS selama 4 detik.
 static func pantau(main, dt: float) -> String:
-	if DisplayServer.get_name() == "headless" or dt <= 0.0:
+	if DisplayServer.get_name() == "headless" or dt <= 0.0 or ModeVR.hidup:      # di headset: mode_vr.gd
 		return ""
 	_jeda -= dt
 	_n += 1

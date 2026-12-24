@@ -20,7 +20,7 @@ const GANTI := {
 	"lapak_sayur": ["lapak_sayur", "lapak_sayur", [22.0], 0.0, true], "lapak_buah": ["lapak_buah", "lapak_buah", [22.0], 0.0, true], "lapak_roti": ["lapak_roti", "lapak_roti", [22.0], 0.0, true],
 	"lapak_bunga": ["lapak_bunga", "lapak_bunga", [22.0], 0.0, true], "lapak_barang": ["lapak_barang", "lapak_barang", [22.0], 0.0, true],
 	# isian lahan kosong (isian_kota.gd)
-	"isian_pagar_kayu": ["isian_pagar_kayu", "isian_pagar_kayu", [14.0], 0.0, true], "isian_pagar_piket": ["isian_pagar_piket", "isian_pagar_piket", [12.0], 0.0, true], "isian_semak": ["isian_semak", "isian_semak", [22.0], 0.0, true],
+	"isian_pagar_kayu": ["isian_pagar_kayu", "isian_pagar_kayu", [36.0], 0.0, true], "isian_pagar_piket": ["isian_pagar_piket", "isian_pagar_piket", [32.0], 0.0, true], "isian_semak": ["isian_semak", "isian_semak", [22.0], 0.0, true],
 	"isian_kebun": ["isian_kebun", "isian_kebun", [16.0], 0.0, true], "isian_gudang_kebun": ["isian_gudang_kebun", "isian_gudang_kebun", [36.0], 0.0, true], "isian_meja_piknik": ["isian_meja_piknik", "isian_meja_piknik", [24.0], 0.0, true],
 	"isian_gazebo": ["isian_gazebo", "isian_gazebo", [30.0], 0.0, true], "isian_bermain": ["isian_bermain", "isian_bermain", [28.0], 0.0, true], "isian_basket": ["isian_basket", "isian_basket", [26.0], 0.0, true],
 	"isian_lapangan": ["isian_lapangan", "isian_lapangan", [30.0], 0.0, false], "isian_parkir": ["isian_parkir", "isian_parkir", [20.0], 0.0, false], "isian_aspal": ["isian_aspal", "isian_aspal", [20.0], 0.0, false],
@@ -28,8 +28,8 @@ const GANTI := {
 	"isian_bak_bunga": ["isian_bak_bunga", "isian_bak_bunga", [14.0], 0.0, true], "isian_kontainer": ["isian_kontainer", "isian_kontainer", [26.0], 0.0, true], "isian_kontainer_atas": ["isian_kontainer", "isian_kontainer", [26.0], 0.0, true],
 	"isian_jemuran": ["isian_jemuran", "isian_jemuran", [18.0], 0.0, true], "isian_rumah_kaca": ["isian_rumah_kaca", "isian_rumah_kaca", [36.0], 0.0, true], "isian_tong_hujan": ["isian_tong_hujan", "isian_tong_hujan", [16.0], 0.0, true],
 	"isian_patung": ["isian_patung", "isian_patung", [24.0], 0.0, true],
-	"p_r22carP": ["Mobil", "sedan", [7.0, 26.0, 85.0], 0.0, true], "p_r24carP1": ["Mobil", "hatch", [7.0, 26.0, 85.0], 0.0, true], "p_r24carP2": ["Mobil", "suv", [7.0, 26.0, 85.0], 0.0, true], "p_r24carP3": ["Mobil", "van", [7.0, 26.0, 85.0], 0.0, true],
-	"p_r24carP4": ["Mobil", "pikap", [7.0, 26.0, 85.0], 0.0, true], "p_r24carL5": ["Mobil", "taksi", [7.0, 26.0, 85.0], 0.0, false]}
+	"p_r22carP": ["Mobil", "sedan", [7.0, 26.0, 130.0], 0.0, true], "p_r24carP1": ["Mobil", "hatch", [7.0, 26.0, 130.0], 0.0, true], "p_r24carP2": ["Mobil", "suv", [7.0, 26.0, 130.0], 0.0, true], "p_r24carP3": ["Mobil", "van", [7.0, 26.0, 130.0], 0.0, true],
+	"p_r24carP4": ["Mobil", "pikap", [7.0, 26.0, 130.0], 0.0, true], "p_r24carL5": ["Mobil", "taksi", [7.0, 26.0, 130.0], 0.0, false]}
 ## Bagian mobil web yang sudah menyatu di model baru.
 const BUANG := ["p_o36garage", "p_r22carT", "p_r22carW", "p_r22carL", "p_r24carT1", "p_r24carW1", "p_r24carL1", "p_r24carT2", "p_r24carW2", "p_r24carL2", "p_r24carT3", "p_r24carW3", "p_r24carL3", "p_r24carT4", "p_r24carW4", "p_r24carL4", "p_r24carT5", "p_r24carW5"]
 ## Jenis model baru tiap set mobil (assets/mobil/<jenis>.bin); taksi = badan sedan dengan lampu atap.

@@ -196,7 +196,7 @@ func _draw() -> void:
 	if distrik and zoom >= 1.0:
 		for d in main.peta.h["distrik"]:
 			if d.has("c") and d["c"] is Dictionary and d["c"].has("s"):
-				_tulis(ke_layar(d["c"]["s"], d["c"]["za"]), String(d["name"]).to_upper(), 11 + int(minf(zoom, 4.0) * 2.0), Color(1, 1, 1, 0.62))
+				_tulis(ke_layar(d["c"]["s"], d["c"]["za"]), String(d["name"]).to_upper(), 12 + int(minf(zoom, 4.0) * 2.0), Color(1, 1, 1, 0.86))
 	for i in range(TANDA.size()):
 		var q: Array = TANDA[i]
 		var p := ke_layar(q[2], q[3])

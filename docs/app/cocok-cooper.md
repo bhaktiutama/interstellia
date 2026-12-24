@@ -12,11 +12,11 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 
 | Keadaan | Jumlah baris |
 |---|---|
-| jadi | 676 |
-| cara lain | 5 |
-| sebagian | 7 |
+| jadi | 687 |
+| cara lain | 8 |
+| sebagian | 1 |
 | belum | 0 |
-| khusus web | 45 |
+| khusus web | 37 |
 
 ## Bagian 1
 
@@ -29,7 +29,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 5 | Cahaya sunline (garis di sumbu) | jadi |  |
 | 6 | Ambient sisi seberang | jadi |  |
 | 7 | Rona ambient dari daratan seberang (36e) | jadi |  |
-| 8 | Peta cahaya sekitar bakar (36d) | sebagian | SSAO dan keterbukaan per model, bukan peta bakar |
+| 8 | Peta cahaya sekitar bakar (36d) | cara lain | keterbukaan langit dari tinggi gedung (T_Teduh) dan keterbukaan per model, bukan peta bakar |
 | 9 | Cincin lampu end cap keemasan | jadi |  |
 | 10 | Sinar Matahari lewat kaca end cap | jadi |  |
 | 11 | Bayangan sunline berpenumbra | jadi |  |
@@ -98,7 +98,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 74 | Lingkar Nol-G | jadi |  |
 | 75 | Bus kota | jadi |  |
 | 76 | Rumah pemain | jadi |  |
-| 77 | TV memutar YouTube | khusus web |  |
+| 77 | TV memutar YouTube | jadi | lewat pengaya peramban Godot CEF (docs/app/tv-youtube.md); tanpa pengaya video dibuka di peramban PC |
 | 78 | Lift ke sumbu (L) dan hub nol-g | jadi |  |
 | 79 | Terminal, gerbang B1, terowongan, dermaga despun | jadi |  |
 | 80 | Terbang shuttle | jadi |  |
@@ -125,11 +125,11 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 101 | Tur sinematik (Y) | jadi |  |
 | 102 | Preset grafik (Q) | jadi |  |
 | 103 | Resolusi dinamis | jadi |  |
-| 104 | Efek layar | sebagian | SMAA, pendar, rona, vignette, dan noda lensa (mutu Ultra) ada; pantulan layar dihitung per bahan |
+| 104 | Efek layar | cara lain | SMAA, pendar, rona, vignette, noda lensa, TAA pilihan; pantulan layar hanya di Ultra, mutu lain dihitung per bahan |
 | 105 | Suara (U) dan musik (J) | jadi |  |
 | 106 | Dwibahasa ID / EN | jadi |  |
 | 107 | Gamepad | jadi |  |
-| 108 | Layar sentuh dan VR (WebXR) | khusus web |  |
+| 108 | Layar sentuh dan VR (WebXR) | jadi | VR lewat OpenXR di PC (docs/app/vr.md); layar sentuh tidak dibuat |
 | 109 | Penjaga galat WebGL, pencatat patah-patah, parameter URL | khusus web |  |
 
 ## Bagian 2
@@ -143,7 +143,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 5 | Riak tetes hujan | jadi |  |
 | 6 | Kilap kering aspal dan beton | jadi |  |
 | 7 | Kolam lampu jalan di tanah | jadi |  |
-| 8 | Kolam lampu trem | sebagian | kolam lampu trem hanya lampu biasa di dekat trem |
+| 8 | Kolam lampu trem | jadi |  |
 | 9 | Sorot lampu motor | jadi |  |
 | 10 | Bayangan tajuk pohon jauh | cara lain | bayangan pohon jauh ditiru lewat gelap tanah di bawah tajuk |
 | 11 | Bayangan awan | jadi |  |
@@ -254,7 +254,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 116 | Lampu merah atap > 90 m | jadi |  |
 | 117 | Lampu mahkota menara > 120 m | jadi |  |
 | 118 | Lampu sorot dinding (uplight) | jadi |  |
-| 119 | Pantulan ngarai kota dan deret rumah | sebagian | pantulan daratan dan langit ada, deret rumah di seberang jalan belum |
+| 119 | Pantulan ngarai kota dan deret rumah | cara lain | kaca gedung terdekat memantulkan jalan dan gedung sungguhan di depannya (mutu Tinggi dan Ultra); kaca lain memantulkan daratan dan langit |
 | 120 | SSR kaca dan probe kubus di kamera | khusus web |  |
 | 121 | Saklar URL (?ragam ?kaca ?gedung ?tekstur ?realisme ?lambung ?parkir ?jendela ?ao) | khusus web |  |
 
@@ -427,7 +427,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 1 | 7 jenis kendaraan (sedan, hatchback, SUV, van, pickup, taksi, bus) | jadi |  |
 | 2 | Cat mobil per kendaraan | jadi |  |
 | 3 | Cat solid atau metalik, lapisan bening | jadi |  |
-| 4 | Celah panel, kotor bawah bodi, plat 7 ruas, gril, celah lampu | sebagian | celah panel dan kotor bawah ada, pelat nomor tanpa ruas huruf penuh |
+| 4 | Celah panel, kotor bawah bodi, plat 7 ruas, gril, celah lampu | jadi |  |
 | 5 | Kaca mobil: tint per mobil, siluet kursi, cermin spion | jadi |  |
 | 6 | Atap dua warna, spion hitam, sirip antena, sunroof | jadi |  |
 | 7 | Velg 5 jari, 6 jari, turbin 10 bilah; berputar | jadi |  |
@@ -452,7 +452,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 26 | Mural dinding (35 [uji]) | jadi |  |
 | 27 | Spanduk tiang lampu (473 [uji]) | jadi |  |
 | 28 | Exposure dan kurva warna ACES / AgX | jadi |  |
-| 29 | Adaptasi mata | sebagian | hanya di hutan dan menurut jam |
+| 29 | Adaptasi mata | jadi |  |
 | 30 | Grading otomatis menurut jam dan cuaca; mode netral, hangat, film, hitam putih, mati | jadi |  |
 | 31 | Bloom | jadi |  |
 | 32 | AO layar | jadi |  |
@@ -464,8 +464,8 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 38 | Vignette dan butiran | jadi |  |
 | 39 | Kedalaman bidang, foto, kamera rangefinder | jadi |  |
 | 40 | LOD mengikuti lensa kamera | jadi |  |
-| 41 | Lubang layar TV YouTube | khusus web |  |
-| 42 | Efek dalam headset VR | khusus web |  |
+| 41 | Lubang layar TV YouTube | jadi | video digambar langsung di layar TV, tanpa lubang |
+| 42 | Efek dalam headset VR | jadi | TAA, SSR, dan kaca cermin mati di headset |
 | 43 | Preset Ultra, Tinggi, Sedang, Rendah, Hemat (Q) dan turun otomatis | jadi |  |
 | 44 | Tombol efek layar P, sunrays, SSR, adaptasi, warna, kurva | jadi |  |
 | 45 | Ambience angin, kota, dengung mesin | jadi |  |
@@ -744,8 +744,8 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 41 | TV 2 "Kamera luar" | jadi |  |
 | 42 | TV 3 "Radio Copper" | jadi |  |
 | 43 | Suara TV memudar dengan jarak dan dinding | jadi |  |
-| 44 | TV 4 YouTube | khusus web |  |
-| 45 | Panel link YouTube | khusus web |  |
+| 44 | TV 4 YouTube | jadi |  |
+| 45 | Panel link YouTube | jadi |  |
 | 46 | Masak | jadi |  |
 | 47 | Panci bergetar, piring di meja makan | jadi |  |
 | 48 | Uap masak | jadi |  |
@@ -788,5 +788,5 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 85 | Pilih planet Saturnus / Jupiter, resolusi peta Jupiter | jadi |  |
 | 86 | Bahasa Indonesia / Inggris | jadi |  |
 | 87 | Pesan galat, diagnosa `?off=`, pengukur GPU, hook `__station` | khusus web |  |
-| 88 | Mode VR | khusus web |  |
-| 89 | Menu VR | khusus web |  |
+| 88 | Mode VR | jadi | docs/app/vr.md; mutu bawaan Rendah |
+| 89 | Menu VR | jadi | ditambah setelan kenyamanan |

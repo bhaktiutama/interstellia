@@ -64,7 +64,7 @@ void vertex() {
 		if (main_bola) lahan = mix(lahan, vec3(dot(lahan, vec3(0.3, 0.6, 0.1))) * vec3(0.95, 1.12, 0.42), 0.45);
 		vec3 dasar = lahan * vec3(0.50, 0.63, 0.30);
 		vec3 ujung = mix(lahan * vec3(0.84, 1.08, 0.50), lahan * vec3(1.06, 1.16, 0.60), smoothstep(0.35, 0.8, g0) * 0.7 + 0.3 * h2);
-		ujung = mix(ujung, lahan * vec3(1.9, 1.45, 0.95), max(COLOR.g * 0.45, padang * 0.35 * h2));
+		ujung = mix(ujung, lahan * vec3(1.9, 1.45, 0.95), max(COLOR.g * 0.45 * (1.0 - 0.85 * smoothstep(3.0, 14.0, d)), padang * 0.35 * h2));
 		v_warna = mix(dasar, ujung, smoothstep(0.0, 0.9, t)) * (0.82 + 0.36 * COLOR.r);
 		v_warna = mix(v_warna, lahan * vec3(0.60, 0.74, 0.34), 0.75 * smoothstep(6.0, 26.0, d) * (1.0 - padang));      // dari jauh helai menyatu dengan tanahnya, bukan bintik terang
 		v_warna = mix(v_warna, lahan * vec3(0.70, 0.80, 0.42), 0.30 * (1.0 - padang)); v_warna = mix(v_warna, vec3(dot(v_warna, vec3(0.3, 0.6, 0.1))) * vec3(1.02, 1.05, 0.72), 0.24);      // hijau rumput asli lebih kusam dan tidak sekontras itu dengan tanahnya

@@ -90,6 +90,7 @@ void fragment() {
 		nt *= mix(1.0, 0.45, v_kulit.y); col = c.rgb * mix(vec3(1.0), vec3(1.05, 1.0, 0.92), v_kulit.y);
 		n = normalize(n + (Tu * nt.x + Bv * nt.y) * 1.25); ROUGHNESS = r.a; SPECULAR = 0.3; ao *= mix(0.65, 1.0, smoothstep(0.05, 0.5, r.b));
 	}
+	col = mix(col, vec3(dot(col, vec3(0.3, 0.6, 0.1))) * vec3(1.06, 1.02, 0.80), 0.42 * st_malam);      // di bawah lampu malam mata melihat daun lebih kusam
 	ALBEDO = col; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	vec3 cr = cahaya_rata(v_dunia, n) + cahaya_rata(v_dunia, -n) * tembus * mix(vec3(0.55, 0.62, 0.15), vec3(0.45), mekar);
 	IRRADIANCE = vec4(cr * ao, 1.0); RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * ao * (v_jenis > 0.5 ? 0.35 : 0.8), 1.0);

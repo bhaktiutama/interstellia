@@ -201,7 +201,7 @@ func _buat_hud() -> void:
 	_prompt.add_child(ph)
 	var kp := PanelContainer.new()
 	kp.add_theme_stylebox_override("panel", _kotak(AKSEN, 5, Color(0, 0, 0, 0), Vector2(8, 1)))
-	kp.add_child(_label("E", 15, Color(0.05, 0.05, 0.05), _h_semi))
+	kp.add_child(_label("Picu" if ModeVR.siap() else "E", 15, Color(0.05, 0.05, 0.05), _h_semi))
 	ph.add_child(kp)
 	_kini["kunci"] = kp
 	_kini["prompt"] = _label("", 16, Color.WHITE, _h_med)
@@ -324,7 +324,7 @@ func perbarui(dt: float, prompt: Array) -> void:
 		gg = "m/s\n" + q.substr(q.find("·") + 2)
 	_kini["laju"].text = l
 	_kini["gigi"].text = gg
-	_kini["bidik"].visible = main.player.kendaraan == null
+	_kini["bidik"].visible = main.player.kendaraan == null and not ModeVR.hidup
 	_prompt.visible = not prompt.is_empty() and prompt[1] != "" and layar == ""
 	if _prompt.visible:
 		_kini["kunci"].visible = prompt[0] != ""
@@ -348,7 +348,7 @@ func _process(dt: float) -> void:
 			_bln.draw_arc(Vector2.ZERO, 17.0, 0.0, TAU, 40, AKSEN, 1.6, true)
 			_bln.draw_string(_h_med, Vector2(24, 5), main.cahaya.angkasa.BULAN[mini(maxi(main.luar.bulan, 0), main.cahaya.angkasa.BULAN.size() - 1)][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, AKSEN))
 		add_child(_bln)
-	var tb: Vector2 = main.luar.titik_bulan() if main.luar else Vector2.INF
+	var tb: Vector2 = main.luar.titik_bulan() if main.luar and not ModeVR.hidup else Vector2.INF
 	_bln.visible = tb != Vector2.INF and layar == ""
 	if _bln.visible:
 		_bln.position = tb
@@ -362,7 +362,7 @@ func _process(dt: float) -> void:
 
 ## Label tempat di kaca kereta Ekspres: 60 m sampai 6,5 km.
 func _label_kaca() -> void:
-	var a: Array = main.rel.label_kaca() if main.rel and hud.visible and layar == "" else []
+	var a: Array = main.rel.label_kaca() if main.rel and hud.visible and layar == "" and not ModeVR.hidup else []
 	while _ar.size() < a.size():
 		var l := _label("", 13, Color(0.75, 0.97, 1.0))
 		l.add_theme_stylebox_override("normal", _kotak(Color(0, 0.16, 0.21, 0.42), 3, Color(0.5, 0.91, 1.0, 0.5), Vector2(7, 3)))
@@ -428,7 +428,7 @@ func buka(nama: String) -> void:
 	get_tree().paused = nama in ["jeda", "setelan", "bantuan"] and not main.di_menu
 	main.player.kunci = nama != ""
 	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if nama == "" else Input.MOUSE_MODE_VISIBLE
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if nama == "" and not ModeVR.hidup else Input.MOUSE_MODE_VISIBLE
 	match nama:
 		"jeda": _halaman[nama] = _buat_jeda()
 		"setelan": _halaman[nama] = _buat_setelan()
@@ -439,6 +439,7 @@ func buka(nama: String) -> void:
 		"tujuan": _halaman[nama] = _buat_tujuan()
 		"mulai": _halaman[nama] = _buat_mulai()
 		"youtube": _halaman[nama] = _buat_youtube()
+		"vr": _halaman[nama] = _buat_vr()
 
 
 func kembali() -> void:
@@ -477,7 +478,7 @@ func _panel_tengah(judul: String, lebar: float) -> Array:
 func _buat_jeda() -> Control:
 	var q := _panel_tengah(Bahasa.t("Jeda"), 300.0)
 	var v: VBoxContainer = q[1]
-	for b in [["Kembali bermain", func(): buka("")], ["Peta", func(): buka("peta")], ["Langit dan waktu", func(): buka("langit")], ["Lab fisika", func(): buka("fisika")], ["Tur sinematik", func(): buka(""); main.tur.ganti()], ["Simpan", func(): main.simpan(); buka("")], ["Setelan", func(): buka("setelan")], ["Bantuan", func(): buka("bantuan")], ["Keluar", func(): main.simpan(); get_tree().quit()]]:
+	for b in [["Kembali bermain", func(): buka("")], ["Peta", func(): buka("peta")], ["Langit dan waktu", func(): buka("langit")], ["Lab fisika", func(): buka("fisika")], ["Menu VR", func(): buka("vr")] if main.vr else ["Tur sinematik", func(): buka(""); main.tur.ganti()], ["Simpan", func(): main.simpan(); buka("")], ["Setelan", func(): buka("setelan")], ["Bantuan", func(): buka("bantuan")], ["Keluar", func(): main.simpan(); get_tree().quit()]]:
 		v.add_child(_tombol(Bahasa.t(b[0]), b[1], 300.0))
 	(v.get_child(1) as Button).grab_focus()
 	return q[0]
@@ -514,6 +515,61 @@ func _buat_youtube() -> Control:
 	h.add_child(_tombol(Bahasa.t("Tutup"), func(): buka(""), 254.0))
 	v.add_child(h)
 	isi.ready.connect(func(): isi.grab_focus(); isi.select_all())
+	return q[0]
+
+
+## Menu headset (tombol X): tempat dan jam, kualitas, cuaca, suara, pindah tempat, lalu setelan kenyamanan. Isinya sama dengan menu VR versi web.
+var _pindah := 0
+
+
+func _buat_vr() -> Control:
+	var q := _panel_tengah(Bahasa.t("Menu VR"), 760.0)
+	var v: VBoxContainer = q[1]
+	var k := Stasiun.koord(main.player.global_position)
+	var j := GameState.jam()
+	v.add_child(_label("%s   %02d:%02d" % [main.nama_tempat(k), int(j), int(fmod(j, 1.0) * 60.0)], 17, REDUP))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 8)
+	v.add_child(g)
+	var S := Setelan.isi
+	var isi := func(nama: String, nilai: Array, tulis: Array, kunci: String) -> void:      # tombol yang berganti nilai tiap ditekan
+		var i := nilai.find(S[kunci])
+		if i < 0:
+			for n in range(nilai.size()):
+				if nilai[n] is float and is_equal_approx(float(S[kunci]), nilai[n]) or nilai[n] is int and int(S[kunci]) == nilai[n]:
+					i = n
+		g.add_child(_tombol("%s: %s" % [Bahasa.t(nama), Bahasa.t(tulis[maxi(i, 0)])], func():
+			S[kunci] = nilai[(i + 1) % nilai.size()]
+			Setelan.simpan()
+			Setelan.terapkan(main)
+			buka.call_deferred("vr"), 375.0, HORIZONTAL_ALIGNMENT_LEFT))
+	var aksi := func(tulis: String, f: Callable, ke := "vr") -> void:      # ke = halaman sesudahnya
+		g.add_child(_tombol(tulis, func():
+			f.call()
+			buka.call_deferred(ke), 375.0, HORIZONTAL_ALIGNMENT_LEFT))
+	isi.call("Kualitas gambar", [0, 1, 2, 3, 4], Setelan.MUTU, "mutu")
+	aksi.call("%s: %s" % [Bahasa.t("Cuaca"), Bahasa.t(main.awan.teks().capitalize())], func(): main.awan.ganti())
+	aksi.call(Bahasa.t("Jam %02d:%02d (tambah 1 jam)") % [int(j), int(fmod(j, 1.0) * 60.0)], func(): GameState.jump(1.0, "waktu maju"))
+	aksi.call("%s: %s" % [Bahasa.t("Suara"), Bahasa.t("mati" if main._bisu else "nyala")], func():
+		main._bisu = not main._bisu
+		AudioServer.set_bus_mute(0, main._bisu))
+	var tuju: Array = main.TOMBOL.values()
+	aksi.call(Bahasa.t("Pindah ke: %s") % Bahasa.t(main.nama_spot(tuju[_pindah % tuju.size()])), func():
+		main.ke_tempat(tuju[_pindah % tuju.size()])
+		_pindah += 1, "")
+	aksi.call(Bahasa.t("Peta"), func(): pass, "peta")
+	isi.call("Belok", [30, 45, 0], ["30 derajat", "45 derajat", "halus"], "vr_belok")
+	isi.call("Gelap di tepi saat bergerak", [0, 1, 2], ["mati", "tipis", "kuat"], "vr_vinyet")
+	isi.call("Arah jalan", [0, 1], ["badan", "kepala"], "vr_jalan")
+	isi.call("Ketajaman", ["penuh", "otomatis"], ["penuh", "otomatis"], "vr_tajam")
+	isi.call("Resolusi headset (mulai ulang)", [0.7, 0.85, 1.0, 1.2], ["70%", "85%", "100%", "120%"], "vr_resolusi")
+	isi.call("Tinggi mata", [0.0, 0.1, 0.2, 0.3, -0.3, -0.2, -0.1], ["bawaan", "+10 cm", "+20 cm", "+30 cm", "-30 cm", "-20 cm", "-10 cm"], "vr_tinggi")
+	aksi.call(Bahasa.t("Pusatkan ulang (Y)"), func(): main.vr.pusatkan())
+	aksi.call(Bahasa.t("Jeda dan simpan"), func(): main.simpan(), "jeda")
+	aksi.call(Bahasa.t("Keluar dari VR, main di layar"), func(): main.ganti_vr(false), "")
+	aksi.call(Bahasa.t("Tutup (X)"), func(): pass, "")
 	return q[0]
 
 
@@ -640,7 +696,7 @@ func _buat_mulai() -> Control:
 	s.custom_minimum_size.y = 26
 	v.add_child(s)
 	var isi: Array = [["Lanjutkan", func(): main.mulai(true)]] if main.ada_simpanan() else []
-	isi.append_array([["Mulai baru" if main.ada_simpanan() else "Mulai", func(): main.mulai(false)], ["Setelan", func(): buka("setelan")], ["Bantuan", func(): buka("bantuan")], ["Keluar", func(): get_tree().quit()]])
+	isi.append_array([["Mulai baru" if main.ada_simpanan() else "Mulai", func(): main.mulai(false)], ["Keluar dari VR, main di layar" if main.vr else "Main dengan headset VR", func(): main.ganti_vr(main.vr == null)], ["Setelan", func(): buka("setelan")], ["Bantuan", func(): buka("bantuan")], ["Keluar", func(): get_tree().quit()]])
 	var satu: Button = null
 	for b in isi:
 		var t := _tombol(Bahasa.t(b[0]), b[1], 300.0, HORIZONTAL_ALIGNMENT_LEFT)
@@ -716,6 +772,8 @@ func _buat_setelan() -> Control:
 	baris.call("Kepekaan mouse", geser.call("tikus", 0.3, 2.5))
 	baris.call("Gerak kepala saat jalan", geser.call("kepala", 0.0, 1.5))
 	baris.call("Bahasa", pilih.call(["id", "en"], ["Indonesia", "English"], "bahasa"))
+	if main.di_menu or main.vr:
+		v.add_child(_tombol(Bahasa.t("Keluar dari VR, main di layar" if main.vr else "Main dengan headset VR"), func(): main.ganti_vr(main.vr == null)))
 	if not main.di_menu:
 		v.add_child(_tombol(Bahasa.t("Ukur kelancaran di PC ini (1,5 menit)"), func(): buka(""); main.ukur.uji()))
 	v.add_child(_tombol(Bahasa.t("Kembali"), kembali))

@@ -202,6 +202,18 @@ func _udara(pagi: float, day: float, senja: float, ov: float, dt: float) -> void
 	for i in range(6):
 		_kini_rona[i] = lerp(_kini_rona[i], o[i], f)
 		_pasca.material.set_shader_parameter(["angkat", "kuat", "jenuh", "kontras", "bayang", "terang"][i], _kini_rona[i])
+	if ModeVR.hidup:
+		_rona_headset()
+
+
+## Di headset tidak ada layar 2D di atas gambar mata, jadi rona warna dipasang lewat penyesuaian lingkungan.
+func _rona_headset() -> void:
+	_pasca.visible = false
+	var g: Vector3 = _kini_rona[1]
+	env.adjustment_enabled = true
+	env.adjustment_brightness = (g.x + g.y + g.z) / 3.0
+	env.adjustment_contrast = _kini_rona[3]
+	env.adjustment_saturation = _kini_rona[2]
 
 
 ## Mata menyesuaikan (versi web: ke terang 1,8 per detik, ke gelap 0,4 per detik, pangkat 0,6, batas 0,45 sampai 2,2): keluar dari aula atau rumah sejenak silau,

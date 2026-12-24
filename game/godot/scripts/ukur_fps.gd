@@ -39,7 +39,7 @@ func ganti() -> void:
 	if berjalan:
 		return
 	visible = not visible
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), visible)
+	RenderingServer.viewport_set_measure_render_time(main.vp_3d().get_viewport_rid(), visible)
 	_kosong()
 
 
@@ -52,7 +52,7 @@ func _kosong() -> void:
 func _process(dt: float) -> void:
 	if not visible:
 		return
-	var r := get_viewport().get_viewport_rid()
+	var r: RID = main.vp_3d().get_viewport_rid()
 	_sampel.append(dt / maxf(Engine.time_scale, 0.001) * 1000.0)
 	_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(r))
 	_cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(r) + RenderingServer.get_frame_setup_time_cpu())
@@ -60,7 +60,7 @@ func _process(dt: float) -> void:
 	if not berjalan and _t > 0.5:
 		_t = 0.0
 		var q := ringkas()
-		_isi.text = "%s: %.0f FPS   (1%% terburuk %.0f)\nGPU %.1f ms   CPU %.1f ms   skala %d%%\n%.2f juta segitiga   %d gambar   %d MB" % [Bahasa.t(Setelan.MUTU[int(Setelan.isi["mutu"])]), q["fps"], q["buruk"], q["gpu"], q["cpu"], int(round(get_viewport().scaling_3d_scale * 100.0)), _info(RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1e6, _info(RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)]
+		_isi.text = "%s: %.0f FPS   (1%% terburuk %.0f)\nGPU %.1f ms   CPU %.1f ms   skala %d%%\n%.2f juta segitiga   %d gambar   %d MB" % [Bahasa.t(Setelan.MUTU[int(Setelan.isi["mutu"])]), q["fps"], q["buruk"], q["gpu"], q["cpu"], int(round(main.vp_3d().scaling_3d_scale * 100.0)), _info(RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1e6, _info(RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)]
 		if _sampel.size() > 240:
 			_sampel = _sampel.slice(_sampel.size() - 120)
 			_gpu = _gpu.slice(_gpu.size() - 120)
@@ -68,7 +68,7 @@ func _process(dt: float) -> void:
 
 
 func _info(jenis: int) -> int:
-	var r := get_viewport().get_viewport_rid()
+	var r: RID = main.vp_3d().get_viewport_rid()
 	return RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, jenis) + RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, jenis)
 
 
@@ -97,7 +97,7 @@ func uji(tetap := TETAP, ukur := UKUR) -> String:
 		return ""
 	berjalan = true
 	visible = true
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	RenderingServer.viewport_set_measure_render_time(main.vp_3d().get_viewport_rid(), true)
 	for k in ["otomatis", "skala_dinamis"]:
 		_lama[k] = Setelan.isi[k]
 		Setelan.isi[k] = false

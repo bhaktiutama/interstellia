@@ -49,11 +49,15 @@ var aksi: AksiStasiun
 var penumpang: PenumpangBus
 var lampu_lapak: LampuLapak
 var alun_orang := AlunOrang.new()
+var serangga := Serangga.new()
+var _hijau := false
+var _hijau_t := 0.0
 var hujan: Hujan
 var cooper: DistrikCooper
 var layar: Antarmuka
 var cermin: CerminKaca
 var ukur: UkurFps
+var vr: ModeVR                                              # hanya ada bila game dijalankan untuk headset
 var bertahap := false                                     # diisi layar muat
 var siap := false
 var di_menu := false
@@ -178,6 +182,8 @@ func _susun_angkutan() -> void:
 	burung = Burung.new()
 	burung.name = "Burung"
 	add_child(burung)
+	serangga.name = "Serangga"
+	add_child(serangga)
 	burung.pasang(peta, player)
 	peta.set_meta("burung", burung)
 	hub = Hub.new()
@@ -290,6 +296,13 @@ func _susun_layar() -> void:
 	gamepad.name = "Gamepad"
 	gamepad.main = self
 	add_child(gamepad)
+	if ModeVR.siap():
+		vr = ModeVR.new()
+		vr.name = "ModeVR"
+		add_child(vr)
+		vr.pasang(self)
+	elif ModeVR.diminta():
+		_say("Headset tidak ditemukan. Nyalakan Quest Link, Air Link, atau SteamVR dulu, lalu pilih lagi Main dengan headset VR.")
 	Setelan.terapkan(self)
 	GameState.time_jumped.connect(_on_jump)
 	_say("Selamat datang di Copper Corn Station. Petakmu di tepi ladang jagung. Tekan M untuk peta, ? untuk bantuan.")
@@ -311,6 +324,13 @@ func syarat_paspor(id: String) -> bool:
 		"nolg":
 			return rel.get_meta("nol", false)
 	return false
+
+
+func nama_spot(kunci: String) -> String:
+	for q in peta.h["spots"]:
+		if q["k"] == kunci:
+			return q["name"]
+	return kunci
 
 
 ## Pindah ke lokasi versi web (kunci SPOTS).
@@ -445,10 +465,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match k.physical_keycode:
 		KEY_F:
-			if not luar.aktif:
+			if vr:
+				_say("Kamera foto tidak dipakai di headset.")
+			elif not luar.aktif:
 				foto.ganti()
 		KEY_Y:
-			tur.ganti()
+			if vr:
+				_say("Tur sinematik tidak dipakai di headset.")
+			else:
+				tur.ganti()
 		KEY_K:
 			layar.buka("langit")
 		KEY_C:
@@ -527,6 +552,18 @@ func nama_tempat(k: Vector3) -> String:
 
 
 # ---------- menu mulai, simpan, muat ----------
+## Viewport yang menggambar dunia: layar utama, atau dua mata bila di headset.
+func vp_3d() -> Viewport:
+	return vr.vp if vr else get_viewport()
+
+
+## Mulai ulang game untuk headset atau kembali ke layar biasa; permainan disimpan dulu.
+func ganti_vr(ya: bool) -> void:
+	if not di_menu:
+		simpan()
+	ModeVR.mulai_ulang(ya, get_tree())
+
+
 func ada_simpanan() -> bool:
 	return FileAccess.file_exists(GameState.SAVE_PATH)
 
@@ -637,6 +674,12 @@ func _process(delta: float) -> void:
 	penumpang.perbarui(delta)
 	alun_orang.perbarui(delta, Stasiun.koord(player.global_position), GameState.jam(), hujan.k)
 	peta.mahkota.perbarui(cahaya.malam)
+	_hijau_t -= delta
+	var kp := Stasiun.koord(player.global_position)
+	if _hijau_t <= 0.0:
+		_hijau_t = 0.7
+		_hijau = peta.jenis_tanah(kp.x, kp.y) != "keras" and rumah.kini == null and not luar.aktif
+	serangga.perbarui(delta, kp, peta.tinggi(kp.x, kp.y), hujan.k, _hijau)
 	lampu_lapak.perbarui(delta, player.camera.global_position, cahaya.malam, cahaya.mutu)
 	if papan_halte:
 		papan_halte.perbarui(delta)
@@ -644,7 +687,7 @@ func _process(delta: float) -> void:
 	tumbuhan.perbarui(p)
 	rumah.sudut_putar = cahaya._sudut
 	rumah.perbarui(delta)
-	cermin.perbarui(player.camera if player.camera.current else null, not di_menu and rumah.kini == null and not motor.dikendarai and not mobil.dikendarai and not foto.aktif, delta)
+	cermin.perbarui(player.camera if player.camera.current else null, vr == null and not di_menu and rumah.kini == null and not motor.dikendarai and not mobil.dikendarai and not foto.aktif, delta)
 	if di_menu:
 		return
 	var t = player.target()

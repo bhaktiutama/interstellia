@@ -161,7 +161,7 @@ def tekuk_jari(v, k=1.0):
                 b = f'{jari}_0{i + 1}_{s}'; p = S[b][0]
                 ax = lebar * sg if jari != 'thumb' else np.cross(arah, lebar) * -1.0
                 ax = T[:3, :3] @ ax
-                A = np.eye(4); A[:3, :3] = putar(ax, np.radians(a) * k * -sg * (1 if jari != 'thumb' else -sg)); q = (T @ np.r_[p, 1])[:3]; A[:3, 3] = q - A[:3, :3] @ q
+                A = np.eye(4); A[:3, :3] = putar(ax, np.radians(a) * k * (-1 if jari != 'thumb' else 1)); q = (T @ np.r_[p, 1])[:3]; A[:3, 3] = q - A[:3, :3] @ q
                 T = A @ T
                 w = W[:, n.index(b)][:, None]
                 out += w * ((v @ T[:3, :3].T + T[:3, 3]) - v)

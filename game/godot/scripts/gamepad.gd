@@ -11,6 +11,8 @@ var _tbl := {}
 
 ## Getar pegangan: lemah, kuat (0..1), lama (detik). Tanpa gamepad tidak berbuat apa-apa.
 static func getar(lemah: float, kuat: float, lama: float) -> void:
+	if ModeVR.satu:
+		ModeVR.satu.getar(maxf(lemah, kuat), lama)
 	if not Input.get_connected_joypads().is_empty():
 		Input.start_joy_vibration(0, lemah, kuat, lama)
 

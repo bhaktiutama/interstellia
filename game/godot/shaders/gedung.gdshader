@@ -35,7 +35,7 @@ void fragment() {
 		int g = int(v_g.x + 0.5); int n = v_kt.x; bool sz = abs(v_nl.z) > abs(v_nl.x); float W = sz ? v_uk.x : v_uk.z; float H = v_uk.y;
 		vec3 T; vec3 Z = cross(v_T, v_U);
 		vec3 N = sz ? Z * sign(v_nl.z) : v_T * sign(v_nl.x); T = cross(v_U, N);
-		Fas f; f.g = g; f.n = n; f.dd = v_dd; f.W = W; f.H = H; f.T = T; f.up = v_U; f.N = N; f.p = v_dunia; f.V = normalize(CAMERA_POSITION_WORLD - v_dunia);
+		Fas f; f.g = g; f.n = n; f.dd = v_dd; f.W = W; f.H = H; f.T = T; f.up = v_U; f.N = N; f.p = v_dunia; f.V = normalize(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET - v_dunia);
 		f.u = sz ? v_lok.x * sign(v_nl.z) : -v_lok.z * sign(v_nl.x); f.y = v_lok.y; f.jarak = length(v_dunia - CAMERA_POSITION_WORLD); f.ketinggian = v_naik + f.y;
 		bool rumah = g == 3 || g == 9; bool muka = abs((sz ? (v_nl.z < 0.0 ? 1.0 : 2.0) : (v_nl.x < 0.0 ? 3.0 : 4.0)) - v_g.y) < 0.5;
 		Tata t = tata(g, n, W, H, v_g.z, floor(v_g.w * 8.0) / 8.0, v_kt.y == 1); f.fw = length(fwidth(v_dunia)) * 0.7;

@@ -46,7 +46,7 @@ void fragment() {
 	int g = v_i.x; int n = int(v_c.z + 0.5); float jarak = length(v_dunia - CAMERA_POSITION_WORLD);
 	Fas f; f.g = g; f.n = n; f.dd = v_dd; f.W = v_a.z; f.H = v_a.w; f.bay = v_a.x; f.fh = v_a.y; f.bi = v_i.z; f.fi = v_i.w;
 	f.T = v_T; f.up = v_U; f.N = v_Z;
-	f.u = v_c.x + v_q.x; f.y = v_c.y + v_q.y; f.q = v_q; f.p = v_dunia; f.V = normalize(CAMERA_POSITION_WORLD - v_dunia); f.jarak = jarak; f.ketinggian = v_naik + f.y;
+	f.u = v_c.x + v_q.x; f.y = v_c.y + v_q.y; f.q = v_q; f.p = v_dunia; f.V = normalize(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET - v_dunia); f.jarak = jarak; f.ketinggian = v_naik + f.y;
 	f.fw = length(fwidth(v_dunia)) * 0.7; f.toko = jenis == 1; f.si = v_i.z; f.lt = v_a.x; f.xt = v_q.x; f.papan_uv = vec2(v_q.x, v_ref.y - 3.5);
 	vec4 jd = tata(g, n, v_a.z, v_a.w, 0.0, v_c.w, true).jd; if (g == 12) { float l = min((1.0 + 0.3 * v_c.w) / v_a.x, 0.7) * 0.5; jd = vec4(0.5 - l, 0.5 + l, 0.2, 0.8); }
 	f.bk = vec3((jd.y - jd.x) * 0.5 * v_a.x, jd.z * v_a.y, jd.w * v_a.y); if (jenis != 0) f.bk = vec3(0.4, -9.0, 9.0); bool rumah = g == 3 || g == 9; bool ind = industri(g); if (jenis == 7) f.bk = vec3(g == 9 ? min(v_a.x - 1.0, 3.0) * 0.5 : bukaan.x, bukaan.y, bukaan.z);

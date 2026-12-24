@@ -22,6 +22,8 @@ var camera: Camera3D
 var ray: RayCast3D
 var _pitch := 0.0
 var _sandar := 0.0
+var analog := Vector2.ZERO      # stik pengontrol headset: x kanan, y mundur, panjang 0 sampai 1 = bagian dari kecepatan lari
+var arah_jalan := 0.0           # headset: arah kepala terhadap badan bila memilih jalan ke arah kepala
 var bola: Bola
 var otomatis := false                                      # O: maju terus
 var berenang := false
@@ -266,7 +268,7 @@ func _physics_process(delta: float) -> void:
 
 ## Gerak kepala saat melangkah, mendarat, dan berenang (versi web 19a). Kuatnya dari setelan "kepala" (0 mati, 1 penuh).
 func _kepala(dt: float) -> void:
-	var L := float(Setelan.isi["kepala"])
+	var L := 0.0 if ModeVR.hidup else float(Setelan.isi["kepala"])      # di headset kepala pemain sendiri yang bergerak
 	var b := ayun
 	var v := (velocity - Stasiun.atas(global_position) * velocity.dot(Stasiun.atas(global_position))).length() if berpijak else 0.0
 	var jalan := berpijak and v > 0.05 and v < 20.0 and not berenang
@@ -309,6 +311,8 @@ func arah_tombol() -> Vector3:
 	var dir := Vector3(gerak_uji.x, 0, gerak_uji.y)
 	if kunci:
 		return dir.normalized()
+	if analog != Vector2.ZERO:
+		return Vector3(analog.x, 0, analog.y).rotated(Vector3.UP, arah_jalan)
 	if Input.is_physical_key_pressed(KEY_W):
 		dir.z -= 1.0
 	if Input.is_physical_key_pressed(KEY_S):
