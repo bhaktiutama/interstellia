@@ -49,6 +49,17 @@ func _ready() -> void:
 			main.player.angguk(deg_to_rad(float(rq[7])))
 			main.peta._antre.clear()
 			main.peta.perbarui(main.player.global_position, true)
+		elif k.contains(":L:"):                # nama:L:yaw:pitch:jarak:z, kamera luar
+			var ql := k.split(":")
+			k = ql[0]
+			main.luar.buka()
+			main.luar.yaw = deg_to_rad(float(ql[2]))
+			main.luar.pitch = deg_to_rad(float(ql[3]))
+			main.luar.jarak = float(ql[4])
+			main.luar.jarak_t = main.luar.jarak
+			main.luar.sasaran = Vector3(0, 0, float(ql[5]))
+			main.luar.sasaran_t = main.luar.sasaran
+			main.luar.otomatis = false
 		elif k.contains(":"):                  # nama:s:za:h:arah:angguk, titik kamera bebas
 			var q := k.split(":")
 			main.player.pindah(float(q[1]), float(q[2]), float(q[4]), float(q[5]))

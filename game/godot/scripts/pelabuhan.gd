@@ -1,0 +1,842 @@
+class_name Pelabuhan
+extends Node3D
+## Dermaga despun di ujung sumbu, kapsul terowongan, kapal-kapal, dan KS-07S yang bisa diterbangkan. Gerak dan urutannya dari versi web
+## (copper6.md 2.3 sampai 2.6). Semua letak kapal disimpan di kerangka dermaga (inersia); node "dok" memutarnya ke kerangka stasiun.
+
+signal pesan(teks: String)
+
+const RING_Z := -4780.0
+const Z_HUB := -3999.0
+const Z_DOK := -4765.0
+const SUDUT := [PI * 0.25, PI * 0.75, PI * 1.25, PI * 1.75]
+const GERBANG := Vector2(110.0, 166.5)                    # s, za
+const TURUN_KS := -1.58                                    # geser badan KS-07S supaya punggungnya menempel di kerah sandar
+const MATA := Vector3(0.0, 2.55 + TURUN_KS, -1.52)
+const NAMA_KAPAL := {"ks07": ["KS-07S", "KS-07S Kestrel", 1, "10,6 x 10,2"], "pr11": ["PR-11", "PR-11 Petrel", 2, "19 x 13,8"], "gx01": ["GX-01", "GX-01 Ambang", 2, "27,5 x 9,9"]}
+
+var main
+var luar: Luar
+var pemain
+var dok: Node3D
+var siap := false
+var mode := ""                                             # "", kapsul, pilih, masuk, sandar, lepas, terbang, auto
+var perjalanan := false                                    # dari gerbang B1: semuanya 5 kali lebih cepat
+var pernah := {"kapsul": false, "kokpit": false, "terbang": false}
+# kapsul
+var kapsul: Node3D
+var kz := Z_HUB
+var kv := 0.0
+var karah := -1
+var _bas := Basis.IDENTITY
+# kapal
+var kapal: Node3D
+var p := Vector3.ZERO
+var q := Quaternion.IDENTITY
+var v := Vector3.ZERO
+var w := Vector3.ZERO
+var stk := Vector2.ZERO
+var geser := Vector3.ZERO
+var gas := 0.0
+var mesin := 0.0
+var dorong := 1.0
+var belok := 0.0
+var rem := false
+var thr := 0.0
+var rcs := 0.0
+var belakang := false
+var uji := {}                                              # masukan paksa untuk uji: f, sx, sy, roll, kx, ky, boost
+var _t := 0.0
+var _dari := {}
+var _lihat := Vector2.ZERO
+var _lihat_kapsul := Vector2.ZERO
+var _kepala := Vector3.ZERO
+var _akel := Vector3.ZERO
+var _qk := Quaternion.IDENTITY
+var _qk_ada := false
+var _p0 := Transform3D.IDENTITY
+var _T := 0.0                                              # detik simulasi dermaga
+var _bahan_mesin: ShaderMaterial
+var _bahan_ai: ShaderMaterial
+var _tunda: Node3D
+var _ai: Node3D
+var _pandu: MeshInstance3D
+var _pandu_b: StandardMaterial3D
+var _layar: SubViewport
+var _gambar: Control
+var _t_layar := 0.0
+var _gelap: ColorRect
+var _teks_kapsul: Label3D
+var _suara := {}
+
+
+func pasang(m, l: Luar) -> void:
+	main = m
+	luar = l
+	pemain = m.player
+	p = sandaran(0)[0]
+	q = sandaran(0)[1]
+
+
+static func sandaran(i: int) -> Array:
+	var a: float = SUDUT[i]
+	var y := Vector3(-cos(a), -sin(a), 0)
+	var b := Basis(y.cross(Vector3(0, 0, 1)), y, Vector3(0, 0, 1))
+	return [Vector3(84.2 * cos(a), 84.2 * sin(a), RING_Z + (29.5 if i == 2 else -1.0)), b.get_rotation_quaternion()]
+
+
+# ---------- bangun ----------
+func _bangun() -> void:
+	siap = true
+	var a: Node = load("res://assets/luar/Dermaga.glb").instantiate()
+	var ms := {}
+	for n in a.find_children("*", "MeshInstance3D", true, false):
+		ms[str(n.name)] = n.mesh
+	a.free()
+	dok = Node3D.new()
+	add_child(dok)
+	var kaku := {"kaku": true, "warna": Vector3(0.72, 0.73, 0.73)}
+	var b := luar.bahan("luar", kaku)
+	var d := _pasang(ms["SM_dermaga"], b, dok, Luar.LAPIS_DOK)
+	d.position = Vector3(0, 0, RING_Z)
+	# batang dan lorong ikut stasiun, bukan dermaga
+	for i in range(14):
+		_pasang(ms["SM_batang"], b, self, Luar.LAPIS_DOK).position = Vector3(0, 0, -4065.0 - i * 50.0)
+	_pasang(ms["SM_cincin"], b, self, Luar.LAPIS_DOK).position = Vector3(0, 0, -4355.0)
+	_pasang(ms["SM_lorong"], b, self, Luar.LAPIS_DOK).position = Vector3(0, 0, -4018.0)
+	var cincin := MultiMesh.new()
+	cincin.transform_format = MultiMesh.TRANSFORM_3D
+	var tor := TorusMesh.new()
+	tor.inner_radius = 3.08
+	tor.outer_radius = 3.32
+	tor.rings = 40
+	tor.ring_segments = 6
+	cincin.mesh = tor
+	cincin.instance_count = 29
+	for i in range(29):
+		cincin.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, -4035.0 - i * 25.0)))
+	var nyala := StandardMaterial3D.new()
+	nyala.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	nyala.albedo_color = Color(0.62, 0.85, 1.0) * 1.6
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = cincin
+	mi.material_override = nyala
+	add_child(mi)
+	kapsul = Node3D.new()
+	add_child(kapsul)
+	_pasang(ms["SM_kapsul"], luar.bahan("luar", kaku), kapsul, Luar.LAPIS_DOK)
+	_teks_kapsul = Label3D.new()
+	_teks_kapsul.font = load("res://assets/huruf/Inter-Medium.otf")
+	_teks_kapsul.font_size = 40
+	_teks_kapsul.pixel_size = 0.0009
+	_teks_kapsul.modulate = Color(0.44, 0.94, 0.78)
+	_teks_kapsul.outline_size = 0
+	_teks_kapsul.shaded = false
+	_teks_kapsul.position = Vector3(0, 0.22, -1.255)
+	kapsul.add_child(_teks_kapsul)
+	var lk := OmniLight3D.new()
+	lk.light_color = Color(1.0, 0.93, 0.82)
+	lk.light_energy = 0.8
+	lk.omni_range = 6.0
+	lk.light_cull_mask = Luar.LAPIS_DOK
+	lk.position = Vector3(0, 0.9, 0.3)
+	kapsul.add_child(lk)
+	# kapal: pemain di sandaran 1, terjadwal di 2, kargo di 3, cadangan di 4, kapal tunda berpatroli
+	_bahan_mesin = luar.bahan("luar", kaku)
+	_bahan_ai = luar.bahan("luar", {"kaku": true, "warna": Vector3(0.60, 0.575, 0.52)})
+	kapal = _wahana("ks07", _bahan_mesin)
+	dok.add_child(kapal)
+	_ai = _wahana("pr11", _bahan_ai)
+	dok.add_child(_ai)
+	var cad := _wahana("gx01", luar.bahan("luar", {"kaku": true, "warna": Vector3(0.50, 0.49, 0.45)}))
+	dok.add_child(cad)
+	cad.transform = Transform3D(Basis(sandaran(3)[1]), sandaran(3)[0])
+	var kg := Node3D.new()
+	dok.add_child(kg)
+	kg.transform = Transform3D(Basis(sandaran(2)[1]), sandaran(2)[0] - Basis(sandaran(2)[1]).y * 5.35)
+	_pasang(ms["SM_kargo"], b, kg, Luar.LAPIS_DOK)
+	var kt := MultiMesh.new()
+	kt.transform_format = MultiMesh.TRANSFORM_3D
+	kt.use_colors = true
+	kt.use_custom_data = true
+	kt.mesh = ms["SM_kontainer"]
+	kt.instance_count = 24
+	var wr := [Color(0.42, 0.10, 0.05), Color(0.05, 0.13, 0.27), Color(0.62, 0.42, 0.06), Color(0.30, 0.31, 0.33), Color(0.08, 0.22, 0.09)]
+	var i := 0
+	for k in range(6):
+		for xy in [[-2.6, 2.6], [2.6, 2.6], [-2.6, -2.6], [2.6, -2.6]]:
+			kt.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(xy[0], xy[1], -17.0 + k * 6.6)))
+			kt.set_instance_color(i, wr[(k * 3 + (1 if xy[0] > 0.0 else 0) + (2 if xy[1] > 0.0 else 0)) % 5])
+			kt.set_instance_custom_data(i, Color(1, 1, 1, fmod(i * 0.618, 1.0)))
+			i += 1
+	var km := MultiMeshInstance3D.new()
+	km.multimesh = kt
+	km.material_override = luar.bahan("luar", {"peran": 0})
+	km.layers = Luar.LAPIS_DOK
+	kg.add_child(km)
+	_tunda = Node3D.new()
+	dok.add_child(_tunda)
+	_pasang(ms["SM_tunda"], luar.bahan("luar", {"kaku": true, "warna": Vector3(0.70, 0.42, 0.04)}), _tunda, Luar.LAPIS_DOK)
+	for k in range(4):                                     # lampu kerja tiap sandaran
+		for sg: float in [-1.0, 1.0]:
+			var o := OmniLight3D.new()
+			o.light_color = Color(1.0, 0.95, 0.86)
+			o.light_energy = 3.0
+			o.omni_range = 22.0
+			o.omni_attenuation = 1.4
+			o.light_cull_mask = Luar.LAPIS_DOK
+			o.position = Vector3(cos(SUDUT[k]), sin(SUDUT[k]), 0) * 80.5 + Vector3(-sin(SUDUT[k]), cos(SUDUT[k]), 0) * sg * 4.2 + Vector3(0, 0, RING_Z - sg * 8.0)
+			dok.add_child(o)
+	for k in range(4):                                     # nomor sandaran di cincin
+		var t := Label3D.new()
+		t.text = "B%d" % (k + 1)
+		t.font = load("res://assets/huruf/InterDisplay-SemiBold.otf")
+		t.font_size = 160
+		t.pixel_size = 0.016
+		t.modulate = Color(0.9, 0.42, 0.08)
+		t.outline_size = 0
+		t.double_sided = false
+		t.shaded = false
+		var ar := Vector3(cos(SUDUT[k]), sin(SUDUT[k]), 0)
+		var tg := Vector3(-sin(SUDUT[k]), cos(SUDUT[k]), 0)
+		t.transform = Transform3D(Basis(tg, Vector3(0, 0, -1), -ar) * Basis(Vector3.UP, PI), ar * 74.75 + tg * 7.4 + Vector3(0, 0, RING_Z))
+		dok.add_child(t)
+	_panduan()
+	_layar_kokpit()
+	_gelap = ColorRect.new()
+	_gelap.color = Color(0, 0, 0, 0)
+	_gelap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_gelap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cl := CanvasLayer.new()
+	cl.layer = 5
+	add_child(cl)
+	cl.add_child(_gelap)
+
+
+func _pasang(m: Mesh, b: Material, induk: Node, lapis: int) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	n.mesh = m
+	n.material_override = b
+	n.layers = lapis
+	induk.add_child(n)
+	return n
+
+
+func _wahana(id: String, b: ShaderMaterial) -> Node3D:
+	var n := Node3D.new()
+	n.set_meta("id", id)
+	var f := "res://assets/luar/Wahana_%s.glb" % id
+	if id != "ks07" and ResourceLoader.exists(f):
+		var a: Node = load(f).instantiate()
+		for m in a.find_children("*", "MeshInstance3D", true, false):
+			_pasang(m.mesh, b, n, Luar.LAPIS_DOK)
+		a.free()
+		return n
+	var k := KS07SModel.new()
+	k.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, TURUN_KS, 0))
+	n.add_child(k)
+	n.ready.connect(func():
+		for g in k.find_children("*", "GeometryInstance3D", true, false):
+			g.layers = Luar.LAPIS_DOK
+		for nm in ["KakiHidung", "KakiL", "KakiR", "Tangga"]:          # kaki dan tangga ditarik di angkasa
+			var kk = k.root.find_child("SM_KS07S_" + nm, true, false)
+			if kk:
+				kk.visible = false
+		for c in k.find_children("*", "CollisionObject3D", true, false):
+			c.queue_free())
+	return n
+
+
+## Kotak garis seukuran wahana di sandaran 1: hijau berdenyut bila boleh sandar.
+func _panduan() -> void:
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	var u := Vector3(5.6, 2.2, 5.6)
+	for x in [-1, 1]:
+		for y in [-1, 1]:
+			for e in [[Vector3(x, y, -1), Vector3(x, y, 1)], [Vector3(x, -1, y), Vector3(x, 1, y)], [Vector3(-1, x, y), Vector3(1, x, y)]]:
+				im.surface_add_vertex(e[0] * u)
+				im.surface_add_vertex(e[1] * u)
+	for e in [[Vector3(-0.3, 1, 0), Vector3(0.3, 1, 0)], [Vector3(0, 1, -0.3), Vector3(0, 1, 0.3)]]:
+		im.surface_add_vertex(e[0] * u)
+		im.surface_add_vertex(e[1] * u)
+	im.surface_end()
+	_pandu_b = StandardMaterial3D.new()
+	_pandu_b.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_pandu_b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_pandu = MeshInstance3D.new()
+	_pandu.mesh = im
+	_pandu.material_override = _pandu_b
+	_pandu.transform = Transform3D(Basis(sandaran(0)[1]), sandaran(0)[0])
+	_pandu.visible = false
+	dok.add_child(_pandu)
+
+
+func _layar_kokpit() -> void:
+	_layar = SubViewport.new()
+	_layar.size = Vector2i(768, 256)
+	_layar.disable_3d = true
+	_layar.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_layar)
+	_gambar = Control.new()
+	_gambar.size = Vector2(768, 256)
+	_gambar.draw.connect(_lukis)
+	_layar.add_child(_gambar)
+	for j in range(3):                                     # kiri, tengah, kanan; ukuran dan miring dari kokpit.py
+		var tl := deg_to_rad([-14.0, 0.0, 14.0][j])
+		var pj: float = [0.215, 0.30, 0.215][j]
+		var tg: float = [0.175, 0.205, 0.175][j]
+		var c: Vector3 = [Vector3(2.29, 2.105, -0.305), Vector3(2.318, 2.105, 0), Vector3(2.29, 2.105, 0.305)][j]
+		var s := QuadMesh.new()
+		s.size = Vector2(pj, tg)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_texture = _layar.get_texture()
+		m.albedo_color = Color(1.5, 1.5, 1.5)
+		m.uv1_scale = Vector3(1.0 / 3.0, 1, 1)
+		m.uv1_offset = Vector3(j / 3.0, 0, 0)
+		var n := MeshInstance3D.new()
+		n.mesh = s
+		n.material_override = m
+		n.layers = Luar.LAPIS_DOK
+		# kerangka model: hidung +X; muka layar menghadap pilot (-X), lalu miring 24 derajat ke atas
+		var B := Basis(Vector3.UP, tl) * Basis(Vector3.BACK, deg_to_rad(24.0)) * Basis(Vector3.UP, -PI * 0.5)
+		n.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, TURUN_KS, 0)) * Transform3D(B, c + B * Vector3(0, 0.006, 0.0165))
+		kapal.add_child(n)
+	var l := OmniLight3D.new()                              # lampu kabin redup
+	l.light_color = Color(1.0, 0.86, 0.68)
+	l.light_energy = 0.55
+	l.omni_range = 2.6
+	l.light_cull_mask = Luar.LAPIS_DOK
+	l.position = MATA + Vector3(0, 0.12, 0.35)
+	kapal.add_child(l)
+
+
+# ---------- masuk dan keluar ----------
+func aktif() -> bool:
+	return mode != ""
+
+
+func _buka() -> void:
+	luar.tampilkan(true)
+	if not siap:
+		_bangun()
+	visible = true
+
+
+func masuk_kapsul(arah: int) -> void:
+	_buka()
+	karah = arah
+	kz = Z_HUB if arah < 0 else Z_DOK
+	kv = 0.0
+	mode = "kapsul"
+	pernah["kapsul"] = true
+	_bas = Stasiun.basis(Hub.S)
+	_lihat_kapsul = Vector2.ZERO
+	pemain.kendaraan = null
+	pemain.mulai_kendara(self, 0.3)
+	pemain.camera.near = 0.08
+	pemain.camera.far = 120000.0
+	pesan.emit("Kapsul terowongan: meluncur 766 m ke dermaga despun (Shift = 5x)." if arah < 0 else "Kembali ke hub nol-g.")
+
+
+## Gerbang B1 di dinding utara terminal: lift, hub, lalu kapsul, semuanya 5 kali lebih cepat.
+func mulai_perjalanan() -> void:
+	perjalanan = true
+	main.hub.berangkat(true)
+	pesan.emit("Gerbang B1: lorong ke lift dermaga, naik 994 m ke hub nol-g, lalu kapsul terowongan ke modul dermaga (5x). E = langsung ke pilihan wahana.")
+
+
+func ke_dermaga() -> void:
+	if main.hub.di_kabin or main.hub.melayang:
+		main.hub.lepas()
+	_buka()
+	pemain.kendaraan = null
+	pemain.mulai_kendara(self, 0.3)
+	pemain.camera.near = 0.08
+	pemain.camera.far = 120000.0
+	perjalanan = false
+	p = sandaran(0)[0]
+	q = sandaran(0)[1]
+	v = Vector3.ZERO
+	mode = "pilih"
+	_t = 0.0
+	belakang = false
+	_lihat = Vector2(0, -0.05)
+	pesan.emit("Modul dermaga: KS-07S siaga di sandaran 1. E naik, L kembali ke terowongan.")
+
+
+func _duduk() -> void:
+	mode = "sandar"
+	pernah["kokpit"] = true
+	belakang = false
+	_lihat = Vector2(0, -0.05)
+	_gelap.color.a = 0.0
+	pesan.emit("Di kokpit KS-07S. E = lepas sandar, L = keluar ke terowongan.")
+
+
+## Selesai total: kembali jadi pejalan kaki (dipakai saat pindah tempat).
+func batal() -> void:
+	perjalanan = false
+	if mode == "":
+		return
+	_tutup()
+	pemain.kendaraan = null
+	pemain.selesai_kendara(GERBANG.x, GERBANG.y + 8.0, PI, 0.0)
+
+
+func _tutup() -> void:
+	mode = ""
+	visible = false
+	_gelap.color.a = 0.0
+	_layar.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	luar.tampilkan(false)
+	pemain.camera.near = 0.1
+	pemain.camera.far = 9500.0
+	p = sandaran(0)[0]
+	q = sandaran(0)[1]
+	v = Vector3.ZERO
+	thr = 0.0
+	rcs = 0.0
+
+
+func aksi() -> Array:
+	match mode:
+		"kapsul":
+			var sisa := kz - Z_DOK if karah < 0 else Z_HUB - kz
+			return ["lewati" if karah < 0 else "", "Kapsul terowongan: %.1f m/s, sisa %d m. %s" % [kv, int(sisa), "E langsung ke dermaga, Shift 5x" if karah < 0 else "Shift 5x"]]
+		"pilih":
+			return ["naik", "Naik ke KS-07S di sandaran 1 (L kembali ke terowongan)"]
+		"masuk":
+			return ["duduk_kapal", "Langsung duduk di kursi pilot"]
+		"sandar":
+			return ["lepas", "Lepas sandar (L keluar ke terowongan, V %s)" % ("kokpit" if belakang else "kamera belakang")]
+		"lepas":
+			return ["", "Lepas sandar..."]
+		"auto":
+			return ["", "Sandar otomatis, %s lagi" % _m(p.distance_to(sandaran(0)[0]))]
+		"terbang":
+			return ["sandar_auto", "Sandar otomatis ke sandaran 1"] if boleh_sandar() else []
+	return []
+
+
+func lakukan(kunci: String) -> void:
+	match kunci:
+		"lewati":
+			ke_dermaga()
+		"naik":
+			mode = "masuk"
+			_t = 0.0
+			_p0 = _kamera_pilih()
+			pesan.emit("Melayang lewat cincin sandar ke palka atas wahana.")
+		"duduk_kapal":
+			if _t > 0.4:
+				_duduk()
+		"lepas":
+			mode = "lepas"
+			_t = 0.0
+			_bunyi("lepas")
+			pesan.emit("Lepas sandar: menjauh 15 m dari cincin, lalu kendali di tanganmu.")
+		"sandar_auto":
+			mode = "auto"
+			_t = 0.0
+			_dari = {"p": p, "v": v, "q": q, "T": clampf(p.distance_to(sandaran(0)[0]) / 6.0, 8.0, 40.0)}
+			pesan.emit("Sandar otomatis ke sandaran 1.")
+
+
+func boleh_sandar() -> bool:
+	return mode == "terbang" and p.distance_to(sandaran(0)[0]) < 400.0 and v.length() < 30.0
+
+
+func tombol(k: int) -> bool:
+	match k:
+		KEY_E, KEY_ENTER:
+			var a := aksi()
+			if not a.is_empty():
+				lakukan(a[0])
+			return true
+		KEY_L:
+			if mode == "sandar" or mode == "pilih":
+				p = sandaran(0)[0]
+				masuk_kapsul(1)
+			return true
+		KEY_V:
+			if mode in ["sandar", "terbang", "lepas", "auto"]:
+				belakang = not belakang
+				_qk_ada = false
+				_lihat = Vector2(0, -0.05) if not belakang else Vector2.ZERO
+			return true
+		KEY_X:
+			if mode == "terbang":
+				rem = not rem
+				if rem:
+					gas = 0.0
+			return true
+	return k in [KEY_Z, KEY_C, KEY_R, KEY_F, KEY_B, KEY_G, KEY_T, KEY_O, KEY_SPACE, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
+
+
+func tengok(dx: float, dy: float) -> void:
+	if mode == "kapsul":
+		_lihat_kapsul = Vector2(wrapf(_lihat_kapsul.x + dx, -PI, PI), clampf(_lihat_kapsul.y + dy, -1.4, 1.4))
+	elif mode in ["sandar", "lepas", "terbang", "auto"]:
+		_lihat = Vector2(clampf(_lihat.x + dx, -2.4, 2.4), clampf(_lihat.y + dy, -1.2, 1.3))
+
+
+# ---------- langkah ----------
+func langkah(dt: float) -> void:
+	match mode:
+		"kapsul":
+			_langkah_kapsul(dt)
+		"lepas", "terbang", "auto", "sandar":
+			_langkah_kapal(dt)
+		_:
+			_t += dt
+			if mode == "masuk" and _t >= 5.6:
+				_duduk()
+	if mode == "":
+		return
+	var t := kamera_dunia(dt)
+	pemain.global_position = t.origin
+	pemain.velocity = Vector3.ZERO
+	pemain.camera.global_transform = t
+	pemain.camera.fov = 70.0
+
+
+func _langkah_kapsul(dt: float) -> void:
+	var total := Z_HUB - Z_DOK
+	var tempuh := Z_HUB - kz if karah < 0 else kz - Z_DOK
+	var sisa := maxf(0.0, total - tempuh)
+	var cepat := 5.0 if perjalanan or Input.is_physical_key_pressed(KEY_SHIFT) else 1.0
+	kv = minf(70.0, minf(sqrt(8.0 * (tempuh + 0.5)), sqrt(8.0 * sisa))) * cepat
+	kz += karah * minf(kv * dt, sisa)
+	kapsul.transform = Transform3D(_bas * (Basis.IDENTITY if karah < 0 else Basis(Vector3.UP, PI)), Vector3(0, 0, kz))
+	_teks_kapsul.text = "%s\n%d m/s · %d m" % ["DERMAGA" if karah < 0 else "HUB", int(kv), int(sisa)]
+	if sisa <= 0.01:
+		if karah < 0:
+			ke_dermaga()
+		else:
+			_tutup()
+			pemain.kendaraan = null
+			main.hub.ke_hub()
+			main.hub.p = Vector3(0, 0, Z_HUB + 2.5)
+
+
+static func _h(a: float, b: float, dt: float, tau: float) -> float:
+	return a + (b - a) * (1.0 - exp(-dt / tau))
+
+
+static func _sm(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return x * x * (3.0 - 2.0 * x)
+
+
+func _tekan(k: Array) -> float:
+	for x in k:
+		if Input.is_physical_key_pressed(x):
+			return 1.0
+	return 0.0
+
+
+func masukan() -> Dictionary:
+	if not uji.is_empty():
+		return uji
+	if main.layar.layar != "":
+		return {}
+	return {"f": _tekan([KEY_W]) - _tekan([KEY_S]), "sx": _tekan([KEY_C]) - _tekan([KEY_Z]), "sy": _tekan([KEY_R, KEY_SPACE]) - _tekan([KEY_F]), "roll": _tekan([KEY_D]) - _tekan([KEY_A]),
+			"kx": _tekan([KEY_RIGHT]) - _tekan([KEY_LEFT]), "ky": _tekan([KEY_UP]) - _tekan([KEY_DOWN]), "boost": _tekan([KEY_SHIFT])}
+
+
+func _langkah_kapal(dt: float) -> void:
+	_t += dt
+	var s1: Vector3 = sandaran(0)[0]
+	var qs: Quaternion = sandaran(0)[1]
+	thr = 0.0
+	rcs = 0.0
+	if mode != "terbang":
+		belok *= exp(-8.0 * dt)
+		_akel = Vector3.ZERO
+	match mode:
+		"lepas":
+			p = s1 + Vector3(cos(SUDUT[0]), sin(SUDUT[0]), 0) * 15.0 * _sm(_t / 5.0)
+			rcs = 0.6 if _t < 4.5 else 0.0
+			if _t >= 5.0:
+				mode = "terbang"
+				pernah["terbang"] = true
+				v = Vector3.ZERO
+				w = Vector3.ZERO
+				geser = Vector3.ZERO
+				stk = Vector2.ZERO
+				mesin = 0.0
+				gas = 0.0
+				dorong = 1.0
+				rem = false
+				pesan.emit("Terbang bebas. W/S gas, panah mengarahkan hidung, A/D guling, R/F naik turun, Z/C geser samping, Shift dorongan 10x, X rem, V kamera.")
+		"auto":
+			var T: float = _dari["T"]
+			var u := clampf(_t / T, 0.0, 1.0)
+			var u2 := u * u
+			var u3 := u2 * u
+			var p1: Vector3 = _dari["p"] * (2.0 * u3 - 3.0 * u2 + 1.0) + _dari["v"] * T * (u3 - 2.0 * u2 + u) + s1 * (3.0 * u2 - 2.0 * u3)
+			v = (p1 - p) / maxf(dt, 1e-4)
+			p = p1
+			q = (_dari["q"] as Quaternion).slerp(qs, u2 * (3.0 - 2.0 * u))
+			thr = 0.3 * (1.0 - u)
+			rcs = 0.4 if fmod(3.0 * _t, 1.0) < 0.35 else 0.0
+			if u >= 1.0:
+				p = s1
+				q = qs
+				v = Vector3.ZERO
+				mode = "sandar"
+				_bunyi("sandar")
+				pesan.emit("Sudah sandar di sandaran 1. E = lepas sandar lagi, L = keluar ke terowongan.")
+		"terbang":
+			var h := dt
+			while h > 1e-6:
+				var x := minf(h, 1.0 / 60.0)
+				h -= x
+				_terbang(x)
+	kapal.transform = Transform3D(Basis(q), p)
+	_bahan_mesin.set_shader_parameter("semburan", thr)
+
+
+func _terbang(dt: float) -> void:
+	var m := masukan()
+	var f: float = m.get("f", 0.0)
+	var boost: bool = m.get("boost", 0.0) > 0.0
+	stk += (Vector2(m.get("kx", 0.0), m.get("ky", 0.0)) - stk) * (1.0 - exp(-8.0 * dt))
+	var e := Vector3(-0.8 * stk.y, -0.8 * stk.x, -1.0 * m.get("roll", 0.0)) - w
+	w += e.clamp(Vector3.ONE * -1.6 * dt, Vector3.ONE * 1.6 * dt)
+	var wl := w.length()
+	if wl > 1e-6:
+		q = (q * Quaternion(w / wl, wl * dt)).normalized()
+	belok = minf(1.0, (absf(e.x) + absf(e.y) + absf(e.z)) / 0.4)
+	gas = clampf(gas + f * 0.5 * dt, 0.0, 1.0)
+	if rem:
+		gas = 0.0
+	mesin = _h(mesin, gas, dt, 0.35 if gas > mesin else 0.2)
+	dorong = _h(dorong, 10.0 if boost and f > 0.0 else 1.0, dt, 1.2 if boost else 0.3)
+	geser.x = _h(geser.x, m.get("sx", 0.0), dt, 0.08)
+	geser.y = _h(geser.y, m.get("sy", 0.0), dt, 0.08)
+	geser.z = _h(geser.z, 1.0 if f < 0.0 and gas < 0.01 else 0.0, dt, 0.08)
+	_akel = Vector3(3.0 * geser.x, 3.0 * geser.y, -25.0 * mesin * dorong + 4.5 * geser.z)
+	var a := q * _akel
+	if rem:
+		var vl := v.length()
+		if vl < 0.05:
+			rem = false
+			v = Vector3.ZERO
+		else:
+			a -= v / vl * minf(vl / dt, 75.0)
+	v += a * dt
+	p += v * dt
+	thr = mesin * (0.55 + 0.45 * (dorong - 1.0) / 9.0 if dorong > 1.5 else 0.55) + (0.4 if rem else 0.0)
+	rcs = minf(1.0, absf(geser.x) + absf(geser.y) + 0.8 * geser.z + belok + (0.3 if rem else 0.0))
+	# lambung dan batang dermaga tidak bisa ditembus
+	var r := Vector2(p.x, p.y).length()
+	if absf(p.z) < 4034.0 and r < 1110.0:
+		var n := Vector3(p.x, p.y, 0) / maxf(r, 0.01) if 1110.0 - r < 4034.0 - absf(p.z) else Vector3(0, 0, signf(p.z))
+		if n.z == 0.0:
+			p.x = n.x * 1110.0
+			p.y = n.y * 1110.0
+		else:
+			p.z = n.z * 4034.0
+		v -= n * minf(v.dot(n), 0.0)
+	elif p.z > -4810.0 and p.z < -4000.0 and r < 26.0:
+		var n := Vector3(p.x, p.y, 0) / maxf(r, 0.01)
+		p.x = n.x * 26.0
+		p.y = n.y * 26.0
+		v -= n * minf(v.dot(n), 0.0)
+
+
+# ---------- kamera ----------
+func _kamera_pilih() -> Transform3D:                       # di kerangka dermaga
+	var a: float = SUDUT[0]
+	var u := Vector3(cos(a), sin(a), 0)
+	var tg := Vector3(-sin(a), cos(a), 0)
+	var R := 25.0
+	var c: Vector3 = sandaran(0)[0] - u * 0.4
+	var ph := 0.5 + 0.55 * sin(_t * 0.32)
+	var pos := c + tg * R * 0.85 * cos(ph) - Vector3(0, 0, 1) * R * 0.85 * sin(ph) + u * 0.24 * R
+	return Transform3D(Basis.looking_at(c - pos, -u), pos)
+
+
+func kamera_dunia(dt: float) -> Transform3D:
+	var D := Transform3D(luar.inersia(), Vector3.ZERO)
+	if mode == "kapsul":
+		return Transform3D(_bas * Basis(Vector3.UP, _lihat_kapsul.x + (0.0 if karah < 0 else PI)) * Basis(Vector3.RIGHT, _lihat_kapsul.y), Vector3(0, 0, kz) + _bas.y * 0.72)
+	if mode == "pilih":
+		_gelap.color.a = maxf(0.0, 1.0 - _t / 0.8)
+		return D * _kamera_pilih()
+	var S := Transform3D(Basis(q), p)
+	if mode == "masuk":
+		var mata := S * MATA
+		var atas := S * Vector3(MATA.x, 7.0, MATA.z)
+		var qt := Basis.looking_at(mata - atas, q * Vector3(0, 0, -1)).get_rotation_quaternion()
+		var qd := (S.basis * Basis.from_euler(Vector3(_lihat.y, _lihat.x, 0))).get_rotation_quaternion()
+		if _t < 3.2:
+			var k := _sm(_t / 3.2)
+			return D * Transform3D(Basis(_p0.basis.get_rotation_quaternion().slerp(qt, k)), _p0.origin.lerp(atas, k))
+		var u := minf(1.0, (_t - 3.2) / 2.4)
+		var k2 := _sm(u)
+		_gelap.color.a = clampf(1.0 - absf(u - 0.45) / 0.2, 0.0, 1.0)
+		return D * Transform3D(Basis(qt.slerp(qd, k2)), atas.lerp(mata, k2))
+	var tt := Time.get_ticks_msec() * 0.061
+	var vib := 0.0012 * mesin * sqrt(dorong) + 0.0006 * belok if mode == "terbang" else 0.0
+	_kepala = _kepala.lerp((-0.006 * _akel).limit_length(0.09), 1.0 - exp(-dt / 0.15))
+	if not belakang:
+		var pos := S * (MATA + _kepala + Vector3(vib * sin(tt), vib * sin(1.37 * tt + 2.0), 0))
+		return D * Transform3D(S.basis * Basis.from_euler(Vector3(_lihat.y + 0.6 * vib * sin(1.7 * tt), _lihat.x + 0.6 * vib * sin(1.3 * tt + 1.0), 0)), pos)
+	if not _qk_ada:
+		_qk = q
+		_qk_ada = true
+	_qk = _qk.slerp(q, 1.0 - exp(-dt / 0.25))
+	var E := Basis.from_euler(Vector3(-0.7 * _lihat.y, _lihat.x, 0))
+	return D * Transform3D(Basis(_qk) * E * Basis(Vector3.RIGHT, -0.12), p + Basis(_qk) * (E * Vector3(0, 7.0 * 24.0 / 34.0, 24.0) + 12.0 * _kepala))
+
+
+func kamera() -> Transform3D:
+	return kamera_dunia(0.0)
+
+
+func fov() -> float:
+	return 70.0
+
+
+func berat() -> float:
+	return 0.0
+
+
+# ---------- kapal lain, layar, papan ----------
+## Kapal terjadwal: [fase, sisa detik, terlihat, letak, semburan].
+func jadwal(t: float) -> Array:
+	var x := fmod(t, 330.0)
+	var s: Array = sandaran(1)
+	var u := Vector3(cos(SUDUT[1]), sin(SUDUT[1]), 0)
+	if x < 120.0:
+		return ["sandar", 120.0 - x, true, s[0], 0.0]
+	if x >= 210.0 and x < 240.0:
+		return ["pergi", 330.0 - x, false, s[0], 0.0]
+	var pergi := x < 210.0
+	var tau := x - 120.0 if pergi else 330.0 - x
+	return ["berangkat" if pergi else "tiba", 330.0 - x, true, s[0] + u * 14.0 * _sm(tau / 8.0) + Vector3(0, 0, -pow(maxf(0.0, tau - 8.0), 2.0)), (1.0 if pergi else 0.8) if tau > 8.0 else 0.0]
+
+
+func perbarui(dt: float) -> void:
+	_T += dt
+	if perjalanan and mode == "" and main.hub.melayang:
+		masuk_kapsul(-1)
+	if siap and not visible and (luar.aktif):
+		visible = true
+	elif siap and visible and mode == "" and not luar.aktif:
+		visible = false
+	if luar.aktif and not siap:
+		_bangun()
+	if not siap or not visible:
+		return
+	dok.basis = luar.inersia()
+	var a := TAU * _T / 420.0
+	_tunda.transform = Transform3D(Basis.looking_at(Vector3(-sin(a), cos(a), 0), Vector3(0, 0, 1)), Vector3(900.0 * cos(a), 900.0 * sin(a), -4450.0 + 180.0 * sin(a * 0.5)))
+	var j := jadwal(_T)
+	_ai.visible = j[2]
+	_ai.transform = Transform3D(Basis(sandaran(1)[1]), j[3])
+	_bahan_ai.set_shader_parameter("semburan", j[4])
+	if mode in ["", "kapsul", "pilih", "masuk", "sandar"]:
+		kapal.transform = Transform3D(Basis(q), p)
+	kapsul.visible = mode == "kapsul"
+	_pandu.visible = mode in ["terbang", "auto", "lepas"]
+	if _pandu.visible:
+		var ok := boleh_sandar() or mode == "auto"
+		var c := Color(0.25, 1.0, 0.56) if ok else Color(1.0, 0.65, 0.19)
+		c.a = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.006)
+		_pandu_b.albedo_color = c
+	_t_layar += dt
+	if mode in ["masuk", "sandar", "lepas", "terbang", "auto"] and not belakang and _t_layar > 0.1:
+		_t_layar = 0.0
+		_gambar.queue_redraw()
+		_layar.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+static func _m(x: float) -> String:
+	return "%d m" % int(x) if x < 1000.0 else ("%.2f km" % (x / 1000.0)).replace(".", ",")
+
+
+func data_sandar() -> Dictionary:
+	var d: Vector3 = sandaran(0)[0] - p
+	var j := maxf(d.length(), 0.001)
+	var dekat := v.dot(d) / j
+	return {"jarak": j, "v": v.length(), "dekat": dekat, "geser": sqrt(maxf(0.0, v.length_squared() - dekat * dekat)), "lokal": q.inverse() * d}
+
+
+func teks_terbang() -> String:
+	if mode != "terbang":
+		return ""
+	var d := data_sandar()
+	return "%.1f m/s · sandaran %s · mendekat %.1f m/s · gas %d%%%s" % [d["v"], _m(d["jarak"]), d["dekat"], int(gas * 100.0), " · REM" if rem else ""]
+
+
+func _lukis() -> void:
+	var g := _gambar
+	var f: Font = load("res://assets/huruf/Inter-Medium.otf")
+	var hj := Color(0.44, 0.94, 0.78)
+	var kn := Color(0.95, 0.76, 0.31)
+	var d := data_sandar()
+	var ok := boleh_sandar()
+	g.draw_rect(Rect2(0, 0, 256, 256), Color(0.012, 0.05, 0.065))
+	g.draw_rect(Rect2(256, 0, 256, 256), Color(0.01, 0.045, 0.028))
+	g.draw_rect(Rect2(512, 0, 256, 256), Color(0.06, 0.035, 0.012))
+	var tl := func(x: float, y: float, s: String, u: int, w_: Color) -> void: g.draw_string(f, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, u, w_)
+	# kiri: data sandar
+	var br := [["JARAK", _m(d["jarak"])], ["LAJU", "%.1f m/s" % d["v"]], ["DEKAT", "%.1f" % d["dekat"]], ["GESER", "%.1f" % d["geser"]]]
+	for i in range(4):
+		tl.call(16, 46 + i * 44, br[i][0], 20, Color(0.25, 0.55, 0.48))
+		tl.call(108, 46 + i * 44, br[i][1], 28, hj)
+	g.draw_rect(Rect2(16, 214, 224, 14), Color(0.07, 0.23, 0.20))
+	g.draw_rect(Rect2(16, 214, 224.0 * minf(1.0, d["v"] / 300.0), 14), Color(0.17, 0.48, 0.39) if d["v"] < 30.0 else Color(0.66, 0.39, 0.16))
+	g.draw_rect(Rect2(16 + 22.4 - 1, 208, 3, 26), Color(0.91, 0.93, 0.95))
+	# tengah: arah sandaran dan arah gerak
+	var c := Vector2(384, 138)
+	var rj := 100.0
+	for k in [1.0, 0.33]:
+		g.draw_arc(c, rj * k, 0, TAU, 64, Color(0.17, 0.48, 0.39), 2.0, true)
+	g.draw_line(c - Vector2(rj, 0), c + Vector2(rj, 0), Color(0.17, 0.48, 0.39), 1.5)
+	g.draw_line(c - Vector2(0, rj), c + Vector2(0, rj), Color(0.17, 0.48, 0.39), 1.5)
+	var l: Vector3 = d["lokal"]
+	var hh := maxf(Vector2(l.x, l.y).length(), 0.001)
+	var blk := l.z > 0.0
+	var kk := 1.0 if blk else minf(1.0, atan2(hh, -l.z) / (PI * 0.5))
+	g.draw_circle(c + Vector2(l.x, -l.y) / hh * kk * rj, 9.0, Color(1.0, 0.31, 0.25) if blk else (Color(0.49, 1.0, 0.60) if ok else kn))
+	var vb := q.inverse() * v
+	if vb.length() > 0.3:
+		var vh := maxf(Vector2(vb.x, vb.y).length(), 0.001)
+		var mundur := vb.z > 0.0
+		var o := c + Vector2(vb.x, -vb.y) / vh * (-1.0 if mundur else 1.0) * minf(1.0, atan2(vh, absf(vb.z)) / (PI * 0.5)) * rj
+		if mundur:
+			g.draw_line(o - Vector2(8, 8), o + Vector2(8, 8), kn, 2.5)
+			g.draw_line(o - Vector2(8, -8), o + Vector2(8, -8), kn, 2.5)
+		else:
+			g.draw_arc(o, 8, 0, TAU, 24, Color(0.91, 0.93, 0.95), 2.5, true)
+			for e in [[Vector2(-17, 0), Vector2(-8, 0)], [Vector2(8, 0), Vector2(17, 0)], [Vector2(0, -16), Vector2(0, -8)]]:
+				g.draw_line(o + e[0], o + e[1], Color(0.91, 0.93, 0.95), 2.5)
+	tl.call(266, 26, "SANDARAN 1 · " + _m(d["jarak"]), 18, hj)
+	# kanan: keadaan
+	var jauh: bool = mode == "terbang" and d["jarak"] < 400.0 and d["v"] >= 30.0
+	var md: String = "REM" if rem else ("E SANDAR" if ok else ("KURANGI LAJU" if jauh else {"terbang": "TERBANG", "sandar": "SANDAR", "lepas": "LEPAS", "auto": "SANDAR...", "masuk": "SIAP"}.get(mode, "")))
+	tl.call(528, 52, md, 30, kn if rem or jauh else hj)
+	tl.call(528, 100, "STASIUN  " + _m(p.length()), 21, hj)
+	for i in range(2):
+		tl.call(528, 142 + i * 38, ["MESIN", "RCS"][i], 19, kn)
+		g.draw_rect(Rect2(600, 128 + i * 38, 150, 14), Color(0.20, 0.13, 0.05))
+		g.draw_rect(Rect2(600, 128 + i * 38, 150.0 * clampf([thr, rcs][i], 0.0, 1.0), 14), kn)
+	tl.call(528, 232, "KAKI NAIK", 18, hj)
+
+
+func _bunyi(_n: String) -> void:
+	if _suara.has(_n):
+		_suara[_n].play()
+
+
+## Baris papan keberangkatan: [kapal, tujuan, sandaran, keadaan].
+func papan() -> Array:
+	var j := jadwal(_T)
+	var mm := func(s: float) -> String: return "%d:%02d" % [int(s) / 60, int(s) % 60]
+	var st: String = {"sandar": "NAIK · " + mm.call(j[1]), "berangkat": "BERANGKAT", "tiba": "TIBA · " + mm.call(j[1]), "pergi": "DI JALAN"}[j[0]]
+	return [["KS-07S", "Orbit Saturnus (bebas)", "B1", "SIAP · GERBANG B1" if mode in ["", "kapsul", "pilih"] else ("NAIK" if mode in ["masuk", "sandar"] else "TERBANG")], ["PR-11", "Terjadwal · Mimas", "B2", st], ["CG-3", "Kargo · Enceladus", "B3", "BONGKAR MUAT"], ["TG-1", "Kapal tunda · patroli", "-", "BERTUGAS"], ["GX-01", "Wahana cadangan · parkir", "B4", "SIAGA"]]

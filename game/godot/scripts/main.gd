@@ -32,6 +32,9 @@ var hub: Hub
 var orang: Orang
 var rel: Rel
 var burung: Burung
+var luar: Luar
+var bola: Bola
+var pelabuhan: Pelabuhan
 var aksi: AksiStasiun
 var hujan: Hujan
 var cooper: DistrikCooper
@@ -146,6 +149,10 @@ func _susun_angkutan() -> void:
 	add_child(rel)
 	rel.pasang(peta, player)
 	rel.pesan.connect(_say)
+	luar = Luar.new()
+	luar.name = "Luar"
+	add_child(luar)
+	luar.pasang(self)
 	burung = Burung.new()
 	burung.name = "Burung"
 	add_child(burung)
@@ -160,6 +167,12 @@ func _susun_angkutan() -> void:
 	lalu.name = "LaluLintas"
 	add_child(lalu)
 	lalu.pasang(peta, player, trem)
+	bola = Bola.new()
+	bola.name = "Bola"
+	add_child(bola)
+	bola.pasang(peta, player)
+	bola.pesan.connect(_say)
+	player.bola = bola
 	orang = Orang.new()
 	orang.name = "Orang"
 	add_child(orang)
@@ -171,6 +184,12 @@ func _susun_angkutan() -> void:
 	add_child(aksi)
 	aksi.pasang(peta, player, trem, lalu, hub)
 	aksi.rel = rel
+	pelabuhan = Pelabuhan.new()
+	pelabuhan.name = "Pelabuhan"
+	add_child(pelabuhan)
+	pelabuhan.pasang(self, luar)
+	pelabuhan.pesan.connect(_say)
+	aksi.pelabuhan = pelabuhan
 	aksi.buka_tujuan.connect(func(l, i): layar.tujuan(l, i))
 	aksi.pesan.connect(_say)
 	player.aksi = aksi
@@ -195,6 +214,10 @@ func syarat_paspor(id: String) -> bool:
 			return rel.get_meta(id, false)
 		"gerhana":
 			return cahaya.angkasa.pernah
+		"luar":
+			return luar.pernah
+		"kapsul", "kokpit", "terbang":
+			return pelabuhan.pernah[id]
 		"nolg":
 			return rel.get_meta("nol", false)
 	return false
@@ -284,10 +307,29 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if luar and luar.aktif and siap and layar.layar == "":
+		var mm := event as InputEventMouseMotion
+		if mm and (mm.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT) or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
+			luar.putar(mm.relative.x, mm.relative.y)
+			return
+		var mb := event as InputEventMouseButton
+		if mb and mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			luar.roda(mb.button_index == MOUSE_BUTTON_WHEEL_UP)
+			return
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo or not siap or di_menu or layar.layar != "":
 		return
+	if pelabuhan.aktif() and pelabuhan.tombol(k.physical_keycode):
+		return
+	if luar.aktif:
+		if k.physical_keycode == KEY_V:
+			luar.tutup()
+			return
+		if luar.tombol(k.physical_keycode):
+			return
 	if TOMBOL.has(k.physical_keycode):
+		if luar.aktif:
+			luar.tutup()
 		ke_tempat(TOMBOL[k.physical_keycode])
 		return
 	match k.physical_keycode:
@@ -296,6 +338,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				mobil.turun()
 			else:
 				motor.ganti()
+		KEY_V:
+			if player.kendaraan == null and rumah.kini == null:
+				luar.buka()
+				_say(luar.hud())
 		KEY_N:
 			_say(awan.ganti())
 		KEY_Z:
@@ -323,6 +369,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_bisu = not _bisu
 			AudioServer.set_bus_mute(0, _bisu)
 			_say("Suara mati." if _bisu else "Suara nyala.")
+		KEY_R:
+			if player.kendaraan == null and rumah.kini == null:
+				ke_tempat("cooper")
 		KEY_F5:
 			simpan()
 			_say("Tersimpan.")
@@ -422,6 +471,10 @@ func _process(delta: float) -> void:
 	hub.perbarui(delta)
 	rel.perbarui(delta)
 	burung.perbarui(delta, hujan.k)
+	luar.perbarui(delta)
+	bola.perbarui(delta)
+	hub.cepat = pelabuhan.perjalanan
+	pelabuhan.perbarui(delta)
 	orang.hujan_k = hujan.k
 	lalu.perbarui(delta)
 	peta.perbarui(p)

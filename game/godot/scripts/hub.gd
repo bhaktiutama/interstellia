@@ -16,6 +16,7 @@ var r := Stasiun.R                                        # jarak kabin dari sum
 var laju := 0.0
 var arah := 0                                              # 1 naik, -1 turun
 var di_kabin := false
+var cepat := false                                         # perjalanan gerbang B1
 var melayang := false
 var di_dek := false
 var kabin: Node3D
@@ -76,7 +77,7 @@ func ke_dek(naik: bool) -> void:
 		pemain.global_position = Stasiun.pos(DEK.x, DEK.y - 6.5, DEK.z + 0.05)
 		pemain.berpijak = false
 		pemain._tegakkan()
-		pesan.emit("Dek pandang 175 m. Di sini berat %.2f g. B: lempar bola, H: jatuhkan bola ke luar pagar." % (Stasiun.berat(pemain.global_position, 0.0)))
+		pesan.emit("Dek pandang 175 m. Di sini berat %.2f g. B: lempar bola, G: jatuhkan bola ke luar pagar." % (Stasiun.berat(pemain.global_position, 0.0)))
 	else:
 		pemain.pindah(DEK.x, DEK.y - 22.76, 180.0)
 
@@ -114,7 +115,7 @@ func perbarui(dt: float) -> void:
 		h -= x
 		var tempuh := Stasiun.R - r if arah > 0 else r - R_ATAS
 		var sisa := r - R_ATAS if arah > 0 else Stasiun.R - r
-		laju = minf(20.0, minf(sqrt(2.0 * (tempuh + 0.5)), sqrt(2.0 * maxf(sisa, 0.0)))) * (5.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0)
+		laju = minf(20.0, minf(sqrt(2.0 * (tempuh + 0.5)), sqrt(2.0 * maxf(sisa, 0.0)))) * (5.0 if Input.is_physical_key_pressed(KEY_SHIFT) or cepat else 1.0)
 		r -= arah * minf(laju * x, sisa)
 		if sisa <= 0.002:
 			_kabin_letak()
@@ -223,6 +224,22 @@ func dekat_kabin() -> bool:
 func turun() -> void:
 	pemain.kendaraan = null
 	berangkat(false)
+
+
+## Pemain berpindah ke kapsul dermaga: kabin dan pelayangan dilepas tanpa memindahkan pemain.
+func lepas() -> void:
+	di_kabin = false
+	melayang = false
+	r = Stasiun.R
+	_kabin_letak()
+	if tumpang:
+		tumpang.queue_free()
+		tumpang = null
+	pemain.kendaraan = null
+
+
+func dekat_kapsul() -> bool:
+	return melayang and p.z < -3990.0 and Vector2(p.x, p.y).length() < 12.0
 
 
 ## Keluar dari hub atau kabin karena pindah tempat.

@@ -8,6 +8,7 @@ var angkasa := Angkasa.new()
 var kabar := ""                                          # pemberitahuan gerhana, diambil main.gd
 var jam := 10.0
 var malam := 0.0
+var luar := false                                        # kamera di luar silinder: tanpa kabut, ambien bintang dan pantulan Saturnus
 var _sudut := 0.0
 
 
@@ -43,6 +44,7 @@ func _ready() -> void:
 	matahari.directional_shadow_blend_splits = true
 	matahari.shadow_blur = 1.6
 	matahari.shadow_normal_bias = 1.4
+	matahari.light_cull_mask = 0xFFFFFFFF & ~(3 << 18)
 	add_child(matahari)
 
 
@@ -71,7 +73,7 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	rs.global_shader_parameter_set("st_garis", g)
 	rs.global_shader_parameter_set("st_ambien", amb)
 	rs.global_shader_parameter_set("st_kabut", Vector3(kabut.r, kabut.g, kabut.b))
-	rs.global_shader_parameter_set("st_kabut_k", 0.00015 * (1.0 + 0.25 * tutup + 0.9 * ov + 4.0 * pagi))
+	rs.global_shader_parameter_set("st_kabut_k", 0.00015 * (1.0 + 0.25 * tutup + 0.9 * ov + 4.0 * pagi) * (0.12 if luar else 1.0))
 	rs.global_shader_parameter_set("st_cap", cap)
 	rs.global_shader_parameter_set("st_malam", malam)
 	rs.global_shader_parameter_set("st_seberang", seberang)
@@ -88,6 +90,6 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	matahari.light_energy = kuat * 1.0
 	env.ambient_light_color = Color(amb.x, amb.y, amb.z).linear_to_srgb()
 	env.ambient_light_energy = 1.0
-	env.tonemap_exposure = lerpf(1.5, 0.85, day)
+	env.tonemap_exposure = 0.85 if luar else lerpf(1.5, 0.85, day)
 	var up := Stasiun.atas(p)
 	matahari.global_basis = Basis.looking_at(-up, Vector3(0, 0, 1))

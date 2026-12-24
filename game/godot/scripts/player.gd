@@ -20,6 +20,12 @@ var _tadi_pijak := false
 var camera: Camera3D
 var ray: RayCast3D
 var _pitch := 0.0
+var bola: Bola
+var otomatis := false                                      # O: maju terus
+var berenang := false
+var arungan := 0.0                                         # kedalaman air di kaki (m)
+var langkah_kaki := 0                                      # hitungan tapak, dipakai suara
+var ayun := {"fase": 0.0, "lari": 0.0, "amp": 0.0, "y": 0.0, "vy": 0.0, "t": 0.0, "udara": 0.0, "di_udara": false}
 var kunci := false              # layar peta atau menu terbuka: gerak dan tengok berhenti
 var orang: Orang = null          # pejalan kaki yang tidak boleh ditembus
 var mobil: Node = null          # mobil parkir yang bisa dikemudikan (mobil.gd)
@@ -75,10 +81,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	if mb and mb.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
+	var mw := event as InputEventMouseButton
+	if mw and mw.pressed and bola and bola.tahan and mw.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		bola.roda(mw.button_index == MOUSE_BUTTON_WHEEL_UP, mw.ctrl_pressed)
+		return
 	var k := event as InputEventKey
+	if k and not k.echo and bola and (rumah == null or rumah.kini == null) and bola.tekan(k.physical_keycode, k.pressed):
+		get_viewport().set_input_as_handled()
+		return
 	if k == null or not k.pressed or k.echo:
 		return
-	if kendaraan and k.physical_keycode == KEY_E and kendaraan is Hub:
+	if k.physical_keycode == KEY_O and kendaraan == null:
+		otomatis = not otomatis
+		return
+	if kendaraan and k.physical_keycode == KEY_E and (kendaraan is Hub or (kendaraan is Tumpangan and aksi and aksi.pelabuhan.perjalanan)):
 		aksi.lakukan()
 		return
 	if kendaraan and k.physical_keycode != KEY_ESCAPE:
@@ -203,6 +219,8 @@ func _physics_process(delta: float) -> void:
 		var kec := WALK if Input.is_physical_key_pressed(KEY_SHIFT) else RUN
 		if Input.is_physical_key_pressed(KEY_X):
 			kec = TURBO
+		if arungan > 0.15 and kec != TURBO:                  # air menahan langkah; lebih dalam dari 1,25 m berenang
+			kec = (1.1 if kec == WALK else 1.7) if berenang else kec * (1.0 - 0.55 * arungan / 1.25)
 		var tuju := global_basis * dir * kec
 		var datar := (velocity - up * v_atas).move_toward(tuju, 40.0 * delta)
 		velocity = datar + up * minf(v_atas, 0.0)
@@ -225,6 +243,11 @@ func _physics_process(delta: float) -> void:
 				k.y += dg.y
 				global_position = Stasiun.pos(k.x, k.y, k.z)
 		var g: float = peta.tinggi(k.x, k.y)
+		var w := peta.air(k.x, k.y) if absf(k.z - g) < 3.5 else Vector2.ZERO
+		berenang = w.y > 1.25
+		arungan = minf(w.y, 1.25)
+		if w.y > 0.0:
+			g = w.x - (1.4 if berenang else w.y)               # berenang: mata 0,3 m di atas air
 		if k.z <= g + (0.25 if _tadi_pijak and v_atas <= 0.5 and not is_on_floor() else 0.0) and v_atas <= 0.5:
 			global_position = Stasiun.pos(k.x, clampf(k.y, 1.0, 7999.0), g)
 			velocity -= up * v_atas
@@ -233,6 +256,47 @@ func _physics_process(delta: float) -> void:
 			global_position = Stasiun.pos(k.x, clampf(k.y, 1.0, 7999.0), k.z)
 	_tadi_pijak = berpijak
 	_tegakkan()
+	_kepala(delta)
+
+
+## Gerak kepala saat melangkah, mendarat, dan berenang (versi web 19a). Kuatnya dari setelan "kepala" (0 mati, 1 penuh).
+func _kepala(dt: float) -> void:
+	var L := float(Setelan.isi["kepala"])
+	var b := ayun
+	var v := (velocity - Stasiun.atas(global_position) * velocity.dot(Stasiun.atas(global_position))).length() if berpijak else 0.0
+	var jalan := berpijak and v > 0.05 and v < 20.0 and not berenang
+	if jalan:
+		var f0: float = b["fase"]
+		b["fase"] += v * dt / (1.3 if v > 3.0 else 0.72)
+		if floorf(b["fase"]) != floorf(f0):
+			langkah_kaki += 1
+	b["lari"] = lerpf(b["lari"], 1.0 if v > 3.0 else 0.0, 1.0 - exp(-dt / 0.25))
+	b["amp"] = lerpf(b["amp"], 1.0 if jalan else 0.0, 1.0 - exp(-dt / (0.15 if jalan else 0.22)))
+	if not berpijak:
+		b["udara"] += dt
+	elif b["di_udara"]:
+		b["vy"] -= L * minf(2.2, 0.35 + 1.1 * b["udara"]) if b["udara"] > 0.12 else 0.0
+		b["udara"] = 0.0
+	b["di_udara"] = not berpijak
+	b["vy"] += (-140.0 * b["y"] - 16.5 * b["vy"]) * dt
+	b["y"] += b["vy"] * dt
+	b["t"] += dt
+	var k: float = b["lari"]
+	var a: float = L * b["amp"]
+	var ph: float = TAU * (b["fase"] - 0.12 * k)
+	var sw: float = sin(PI * b["fase"])
+	var diam: float = L * (1.0 - b["amp"]) if berpijak and not jalan else 0.0
+	var oy: float = -a * (0.018 + 0.018 * k) * cos(ph) + diam * 0.004 * sin(TAU * 0.23 * b["t"]) + b["y"]
+	var ox: float = a * (0.012 + 0.006 * k) * sw
+	var gl: float = a * deg_to_rad(0.35 + 0.4 * k) * sw
+	var ang: float = -a * deg_to_rad(0.12 + 0.28 * k) * cos(ph) + diam * deg_to_rad(0.12) * sin(TAU * 0.23 * b["t"] - 0.8) + b["y"] * 0.25
+	if berenang:
+		var s := L * (0.6 + 0.4 * minf(1.0, v))
+		oy = s * (0.035 * sin(TAU * 0.42 * b["t"]) + 0.02 * sin(TAU * 1.1 * b["t"]))
+		gl = s * deg_to_rad(1.4) * sin(TAU * 0.31 * b["t"])
+		ox = 0.0
+		ang = s * deg_to_rad(0.8) * sin(TAU * 0.42 * b["t"] + 1.2)
+	camera.transform = Transform3D(Basis(Vector3.RIGHT, _pitch + ang) * Basis(Vector3.BACK, gl), Vector3(ox, 1.7 + oy, 0))
 
 
 ## Arah tombol gerak di kerangka badan, panjang 0 atau 1.
@@ -244,6 +308,9 @@ func arah_tombol() -> Vector3:
 		dir.z -= 1.0
 	if Input.is_physical_key_pressed(KEY_S):
 		dir.z += 1.0
+		otomatis = false
+	elif otomatis and kendaraan == null:
+		dir.z = -1.0
 	if Input.is_physical_key_pressed(KEY_A):
 		dir.x -= 1.0
 	if Input.is_physical_key_pressed(KEY_D):

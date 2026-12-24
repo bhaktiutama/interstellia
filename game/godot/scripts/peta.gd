@@ -267,6 +267,28 @@ func tinggi(s: float, za: float) -> float:
 
 
 ## Jenis permukaan di (s, za) dari warna peta lahan, aturan sama dengan surfaceAt() versi web: keras, tanah, rumput, atau air.
+const DANAU := [[900.0, 2950.0, 90.0, 60.0], [1800.0, 4300.0, 180.0, 110.0], [4100.0, 5600.0, 220.0, 140.0]]
+
+
+static func sungai(s: float) -> float:
+	var t := TAU * s / Stasiun.KEL
+	return 2500.0 + 110.0 * sin(3.0 * t + 0.7) + 55.0 * sin(7.0 * t + 2.1)
+
+
+## Air di titik itu: (tinggi permukaan, kedalaman); kedalaman 0 bila kering atau di atas jembatan (copper3.md 2.6).
+func air(s: float, za: float) -> Vector2:
+	if za > 2300.0 and za < 2700.0:
+		var sl := (sungai(s + 1.0) - sungai(s - 1.0)) * 0.5
+		var dd := absf(za - sungai(s)) / sqrt(1.0 + sl * sl)
+		if dd < 20.0 and tinggi(s, za) < -1.2:
+			return Vector2(tinggi(s, za), minf(2.5, (20.0 - dd) * 0.35))
+	for d in DANAU:
+		var q := Vector2(Stasiun.bungkus(s - d[0]) / d[2], (za - d[1]) / d[3]).length()
+		if q < 1.0:
+			return Vector2(0.0, minf(3.0, (1.0 - q) * minf(d[2], d[3]) * 0.15))
+	return Vector2.ZERO
+
+
 func jenis_tanah(s: float, za: float) -> String:
 	var x := clampi(int(fposmod(s, Stasiun.KEL) / Stasiun.KEL * lahan_cpu.get_width()), 0, lahan_cpu.get_width() - 1)
 	var y := clampi(int((1.0 - za / Stasiun.L) * lahan_cpu.get_height()), 0, lahan_cpu.get_height() - 1)
@@ -480,20 +502,16 @@ func _buat_kaca() -> void:
 			var a: float = PI + sisi * lerpf(15.0 / 1000.0, 44.0 / 1080.0, f)
 			return Vector3(cos(a), sin(a), 0) * lerpf(1000.0, 1080.0, f) + Vector3(0, 0, za - 4000.0)
 		for i in range(160):
-			var pita := [[0.0, 0.10, Color(0.20, 0.17, 0.13, 0.0)], [0.10, 0.30, Color(0.11, 0.12, 0.14, 0.0)], [0.30, 0.42, Color(0.55, 0.50, 0.38, 0.8) if i % 3 else Color(0.09, 0.095, 0.11, 0.0)], [0.42, 0.60, Color(0.13, 0.14, 0.16, 0.0)], [0.60, 0.72, Color(0.55, 0.50, 0.38, 0.8) if i % 4 else Color(0.09, 0.095, 0.11, 0.0)], [0.72, 1.0, Color(0.10, 0.105, 0.115, 0.0)]]
-			for q in pita:
-				var a0: Vector3 = titik.call(q[0], i * 50.0)
-				var b0: Vector3 = titik.call(q[1], i * 50.0)
-				var a1: Vector3 = titik.call(q[0], i * 50.0 + 50.0)
-				var b1: Vector3 = titik.call(q[1], i * 50.0 + 50.0)
-				for t in [a0, b0, a1, b0, b1, a1]:
-					sw.set_color(q[2])
-					sw.set_uv(Vector2(0.7, 0.0))
-					sw.set_normal(Vector3(0, -sisi, 0) * -1.0)
-					sw.add_vertex(t)
+			for t in [titik.call(0.0, i * 50.0), titik.call(1.0, i * 50.0), titik.call(0.0, i * 50.0 + 50.0), titik.call(1.0, i * 50.0), titik.call(1.0, i * 50.0 + 50.0), titik.call(0.0, i * 50.0 + 50.0)]:
+				sw.set_normal(Vector3(-sin(PI + sisi * 0.027), cos(PI + sisi * 0.027), 0) * -sisi)
+				sw.add_vertex(t)
 	var dw := MeshInstance3D.new()
 	dw.mesh = sw.commit()
-	dw.material_override = _mat["padat"]
+	var bd := ShaderMaterial.new()
+	bd.shader = load("res://shaders/penampang.gdshader")
+	bd.set_shader_parameter("panel_n", load("res://assets/luar/T_Lambung_N.png"))
+	bd.set_shader_parameter("panel_m", load("res://assets/luar/T_Lambung_M.png"))
+	dw.material_override = bd
 	dw.name = "DindingSkyway"
 	dw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dw)

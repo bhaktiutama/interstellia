@@ -13,6 +13,7 @@ var pemain
 var trem: Trem
 var lalu: LaluLintas
 var hub: Hub
+var pelabuhan: Pelabuhan
 var rel: Rel
 var duduk: Tumpangan                                      # di bangku
 var naik_bus: LaluLintas.Bus
@@ -42,10 +43,14 @@ func aksi() -> Array:
 		return ["turun_bus", "Turun di halte %s" % naik_bus.lajur.halte[naik_bus.si][1]] if naik_bus.kini[4] > 0.5 else ["", "Bus %s, berikutnya halte %s" % [LaluLintas.JALUR_BUS[naik_bus.jalur][2], naik_bus.lajur.halte[naik_bus.si][1]]]
 	if rel.j:
 		return rel.aksi()
+	if pelabuhan.aktif():
+		return pelabuhan.aksi()
+	if pelabuhan.perjalanan and hub.di_kabin:
+		return ["ke_dermaga", "Langsung ke pilihan wahana (lift %d m lagi)" % int(hub.r)]
 	if hub.di_kabin:
 		return ["", "Lift: %d m dari tanah, %d m/s, sisa %d detik" % [int(Stasiun.R - hub.r), int(hub.laju), int(hub.sisa_waktu())]]
 	if hub.melayang:
-		return ["lift_turun", "Turun dengan lift ke tanah"] if hub.dekat_kabin() else []
+		return ["kapsul", "Naik kapsul terowongan ke dermaga"] if hub.dekat_kapsul() else (["lift_turun", "Turun dengan lift ke tanah"] if hub.dekat_kabin() else [])
 	if duduk:
 		return ["berdiri", "Berdiri"]
 	if pemain.kendaraan:
@@ -63,6 +68,8 @@ func aksi() -> Array:
 	for q in PLAKAT:
 		if _jarak(q[0], q[1]) < q[2]:
 			return ["plakat", q[3]]
+	if _jarak(Pelabuhan.GERBANG.x, Pelabuhan.GERBANG.y) < 4.0:
+		return ["gerbang", "Gerbang B1: lift ke hub, terowongan, lalu wahana (otomatis)"]
 	if _jarak(Hub.S, Hub.ZA) < 8.0:
 		return ["lift", "Naik lift ke sumbu"]
 	if absf(Stasiun.bungkus(k.x - Hub.DEK.x)) < 6.0 and absf(k.y - Hub.PINTU_DEK) < 4.0:
@@ -87,6 +94,9 @@ func lakukan() -> bool:
 	if a.is_empty():
 		return false
 	var k := Stasiun.koord(pemain.global_position)
+	if pelabuhan.aktif():
+		pelabuhan.lakukan(a[0])
+		return true
 	match a[0]:
 		"trem":
 			trem.masuk(pemain, k.y)
@@ -104,6 +114,13 @@ func lakukan() -> bool:
 		"rel_layar":
 			var lt := rel.dekat_layar()
 			buka_tujuan.emit(lt[0], lt[1])
+		"gerbang":
+			pelabuhan.mulai_perjalanan()
+		"ke_dermaga":
+			pelabuhan.ke_dermaga()
+		"kapsul":
+			hub.lepas()
+			pelabuhan.masuk_kapsul(-1)
 		"lift":
 			hub.berangkat(true)
 		"lift_turun":
@@ -224,3 +241,4 @@ func lepas() -> void:
 	berdiri()
 	rel.batal()
 	hub.batal()
+	pelabuhan.batal()
