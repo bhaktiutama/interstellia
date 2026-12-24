@@ -61,6 +61,7 @@ var hasil := {}
 var sekitar := PackedFloat32Array()                       # s, za, vs, vz orang dalam 6 m dari pemain (potret terakhir)
 # gambar
 var tamu: Array = []                                       # orang dari luar daftar (pertandingan baseball): [s, za, hd, pose, laju, fase, tokoh, benih, naik]
+var tamu_kini: Array = []                                  # salinan yang dibaca utas kerja; hanya diganti saat utas diam
 var _mm: Array = []
 var _bayang: Array = []
 var _payung: MultiMeshInstance3D
@@ -653,7 +654,7 @@ func _susun(p: Vector2, jam: float, t: float) -> void:
 			x[13] = 1.0 if ps == 2 else 0.0
 			x[14] = float((benih[i] * 7) % 8)
 			py.append_array(x)
-	for q in tamu:
+	for q in tamu_kini:
 		var d2 := pow(Stasiun.bungkus(q[0] - p.x), 2.0) + pow(q[1] - p.y, 2.0)
 		if d2 > 160000.0:
 			continue

@@ -47,6 +47,7 @@ var pelabuhan: Pelabuhan
 var sipil: Sipil
 var aksi: AksiStasiun
 var penumpang: PenumpangBus
+var lampu_lapak: LampuLapak
 var hujan: Hujan
 var cooper: DistrikCooper
 var layar: Antarmuka
@@ -205,6 +206,10 @@ func _susun_angkutan() -> void:
 	penumpang.name = "Penumpang"
 	add_child(penumpang)
 	penumpang.pasang(self)
+	lampu_lapak = LampuLapak.new()
+	lampu_lapak.name = "LampuLapak"
+	add_child(lampu_lapak)
+	lampu_lapak.pasang(peta, peta.monumen.lapak)
 	pelabuhan = Pelabuhan.new()
 	pelabuhan.name = "Pelabuhan"
 	add_child(pelabuhan)
@@ -608,6 +613,7 @@ func _process(delta: float) -> void:
 	orang.hujan_k = hujan.k
 	lalu.perbarui(delta)
 	penumpang.perbarui(delta)
+	lampu_lapak.perbarui(delta, player.camera.global_position, cahaya.malam, cahaya.mutu)
 	if papan_halte:
 		papan_halte.perbarui(delta)
 	peta.perbarui(p)

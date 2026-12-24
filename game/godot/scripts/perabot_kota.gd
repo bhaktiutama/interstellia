@@ -105,6 +105,9 @@ func muat(derau: Texture2D, induk: Node3D) -> void:
 		_bahan_jauh[nm].set_shader_parameter("rentang", Vector2(q[2][-1], 1e6))
 		_bahan_jauh[nm].set_shader_parameter("ikut", false)
 		_bahan_jauh[nm].set_shader_parameter("acu", Vector2(1e7, 0))
+		if nm == "p_bulb":
+			_bahan[nm].set_shader_parameter("titik", 0.042)
+			_bahan_jauh[nm].set_shader_parameter("titik", 0.042)
 		_isi[nm] = {}
 		_acu[nm] = Vector2(1e7, 0)
 		_simpul[nm] = []

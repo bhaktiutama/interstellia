@@ -18,10 +18,12 @@ uniform vec2 acu = vec2(0.0);
 uniform vec4 jalan = vec4(0.0);              // mobil lalu lintas: setengah panjang, setengah lebar, tinggi bodi, 1 = bergerak
 global uniform float st_lalu;
 varying flat float v_rem;
+uniform float titik = 0.0;                   // > 0: bohlam kecil dibesarkan menurut jarak supaya titik cahayanya tidak hilang di antara piksel
 varying vec3 v_dunia; varying vec3 v_lok; varying vec3 v_nl; varying vec3 v_w; varying float v_buka; varying flat int v_k; varying flat vec3 v_ins; varying flat float v_acak;
 
 void vertex() {
 	v_lok = VERTEX; v_rem = 0.0; if (jalan.w > 0.5) { VERTEX.z += INSTANCE_CUSTOM.x * st_lalu + INSTANCE_CUSTOM.w * st_lalu * st_lalu; v_rem = INSTANCE_CUSTOM.z; }
+	if (titik > 0.0) VERTEX *= clamp(length(MODEL_MATRIX[3].xyz - CAMERA_POSITION_WORLD) * titik, 1.0, 7.0);
 	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_nl = NORMAL; v_w = CUSTOM0.rgb * CUSTOM0.rgb; v_k = int(CUSTOM0.a * 255.0 / 16.0 + 0.5); v_ins = COLOR.rgb;
 	vec2 pt = ikut ? st_pemain : acu; vec2 sz = vec2(bungkus(atan(MODEL_MATRIX[3].y, MODEL_MATRIX[3].x) * R_ST - pt.x), MODEL_MATRIX[3].z + 4000.0 - pt.y); float jr = length(sz); if (jr < rentang.x || jr >= rentang.y) VERTEX = vec3(0.0);
 	v_acak = fract(sin(dot(floor(MODEL_MATRIX[3].xyz * 3.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
