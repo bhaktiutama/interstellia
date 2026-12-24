@@ -12,10 +12,10 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 
 | Keadaan | Jumlah baris |
 |---|---|
-| jadi | 655 |
+| jadi | 656 |
 | cara lain | 7 |
 | sebagian | 22 |
-| belum | 4 |
+| belum | 3 |
 | khusus web | 45 |
 
 ## Bagian 1
@@ -53,7 +53,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 29 | Saturnus prosedural | jadi |  |
 | 30 | Cincin Saturnus | jadi |  |
 | 31 | Cahaya tepi atmosfer saat gerhana | jadi |  |
-| 32 | Jupiter peta NASA / prosedural | cara lain | hanya peta NASA/JPL, tanpa versi prosedural |
+| 32 | Jupiter peta NASA / prosedural | cara lain | peta awan buatan sendiri (langit/jupiter.py), tanpa peta foto |
 | 33 | Matahari dan silau | jadi |  |
 | 34 | Bintang | jadi |  |
 | 35 | Bulan (8 Saturnus, 5 Jupiter) | jadi |  |
@@ -728,7 +728,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 25 | Detail ruangan 39e | jadi |  |
 | 26 | Detail luar apartemen | jadi |  |
 | 27 | Detail luar rumah tapak | jadi |  |
-| 28 | Kelompok orang dan merpati plaza dipindah ke depan lobi | belum | belum dipindah ke depan lobi |
+| 28 | Kelompok orang dan merpati plaza dipindah ke depan lobi | jadi |  |
 | 29 | Duduk di sofa, kursi, kursi bar | jadi |  |
 | 30 | Rebahan di sofa | jadi |  |
 | 31 | Berbaring di ranjang | jadi |  |

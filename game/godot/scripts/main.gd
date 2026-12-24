@@ -44,6 +44,7 @@ var bendera: Bendera
 var papan_halte: PapanHalte
 var bola: Bola
 var pelabuhan: Pelabuhan
+var sipil: Sipil
 var aksi: AksiStasiun
 var hujan: Hujan
 var cooper: DistrikCooper
@@ -217,6 +218,10 @@ func _susun_angkutan() -> void:
 	papan_halte.name = "PapanHalte"
 	add_child(papan_halte)
 	papan_halte.pasang(peta, lalu, player)
+	sipil = Sipil.new()                                    # sekolah dan rumah sakit
+	sipil.name = "Sipil"
+	add_child(sipil)
+	sipil.pasang(peta)
 	terminal = TerminalDalam.new()
 	terminal.name = "TerminalDalam"
 	add_child(terminal)

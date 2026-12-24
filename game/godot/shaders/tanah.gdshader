@@ -120,8 +120,9 @@ void fragment() {
 		if (hijau > 0.3 && tani.b < 0.4) col = mix(col, col * vec3(1.12, 0.97, 0.7), smoothstep(0.45, 0.8, d0) * 0.6);
 		float hut = smoothstep(-4.0, 10.0, 234.0 - abs(bungkus(P.x - 2658.2))) * smoothstep(-4.0, 10.0, 340.0 - abs(P.y - 4600.0));   // lantai hutan: serasah daun, humus, dan lumut
 		if (hut > 0.0 && hijau > 0.3 && jarak < 160.0) {
-			vec4 b; vec2 bn; vec2 kr; bahan(5.0, 1.6, P, d1, b, bn, kr); float lm = smoothstep(0.58, 0.74, texture(derau, P / 9.0).b); float lb2 = texture(derau, P / 0.31).g;
+			vec4 b; vec2 bn; vec2 kr; bahan(5.0, 0.85, P, d1, b, bn, kr); vec3 lh = texture(lahan, uv).rgb; float setapak = smoothstep(0.98, 1.18, lh.r / max(lh.g, 1e-3) + (d2 - 0.5) * 0.10); float lm = smoothstep(0.58, 0.74, texture(derau, P / 9.0).b); float lb2 = texture(derau, P / 0.31).g;
 			vec3 ser = mix(vec3(0.20, 0.125, 0.062), vec3(0.30, 0.20, 0.095), lb2) * (0.70 + 0.55 * d1) * (0.55 + 0.9 * dot(b.rgb, vec3(0.33)) / 0.12) * kr.y; ser = mix(ser, vec3(0.085, 0.13, 0.035) * (0.7 + 0.7 * lb2), lm * 0.75);
+			ser = mix(ser, vec3(0.27, 0.205, 0.135) * (0.80 + 0.35 * d2), setapak * 0.85);      // jalan setapak: tanah padat yang terinjak, serasahnya tersapu ke tepi
 			float kh = hut * (1.0 - smoothstep(90.0, 160.0, jarak)); col = mix(col, clamp(ser, 0.02, 0.4), kh * 0.9); n = normalize(n + (T * bn.x + vec3(0.0, 0.0, 1.0) * bn.y) * kh * 0.5);
 		}
 		// alas isian lahan kosong (isian_kota.gd): 1 ubin, 2 aspal, 3 lapangan, 4 tanah

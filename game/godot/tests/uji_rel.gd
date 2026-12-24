@@ -48,6 +48,15 @@ func _ready() -> void:
 	cek("kereta datang dan pintunya terbuka", r.fase == "siap" and absf(r.sx.z - 375.0) < 0.1)
 	r.tombol(KEY_E)
 	var puncak := [0.0]
+	jalan(r, func(): return r.fase == "jalan", 60.0)
+	r.berdiri = true
+	r.geser = Vector2(0, 11.4)
+	r.langkah(0.016)
+	for i in range(40):
+		r.perbarui(0.016)
+	cek("pintu antargerbong terbuka di dekat pemain, ujung lain tertutup", r._antar[2][3] > 0.9 and r._antar[0][3] == 0.0, "%.2f" % r._antar[2][3])
+	r.geser = Vector2(0, 0)
+	r.berdiri = false
 	var t := jalan(r, func(): puncak[0] = maxf(puncak[0], r.sx.u); return r.fase == "tiba", 400.0)
 	cek("A ke B sekitar 139 detik", absf(t - 139.2 - 5.0) < 6.0, "%.1f detik" % t)
 	cek("mencapai 360 km/jam", absf(puncak[0] - 100.0) < 0.5, "%.0f km/jam" % (puncak[0] * 3.6))

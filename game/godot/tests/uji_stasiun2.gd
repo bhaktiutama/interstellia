@@ -105,6 +105,8 @@ func _uji() -> void:
 	cek("layar kedatangan di halte", main.papan_halte.hud != "" and main.papan_halte._kotak.visible, main.papan_halte.hud)
 	var o := Stasiun.koord(main.papan_halte._kotak.global_position)
 	cek("layar menempel di halte", Vector2(Stasiun.bungkus(o.x - h[2]), o.y - h[3]).length() < 3.0 and o.z > 1.8 and o.z < 2.8, "tinggi %.2f m" % o.z)
+	# sekolah dan rumah sakit
+	cek("9 sekolah dan 2 rumah sakit dirinci", main.sipil.sekolah.size() == 9 and main.sipil.rumah_sakit.size() == 2, str(main.sipil.rumah_sakit.map(func(x): return x[2])))
 	# bahasa
 	Setelan.isi["bahasa"] = "en"
 	cek("bahasa Inggris untuk tulisan berisi angka", Bahasa.t("Gerhana Saturnus dalam 9 menit. Lihat ke end cap B atau kamera luar (V).") == "Saturn eclipse in 9 minutes. Look at end cap B or use the outside camera (V).")

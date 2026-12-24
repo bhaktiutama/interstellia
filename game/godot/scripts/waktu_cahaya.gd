@@ -12,7 +12,12 @@ var luar := false                                        # kamera di luar silind
 var _sudut := 0.0
 var _lembap: MeshInstance3D
 var _pasca: ColorRect
-var mutu := 1                                              # 0 Ultra .. 4 Hemat (setelan.gd)
+var mutu := 1:
+	set(x):
+		mutu = x
+		if _pasca:
+			_pasca.material.shader = load("res://shaders/pasca_ultra.gdshader" if x == 0 else "res://shaders/pasca.gdshader")      # Ultra: noda lensa
+#                                             # 0 Ultra .. 4 Hemat (setelan.gd)
 var hujan := 0.0
 var rona := true
 var hutan := 0.0
@@ -134,7 +139,7 @@ func _udara(pagi: float, day: float, senja: float, ov: float, dt: float) -> void
 		_pasca.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_pasca.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_pasca.material = ShaderMaterial.new()
-		_pasca.material.shader = load("res://shaders/pasca.gdshader")
+		_pasca.material.shader = load("res://shaders/pasca_ultra.gdshader" if mutu == 0 else "res://shaders/pasca.gdshader")
 		cl.add_child(_pasca)
 	var m: ShaderMaterial = _lembap.material_override
 	var br := (0.0 if mutu > 2 else 1.0) * (0.7 + 0.9 * senja) * (1.0 - 0.6 * ov) * (1.0 if day > 0.02 or senja > 0.05 else 0.0)

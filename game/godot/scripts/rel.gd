@@ -70,6 +70,7 @@ var cepat := 1.0
 var nol_t := 0.0
 var _t := 0.0
 var _kursi_z := 0.0
+var _antar: Array = []                                    # pintu antargerbong: [simpul, z, sisi, bukaan]
 var _t_waktu := 0.0
 var _angguk0 := 0.0
 var _hang: Node3D
@@ -418,6 +419,14 @@ func _kereta() -> void:
 		n.set_meta("z", q[1])
 		n.pasang(q[0], peta.derau, [-6.0, 6.0], 0.82, 1.487, [], 110.0)
 		sx.kirim.append(n)
+	var gt: AngkutanAset = sx.kirim[1]                      # pintu kaca antargerbong, membuka sendiri saat penumpang mendekat
+	for z: float in [-12.42, 12.42]:
+		for sg: float in [-1.0, 1.0]:
+			var d := gt._simpul(a["pintu_a" if sg < 0.0 else "pintu_b"], gt.bahan, gt)
+			gt._simpul(a["pintu_a_kaca" if sg < 0.0 else "pintu_b_kaca"], gt.kaca, d).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			d.visibility_range_end = 90.0
+			_antar.append([d, z, sg, 0.0])
+	_pintu_antar(0.0)
 	for x in [4.4, -4.4]:
 		var n := AngkutanAset.new()
 		add_child(n)
@@ -681,6 +690,8 @@ func letak(l: Jalur, n: Node3D) -> Transform3D:
 
 
 func _tata(dt := 0.0) -> void:
+	if j == sx or (not _antar.is_empty() and _antar[0][3] + _antar[2][3] > 0.0):
+		_pintu_antar(dt)
 	for l: Jalur in [sx, lk]:
 		for n: AngkutanAset in l.kirim:
 			n.transform = letak(l, n)
@@ -854,6 +865,16 @@ func batal() -> void:
 		return
 	_bersih()
 	pemain.kendaraan = null
+
+
+func _pintu_antar(dt: float) -> void:
+	var q: Vector3 = sx.kirim[1].global_transform.affine_inverse() * pemain.global_position if pemain and pemain.is_inside_tree() else Vector3.INF
+	for d in _antar:
+		var mau: bool = j == sx and pemain.kendaraan != null and absf(q.z - d[1]) < 2.3 and absf(q.x) < 1.2
+		d[3] = move_toward(d[3], 1.0 if mau else 0.0, dt * (4.2 if mau else 2.1))
+		var k: float = d[3] * d[3] * (3.0 - 2.0 * d[3]) * 0.74
+		var b := Basis(Vector3.UP, -PI * 0.5)
+		d[0].transform = Transform3D(b, Vector3(0, 0, d[1]) + b * Vector3(0, 0, (0.0 if d[2] > 0.0 else -0.82) + d[2] * k))
 
 
 func _kaca_dalam(k: float) -> void:
