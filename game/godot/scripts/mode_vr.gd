@@ -8,6 +8,7 @@ extends Node
 ## mengikuti kamera itu. Layar 2D (HUD dan semua halaman menu) digambar ke satu panel melayang yang diklik dengan sinar tangan kanan.
 
 const LAPIS_VR := 1 << 18                                  # benda yang hanya terlihat di headset
+const LAPIS_TANGAN := 1 << 17                              # sarung tangan: kena cahaya garis, tidak masuk cermin
 const TOMBOL := ["ax_button", "by_button", "menu_button", "primary_click"]
 const PANEL := Vector2(1.76, 0.99)
 const VINYET := [0.0, 0.55, 1.0]
@@ -82,8 +83,7 @@ func pasang(m) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)      # irama gambar ditentukan headset, bukan monitor
 	antar.set("render_target_size_multiplier", float(Setelan.isi["vr_resolusi"]))
-	var hz := float(antar.get("display_refresh_rate")) if antar.get("display_refresh_rate") != null else 0.0
-	Engine.physics_ticks_per_second = clampi(int(round(hz)), 60, 120)      # langkah gerak seirama gambar, supaya dunia tidak bergetar
+	_irama()
 	vp = SubViewport.new()
 	vp.name = "Mata"
 	vp.size = Vector2i(antar.get_render_target_size())
@@ -117,34 +117,46 @@ func pasang(m) -> void:
 	antar.connect("session_stopping", func(): main.simpan())
 
 
+## Langkah gerak seirama gambar headset (72, 80, 90, atau 120 kali per detik) supaya dunia tidak bergetar. Lajunya baru diketahui setelah
+## sesi headset berjalan, jadi diperiksa lagi tiap kali kelancaran dihitung.
+func _irama() -> void:
+	var q = antar.get("display_refresh_rate")
+	var hz := int(round(float(q))) if q != null else 0
+	if hz >= 60 and hz != Engine.physics_ticks_per_second:
+		Engine.physics_ticks_per_second = mini(hz, 144)
+
+
 func _exit_tree() -> void:
 	hidup = false
 	satu = null
 
 
+## Sarung tangan kerja, 0 kiri 1 kanan, titik nol di tengah genggaman (kerangka genggam OpenXR). Dipakai juga di setang motor.
+static func sarung(sisi: int, rona := Vector3.ONE, kusam := 1.0) -> MeshInstance3D:
+	var a: Node = load("res://assets/vr/Sarung.glb").instantiate()
+	var q: MeshInstance3D = a.find_child(["SarungKiri", "SarungKanan"][sisi], true, false)
+	var b := ShaderMaterial.new()
+	b.shader = load("res://shaders/sarung.gdshader")
+	b.set_shader_parameter("dasar", load("res://assets/vr/T_Sarung_Warna.png"))
+	b.set_shader_parameter("lekuk", load("res://assets/vr/T_Sarung_Normal.png"))
+	b.set_shader_parameter("orm", load("res://assets/vr/T_Sarung_Orm.png"))
+	b.set_shader_parameter("rona", rona)
+	b.set_shader_parameter("kusam", kusam)
+	var n := MeshInstance3D.new()
+	n.mesh = q.mesh
+	n.material_override = b
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	a.free()
+	return n
+
+
 func _susun_tangan() -> void:
 	if ResourceLoader.exists("res://assets/vr/Sarung.glb"):
-		var a: Node = load("res://assets/vr/Sarung.glb").instantiate()
-		var b := StandardMaterial3D.new()
-		b.albedo_texture = load("res://assets/vr/T_Sarung_Warna.png")
-		b.normal_enabled = true
-		b.normal_texture = load("res://assets/vr/T_Sarung_Normal.png")
-		var o: Texture2D = load("res://assets/vr/T_Sarung_Orm.png")
-		b.ao_enabled = true
-		b.ao_texture = o
-		b.roughness_texture = o
-		b.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 		for i in 2:
-			var q: MeshInstance3D = a.find_child(["SarungKiri", "SarungKanan"][i], true, false)
-			var n := MeshInstance3D.new()
-			n.mesh = q.mesh
-			n.transform = q.transform
-			n.material_override = b
-			n.layers = LAPIS_VR
-			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var n := sarung(i)
+			n.layers = LAPIS_TANGAN
 			[kiri, kanan][i].add_child(n)
 			_sarung[i] = n
-		a.free()
 	var s := StandardMaterial3D.new()
 	s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -461,7 +473,8 @@ func _process(dt: float) -> void:
 	if main == null or not main.siap:
 		return
 	var akar: Window = main.get_window()
-	var besar := 1.0 if main.layar.layar != "" or main.di_menu else 1.55      # HUD ditulis lebih besar supaya terbaca lewat lensa
+	var hal: String = "mulai" if main.di_menu else main.layar.layar
+	var besar := float({"": 1.55, "vr": 1.5, "tujuan": 1.5, "youtube": 1.5, "jeda": 1.3, "mulai": 1.3}.get(hal, 1.0))      # tulisan lebih besar supaya terbaca lewat lensa; halaman yang penuh tetap
 	if not is_equal_approx(akar.content_scale_factor, besar):
 		akar.content_scale_factor = besar
 	var uk := Vector2i(akar.get_visible_rect().size)
@@ -496,7 +509,9 @@ func _process(dt: float) -> void:
 		kepala.transform = tiruan["kepala"]
 	for i in 2:
 		if _sarung[i]:
-			_sarung[i].visible = [kiri, kanan][i].get_has_tracking_data() and not (pl.kendaraan is Motor)
+			_sarung[i].visible = ([kiri, kanan][i].get_has_tracking_data() or tiruan.has("tangan")) and not (pl.kendaraan is Motor)
+			if tiruan.has("tangan"):
+				_sarung[i].global_transform = asal.global_transform * (tiruan["tangan"][i] as Transform3D)
 	_atur_panel(dt)
 	_atur_tirai(dt)
 	_pantau(dt)
@@ -544,6 +559,7 @@ func _pantau(dt: float) -> void:
 	if _lambat < 1.5:
 		return
 	var fps := _n / _lambat
+	_irama()
 	_n = 0
 	_lambat = 0.0
 	if DisplayServer.get_name() == "headless" or not tiruan.is_empty():

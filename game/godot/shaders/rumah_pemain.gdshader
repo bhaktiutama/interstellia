@@ -59,7 +59,7 @@ void fragment() {
 	}
 	if (dn != vec2(0.0)) { vec3 t1 = normalize(cross(n, vec3(0.0, 0.0, 1.0) + n.yzx * 0.3)); vec3 t2 = cross(n, t1); n = normalize(n + (t1 * dn.x + t2 * dn.y) * (1.0 - smoothstep(5.0, 22.0, jarak))); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); }
 	ALBEDO = col; ROUGHNESS = kasar; METALLIC = logam; SPECULAR = spek * 0.6; EMISSION = emi; v_buka = bk;
-	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * mix(0.25, 1.0, bk) * max(si * 1.5, ao * bk) * 0.9 + (st_garis * 0.5 + st_ambien) * si * 1.7 * (1.0 - bk) + cl * 0.62 * mix(0.82, 1.0, ao), 1.0);
+	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * mix(0.25, 1.0, bk) * max(si * 1.5, ao * bk) * 0.9 + (st_garis * 0.5 + st_ambien) * (si + (mode == 1 ? 0.0 : 0.075 * mix(0.6, 1.0, ao))) * 1.7 * (1.0 - bk) + cl * 0.62 * mix(0.82, 1.0, ao), 1.0);
 	RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * ao * bk, 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
 }
 

@@ -1,0 +1,18 @@
+# Yang ditambahkan di luar versi web
+
+Peta, tata letak, nama, dan fitur silinder Cooper mengikuti versi web. Daftar ini memuat semua yang tidak ada di sana. Tidak ada benda versi web
+yang dipindah atau dibuang karenanya.
+
+| Tambahan | Tempat | Cara mematikan |
+| --- | --- | --- |
+| Isi halaman, taman, lapangan, parkir, kios, pohon | 2.896 rumah dan petak kosong, daftarnya di `isian-kota.md` | hapus `game/godot/data/isian.bin` |
+| Pengunjung duduk, mengobrol, dan berjalan | Alun-alun New York | hapus baris `alun_orang` di `main.gd` |
+| Lampu taman dan lampu lapak | Alun-alun New York dan Pasar New York | hapus baris `lampu_lapak` di `main.gd` |
+| Lampu merah di puncak menara | gedung di atas 90 m | `mahkota.gd` |
+| Robot panen berwujud | petak tani, setelah dibeli di kotak kendali | `robot_panen.gd` |
+| Lampu kerja bertiang tiga | petak tani, menyala malam | `ladang_tani.gd` |
+| Palawija ikut menyingkir dari mobil | ladang di luar jagung | `tanaman.gdshaderinc` |
+| Kunang-kunang malam hari, kupu-kupu dan serbuk siang hari | padang, taman, dan ladang | `serangga.gd` |
+| Alat ukur kelancaran (F3, F4) | di mana saja | tidak berjalan sebelum ditekan |
+| Pilihan TAA dan mutu Ultra | Setelan | Setelan |
+| Setelan kenyamanan headset | menu VR | menu VR |

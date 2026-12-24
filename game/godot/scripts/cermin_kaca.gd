@@ -44,7 +44,7 @@ func pasang(env: Environment) -> void:
 	_env.adjustment_enabled = false
 	_kamera = Camera3D.new()
 	_kamera.environment = _env
-	_kamera.cull_mask = 0xFFFFF & ~LAPIS_HALUS
+	_kamera.cull_mask = 0xFFFFF & ~(LAPIS_HALUS | ModeVR.LAPIS_TANGAN)
 	_vp.add_child(_kamera)
 	RenderingServer.global_shader_parameter_set("st_cermin", _vp.get_texture())
 	_tulis(0.0)

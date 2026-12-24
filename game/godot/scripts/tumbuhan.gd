@@ -190,7 +190,7 @@ func perbarui(p: Vector3) -> void:
 		var dk := _petak_dekat(k)
 		var t := Stasiun.di(k.x, k.y, 0.0)
 		for l in _lapis:
-			l["simpul"].visible = (k.x > 2424.0 - l["r"] and k.x < 2892.0 + l["r"] and k.y > 4260.0 - l["r"] and k.y < 4940.0 + l["r"]) if l.has("hutan") else _ada(k, l["r"] + 4.0, l["jagung"]) if not l.has("jenis") else dk[l["jenis"]] < l["r"] + 29.0
+			l["simpul"].visible = (k.x > 2424.0 - l["r"] and k.x < 2892.0 + l["r"] and k.y > 4260.0 - l["r"] and k.y < 4940.0 + l["r"]) if l.has("hutan") else _ada(k, l["r"] + 4.0, l["jagung"]) and (not l["jagung"] or l["r"] > 155.0 or dk[3] < l["r"] + 24.0) if not l.has("jenis") else dk[l["jenis"]] < l["r"] + 29.0
 			for n in l["simpul"].get_children():
 				n.custom_aabb = t * (n.get_meta("kotak") as AABB)
 		# persegi kosong terdekat saja yang dikirim ke shader
@@ -238,9 +238,9 @@ func panen(a: PackedVector4Array, b: PackedVector4Array) -> void:
 			l["mat"].set_shader_parameter("panen_b", b)
 
 
-## Jarak ke petak gandum, kedelai, dan sorgum terdekat (contoh tiap 20 m).
+## Jarak ke petak gandum, kedelai, sorgum, dan jagung terdekat (contoh tiap 20 m).
 func _petak_dekat(k: Vector3) -> Array:
-	var r := [1e9, 1e9, 1e9]
+	var r := [1e9, 1e9, 1e9, 1e9]
 	var im: Image = peta.gambar_ladang
 	var u := im.get_size()
 	for i in range(-9, 10):
@@ -249,8 +249,8 @@ func _petak_dekat(k: Vector3) -> Array:
 			if z <= 3200.0 or z >= 7850.0:
 				continue
 			var b := im.get_pixel(int(fposmod((k.x + i * 20.0) / Stasiun.KEL, 1.0) * u.x), clampi(int((1.0 - (z - 3200.0) / 4650.0) * u.y), 0, u.y - 1)).b
-			for q in range(3):
-				if absf(b - [0.627, 0.690, 0.878][q]) < 0.03:
+			for q in range(4):
+				if absf(b - [0.627, 0.690, 0.878, 0.784][q]) < 0.03:
 					r[q] = minf(r[q], Vector2(i, j).length() * 20.0)
 	return r
 

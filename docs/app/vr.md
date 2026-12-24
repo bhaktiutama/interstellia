@@ -52,7 +52,8 @@ mengikuti kamera itu (di dalam stasiun, atas = ke sumbu silinder). HUD dan semua
 `tests/uji_vr.tscn` dijalankan di Monado, runtime OpenXR sumber terbuka dengan headset tiruan (paket Ubuntu `monado-service`,
 `libopenxr1-monado`, `libopenxr-loader1`, `SIMULATED_ENABLE=1`, `XRT_COMPOSITOR_NULL=1`). Yang terbukti di sana: kedua mata tergambar, rig, tinggi mata, jalan,
 belok, vinyet, menu dengan sinar, mobil. Yang belum bisa terbukti tanpa alat: kelancaran, getaran pengontrol, letak sarung tangan di tangan asli,
-ketajaman lewat lensa, dan rasa mual.
+ketajaman lewat lensa, dan rasa mual. New York di headset juga belum pernah terpotret: mesin uji kehabisan memori (dua mata memuat dua set
+gambar di perangkat gambar tiruan), jadi periksa pemakaian memori kartu grafis di sana.
 
 ## Yang perlu dicoba dengan headset asli
 

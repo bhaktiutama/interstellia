@@ -9,6 +9,7 @@ global uniform sampler2D st_awan : filter_linear_mipmap, repeat_enable;
 uniform float pagi = 0.0;          // kabut tanah
 uniform float berkas = 0.0;        // 0 = tanpa berkas cahaya
 uniform float lampu = 0.0;         // kelembapan yang memperlihatkan pendar lampu
+uniform float halus = 0.0;         // 1 = tanpa TAA (headset): awan di sepanjang berkas diambil tiga kali per langkah supaya tidak bergaris
 uniform vec3 sinar = vec3(0.0);    // warna sinar Matahari x terang
 
 void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
@@ -22,9 +23,12 @@ void fragment() {
 	if (berkas > 0.0) {
 		float L = min(D, 8500.0); float gelap = 0.0; float hz = 0.0; float br = 0.0;
 		for (int i = 0; i < 24; i++) {
-			float x = (float(i) + 0.25 + 0.5 * ig) / 24.0; float t = L * x * x; float dt = 2.0 * L * x / 24.0; vec3 q = a + d * t; float r = length(q.xy);
+			float x = (float(i) + mix(0.25 + 0.5 * ig, ig, halus)) / 24.0; float t = L * x * x; float dt = 2.0 * L * x / 24.0; vec3 q = a + d * t; float r = length(q.xy);
 			if (r > R_ST || abs(q.z) > 4000.0) continue;
-			float aw = textureLod(st_awan, vec2(atan(q.y, q.x) * R_ST / KEL, 0.5 - q.z / 8000.0), 1.0).r; float lit = 1.0 - clamp(aw * 1.6, 0.0, 1.0) * smoothstep(560.0, 760.0, r);
+			float aw = textureLod(st_awan, vec2(atan(q.y, q.x) * R_ST / KEL, 0.5 - q.z / 8000.0), 1.0).r;
+			if (halus > 0.5) for (int k = -1; k < 2; k += 2) { vec3 q2 = q + d * dt * 0.33 * float(k); aw += textureLod(st_awan, vec2(atan(q2.y, q2.x) * R_ST / KEL, 0.5 - q2.z / 8000.0), 1.0).r; }
+			if (halus > 0.5) aw /= 3.0;
+			 float lit = 1.0 - clamp(aw * 1.6, 0.0, 1.0) * smoothstep(560.0, 760.0, r);
 			float ft = st_kabut_k * t; gelap += 2.0 * st_kabut_k * ft * exp(-ft * ft) * dt * (1.0 - lit);
 			float c2 = dot(q.xy / max(r, 1.0), -d.xy); hz += max(lit - 0.45, 0.0) * (0.5 + 0.375 / pow(1.25 - min(c2, 1.0), 1.5)) * dt * (1.0 - smoothstep(4000.0, 8000.0, t)) * smoothstep(20.0, 200.0, r);
 			float tt = (4000.0 - q.z) / max(st_surya.z, 0.05); br += (1.0 - smoothstep(900.0, 1000.0, length(q.xy + st_surya.xy / max(length(st_surya), 1e-3) * tt))) * dt;
@@ -43,15 +47,17 @@ void fragment() {
 		tambah += vec3(1.0, 0.72, 0.42) * 1.5 * st_malam * e * (0.0006 + lampu);
 	}
 	if (pagi > 0.02) {
-		float L = min(D, 6000.0); float tau = 0.0; float x0 = 0.0;
-		for (int i = 0; i < 18; i++) {                               // titik contoh rapat di dekat mata dan di dekat permukaan
-			float u = (float(i) + 1.0) / 18.0; float x1 = clamp(mix(u * u * u, 1.0 - pow(1.0 - u, 3.0), 0.45), x0, 1.0);
-			vec3 q = a + d * L * mix(x0, x1, 0.25 + 0.5 * ig); float h = R_ST - length(q.xy);
-			if (h > -40.0 && h < 220.0) {
+		float L = min(min(D, 6000.0), max((4000.0 - a.z * sign(d.z)) / max(abs(d.z), 1e-4), 1.0)); float tau = 0.0; float x0 = 0.0; float h0 = R_ST - length(a.xy);
+		for (int i = 0; i < 20; i++) {                               // langkah tumbuh berlipat dari mata dan dari ujung sinar: rapat di dekat mata dan di dekat permukaan
+			float u = (float(i) + 1.0) / 20.0; float g = (exp(12.0 * min(u, 1.0 - u)) - 1.0) * 0.5 / 402.43; float x1 = u > 0.5 ? 1.0 - g : g;
+			float h1 = R_ST - length(a.xy + d.xy * L * x1);
+			if (min(h0, h1) < 220.0 && max(h0, h1) > -40.0) {                               // pekat rata-rata sepanjang langkah dihitung tepat dari tinggi kedua ujungnya, jadi tidak berbintik tanpa TAA
+				float p0 = max(h0, 0.0) / 30.0; float p1 = max(h1, 0.0) / 30.0; float rt = abs(p1 - p0) < 0.01 ? exp(-0.5 * (p0 + p1)) : (exp(-p0) - exp(-p1)) / (p1 - p0);
+				vec3 q = a + d * L * mix(x0, x1, mix(0.25 + 0.5 * ig, 0.5, halus));
 				vec2 P = vec2(atan(q.y, q.x) * R_ST, q.z); float gm = textureLod(derau, P / 620.0 + TIME * vec2(0.0006, 0.0003), 0.0).r * 0.65 + textureLod(derau, P / 170.0 - TIME * vec2(0.0012, 0.0), 0.0).g * 0.35;
-				tau += exp(-max(h, 0.0) / 30.0) * (x1 - x0) * smoothstep(0.18, 0.72, gm) * 1.7;
+				tau += rt * (x1 - x0) * smoothstep(0.18, 0.72, gm) * 1.7;
 			}
-			x0 = x1;
+			x0 = x1; h0 = h1;
 		}
 		float k = 1.0 - exp(-tau * L * 0.0038 * pagi); vec3 c = mix(st_kabut, st_garis * 0.62 + st_ambien, 0.45) * 1.05;
 		tambah = mix(tambah, c, k); tutup = 1.0 - (1.0 - tutup) * (1.0 - k);

@@ -68,6 +68,7 @@ void vertex() {
 		v_warna = mix(dasar, ujung, smoothstep(0.0, 0.9, t)) * (0.82 + 0.36 * COLOR.r);
 		v_warna = mix(v_warna, lahan * vec3(0.60, 0.74, 0.34), 0.75 * smoothstep(6.0, 26.0, d) * (1.0 - padang));      // dari jauh helai menyatu dengan tanahnya, bukan bintik terang
 		v_warna = mix(v_warna, lahan * vec3(0.70, 0.80, 0.42), 0.30 * (1.0 - padang)); v_warna = mix(v_warna, vec3(dot(v_warna, vec3(0.3, 0.6, 0.1))) * vec3(1.02, 1.05, 0.72), 0.24);      // hijau rumput asli lebih kusam dan tidak sekontras itu dengan tanahnya
+		v_warna *= mix(vec3(1.0), mix(vec3(0.46, 0.62, 0.38), vec3(0.86, 0.84, 0.62), smoothstep(0.25, 0.75, g0 * 0.6 + g1 * 0.5)) * (0.78 + 0.44 * h2), padang);      // padang: rumpun hijau tua dan jerami bergantian, tidak satu warna
 		if (main_bola) v_warna = mix(v_warna, lahan * vec3(0.86, 0.98, 0.56), 0.45);      // rumput potong: helainya hampir sewarna hamparannya
 		v_t = t; v_ao = mix(main_bola ? 0.70 : 0.50, 1.0, smoothstep(0.0, 0.7, t));
 	}

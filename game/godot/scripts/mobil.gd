@@ -64,7 +64,7 @@ func pasang(p: Peta, pl) -> void:
 	_kamera_spion.fov = 21.0
 	_kamera_spion.near = 0.1
 	_kamera_spion.far = 900.0
-	_kamera_spion.cull_mask = 0xFFFFF & ~LAPIS
+	_kamera_spion.cull_mask = 0xFFFFF & ~(LAPIS | ModeVR.LAPIS_TANGAN)
 	_spion.add_child(_kamera_spion)
 	for q: ShaderMaterial in [_bh, _bh_kabin]:
 		q.set_shader_parameter("spion", _spion.get_texture())

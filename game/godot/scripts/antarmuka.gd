@@ -423,8 +423,8 @@ func buka(nama: String) -> void:
 	peta_m = null
 	_holo_putar = null
 	layar = nama
-	_tirai.visible = nama != ""
-	hud.visible = Setelan.isi["hud"] and nama != "peta" and nama != "mulai" and not sembunyi
+	_tirai.visible = nama != "" and not ModeVR.hidup              # di headset tepi panelnya akan terlihat seperti papan gelap
+	hud.visible = Setelan.isi["hud"] and nama != "peta" and nama != "mulai" and not sembunyi and not (ModeVR.hidup and nama != "")
 	get_tree().paused = nama in ["jeda", "setelan", "bantuan"] and not main.di_menu
 	main.player.kunci = nama != ""
 	if DisplayServer.get_name() != "headless":
@@ -772,8 +772,7 @@ func _buat_setelan() -> Control:
 	baris.call("Kepekaan mouse", geser.call("tikus", 0.3, 2.5))
 	baris.call("Gerak kepala saat jalan", geser.call("kepala", 0.0, 1.5))
 	baris.call("Bahasa", pilih.call(["id", "en"], ["Indonesia", "English"], "bahasa"))
-	if main.di_menu or main.vr:
-		v.add_child(_tombol(Bahasa.t("Keluar dari VR, main di layar" if main.vr else "Main dengan headset VR"), func(): main.ganti_vr(main.vr == null)))
+	v.add_child(_tombol(Bahasa.t("Keluar dari VR, main di layar" if main.vr else "Main dengan headset VR"), func(): main.ganti_vr(main.vr == null)))
 	if not main.di_menu:
 		v.add_child(_tombol(Bahasa.t("Ukur kelancaran di PC ini (1,5 menit)"), func(): buka(""); main.ukur.uji()))
 	v.add_child(_tombol(Bahasa.t("Kembali"), kembali))

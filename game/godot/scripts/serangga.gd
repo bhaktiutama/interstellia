@@ -3,7 +3,7 @@ extends MultiMeshInstance3D
 ## Kunang-kunang malam hari serta kupu-kupu dan serbuk melayang siang hari di padang, taman, dan ladang (tambahan di luar versi web).
 ## Satu MultiMesh kecil, seluruh geraknya di shaders/serangga.gdshader.
 
-const JUMLAH := [90, 14, 110]
+const JUMLAH := [150, 14, 110]
 var _b := ShaderMaterial.new()
 var _ada := 0.0
 
@@ -22,6 +22,7 @@ func _ready() -> void:
 	var n := 0
 	for j in 3:
 		for i in JUMLAH[j]:
+			m.set_instance_transform(n, Transform3D.IDENTITY)
 			m.set_instance_custom_data(n, Color(a.randf(), a.randf(), a.randf(), j))
 			n += 1
 	multimesh = m

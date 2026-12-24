@@ -92,6 +92,10 @@ func pasang(p: Peta, pl) -> void:
 		mi.mesh = mesh_custom(n.mesh)
 		mi.layers = 2
 		mi.material_override = _bahan(nm, n.position)
+		if nm == "tangan":                                       # sarung tangan yang lebih rinci menggantikan yang dari Motor.glb
+			mi.free()
+			_mesh[nm] = _sarung()
+			continue
 		var orang: bool = nm in ["tangan", "lengan_atas", "lengan_bawah", "kaki"]
 		if nm in ["badan", "depan", "roda_depan", "roda_belakang", "standar"]:
 			mi.visibility_range_begin = [0.0, 6.0, 32.0][l]
@@ -488,6 +492,29 @@ func _tata() -> void:
 	if dikendarai:
 		for i in range(2):
 			_lengan(i, ["ki", "ka"][i])
+
+
+## Dua sarung tangan menggenggam pegangan setang. Titik pegangan dan siku sama dengan motor.py (GR dan SIKU).
+func _sarung() -> Array:
+	var r := []
+	for sg: float in [1.0, -1.0]:
+		var g0 := Vector3(sg * 0.250, 0.884, 0.320)
+		var g1 := Vector3(sg * 0.382, 0.836, 0.256)
+		var d := (g1 - g0).normalized()
+		var c := (g0 + g1) * 0.5
+		var ke := (Vector3(sg * 0.372, 1.010, -0.070) - c - Vector3(0, 0.02, 0)).normalized()
+		ke = (ke - d * ke.dot(d)).normalized()
+		var at := d.cross(ke).normalized()
+		if at.y < 0.0:
+			at = -at
+		var x := -at if sg > 0.0 else at
+		var n := ModeVR.sarung(0 if sg > 0.0 else 1, Vector3(0.30, 0.27, 0.25), 0.45)
+		n.layers = 2
+		n.transform = Transform3D(Basis(x, d.cross(x), d) * Basis(Vector3(0, 0, 1), 0.0), c - _titik["kemudi"])
+		n.set_meta("orang", true)
+		_depan.add_child(n)
+		r.append(n)
+	return r
 
 
 ## Lengan dua ruas: bahu tetap, pergelangan ikut setang.

@@ -18,7 +18,7 @@ void vertex() {
 	float jr = distance(P, mata); float pd = (1.0 - smoothstep(9.0, 12.5, jr)) * ada;
 	float h = j < 0.5 ? 0.35 + 1.1 * r.z + 0.25 * sin(t * 0.7 + r.x * 20.0) : (j < 1.5 ? 0.45 + 0.5 * r.z + 0.20 * sin(t * 2.3 + r.y * 20.0) : 0.3 + 2.6 * fract(r.z + 0.02 * sin(t * 0.4 + r.x * 9.0)));
 	float mlm = st_malam; float nyala;
-	if (j < 0.5) { float f = fract(t * (0.16 + 0.07 * r.x) + r.z * 7.0); nyala = smoothstep(0.0, 0.06, f) * (1.0 - smoothstep(0.10, 0.34, f)) * smoothstep(0.45, 0.8, mlm); }
+	if (j < 0.5) { float f = fract(t * (0.16 + 0.07 * r.x) + r.z * 7.0); nyala = smoothstep(0.0, 0.06, f) * (1.0 - smoothstep(0.14, 0.48, f)) * smoothstep(0.45, 0.8, mlm); }
 	else nyala = 1.0 - smoothstep(0.05, 0.3, mlm);
 	pd *= j < 0.5 ? nyala : nyala;
 	vec3 up = atas_di(titik_dunia(P, 0.0)); vec3 c = titik_dunia(P, tanah + h);

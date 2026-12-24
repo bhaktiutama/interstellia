@@ -305,7 +305,7 @@ func _susun_layar() -> void:
 		_say("Headset tidak ditemukan. Nyalakan Quest Link, Air Link, atau SteamVR dulu, lalu pilih lagi Main dengan headset VR.")
 	Setelan.terapkan(self)
 	GameState.time_jumped.connect(_on_jump)
-	_say("Selamat datang di Copper Corn Station. Petakmu di tepi ladang jagung. Tekan M untuk peta, ? untuk bantuan.")
+	_say("Stik kiri jalan, stik kanan belok, genggam kanan lari, picu kanan aksi, A lompat, X menu, Y pusatkan ulang." if vr else "Selamat datang di Copper Corn Station. Petakmu di tepi ladang jagung. Tekan M untuk peta, ? untuk bantuan.")
 
 
 ## Cap paspor yang bergantung pada kejadian, bukan tempat.

@@ -47,6 +47,18 @@ func _ready() -> void:
 		if k.contains("@"):
 			hal = k.get_slice("@", 1)
 			k = k.get_slice("@", 0)
+		if k.contains("#"):                    # titik#21: jam untuk titik ini saja
+			jam = float(k.get_slice("#", 1))
+			k = k.get_slice("#", 0)
+			GameState.station_hours = jam
+		var pakai := ""                        # titik!sedan: kemudikan mobil itu di titik ini saja
+		if k.contains("!"):
+			pakai = k.get_slice("!", 1)
+			k = k.get_slice("!", 0)
+		if main.motor.dikendarai and not a.has("--motor"):
+			main.motor.turun(true)
+		if main.mobil.dikendarai and not a.has("--mobil"):
+			main.mobil.turun(true)
 		if main.luar.aktif:
 			main.luar.tutup()
 		if k == "halaman":                     # petak tani di tepi ladang (tidak ada di web)
@@ -63,6 +75,21 @@ func _ready() -> void:
 			main.player._tegakkan()
 			main.player.angguk(deg_to_rad(float(rq[7])))
 			main.peta._antre.clear()
+			main.peta.perbarui(main.player.global_position, true)
+		elif k.contains(":P:"):                # nama:P:i, landasan helikopter rumah sakit ke-i dari atap sebelahnya
+			var rs: Array = main.sipil.rumah_sakit[int(k.get_slice(":", 2))]
+			k = k.get_slice(":", 0)
+			main.player.pindah(rs[0] + 24.0, rs[1] - 9.0, 303.0, -22.0)
+			main.player.set_physics_process(false)
+			main.player.global_position += Stasiun.atas(main.player.global_position) * 31.0
+			main.peta.perbarui(main.player.global_position, true)
+		elif k.contains(":T:"):                # nama:T:ds:dz:h:arah:angguk, dari trem yang berhenti di halte New York
+			var qt := k.split(":")
+			k = qt[0]
+			main.trem.za = 625.0
+			main.player.pindah(float(qt[2]), 625.0 + float(qt[3]), float(qt[5]), float(qt[6]))
+			main.player.set_physics_process(false)
+			main.player.global_position += Stasiun.atas(main.player.global_position) * float(qt[4])
 			main.peta.perbarui(main.player.global_position, true)
 		elif k.contains(":H:"):                # nama:H:i:ds:dz:h:arah:angguk:detik, di halte bus ke-i dengan bus yang baru berhenti (ds searah laju, dz ke jalan)
 			var qh := k.split(":")
@@ -112,7 +139,7 @@ func _ready() -> void:
 			k = q[0]
 		else:
 			main.ke_tempat(k)
-		if a.has("--motor"):                   # naik motor di titik itu; --laju m/s dan --belok hanya untuk foto
+		if a.has("--motor") or pakai == "motor":                   # naik motor di titik itu; --laju m/s dan --belok hanya untuk foto
 			main.motor.terparkir = false
 			main.player.berpijak = true
 			main.motor.naik()
@@ -120,8 +147,8 @@ func _ready() -> void:
 			main.motor.v = float(ambil.call("--laju", "0"))
 			main.motor.belok_uji = float(ambil.call("--belok", "0"))
 			main.motor.gas_uji = 0.6 if main.motor.v > 1.0 else 0.0
-		if a.has("--mobil"):                   # --mobil sedan|hatch|suv|van|pikap|taksi: kemudikan dari titik itu; --belakang kamera V; --toleh derajat
-			var jn := String(ambil.call("--mobil", "sedan"))
+		if a.has("--mobil") or pakai not in ["", "motor"]:    # --mobil sedan|hatch|suv|van|pikap|taksi: kemudikan dari titik itu; --belakang kamera V; --toleh derajat
+			var jn := String(ambil.call("--mobil", pakai))
 			var nmx := PerabotKota.LAMPU_TAKSI if jn == "taksi" else String(PerabotKota.MOBIL.find_key(jn))
 			var kp := Stasiun.koord(main.player.global_position)
 			var ah: float = main.player.arah
@@ -166,6 +193,7 @@ func _ready() -> void:
 			else:
 				main.layar.buka(hal)
 			k += "-" + hal
+		main.serangga._ada = 1.0
 		RenderingServer.render_loop_enabled = false        # bingkai pemanasan tidak digambar: di prosesor tanpa GPU tiap gambar makan belasan detik
 		for i in range(int(ambil.call("--bingkai", "8"))):
 			await get_tree().process_frame

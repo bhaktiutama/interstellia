@@ -23,11 +23,11 @@ float kolam_lampu(vec2 P) {
 	float pool = 0.0;
 	float k = round(P.x / ART); float ks = mod(k, 26.0);
 	if (ks != 13.0 && P.y > 110.0 && P.y < 2640.0) {
-		float dS = P.x - k * ART; float off = ks == 0.0 ? 21.5 : 13.5;
+		float dS = P.x - k * ART; float off = ks == 0.0 ? 21.5 : 13.5; float lbr = ks == 0.0 ? 230.0 : 135.0;      // tiang boulevard lebih tinggi, kolamnya lebih lebar
 		for (int i = 0; i < 2; i++) {
 			float sg = i == 0 ? 1.0 : -1.0; float ph = i == 0 ? 0.0 : 22.5;
 			float d = dS - sg * off; float zl = 150.0 + ph + round((P.y - 150.0 - ph) / 45.0) * 45.0;
-			if (abs(zl - round(zl / 250.0) * 250.0) >= 16.0 && zl >= 150.0 && zl < 2600.0) { float jl2 = -(d * d + (P.y - zl) * (P.y - zl)); pool += exp(jl2 / 135.0); }
+			if (abs(zl - round(zl / 250.0) * 250.0) >= 16.0 && zl >= 150.0 && zl < 2600.0) { float jl2 = -(d * d + (P.y - zl) * (P.y - zl)); pool += exp(jl2 / lbr); }
 		}
 	}
 	float kz = round(P.y / 250.0);

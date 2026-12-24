@@ -77,7 +77,7 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	var senja := minf(1.0, exp(-pow((x - 18.2) / 1.1, 2.0)) + 0.6 * exp(-pow((x - 6.6) / 0.9, 2.0)))
 	var kuat := (0.04 + 0.99 * day) * (1.0 - 0.5 * ov)          # mendung meredupkan garis matahari, cahaya jadi rata
 	var warna := Vector3(1.0, 0.97 - 0.14 * senja, 0.92 - 0.32 * senja)
-	var amb := Vector3(0.028, 0.035, 0.062).lerp(Vector3(0.150, 0.176, 0.176), day).lerp(Vector3(0.2, 0.14, 0.09), senja * 0.6 * (1.0 - 0.6 * ov))
+	var amb := Vector3(0.066, 0.084, 0.128).lerp(Vector3(0.150, 0.176, 0.176), day).lerp(Vector3(0.2, 0.14, 0.09), senja * 0.6 * (1.0 - 0.6 * ov))
 	amb = amb.lerp(Vector3(0.16, 0.17, 0.19) * (0.15 + day), 0.6 * ov)
 	var cap := 0.05 + 0.25 * day + 1.1 * senja * (1.0 - 0.35 * ov)
 	malam = 1.0 - _ss(5.8, 7.2, x) * (1.0 - _ss(17.8, 19.4, x))
@@ -93,7 +93,7 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	var kh := Stasiun.koord(p)
 	var di_hutan := 1.0 if kh.x > 2424.6 and kh.x < 2891.9 and kh.y > 4260.0 and kh.y < 4940.0 and kh.z < 60.0 and not luar else 0.0
 	hutan = move_toward(hutan, di_hutan, dt * 0.8) if dt > 0.0 else di_hutan
-	amb += (Vector3(0.050, 0.078, 0.026) * day + Vector3(0.032, 0.046, 0.064) * malam) * hutan      # cahaya yang memantul di antara daun
+	amb += (Vector3(0.050, 0.078, 0.026) * day + Vector3(0.050, 0.072, 0.086) * malam) * hutan      # cahaya yang memantul di antara daun
 	amb *= _seberang(kh, dt) if not luar else Vector3.ONE
 	rs.global_shader_parameter_set("st_garis", g)
 	rs.global_shader_parameter_set("st_ambien", amb)
@@ -116,7 +116,7 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	matahari.light_energy = kuat * 1.0
 	env.ambient_light_color = Color(amb.x, amb.y, amb.z).linear_to_srgb()
 	env.ambient_light_energy = 1.0
-	env.tonemap_exposure = (0.85 if luar else lerpf(1.5, 0.85, day) * (1.0 + 0.45 * hutan)) * _adaptasi(kh, day, dt)
+	env.tonemap_exposure = (0.85 if luar else lerpf(1.65, 0.85, day) * (1.0 + 0.45 * hutan)) * _adaptasi(kh, day, dt)
 	var up := Stasiun.atas(p)
 	if up.length_squared() > 0.5:                          # tepat di sumbu stasiun tidak ada arah atas
 		matahari.global_basis = Basis.looking_at(-up, Vector3(0, 0, 1))
@@ -180,6 +180,7 @@ func _udara(pagi: float, day: float, senja: float, ov: float, dt: float) -> void
 	_lembap.visible = not luar and (pagi > 0.02 or br > 0.0 or lp > 0.0)
 	m.set_shader_parameter("pagi", pagi)
 	m.set_shader_parameter("berkas", br)
+	m.set_shader_parameter("halus", 1.0 if ModeVR.siap() else 0.0)
 	m.set_shader_parameter("lampu", lp)
 	m.set_shader_parameter("sinar", Vector3(1.0, 0.96, 0.9) * angkasa.k)
 	# rona: [angkat, kuat, jenuh, kontras, bayang, terang]

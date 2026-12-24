@@ -32,7 +32,7 @@ func _ready() -> void:
 			main.peta.perbarui(main.player.global_position, true)
 		else:
 			main.ke_tempat(k)
-		for x in range(12):
+		for x in range(60):
 			await get_tree().process_frame
 		var cam := get_viewport().get_camera_3d()
 		var bid := cam.get_frustum()

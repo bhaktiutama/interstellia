@@ -32,11 +32,18 @@ func arg(n: String, b := "") -> String:
 	return a[i + 1] if i >= 0 and i + 1 < a.size() else b
 
 
+## Tanpa benda pembentuk bayangan selama dunia tidak digambar: di prosesor tanpa GPU bayangan memakan sebagian besar waktu.
+func bayangan(ya: bool) -> void:
+	for l in main.find_children("*", "Light3D", true, false):
+		(l as Light3D).shadow_caster_mask = 0xFFFFFFFF if ya else 0
+
+
 func potret(nama: String) -> void:
 	if arg("--out") == "":
 		return
 	kosong = false
 	ModeVR.tiruan.erase("kosong")
+	bayangan(true)
 	for i in range(3):
 		await get_tree().process_frame
 	tk.hasil.clear()
@@ -52,6 +59,7 @@ func potret(nama: String) -> void:
 	print("foto ", nama)
 	kosong = true
 	ModeVR.tiruan["kosong"] = true
+	bayangan(false)
 
 
 func _ready() -> void:
@@ -78,11 +86,15 @@ func _ready() -> void:
 	var vr: ModeVR = main.vr
 	vr.kepala.compositor = Compositor.new()
 	vr.kepala.compositor.compositor_effects = [tk]
+	bayangan(false)
 	await masuk({}, 4)
 	if arg("--titik") != "":
 		for q in arg("--titik").split(","):
 			main.ke_tempat(q)
-			await masuk({}, 6)
+			var tg := []
+			for sg: float in [-1.0, 1.0]:
+				tg.append(Transform3D(Basis(Vector3.UP, sg * -0.25) * Basis(Vector3.RIGHT, 0.75), kepala.origin + Vector3(sg * 0.17, -0.27, -0.42)))
+			await masuk({"tangan": tg}, 6)
 			await potret(q)
 		get_tree().quit()
 		return
@@ -183,6 +195,8 @@ func _ready() -> void:
 			await masuk({"picu": 1.0}, 3)
 			await masuk({}, 3)
 	cek("picu: masuk mobil", mb.dikendarai)
+	for q in mb._spion.find_children("*", "Camera3D", true, false):      # spion menggambar dunia lagi: dimatikan selama uji tombol
+		(q as Camera3D).cull_mask = 0
 	if mb.dikendarai:
 		await get_tree().create_timer(1.5).timeout
 		await masuk({"picu": 1.0}, 2)

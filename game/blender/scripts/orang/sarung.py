@@ -63,6 +63,13 @@ pasang('DISPLACE', strength=0.0052, mid_level=0.0)                              
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='DESELECT'); bpy.ops.mesh.select_non_manifold(); bpy.ops.mesh.extrude_region_shrink_fatten(TRANSFORM_OT_shrink_fatten={'value': -0.004})
 bpy.ops.mesh.extrude_region_shrink_fatten(TRANSFORM_OT_shrink_fatten={'value': 0.007}); bpy.ops.object.mode_set(mode='OBJECT')
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.uv.smart_project(angle_limit=1.25, island_margin=0.012); bpy.ops.object.mode_set(mode='OBJECT')
+def luar(ob):
+    """Pastikan sisi muka jaring menghadap ke luar (isi bertanda positif), karena jaring yang terbuka di manset bisa terbaca terbalik."""
+    m = ob.data; m.calc_loop_triangles(); p = np.array([v.co[:] for v in m.vertices]); t = p[np.array([q.vertices[:] for q in m.loop_triangles])]
+    if (t[:, 0] * np.cross(t[:, 1], t[:, 2])).sum() < 0: m.flip_normals()
+
+
+luar(o)
 rendah = o; tinggi = o.copy(); tinggi.data = o.data.copy(); sc.collection.objects.link(tinggi)
 pasang('SUBSURF', levels=1, render_levels=1)
 o.select_set(False); tinggi.select_set(True); bpy.context.view_layer.objects.active = tinggi; o = tinggi; pasang('SUBSURF', levels=4, render_levels=4)
@@ -137,6 +144,6 @@ wa = ar(im['Warna'])[..., :3]; simpan(wa, f'{K}/T_Sarung_Warna.png'); simpan(ar(
 simpan(np.dstack([ar(im['Teduh'])[..., 0], ar(im['Kasar'])[..., 0], np.zeros((1024, 1024))]), f'{K}/T_Sarung_Orm.png')
 bersih = bpy.data.materials.new('Sarung'); rendah.data.materials.clear(); rendah.data.materials.append(bersih)
 kiri = rendah.copy(); kiri.data = rendah.data.copy(); kiri.name = 'SarungKiri'; sc.collection.objects.link(kiri); kiri.scale.x = -1
-bpy.ops.object.select_all(action='DESELECT'); kiri.select_set(True); bpy.context.view_layer.objects.active = kiri; bpy.ops.object.transform_apply(scale=True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.flip_normals(); bpy.ops.object.mode_set(mode='OBJECT')
+bpy.ops.object.select_all(action='DESELECT'); kiri.select_set(True); bpy.context.view_layer.objects.active = kiri; bpy.ops.object.transform_apply(scale=True); luar(kiri)
 bpy.data.objects.remove(tinggi); rendah.select_set(True); print('segitiga', sum(len(p.vertices) - 2 for p in rendah.data.polygons))
 bpy.ops.export_scene.gltf(filepath=f'{K}/Sarung.glb', export_format='GLB', use_selection=True, export_yup=False, export_tangents=True, export_materials='EXPORT', export_image_format='NONE'); bpy.ops.wm.save_as_mainfile(filepath=f'{K}/Sarung.blend', compress=True); print('selesai')
