@@ -239,7 +239,7 @@ func lepas() -> void:
 
 
 func dekat_kapsul() -> bool:
-	return melayang and p.z < -3990.0 and Vector2(p.x, p.y).length() < 12.0
+	return melayang and p.z < -3990.0 and Vector2(p.x, p.y).length() < 12.0 and not (dekat_kabin() and p.distance_to(kabin.transform * Vector3(0, 1.3, 0)) < p.distance_to(Vector3(0, 0, -3999.0)))      # di dekat kabin, turun ke tanah didahulukan
 
 
 ## Keluar dari hub atau kabin karena pindah tempat.
