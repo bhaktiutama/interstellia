@@ -26,6 +26,6 @@ void fragment() {
 	vec3 V = normalize(CAMERA_POSITION_WORLD - v_dunia); vec3 up = atas_di(v_dunia); float fr = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 4.0);
 	ALBEDO = col; ROUGHNESS = clamp(kasar, 0.08, 1.0); METALLIC = 0.0; SPECULAR = kulit ? 0.45 : 0.25; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); v_buka = 1.0;
 	EMISSION = kulit ? col * vec3(0.30, 0.08, 0.04) * (st_garis * 0.35 + st_ambien * 0.4) * (0.5 + 0.5 * fr) : col * (st_garis * 0.12 + st_ambien * 0.35) * fr * kain;   // tembus cahaya kulit, bulu halus kain
-	float bwh = 0.72 + 0.28 * clamp(dot(n, up) * 0.5 + 0.5, 0.0, 1.0); IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * bwh, 1.0); vec3 r = reflect(-V, n); RADIANCE = vec4(cahaya_rata(v_dunia, r) * 0.8, 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
+	float bwh = 0.72 + 0.28 * clamp(dot(n, up) * 0.5 + 0.5, 0.0, 1.0); IRRADIANCE = vec4((cahaya_rata(v_dunia, n) + cahaya_aula(v_dunia, n)) * bwh, 1.0); vec3 r = reflect(-V, n); RADIANCE = vec4(cahaya_rata(v_dunia, r) * 0.8, 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
 }
 #include "cahaya_garis.gdshaderinc"

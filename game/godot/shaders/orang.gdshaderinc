@@ -16,3 +16,9 @@ mat3 gerakkan(vec4 cust, vec4 bi, vec4 bw, inout vec3 v, inout vec3 n) {
 	int k = int(cust.x) % 16; float fase = fract(cust.y + cust.z * st_lalu) * float(JUMLAH[k]); int a = int(fase); int r = baris_tokoh + AWAL[k];
 	mat4 m = matriks(bi, bw, r + a, r + (a + 1) % JUMLAH[k], fract(fase)); v = (vec4(v, 1.0) * m).xyz; v.z += cust.w * st_lalu; mat3 ku = transpose(mat3(m[0].xyz, m[1].xyz, m[2].xyz)); n = normalize(ku * n + vec3(0.0, 1e-5, 0.0)); return ku;
 }
+
+// Cahaya plafon aula terminal (terminal_dalam.gd: pusat s 110 za 196, 120 x 64 m) untuk orang di dalamnya; lampu lain dianggap di luar ruangan.
+vec3 cahaya_aula(vec3 p, vec3 n) {
+	vec2 q = abs(vec2(bungkus(atan(p.y, p.x) * R_ST - 110.0), p.z + 4000.0 - 196.0)); if (q.x > 60.0 || q.y > 32.0 || length(p.xy) < R_ST - 11.0) return vec3(0.0);
+	return vec3(0.62, 0.57, 0.49) * (0.62 + 0.38 * dot(n, atas_di(p)));
+}

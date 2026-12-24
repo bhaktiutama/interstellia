@@ -52,6 +52,34 @@ func _ready() -> void:
 			main.player.angguk(deg_to_rad(float(rq[7])))
 			main.peta._antre.clear()
 			main.peta.perbarui(main.player.global_position, true)
+		elif k.contains(":H:"):                # nama:H:i:ds:dz:h:arah:angguk:detik, di halte bus ke-i dengan bus yang baru berhenti (ds searah laju, dz ke jalan)
+			var qh := k.split(":")
+			k = qh[0]
+			var lj: LaluLintas.Lajur
+			var hi := int(qh[2])
+			for l in main.lalu.lajur:
+				if hi >= 0 and hi < l.halte.size():
+					lj = l
+					break
+				hi -= l.halte.size()
+			var ht: Array = lj.halte[hi]
+			main.player.pindah(ht[2] + float(qh[3]) * lj.dir, ht[3] + float(qh[4]) * lj.dir, float(qh[6]) + (0.0 if lj.dir > 0.0 else 180.0), float(qh[7]))
+			main.player.set_physics_process(false)
+			main.player.global_position += Stasiun.atas(main.player.global_position) * float(qh[5])
+			main.peta.perbarui(main.player.global_position, true)
+			for j: int in lj.bus:
+				var bb: LaluLintas.Bus = lj.bus[j]
+				lj.u[j] = ht[0]
+				lj.v[j] = 0.0
+				bb.si = hi
+				bb.tunggu = 20.0
+				bb.lat = 10.38
+				break
+			RenderingServer.render_loop_enabled = false
+			var lama := 0.0
+			while lama < float(qh[8]):
+				await get_tree().process_frame
+				lama += get_process_delta_time()
 		elif k.contains(":L:"):                # nama:L:yaw:pitch:jarak:z, kamera luar
 			var ql := k.split(":")
 			k = ql[0]

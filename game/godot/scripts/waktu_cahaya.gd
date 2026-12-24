@@ -76,7 +76,7 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	var senja := minf(1.0, exp(-pow((x - 18.2) / 1.1, 2.0)) + 0.6 * exp(-pow((x - 6.6) / 0.9, 2.0)))
 	var kuat := (0.04 + 0.9 * day) * (1.0 - 0.5 * ov)          # mendung meredupkan garis matahari, cahaya jadi rata
 	var warna := Vector3(1.0, 0.97 - 0.14 * senja, 0.92 - 0.32 * senja)
-	var amb := Vector3(0.02, 0.025, 0.045).lerp(Vector3(0.196, 0.202, 0.149), day).lerp(Vector3(0.2, 0.14, 0.09), senja * 0.6 * (1.0 - 0.6 * ov))
+	var amb := Vector3(0.028, 0.035, 0.062).lerp(Vector3(0.226, 0.232, 0.178), day).lerp(Vector3(0.2, 0.14, 0.09), senja * 0.6 * (1.0 - 0.6 * ov))
 	amb = amb.lerp(Vector3(0.16, 0.17, 0.19) * (0.15 + day), 0.6 * ov)
 	var cap := 0.05 + 0.25 * day + 1.1 * senja * (1.0 - 0.35 * ov)
 	malam = 1.0 - _ss(5.8, 7.2, x) * (1.0 - _ss(17.8, 19.4, x))
@@ -92,7 +92,7 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	var kh := Stasiun.koord(p)
 	var di_hutan := 1.0 if kh.x > 2424.6 and kh.x < 2891.9 and kh.y > 4260.0 and kh.y < 4940.0 and kh.z < 60.0 and not luar else 0.0
 	hutan = move_toward(hutan, di_hutan, dt * 0.8) if dt > 0.0 else di_hutan
-	amb += (Vector3(0.050, 0.078, 0.026) * day + Vector3(0.018, 0.024, 0.030) * malam) * hutan      # cahaya yang memantul di antara daun
+	amb += (Vector3(0.050, 0.078, 0.026) * day + Vector3(0.032, 0.046, 0.064) * malam) * hutan      # cahaya yang memantul di antara daun
 	amb *= _seberang(kh, dt) if not luar else Vector3.ONE
 	rs.global_shader_parameter_set("st_garis", g)
 	rs.global_shader_parameter_set("st_ambien", amb)
@@ -181,7 +181,7 @@ func _udara(pagi: float, day: float, senja: float, ov: float, dt: float) -> void
 	m.set_shader_parameter("lampu", lp)
 	m.set_shader_parameter("sinar", Vector3(1.0, 0.96, 0.9) * angkasa.k)
 	# rona: [angkat, kuat, jenuh, kontras, bayang, terang]
-	const R := {"siang": [Vector3.ZERO, Vector3.ONE, 1.04, 1.03, Vector3.ZERO, Vector3.ZERO], "pagi": [Vector3(0.012, 0.009, 0.004), Vector3(1.03, 1.0, 0.96), 0.9, 0.96, Vector3.ZERO, Vector3.ZERO],
+	const R := {"siang": [Vector3.ZERO, Vector3(1.06, 1.06, 1.06), 1.04, 1.03, Vector3.ZERO, Vector3.ZERO], "pagi": [Vector3(0.012, 0.009, 0.004), Vector3(1.03, 1.0, 0.96), 0.9, 0.96, Vector3.ZERO, Vector3.ZERO],
 			"senja": [Vector3.ZERO, Vector3.ONE, 1.06, 1.04, Vector3(-0.006, 0, 0.016), Vector3(0.035, 0.014, -0.012)], "malam": [Vector3.ZERO, Vector3.ONE, 0.9, 1.05, Vector3(-0.004, 0.005, 0.018), Vector3(0.012, 0.005, -0.006)],
 			"hujan": [Vector3.ZERO, Vector3(0.98, 0.99, 1.02), 0.8, 0.94, Vector3.ZERO, Vector3.ZERO], "gerhana": [Vector3.ZERO, Vector3.ONE, 0.86, 1.0, Vector3(0, 0.004, 0.016), Vector3(-0.006, 0, 0.01)],
 			"hangat": [Vector3(0.008, 0.004, 0.0), Vector3(1.05, 1.01, 0.93), 1.02, 1.0, Vector3.ZERO, Vector3.ZERO], "film": [Vector3(0.03, 0.03, 0.035), Vector3(0.98, 0.97, 0.94), 0.88, 1.08, Vector3(-0.01, 0.006, 0.02), Vector3(0.025, 0.012, -0.01)],

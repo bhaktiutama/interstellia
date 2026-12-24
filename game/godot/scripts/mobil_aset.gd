@@ -29,8 +29,34 @@ static func ambil(jenis: String) -> Dictionary:
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		r[b["nama"]] = m
+	r["atap"] = _atap(r["p2"]) if jenis in ["sedan", "hatch", "suv"] else Vector4.ZERO
 	_simpan[jenis] = r
 	return r
+
+
+## Bidang atap: (tinggi terendah, z belakang, z depan, setengah lebar), dari cat yang menghadap ke atas di bagian teratas badan.
+static func _atap(m: ArrayMesh) -> Vector4:
+	var a := m.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var c: PackedByteArray = a[Mesh.ARRAY_CUSTOM0]
+	var t := 0.0
+	for i in range(v.size()):
+		if c[i * 4 + 3] < 8:
+			t = maxf(t, v[i].y)
+	var r := Vector4(t, 9.0, -9.0, 0.0)
+	for i in range(v.size()):
+		if c[i * 4 + 3] < 8 and n[i].y > 0.9 and v[i].y > t - 0.11:
+			r = Vector4(minf(r.x, v[i].y), minf(r.y, v[i].z), maxf(r.z, v[i].z), maxf(r.w, absf(v[i].x)))
+	return r
+
+
+## Benih ragam mobil dari letak parkirnya; rumus yang sama ada di mobil.gdshader (bilangan bulat, jadi hasilnya sama).
+static func benih(p: Vector3) -> float:
+	var x := (int(floorf(p.x * 3.0)) * 374761393 + int(floorf(p.y * 3.0)) * 668265263 + int(floorf(p.z * 3.0)) * 1610612741) & 0xFFFFFFFF
+	x = ((x ^ (x >> 13)) * 1274126177) & 0xFFFFFFFF
+	x ^= x >> 16
+	return float(x & 65535) / 65535.0
 
 
 static func bahan(derau: Texture2D) -> ShaderMaterial:

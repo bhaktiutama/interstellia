@@ -9,6 +9,8 @@ uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 uniform sampler2D panel : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D spion : source_color, filter_linear, repeat_disable;
 uniform vec3 warna = vec3(1.0);           // cat mobil yang dikemudikan
+uniform vec4 atap = vec4(0.0);            // (tinggi terendah, z belakang, z depan, setengah lebar) bidang atap; 0 = tanpa ragam atap
+uniform float benih = -1.0;               // ragam mobil yang dikemudikan; di bawah 0 dihitung dari letak parkir
 uniform float hidup = 0.0;                // 1 = mesin hidup
 uniform float rem = 0.0;
 uniform int gigi = 0;                     // 0 P, 1 R, 2.. = gigi 1..
@@ -22,6 +24,10 @@ varying flat float v_hid; varying flat float v_rem;
 uniform float roda = 0.0;                 // 1 = mesh roda yang berputar (titik nol di porosnya)
 varying vec3 v_dunia; varying vec3 v_lok; varying vec3 v_nl; varying vec3 v_w; varying float v_buka; varying flat int v_k; varying flat vec3 v_ins; varying flat float v_acak;
 
+float benih_letak(vec3 p) {
+	ivec3 i = ivec3(floor(p * 3.0)); uint x = uint(i.x) * 374761393u + uint(i.y) * 668265263u + uint(i.z) * 1610612741u; x = (x ^ (x >> 13u)) * 1274126177u; x ^= x >> 16u; return float(x & 65535u) / 65535.0;
+}
+
 void vertex() {
 	v_k = int(CUSTOM0.a * 255.0 / 16.0 + 0.5); v_hid = hidup; v_rem = rem; v_lok = VERTEX;
 	if (jalan) {                                                    // mobil lalu lintas: INSTANCE_CUSTOM = laju, jarak gulir, rem, percepatan
@@ -29,7 +35,8 @@ void vertex() {
 		VERTEX.z += INSTANCE_CUSTOM.x * st_lalu + INSTANCE_CUSTOM.w * st_lalu * st_lalu; v_hid = 1.0; v_rem = INSTANCE_CUSTOM.z;
 	}
 	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_nl = NORMAL; v_w = CUSTOM0.rgb * CUSTOM0.rgb; v_ins = COLOR.rgb * warna;
-	v_acak = jalan ? fract(COLOR.r * 7.3 + COLOR.g * 3.1 + COLOR.b * 5.7) : fract(sin(dot(floor(MODEL_MATRIX[3].xyz * 3.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	v_acak = jalan ? fract(COLOR.r * 7.3 + COLOR.g * 3.1 + COLOR.b * 5.7) : benih_letak(MODEL_MATRIX[3].xyz);
+	if (benih >= 0.0) v_acak = benih;
 }
 
 float tri(vec3 p, vec3 b, int c) { vec2 u = b.x > b.y && b.x > b.z ? p.zy : (b.y > b.z ? p.xz : p.xy); return texture(derau, u)[c]; }      // satu bidang saja: polanya acak, jadi sambungannya tidak terlihat
@@ -48,8 +55,15 @@ void fragment() {
 	vec3 col = v_w; float kasar = 0.5; float logam = 0.0; float spek = 0.5; vec3 emi = vec3(0.0); float lapis = 0.0; vec3 lk = vec3(0.0); float alur = 1.0 - ao; bool luar = false;
 	if (!FRONT_FACING) { col = vec3(0.010); kasar = 0.95; spek = 0.1; ao = 0.35; bk = 0.0; k = 99; }      // sisi balik panel: hitam seperti peredam
 	else if (k == 0) {                                              // cat dasar bermetalik halus di bawah lapisan bening
-		luar = true; col = v_ins * v_w; float c = clamp(dot(V, n), 0.0, 1.0); float serpih = smoothstep(0.72, 0.9, tri(q * 170.0, b, 0)) * dkt; col *= 0.62 + 0.36 * c + 0.05 * d1; col += col * serpih * 0.35;
+		luar = true; col = v_ins * v_w; bool gelap = false; float sr = 0.0;
+		if (atap.x > 0.0 && !(v_ins.r > 0.45 && v_ins.g > 0.25 && v_ins.b < 0.12)) {      // taksi kuning tetap polos                                          // ragam atap (versi web 26f): 10% atap hitam, 10% seluruh kabin hitam, 15% sedan dan SUV beratap kaca
+			float h1 = fract(v_acak * 41.37), h2 = fract(v_acak * 97.13); gelap = h1 < 0.10 ? v_nl.y > 0.75 && v_lok.y > atap.x - 0.02 : h1 < 0.20 ? v_lok.y > atap.x - 0.42 && !(v_nl.y > 0.6 && v_lok.y < atap.x - 0.05) : false;
+			if (h2 < 0.15 && v_nl.y > 0.8 && v_lok.y > atap.x - 0.01) { vec2 a = abs(vec2(v_lok.x, v_lok.z - mix(atap.y, atap.z, 0.62))) - vec2(atap.w * 0.66, (atap.z - atap.y) * 0.27) + 0.07; float sd = length(max(a, 0.0)) + min(max(a.x, a.y), 0.0) - 0.07; float fw = max(fwidth(sd), 1e-4); sr = clamp(0.5 - sd / fw, 0.0, 1.0) * (1.0 - smoothstep(80.0, 140.0, jarak)); gelap = gelap || sd < 0.014; }
+			if (gelap) col = vec3(0.012);
+		}
+		float c = clamp(dot(V, n), 0.0, 1.0); float serpih = smoothstep(0.72, 0.9, tri(q * 170.0, b, 0)) * dkt; col *= 0.62 + 0.36 * c + 0.05 * d1; col += col * serpih * 0.35;
 		kasar = 0.38; logam = 0.22; lapis = 1.35; lk = (vec3(d2, d1, tri(q * 5.0, b, 2)) - 0.5) * 0.004;
+		if (sr > 0.5) { col = vec3(0.004, 0.006, 0.007); logam = 0.0; kasar = 0.04; lk *= 0.2; lapis = 1.0; }
 		float debu = smoothstep(0.35, 0.8, d1) * 0.10 + 0.50 * (1.0 - smoothstep(0.22, 0.58, v_lok.y)) * (0.4 + 0.8 * d2); col = mix(col, vec3(0.19, 0.17, 0.14), debu * (0.10 + 0.30 * v_acak)); lapis *= 1.0 - 0.6 * debu;
 	} else if (k == 1) {
 		if (UV2.x > 0.001) { if (ada_spion) { col = vec3(0.0); spek = 0.0; emi = texture(spion, UV2).rgb * 0.92; kasar = 1.0; k = 98; } else { logam = 1.0; kasar = 0.02; col = vec3(0.80); ao = max(ao, 0.7); } }

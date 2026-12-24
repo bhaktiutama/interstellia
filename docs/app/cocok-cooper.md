@@ -12,9 +12,9 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 
 | Keadaan | Jumlah baris |
 |---|---|
-| jadi | 668 |
+| jadi | 673 |
 | cara lain | 5 |
-| sebagian | 15 |
+| sebagian | 10 |
 | belum | 0 |
 | khusus web | 45 |
 
@@ -429,7 +429,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 3 | Cat solid atau metalik, lapisan bening | jadi |  |
 | 4 | Celah panel, kotor bawah bodi, plat 7 ruas, gril, celah lampu | sebagian | celah panel dan kotor bawah ada, pelat nomor tanpa ruas huruf penuh |
 | 5 | Kaca mobil: tint per mobil, siluet kursi, cermin spion | jadi |  |
-| 6 | Atap dua warna, spion hitam, sirip antena, sunroof | sebagian | spion hitam dan antena ada, sunroof belum |
+| 6 | Atap dua warna, spion hitam, sirip antena, sunroof | jadi |  |
 | 7 | Velg 5 jari, 6 jari, turbin 10 bilah; berputar | jadi |  |
 | 8 | Lampu depan DRL siang, malam terang | jadi |  |
 | 9 | Lampu belakang dan lampu rem | jadi |  |
@@ -486,7 +486,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 60 | Tonggak beton / besi, papan arah, kios koran, gerobak kopi | jadi |  |
 | 61 | Bangku tepi sungai, danau, Skyway, taman | jadi |  |
 | 62 | Kanopi toko, papan nama menonjol | jadi |  |
-| 63 | Tangga darurat besi, tangga gantung, AC jendela | sebagian | letak dan bentuk sama, model tangga masih sederhana |
+| 63 | Tangga darurat besi, tangga gantung, AC jendela | jadi |  |
 | 64 | Teras rumah: beranda, pergola, kanopi pintu, teras terbuka, batu pijakan | jadi |  |
 | 65 | Halaman belakang: dek, meja, payung, panggangan, ayunan, trampolin | jadi |  |
 | 66 | Pelataran toko dan lahan parkir belakang | jadi |  |
@@ -693,7 +693,7 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 | 74 | Bus: papan kedatangan | jadi |  |
 | 75 | Bus: berat terasa | jadi |  |
 | 76 | Bus: kamera luar | jadi |  |
-| 77 | Penunggu halte dan penumpang bus | sebagian | penunggu dan penumpang ada, naik turunnya belum satu per satu |
+| 77 | Penunggu halte dan penumpang bus | jadi |  |
 | 78 | Sakelar alamat URL | khusus web |  |
 | 79 | Topeng TAA, mirror clear color, base64 motor | khusus web |  |
 
@@ -701,8 +701,8 @@ Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.m
 
 | No | Fitur | Keadaan | Catatan |
 |---|---|---|---|
-| 1 | Penumpang bus naik dan turun di halte | sebagian | penumpang ada, naik turunnya belum satu per satu |
-| 2 | Pose penumpang bus | sebagian | satu pose duduk dan satu pose berdiri |
+| 1 | Penumpang bus naik dan turun di halte | jadi |  |
+| 2 | Pose penumpang bus | jadi |  |
 | 3 | Bus bergerak di peta | jadi |  |
 | 4 | Nama halte di peta | jadi |  |
 | 5 | Klik halte = pindah ke halte | jadi |  |

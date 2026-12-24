@@ -11,6 +11,6 @@ void fragment() {
 	float tutup = clamp(0.1375 + 0.85 * tx, 0.0, 1.0); vec3 kayu = vec3(0.42, 0.27, 0.15) * 1.05; vec3 c = mix(vec3(0.020), kayu * mix(0.55, 1.0, bilah), max(bilah, tutup));
 	float lx = abs(fract((UV.x - 2.0) / 8.0 + 0.5) - 0.5) * 8.0; float w = 0.20 + fw * 0.5; float lampu = (1.0 - smoothstep(w - fw, w, lx)) * 0.20 / w; float bingkai = 1.0 - smoothstep(0.31, 0.31 + fw, lx);
 	c = mix(c, vec3(0.035), bingkai); ALBEDO = c; ROUGHNESS = 0.7; SPECULAR = 0.2; EMISSION = vec3(1.9, 1.75, 1.56) * lampu; float jarak = length(v_dunia - CAMERA_POSITION_WORLD);
-	IRRADIANCE = vec4(langit2 * 1.05 + cahaya_rata(v_dunia, -up) * 0.4, 1.0); RADIANCE = vec4(0.0, 0.0, 0.0, 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
+	IRRADIANCE = vec4(langit2 * 0.86 + cahaya_rata(v_dunia, -up) * 0.4, 1.0); RADIANCE = vec4(0.0, 0.0, 0.0, 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
 }
 void light() { }

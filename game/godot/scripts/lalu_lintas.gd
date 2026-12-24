@@ -552,6 +552,7 @@ func _tampilan() -> void:
 		var k := MobilAset.ambil(JENIS[t])
 		var bh := MobilAset.bahan(peta.derau)
 		bh.set_shader_parameter("jalan", true)
+		bh.set_shader_parameter("atap", k["atap"])
 		bh.set_shader_parameter("roda_par", Vector4(k["ukuran"]["por"][0], k["ukuran"]["por"][1], k["ukuran"]["rr"], k["ukuran"]["jejak"] - 0.22))
 		var kc := MobilAset.bahan_kaca(peta.derau)
 		kc.set_shader_parameter("jalan", true)

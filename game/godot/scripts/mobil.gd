@@ -126,6 +126,8 @@ func masuk(m: Dictionary) -> void:
 	arah = atan2(maju.dot(Vector3(up.y, -up.x, 0.0)), maju.z)
 	s = m["s"]
 	za = m["za"]
+	for b in [_bh, _bh_roda, _bh_kabin]:
+		b.set_shader_parameter("benih", MobilAset.benih(asal))      # ragam atap dan debunya tetap sama seperti saat terparkir
 	_susun()
 	dikendarai = true
 	terparkir = false
@@ -236,6 +238,7 @@ func _susun() -> void:
 	for n in k["titik"]:
 		_t[n] = Vector3(k["titik"][n][0], k["titik"][n][1], k["titik"][n][2])
 	_mata = _t["mata"]
+	_bh.set_shader_parameter("atap", k["atap"] if not taksi else Vector4.ZERO)
 	_wb = _u["por"][1] - _u["por"][0]
 	var c := Color(_warna[0], _warna[1], _warna[2])
 	_bh.set_shader_parameter("warna", Vector3(c.r, c.g, c.b))

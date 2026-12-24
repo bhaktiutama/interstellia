@@ -27,7 +27,7 @@ float kolam_lampu(vec2 P) {
 		for (int i = 0; i < 2; i++) {
 			float sg = i == 0 ? 1.0 : -1.0; float ph = i == 0 ? 0.0 : 22.5;
 			float d = dS - sg * off; float zl = 150.0 + ph + round((P.y - 150.0 - ph) / 45.0) * 45.0;
-			if (abs(zl - round(zl / 250.0) * 250.0) >= 16.0 && zl >= 150.0 && zl < 2600.0) pool += exp(-(d * d + (P.y - zl) * (P.y - zl)) / 81.0);
+			if (abs(zl - round(zl / 250.0) * 250.0) >= 16.0 && zl >= 150.0 && zl < 2600.0) { float jl2 = -(d * d + (P.y - zl) * (P.y - zl)); pool += exp(jl2 / 135.0); }
 		}
 	}
 	float kz = round(P.y / 250.0);
@@ -36,7 +36,7 @@ float kolam_lampu(vec2 P) {
 		for (int i = 0; i < 2; i++) {
 			float sg = i == 0 ? 1.0 : -1.0; float ph = i == 0 ? 0.0 : 22.5;
 			float d = dZ - sg * 13.5; float sl = ph + round((P.x - ph) / 45.0) * 45.0;
-			if (abs(sl - round(sl / ART) * ART) >= 16.0 && abs(sl - KEL * 0.5) >= 40.0) pool += exp(-(d * d + (P.x - sl) * (P.x - sl)) / 81.0);
+			if (abs(sl - round(sl / ART) * ART) >= 16.0 && abs(sl - KEL * 0.5) >= 40.0) { float jl2 = -(d * d + (P.x - sl) * (P.x - sl)); pool += exp(jl2 / 135.0); }
 		}
 	}
 	float km = round(P.y / 1000.0);
@@ -62,6 +62,7 @@ vec3 cahaya_rata(vec3 p, vec3 n) {
 	if (st_malam > 0.01) {
 		vec2 P = vec2(mod(atan(p.y, p.x) * R_ST, KEL), p.z + 4000.0);
 		c += vec3(1.0, 0.72, 0.42) * 1.5 * st_malam * kolam_lampu(P) * (0.45 + 0.55 * max(d, 0.0)) * (1.0 - smoothstep(6.0, 18.0, R_ST - r));
+		c += vec3(1.0, 0.76, 0.50) * 0.075 * st_malam * (1.0 - smoothstep(2350.0, 2750.0, P.y)) * smoothstep(40.0, 160.0, P.y) * exp(-max(R_ST - r, 0.0) / 26.0) * (0.65 - 0.35 * d);      // sisa cahaya kota: etalase, jendela, dan lampu jalan yang saling memantul
 	}
 	return c;
 }
