@@ -42,6 +42,7 @@ static func terapkan(main) -> void:
 	vp.scaling_3d_scale = q[0]
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q[4]]
 	RenderingServer.directional_shadow_atlas_set_size(q[1], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW][int(isi["mutu"])])
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if int(isi["mutu"]) < 3 else Viewport.SCREEN_SPACE_AA_FXAA
 	main.cahaya.mutu = int(isi["mutu"])
 	main.cahaya.env.ssao_enabled = q[2]

@@ -55,7 +55,7 @@ func _ready() -> void:
 	matahari.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	matahari.directional_shadow_max_distance = 200.0
 	matahari.directional_shadow_blend_splits = true
-	matahari.shadow_blur = 1.6
+	matahari.shadow_blur = 1.2
 	matahari.shadow_normal_bias = 1.4
 	matahari.light_cull_mask = 0xFFFFFFFF & ~(3 << 18)
 	add_child(matahari)

@@ -19,6 +19,7 @@ var isian := IsianKota.new()
 var rumah_pemain := RumahPemain.new()
 var _set := {}                   # nama -> {mesh, data, sel, jarak, lebar}
 var _mat := {}
+var denah_baseball: Texture2D       # gambar lapangan baseball, juga dibaca rumput
 var lahan_cpu: Image              # peta warna lahan, untuk jenis permukaan jalan kendaraan
 var _pijak: PackedByteArray      # tinggi pijakan (half float), dek jembatan = 0
 var _sel_aktif := {}             # id sel -> Node3D
@@ -205,6 +206,7 @@ func _buat_tanah() -> void:
 	RenderingServer.global_shader_parameter_set("st_ladang", ladang)
 	RenderingServer.global_shader_parameter_set("st_jalan", jalan)
 	derau = _derau()
+	_mat["padat"].set_shader_parameter("derau", derau)
 	for q in ["gedung", "gedung_bayang"]:
 		KotaDekat.isi_bahan(_mat[q], derau)
 	m.set_shader_parameter("derau", derau)
@@ -316,9 +318,13 @@ func _buat_dasar() -> void:
 		var mat: Material
 		if k.begins_with("t"):
 			if not tm.has(k):
-				var m := _shader("tekstur")
+				var m := _shader("lapangan" if k == "t11" else "tekstur")
+				if k == "t11":
+					m.set_shader_parameter("derau", derau)
 				m.set_shader_parameter("gambar", _gambar("tex" + k.trim_prefix("t").trim_suffix("x"), true))
 				tm[k] = m
+				if k == "t11":
+					denah_baseball = m.get_shader_parameter("gambar")
 			mat = tm[k]
 		else:
 			mat = _mat[k]

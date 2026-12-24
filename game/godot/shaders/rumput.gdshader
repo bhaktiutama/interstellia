@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "stasiun.gdshaderinc"
 #include "tanaman.gdshaderinc"
+uniform sampler2D baseball : source_color, filter_linear_mipmap, repeat_disable;     // denah lapangan baseball 150 x 180 m di (4364,9, 1535)
 global uniform sampler2D st_isian : filter_nearest;
 global uniform sampler2D st_lahan : source_color, filter_linear_mipmap, repeat_enable;
 // Rumput helai demi helai: pendek di halaman dan taman, tinggi di bukit. Mesh: tinggi 1, jari-jari 1; COLOR = (acak, kering, 0, tinggi).
@@ -16,6 +17,7 @@ void vertex() {
 	P.x = mod(P.x, KEL);
 	vec2 uv = vec2(P.x / KEL, 1.0 - P.y / 8000.0);
 	vec3 lahan = textureLod(st_lahan, uv, 0.0).rgb;
+	vec2 ub = (P - vec2(4364.8975, 1535.0)) / vec2(150.0, 180.0); bool main_bola = ub.x > 0.0 && ub.x < 1.0 && ub.y > 0.0 && ub.y < 1.0; if (main_bola) lahan = textureLod(baseball, ub, 0.0).rgb;
 	float mx = max(lahan.r, max(lahan.g, lahan.b)); float mn = min(lahan.r, min(lahan.g, lahan.b));
 	float veg = smoothstep(0.15, 0.3, (mx - mn) / max(mx, 1e-3)) * max(step(lahan.r, 1.06 * lahan.g), 0.8 * step(lahan.r, 1.36 * lahan.g) * step(lahan.b, 0.34 * lahan.g)) * (1.0 - smoothstep(0.7, 0.9, lahan.b / max(lahan.g, 1e-3)));
 	vec2 jl = textureLod(st_jalan, uv, 0.0).rg; veg *= 1.0 - smoothstep(0.22, 0.34, max(jl.r, jl.g));
@@ -31,6 +33,8 @@ void vertex() {
 	}
 	veg *= step(kode_ladang(P).b, 0.2) * step(16.5, KEL * 0.5 - abs(bungkus(P.x)));
 	float jk = jarak_kosong(P); veg *= step(0.02, jk);
+	if (main_bola) pendek = 0.62;
+	float kcs = floor(P.y / 1000.0 + 0.5); if (kcs >= 1.0 && kcs <= 7.0 && abs(P.y - kcs * 1000.0) < 10.5) veg = 0.0;      // cincin struktur
 	float h = tinggi_halus(P); veg *= step(-0.4, h);
 	float kering = step(1.06 * lahan.g, lahan.r); lahan = mix(lahan, mix(vec3(0.30, 0.27, 0.13), vec3(0.24, 0.27, 0.10), smoothstep(0.4, 0.7, textureLod(derau, P / 9.0, 0.0).b)), kering * 0.85);
 	if (abs(bungkus(P.x - 2658.2)) < 234.0 && abs(P.y - 4600.0) < 340.0) { float gr = textureLod(derau, P / 9.0, 0.0).b; veg *= step(acak(id + vec2(17.0, 53.0)), 0.04 + 0.60 * smoothstep(0.55, 0.75, gr)); pendek = 0.8; lahan = mix(lahan, vec3(0.20, 0.34, 0.09), 0.5); }   // di bawah tajuk rumput hanya tumbuh berkelompok
@@ -57,11 +61,11 @@ void vertex() {
 		VERTEX = titik_dunia(P, h) + T * ofs.x + vec3(0.0, 0.0, 1.0) * ofs.y + up * (q.y * tg - 0.01);
 		vec3 nm = NORMAL; nm.xz = mat2(vec2(c, s), vec2(-s, c)) * nm.xz;
 		NORMAL = normalize(up * 1.5 + (T * nm.x + vec3(0.0, 0.0, 1.0) * nm.z + up * nm.y) * 0.75);
-		vec3 dasar = lahan * vec3(0.40, 0.50, 0.26);
+		vec3 dasar = lahan * vec3(0.50, 0.63, 0.30);
 		vec3 ujung = mix(lahan * vec3(0.84, 1.08, 0.50), lahan * vec3(1.06, 1.16, 0.60), smoothstep(0.35, 0.8, g0) * 0.7 + 0.3 * h2);
 		ujung = mix(ujung, lahan * vec3(1.9, 1.45, 0.95), max(COLOR.g * 0.45, padang * 0.35 * h2));
 		v_warna = mix(dasar, ujung, smoothstep(0.0, 0.9, t)) * (0.82 + 0.36 * COLOR.r);
-		v_t = t; v_ao = mix(0.38, 1.0, smoothstep(0.0, 0.7, t)) ;
+		v_t = t; v_ao = mix(0.50, 1.0, smoothstep(0.0, 0.7, t)) ;
 	}
 	v_dunia = VERTEX;
 }

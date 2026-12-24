@@ -70,7 +70,7 @@ void fragment() {
 		col = mix(vec3(0.030, 0.085, 0.085), vec3(0.012, 0.045, 0.07), smoothstep(-0.5, 1.0, d0));
 		vec2 w1 = texture(derau, P / 23.0 + vec2(TIME * 0.012, 0.0)).rg - texture(derau, P / 23.0 + vec2(TIME * 0.012 + 0.01, 0.0)).rg;
 		vec2 w2 = texture(derau, P / 5.3 - vec2(TIME * 0.05, TIME * 0.02)).gb - texture(derau, P / 5.3 - vec2(TIME * 0.05 + 0.02, TIME * 0.02)).gb;
-		n = normalize(n + (T * (w1.x + w2.x * 0.4 * dekat) + vec3(0.0, 0.0, 1.0) * (w1.y + w2.y * 0.4 * dekat)) * 0.6);
+		n = normalize(n + (T * (w1.x + w2.x * 0.4 * dekat) + vec3(0.0, 0.0, 1.0) * (w1.y + w2.y * 0.4 * dekat)) * 0.6 * mix(1.0, 0.18, smoothstep(25.0, 350.0, jarak)));
 		vec2 rk = vec2(0.0);                                                  // riak: hujan (cincin acak) dan pemain yang berenang
 		if (st_basah > 0.15 && jarak < 40.0) for (int i = 0; i < 2; i++) { vec2 g = P * (1.6 + float(i) * 0.7) + float(i) * 3.3; vec2 c = floor(g); float t = TIME * 1.3 + hash2(c) * 7.0; float u = fract(t); vec2 q = fract(g) - 0.5 - (vec2(hash2(c + floor(t)), hash2(c + floor(t) + 5.5)) - 0.5) * 0.5; float l = length(q); rk += q / max(l, 0.01) * sin((l - u * 0.42) * 60.0) * exp(-abs(l - u * 0.42) * 26.0) * (1.0 - u) * 0.55 * st_basah * (1.0 - smoothstep(15.0, 40.0, jarak)); }
 		vec2 dp = vec2(bungkus(P.x - st_pemain.x), P.y - st_pemain.y); float lp = length(dp); if (lp < 9.0) rk += dp / max(lp, 0.1) * sin(lp * 5.5 - TIME * 5.0) * exp(-lp * 0.42) * 0.22 * smoothstep(0.2, 0.8, lp);
@@ -116,7 +116,7 @@ void fragment() {
 			vec4 b; vec2 bn; vec2 kr; bahan(4.0, 1.3, P, d0, b, bn, kr);
 			float dr = 1.0 - smoothstep(14.0, 55.0, jarak); col = mix(col, mix(b.rgb * vec3(0.52, 0.66, 0.28) * kr.y, col * 0.60, 0.48), dr * 0.85); n = normalize(n + (T * bn.x + vec3(0.0, 0.0, 1.0) * bn.y) * dr * 0.6);
 		}
-		if (hijau > 0.3 && tani.b < 0.2 && v_sz.z > -0.4) col *= mix(0.60, 1.0, smoothstep(30.0, 78.0, jarak));   // tanah di sela helai rumput (tumbuhan.gd)
+		if (hijau > 0.3 && tani.b < 0.2 && v_sz.z > -0.4) col *= mix(0.82, 1.0, smoothstep(30.0, 78.0, jarak));   // tanah di sela helai rumput (tumbuhan.gd)
 		if (hijau > 0.3 && tani.b < 0.4) col = mix(col, col * vec3(1.12, 0.97, 0.7), smoothstep(0.45, 0.8, d0) * 0.6);
 		float hut = smoothstep(-4.0, 10.0, 234.0 - abs(bungkus(P.x - 2658.2))) * smoothstep(-4.0, 10.0, 340.0 - abs(P.y - 4600.0));   // lantai hutan: serasah daun, humus, dan lumut
 		if (hut > 0.0 && hijau > 0.3 && jarak < 160.0) {
@@ -187,6 +187,21 @@ void fragment() {
 			c2 *= mix(1.0, kr.y, 0.6 * (1.0 - smoothstep(6.0, 40.0, jarak)));
 			col = mix(col, c2, bet); kasar = mix(kasar, kr.x, bet);
 			n = normalize(n + (T * bn.x + vec3(0.0, 0.0, 1.0) * bn.y) * bet * 0.7);
+		}
+		// cincin struktur tiap 1 km (web 3270): dek pelat baja 4 x 2,67 m berbordes, paku keling, dan strip kuning hitam di kedua tepi
+		float krg = floor(P.y / 1000.0 + 0.5); float drz = P.y - krg * 1000.0; float drg = abs(drz);
+		if (krg >= 1.0 && krg <= 7.0 && drg < 10.6) {
+			vec2 pl = vec2(P.x / 4.0, (drz + 8.0) / 2.6667); vec2 id = floor(pl); vec2 q = (abs(fract(pl + 0.5) - 0.5)) * vec2(4.0, 2.6667); vec2 fq = max(fwidth(P), 0.002); float halus = 1.0 - smoothstep(0.02, 0.09, max(fq.x, fq.y));
+			vec3 dek = vec3(0.155, 0.165, 0.180) * (0.86 + 0.28 * acak2(id + 7.0)) * (0.80 + 0.40 * d1) * (0.92 + 0.16 * d2);
+			float sam = max(1.0 - smoothstep(0.012, 0.016 + fq.x, q.x), 1.0 - smoothstep(0.012, 0.016 + fq.y, q.y)) * (1.0 - smoothstep(0.3, 1.0, max(fq.x, fq.y)));
+			vec2 bd = P * 9.0; vec2 bi = floor(bd); vec2 bf = fract(bd) - 0.5; float sg = mod(bi.x + bi.y, 2.0) < 0.5 ? 1.0 : -1.0; vec2 bq = vec2(bf.x + sg * bf.y, bf.x - sg * bf.y) * 0.7071; float bord = smoothstep(1.0, 0.55, length(bq / vec2(0.46, 0.13))) * halus;      // bordes
+			vec2 kl = vec2(abs(fract(P.x / 0.5 + 0.5) - 0.5) * 0.5, q.y - 0.10); float paku = smoothstep(0.024, 0.012, length(kl)) * halus;
+			float aus = smoothstep(0.45, 0.8, d1 * 0.6 + texture(derau, P / 37.0).g * 0.5) * (1.0 - smoothstep(3.0, 7.0, drg)); float karat = smoothstep(0.60, 0.80, texture(derau, P / 5.7).b + 0.30 * sam + 0.15 * d2) * 0.65;
+			dek = mix(dek, vec3(0.30, 0.31, 0.32), 0.55 * bord * (0.4 + aus) + 0.5 * paku); dek = mix(dek, vec3(0.16, 0.075, 0.035) * (0.7 + 0.6 * d2), karat * (1.0 - 0.6 * bord)); dek *= 1.0 - 0.7 * sam;
+			float tepi_r = smoothstep(8.0, 8.05 + fq.y, drg); float hz = smoothstep(0.5 - fq.x, 0.5 + fq.x, abs(fract((P.x + drg) / 1.2) - 0.5) * 2.0); float cat = hz * step(8.35, drg) * (1.0 - step(9.75, drg)) * (1.0 - 0.75 * smoothstep(0.55, 0.75, d2 * 0.5 + d1 * 0.5));
+			vec3 ec = mix(vec3(0.028, 0.029, 0.032) * (0.8 + 0.5 * d1), vec3(0.62, 0.40, 0.035) * (0.75 + 0.4 * d1), cat); dek = mix(dek, ec, tepi_r);
+			float ms = 1.0 - smoothstep(10.2, 10.6, drg + (d2 - 0.5) * 0.3 * dekat); col = mix(col, dek, ms); kasar = mix(kasar, mix(0.62 - 0.18 * aus + 0.25 * karat, 0.7, tepi_r), ms); METALLIC = ms * (1.0 - tepi_r) * 0.35 * (1.0 - karat);
+			n = normalize(mix(n, atas_di(v_dunia), ms * 0.8)); vec2 bn2 = bq * bord * (1.0 - bord) * 4.0; n = normalize(n + (T * (bn2.x + bn2.y * sg) + vec3(0.0, 0.0, 1.0) * (bn2.x * sg - bn2.y)) * 0.8 * ms * (1.0 - tepi_r));
 		}
 		// jalan tanah ladang (setiap arteri genap): dua alur roda padat, punggung tengah dan tepi berkerikil
 		float kt = round(P.x / ART); float dx = P.x - kt * ART; float dt = abs(dx);

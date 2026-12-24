@@ -108,6 +108,8 @@ func _kisi(mesh: Mesh, sh: String, sel: Vector2, pudar: Vector4, kartu := false)
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/%s.gdshader" % sh)
 	m.set_shader_parameter("derau", peta.derau)
+	if sh == "rumput":
+		m.set_shader_parameter("baseball", peta.denah_baseball)
 	m.set_shader_parameter("sel", sel)
 	m.set_shader_parameter("pudar", pudar)
 	if kartu:
