@@ -89,7 +89,7 @@ def kanopi(r):
     m = Benda("kanopi", r)
     g = np.random.default_rng(2)
     m.warna = BETONW
-    m.kotak(-1.2, 1.2, 0, 0.10, -0.7, 0.7, BETON, 0.012, "y")
+    m.kotak(-1.2, 1.2, -0.50, 0.10, -0.7, 0.7, BETON, 0.012, "y")          # menerus ke dalam tanah: undakan beton cor, bukan lempeng melayang
     m.warna = (92, 78, 60)
     m.kotak(-0.42, 0.42, 0.10, 0.116, -0.62, -0.12, KAIN, 0.005, "y")     # keset
     m.di((0, 2.50, -0.22), pitch=0.10)
@@ -207,7 +207,7 @@ def teras(r):
     g = np.random.default_rng(4)
     if r:                                                          # paving 40 x 40 cm bersusun setengah bata
         m.warna = (120, 116, 108)
-        m.kotak(-2, 2, 0, 0.088, -1.2, 1.2, BETON, 0, "y")
+        m.kotak(-2, 2, -0.40, 0.088, -1.2, 1.2, BETON, 0, "y")
         for j in range(6):
             of = 0.2 * (j % 2)
             for i in range(-1, 10):
@@ -218,7 +218,7 @@ def teras(r):
                 m.kotak(x0 + 0.003, x1 - 0.003, 0.08, 0.10, -1.2 + j * 0.4 + 0.003, -1.2 + (j + 1) * 0.4 - 0.003, BETON, 0.004, "y")
     else:
         m.warna = (178, 170, 156)
-        m.kotak(-2, 2, 0, 0.10, -1.2, 1.2, BETON, 0, "y")
+        m.kotak(-2, 2, -0.40, 0.10, -1.2, 1.2, BETON, 0, "y")
     return m
 
 
@@ -231,10 +231,10 @@ def pijakan(r):
     k = g.uniform(0.88, 1.06, n)
     P = np.stack([0.325 * np.cos(a) * k * (np.abs(np.cos(a)) ** -0.25).clip(0, 1.2), 0.225 * np.sin(a) * k * (np.abs(np.sin(a)) ** -0.25).clip(0, 1.2)], 1)
     m.warna = (158, 152, 142)
-    y = lambda q, e: 0.080 + 0.004 * math.sin(q[0] * 9) + 0.003 * math.cos(q[1] * 14) - e
+    y = lambda q, e: 0.040 + 0.004 * math.sin(q[0] * 9) + 0.003 * math.cos(q[1] * 14) - e
     A = [(q[0] * 0.93, y(q, 0), -q[1] * 0.93) for q in P]
     B = [(q[0], y(q, 0.012), -q[1]) for q in P]
-    C = [(q[0] * 1.02, 0, -q[1] * 1.02) for q in P]
+    C = [(q[0] * 1.02, -0.10, -q[1] * 1.02) for q in P]      # separuh tertanam di tanah
     m.segi(A, BETON, (0, 1, 0))
     for i in range(n):
         j = (i + 1) % n

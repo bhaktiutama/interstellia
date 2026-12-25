@@ -9,7 +9,8 @@ const BATAS := Rect2(-3200.0, -100.0, 6400.0, 8200.0)       # s, za: seluruh sta
 const SEL := 40.0
 const PITA := 26.0                                        # pita tinggi untuk tingkat detail
 const JANGKAU := 72.0
-const LOD0 := 46.0
+static var jangkau := 72.0                                # menurut mutu (setelan.gd): bingkai jendela setipis satu piksel lebih baik dilukis daripada dibangun
+static var lod0 := 46.0                                   # batas model rinci ke model sederhana, menurut mutu
 const NAMA := ["bata_a", "bata_b", "bata_c", "batu_a", "batu_b", "apt", "kantor", "pita", "tirai", "sirip", "toko_a", "toko_b", "toko_c", "lobi", "lis_a", "lis_b"]
 const BUKAAN := {"bata_a": Vector3(0.575, 0.64, 2.56), "bata_b": Vector3(0.575, 0.64, 2.56), "bata_c": Vector3(0.575, 0.64, 2.56), "batu_a": Vector3(0.624, 0.576, 3.024), "batu_b": Vector3(0.624, 0.576, 3.024),
 	"apt": Vector3(1.02, 0.91, 2.795), "kantor": Vector3(0.9, 1.08, 2.952), "pita": Vector3(1.46, 1.08, 2.952), "tirai": Vector3(0.87, 0.95, 3.86), "sirip": Vector3(0.87, 0.55, 3.80)}
@@ -409,8 +410,8 @@ func _tampilkan(sel: Vector2i) -> void:
 			n.multimesh = mm
 			n.material_override = _bahan[k[0]]
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 1 and k[0] in ["lis_a", "lis_b", "balkon"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			n.visibility_range_begin = LOD0 * l
-			n.visibility_range_end = LOD0 if l == 0 else 0.0
+			n.visibility_range_begin = lod0 * l
+			n.visibility_range_end = lod0 if l == 0 else 0.0
 			n.set_meta("hadap", Vector2(k[2], batas - (2.5 if k[0] in ["lis_a", "lis_b", "balkon"] else 0.6)))
 			induk.add_child(n)
 	add_child(induk)
@@ -434,7 +435,7 @@ func perbarui(p: Vector3, tunggu := false) -> void:
 	var s := Stasiun.bungkus(k.x)
 	var jauh := k.z > 260.0 or not BATAS.grow(JANGKAU + 40.0).has_point(Vector2(s, k.y))
 	for q in _aktif.keys():
-		if jauh or _jarak(q, s, k.y) > JANGKAU + 25.0:
+		if jauh or _jarak(q, s, k.y) > jangkau + 25.0:
 			_aktif[q].queue_free()
 			_aktif.erase(q)
 			_tandai(q, false)
@@ -454,7 +455,7 @@ func perbarui(p: Vector3, tunggu := false) -> void:
 	for i in range(-4, 5):
 		for j in range(-4, 5):
 			var q := Vector2i(a + i, b + j)
-			if not _sel.has(q) or _aktif.has(q) or _jarak(q, s, k.y) > JANGKAU:
+			if not _sel.has(q) or _aktif.has(q) or _jarak(q, s, k.y) > jangkau:
 				continue
 			_kunci.lock()
 			var siap := _jadi.has(q)

@@ -432,15 +432,16 @@ def aspal(r):
 
 
 def jalur(r):
-    """Ubin jalan setapak 2 x 2 m: empat ubin batu dengan nat dan tepi."""
+    """Ubin jalan setapak 2 x 2 m: sembilan lempeng batu yang menyambung ke modul sebelahnya, nat pasir 1,2 cm."""
     m, g = Lp("isian_jalur", r), RNG(12)
-    m.warna = (118, 112, 100)
-    m.kotak(-1.0, 1.0, -0.02, 0.018, -1.0, 1.0, BETON, 0, "y")
+    m.ao_tetap = 1.0
+    m.warna = (168, 158, 138)
+    m.kotak(-1.0, 1.0, -0.02, 0.026, -1.0, 1.0, BETON, 0, "y")
     k = 3 if r else 1
     for i in range(k):
         for j in range(k):
-            a = 1.76 / k
-            x, z = -0.88 + a * i, -0.88 + a * j
+            a = 2.0 / k
+            x, z = -1.0 + a * i, -1.0 + a * j
             m.warna = ubah(g, (178, 170, 154), 8)
             m.kotak(x + 0.006, x + a - 0.006, 0.0, 0.035, z + 0.006, z + a - 0.006, GRANIT, 0.004 if r else 0, "y")
     return m

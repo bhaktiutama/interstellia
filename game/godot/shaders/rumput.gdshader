@@ -22,7 +22,8 @@ void vertex() {
 	float mx = max(lahan.r, max(lahan.g, lahan.b)); float mn = min(lahan.r, min(lahan.g, lahan.b));
 	float veg = smoothstep(0.15, 0.3, (mx - mn) / max(mx, 1e-3)) * max(step(lahan.r, 1.06 * lahan.g), 0.8 * step(lahan.r, 1.36 * lahan.g) * step(lahan.b, 0.34 * lahan.g)) * (1.0 - smoothstep(0.7, 0.9, lahan.b / max(lahan.g, 1e-3)));
 	vec2 jl = textureLod(st_jalan, uv, 0.0).rg; veg *= 1.0 - smoothstep(0.22, 0.34, max(jl.r, jl.g));
-	{ float pd = jalur_d(P); if (pd < 1.1) { veg *= smoothstep(0.15, 1.1, pd + (textureLod(derau, P / 2.1, 0.0).g - 0.5) * 0.6); } if (trotoar_d(P) >= 0.0) veg = 0.0; }
+	{ float pd = jalur_d(P); if (pd < 1.1) { veg *= smoothstep(0.15, 1.1, pd + (textureLod(derau, P / 2.1, 0.0).g - 0.5) * 0.6); } { float tt = trotoar_tepi(P); if (tt < 0.02 && trotoar_d(P) >= 0.0) veg = 0.0; } }
+	if (abs(P.x - 3163.2) < 4.2 && (abs(P.y - 405.0) < 3.6 || abs(P.y - 3905.0) < 3.6 || abs(P.y - 7655.0) < 3.6)) veg = 0.0;      // kaki lift Ekspres Skyway: tidak ada rumput yang menembus lantai kabin
 	if (di_halaman(P)) { vec2 hl = textureLod(st_halaman, uv_halaman(P), 0.0).rg; if (max(hl.r, hl.g) > 0.35) veg = 0.0; }
 	if (texelFetch(st_isian, ivec2(P), 0).r > 0.0) veg = 0.0;                  // alas taman, parkir, dan kebun (isian_kota.gd)
 	// jalan tanah ladang: rumput pendek di punggung tengah dan di tepinya yang tidak rata
@@ -47,7 +48,7 @@ void vertex() {
 		float t = COLOR.a;
 		float g0 = textureLod(derau, P / 31.0, 0.0).r; float g1 = textureLod(derau, P / 6.5, 0.0).g;
 		float padang = max(smoothstep(0.8, 2.5, h), 0.5 * kering);
-		float tepi = 1.0 - smoothstep(0.05, 0.55, jk);             // tidak terpotong di kaki dinding dan pagar
+		float tepi = 1.0 - smoothstep(0.05, 0.55, min(jk, max(trotoar_tepi(P), 0.0)));             // tidak terpotong di kaki dinding dan pagar
 		float tg = mix(0.070 + 0.060 * smoothstep(0.35, 0.75, g1) + 0.035 * g0 + 0.10 * tepi, 0.34 + 0.34 * g0, padang) * (0.7 + 0.6 * h3) * pendek * mix(0.35, 1.0, k);
 		float lb = mix(0.155, 0.22, padang) * (0.85 + 0.35 * h1) * sqrt(sel.x / 0.22);
 		float c = cos(h3 * 40.0); float s = sin(h3 * 40.0);

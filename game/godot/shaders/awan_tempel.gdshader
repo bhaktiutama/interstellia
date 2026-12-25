@@ -9,10 +9,10 @@ uniform mat3 arah; uniform vec2 bidang = vec2(1.0); uniform vec2 ukuran = vec2(6
 
 void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
 
-vec4 ambil(vec2 uv, float sisi) {              // rata 4 cuplikan: menghilangkan butir langkah penelusuran
+vec4 ambil(vec2 uv, float sisi) {              // rata 9 cuplikan bertenda: menghilangkan butir langkah penelusuran; gumpal yang hanya satu titik di gambar kecil dibuang, bukan jadi kotak
 	vec2 px = 1.0 / ukuran; vec4 v = vec4(0.0);
-	for (int i = 0; i < 4; i++) { vec2 q = clamp(uv + px * (vec2(float(i & 1), float(i >> 1)) * 1.5 - 0.75), px, 1.0 - px); v += textureLod(awan, vec2((q.x + sisi) * 0.5, q.y), 0.0); }
-	return v * 0.25;
+	for (int i = 0; i < 9; i++) { vec2 o = vec2(float(i % 3), float(i / 3)) - 1.0; vec2 q = clamp(uv + px * o * 1.15, px, 1.0 - px); v += textureLod(awan, vec2((q.x + sisi) * 0.5, q.y), 0.0) * (2.0 - abs(o.x)) * (2.0 - abs(o.y)); }
+	v /= 16.0; return v * smoothstep(0.03, 0.26, v.a);
 }
 
 void fragment() {

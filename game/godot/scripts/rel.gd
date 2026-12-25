@@ -766,7 +766,7 @@ func _tata(dt := 0.0) -> void:
 				for p in q["pintu"]:
 					p[0].transform = p[1].translated_local(p[2] * b)
 			q["warna"].albedo_color = Color(1.6, 0.55, 0.04) if dkt else Color(0.08, 1.5, 0.30)
-			q["lift"].transform = (q["k"] as Transform3D).translated_local(l.lift + Vector3(0, q["y"], 0))
+			q["lift"].transform = (q["k"] as Transform3D).translated_local(l.lift + Vector3(0, maxf(q["y"], 0.05), 0))      # lantai kabin selalu di atas tanah
 			if _t_waktu > q.get("tl", -1.0):
 				q["tl"] = _t_waktu + 0.5
 				var e := tiba_panggil(l, i) if l.antre.is_empty() or l.antre.has(i) or not l.sendiri else -1.0

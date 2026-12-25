@@ -73,6 +73,11 @@ void fragment() {
 	}
 	// trotoar kota di sepanjang jalan arteri dan kanstin granitnya (dihitung, bukan dilukis di peta warna)
 	float swd = air_awal(lah) ? -1.0 : trotoar_d(P); float trot = 0.0; float kans = 0.0;
+	float rambat = 0.0;
+	if (swd > 4.6) {                                                          // rumput merambat ke tepi trotoar dan meninggalkan garis tanah: tepinya tidak pernah lurus sempurna
+		float rb = 0.02 + 0.13 * smoothstep(0.42, 0.72, texture(derau, P / 1.9).g) + 0.05 * texture(derau, P / 0.37).b;
+		if (swd > 5.0 - rb) swd = -1.0; rambat = smoothstep(0.16, 0.0, 5.0 - rb - swd) * step(0.0, swd);
+	}
 	if (swd >= 0.0) {
 		float w = clamp((fwidth(P.x) + fwidth(P.y)) * 0.5, 0.01, 0.6); trot = 1.0; kans = 1.0 - smoothstep(0.17 - w, 0.17 + w, swd);
 		lah = mix(vec3(0.360, 0.348, 0.315), vec3(0.40, 0.39, 0.37), kans); rm = vec2(0.0);
@@ -140,8 +145,13 @@ void fragment() {
 		if (hijau > 0.3 && tani.b < 0.2 && v_sz.z > -0.4 && jarak < 60.0) {   // tanah dan rumput kering di pangkal helai
 			vec4 b; vec2 bn; vec2 kr; bahan(4.0, 1.3, P, d0, b, bn, kr);
 			float dr = 1.0 - smoothstep(14.0, 55.0, jarak); col = mix(col, mix(b.rgb * vec3(0.52, 0.66, 0.28) * kr.y, col * 0.60, 0.48), dr * 0.85); n = normalize(n + (T * bn.x + vec3(0.0, 0.0, 1.0) * bn.y) * dr * 0.6);
+			if (jarak < 22.0) {                                                 // helai pendek dan rebah di sela rumpun: tiga arah goresan halus, bukan alas polos
+				float dh = 1.0 - smoothstep(9.0, 22.0, jarak); vec2 pa = mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80)) * P; vec2 pb = mat2(vec2(0.42, -0.91), vec2(0.91, 0.42)) * P;
+				float h1 = texture(derau, vec2(P.x * 7.1, P.y * 1.3)).b; float h2 = texture(derau, vec2(pa.x * 8.3, pa.y * 1.5) + 0.37).g; float h3 = texture(derau, vec2(pb.x * 7.7, pb.y * 1.4) + 0.71).b;
+				float hl = smoothstep(0.50, 0.78, max(h1, max(h2, h3))); col = mix(col, mix(col * 0.72, vec3(0.120, 0.185, 0.042) * (0.7 + 0.6 * d1), hl), dh * 0.80);
+			}
 		}
-		if (hijau > 0.3 && tani.b < 0.2 && v_sz.z > -0.4) col *= mix(0.82, 1.0, smoothstep(30.0, 78.0, jarak));   // tanah di sela helai rumput (tumbuhan.gd)
+		if (hijau > 0.3 && tani.b < 0.2 && v_sz.z > -0.4) col *= mix(mix(1.0, 0.76, smoothstep(24.0, 70.0, jarak)), 1.0, smoothstep(150.0, 700.0, jarak)) * mix(vec3(1.0), vec3(1.04, 0.97, 0.92), smoothstep(24.0, 70.0, jarak));   // tanah di sela helai rumput (tumbuhan.gd)
 		if (hijau > 0.3 && tani.b < 0.4) col = mix(col, col * vec3(1.12, 0.97, 0.7), smoothstep(0.45, 0.8, d0) * 0.6);
 		float hut = smoothstep(-4.0, 10.0, 234.0 - abs(bungkus(P.x - 2658.2))) * smoothstep(-4.0, 10.0, 340.0 - abs(P.y - 4600.0));   // lantai hutan: serasah daun, humus, dan lumut
 		if (hut > 0.0 && hijau > 0.3 && jarak < 160.0) {
@@ -277,6 +287,7 @@ void fragment() {
 		vec2 pb = v_sz.xy; float ge = smoothstep(0.62, 0.72, texture(derau, pb / 6.0).g * 0.6 + texture(derau, pb / 1.7).b * 0.4) * smoothstep(0.45, 0.9, st_basah) * step(0.55, kasar);
 		col *= 1.0 - st_basah * mix(0.25, 0.45, smoothstep(0.55, 0.8, kasar)); kasar = mix(kasar, 0.05, ge); kasar = mix(kasar, min(kasar, 0.38), st_basah * 0.7); n = normalize(mix(n, atas_di(v_dunia), ge));
 	}
+	col = mix(col, vec3(0.070, 0.058, 0.040), rambat * 0.6);
 	ALBEDO = col; ROUGHNESS = kasar;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	vec3 up = atas_di(v_dunia);
@@ -285,7 +296,12 @@ void fragment() {
 	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * buka_t + (air ? vec3(0.0) : tumpah_toko(v_sz.xy)), 1.0);
 	vec3 Rr = reflect(normalize(v_dunia - CAMERA_POSITION_WORLD), n);
 	float gl = max(dot(normalize(vec3(Rr.xy, 0.0) + 1e-5), up), 0.0);
-	if (air) { vec3 ra = normalize(Rr + up * 0.02); if (dot(ra, up) < 0.02) ra = normalize(ra + up * (0.02 - dot(ra, up))); RADIANCE = vec4(pantulan(v_dunia, ra, 0.10 + 0.25 * smoothstep(20.0, 600.0, jarak)) * 0.92, 1.0); }
+	if (air) {                                                                // ombak yang lebih kecil dari satu piksel: pantulannya memanjang ke atas, bukan bercak; enam arah dirata-rata
+		float jx = smoothstep(30.0, 260.0, jarak); vec3 arah = normalize(v_dunia - CAMERA_POSITION_WORLD); vec3 rb = reflect(arah, normalize(mix(n, up, 0.92 * jx)));
+		float dasar = max(0.012 - dot(rb, up), 0.0); float sg = mix(0.05, 0.42, smoothstep(8.0, 420.0, jarak)); vec3 jml = vec3(0.0);
+		for (int i = 0; i < 6; i++) { float k = (float(i) + 0.5) / 6.0; vec3 ra = normalize(rb + up * (dasar + sg * k * k)); jml += pantulan(v_dunia, ra, 0.08 + 0.34 * smoothstep(20.0, 600.0, jarak)) * (1.25 - 0.5 * k); }
+		RADIANCE = vec4(jml / 6.0 * mix(0.92, 0.62, jx), 1.0);
+	}
 	else RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) + (air ? st_garis * (6.0 * pow(gl, 900.0) + 0.25 * pow(gl, 40.0)) : vec3(0.0)), 1.0);
 	FOG = vec4(st_kabut, kabut_di(jarak));
 }

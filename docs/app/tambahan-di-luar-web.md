@@ -16,3 +16,5 @@ yang dipindah atau dibuang karenanya.
 | Alat ukur kelancaran (F3, F4) | di mana saja | tidak berjalan sebelum ditekan |
 | Pilihan TAA dan mutu Ultra | Setelan | Setelan |
 | Setelan kenyamanan headset | menu VR | menu VR |
+| Nama jalan di papan tiang lampu lalu lintas (AVE 1 sampai 26, ST 1 sampai 10) | arteri kota | `papan_jalan` di `perabot_kota.gd` |
+| Cahaya etalase toko di trotoar malam hari | kota | baris `tumpah_toko` di `tanah.gdshader` |

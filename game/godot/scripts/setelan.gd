@@ -62,6 +62,10 @@ static func terapkan(main) -> void:
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q[0] < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = q[0]
 	vp.fsr_sharpness = 1.1                              # 0 paling tajam; bawaan 0,2 membuat garis gelap di tepi daun, rumput, dan genteng
+	var m := clampi(int(isi["mutu"]), 0, 4)             # tanpa MSAA kusen 4 cm di jarak 35 m jadi titik-titik hitam; lukisannya di shader lebih bersih dan separuh segitiganya
+	KotaDekat.jangkau = [72.0, 72.0, 34.0, 28.0, 22.0][m]
+	KotaDekat.lod0 = [46.0, 46.0, 22.0, 16.0, 12.0][m]
+	RumahDekat.faktor = [1.0, 0.8, 0.3, 0.25, 0.2][m]
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q[4]]
 	RenderingServer.directional_shadow_atlas_set_size(q[1], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW][int(isi["mutu"])])

@@ -2,7 +2,7 @@
 
 Tiap baris di bawah adalah satu baris inventaris (`docs/app/inventaris/copper1.md` sampai `copper8.md`). Isinya diperiksa dari kode Godot dan foto dalam game, bukan dari FPS di PC pemain.
 
-Peringatan: "jadi" berarti kodenya ada, bukan bahwa setiap baris sudah dilihat dalam foto. Pada 25 Desember 2026 ketahuan sembilan baris yang ditandai jadi padahal belum ada (garis cahaya sumbu, trotoar kota, aspal parkir, pelataran toko, jalur taman). Barisnya diberi catatan di bawah. Pemeriksaan ulang lewat foto di mutu Sedang masih berjalan.
+Peringatan: "jadi" berarti kodenya ada, bukan bahwa setiap baris sudah dilihat dalam foto. Pada 25 Desember 2026 ketahuan sembilan baris yang ditandai jadi padahal belum ada (garis cahaya sumbu, trotoar kota, aspal parkir, pelataran toko, jalur taman). Barisnya diberi catatan di bawah. Hasil pemeriksaan lewat foto ada di bagian berikut.
 
 | Tanda | Arti |
 |---|---|
@@ -19,6 +19,34 @@ Peringatan: "jadi" berarti kodenya ada, bukan bahwa setiap baris sudah dilihat d
 | sebagian | 1 |
 | belum | 0 |
 | khusus web | 37 |
+
+## Pemeriksaan lewat foto, 25 Desember 2026
+
+Semua foto diambil di mutu Sedang (tingkat yang dipilih setelan otomatis untuk GTX 1060) pada jendela 1278 x 794. "Terlihat" berarti ada di foto, bukan berarti sudah setara dunia nyata.
+
+| Tempat atau benda | Hasil | Catatan |
+|---|---|---|
+| Alun-alun New York, air mancur Coriolis, plakat, orang duduk, trem, mobil parkir | terlihat | |
+| Jalan perumahan siang dan malam, lampu jalan, lampu lalu lintas, zebra cross, papan nama jalan | terlihat | jendela di jarak 35 sampai 100 m dulu bergerigi, sudah dibetulkan |
+| Pasar New York dan pasar tani | terlihat | |
+| Lapangan baseball, papan skor, lampu stadion, pemain | terlihat | |
+| Bukit, padang rumput, pohon soliter | terlihat | |
+| Ladang gandum, jagung, petak palawija | terlihat | petak di atas 30 m masih berupa kartu datar |
+| Hutan lebat, pakis, jalan setapak | terlihat | |
+| Danau | terlihat, dibetulkan | pantulan daratan dulu berupa bercak bertepi tajam |
+| Sungai, jembatan, akuaduk, pompa | terlihat, dibetulkan | pantulan sama seperti danau; pipa masih terlihat bersegi dari dekat |
+| Skyway dari dalam, bintang, Saturnus dan cincinnya | terlihat | |
+| Stasiun Ekspres dan lift kaca Skyway A | terlihat, dibetulkan | rumput dulu menembus lantai kabin |
+| Stasiun Lingkar Nol-G | terlihat | hanya kaki liftnya, kapsulnya belum difoto |
+| Cincin struktur, end cap B, cincin lampu, garis cahaya | terlihat | |
+| Terminal spaceport, papan keberangkatan, gerbang B1 | terlihat | |
+| Apartemen dan rumah pemain dari luar | terlihat | |
+| Landasan helikopter rumah sakit | terlihat | |
+| Halte trem dan trem berhenti dengan pintu terbuka | terlihat | |
+| Lambung luar, radiator, jendela lambung yang menyala, end cap A dari luar | terlihat | |
+| Taman kota dengan jalur kerikil, bangku, pejalan | terlihat | |
+
+Yang belum difoto ulang di mutu Sedang: isi rumah dan apartemen, layar peta dan paspor, kapsul Lingkar Nol-G, kabin Ekspres, Rumah Cooper, dermaga dan wahana, bus dari dekat. Bagian itu tetap bertanda jadi karena kode dan uji otomatisnya ada.
 
 ## Bagian 1
 

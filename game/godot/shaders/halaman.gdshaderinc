@@ -16,3 +16,12 @@ float trotoar_d(vec2 P) {
 	float d = 1e3; if (dS - jl < 5.0) d = dS - jl; if (art && dZ - 12.0 < 5.0) d = min(d, dZ - 12.0);
 	return d < 5.0 ? d : -1.0;
 }
+// Jarak ke tepi luar trotoar (sisi rumput), meter: negatif di atas trotoar dan jalan, 9 = jauh dari trotoar.
+float trotoar_tepi(vec2 P) {
+	const float KL = 6283.185307; const float AR = KL / 26.0;
+	if (P.y < 225.0 || P.y > 2517.0) return 9.0;
+	float sw = mod(P.x + KL * 0.5, KL) - KL * 0.5; if (abs(sw) > KL * 0.5 - 30.0) return 9.0;
+	float kS = floor(P.x / AR + 0.5); float dS = abs(P.x - kS * AR); float km = mod(kS, 26.0); float jl = (km < 0.5 || km > 25.5) ? 20.0 : 12.0;
+	float kZ = floor(P.y / 250.0 + 0.5); float dZ = abs(P.y - kZ * 250.0); bool cincin = abs(kZ - 4.0) < 0.5 || abs(kZ - 8.0) < 0.5; bool art = kZ >= 1.0 && kZ <= 10.0 && !cincin;
+	return min(min(dS - jl - 5.0, art ? dZ - 17.0 : 9.0), 9.0);
+}

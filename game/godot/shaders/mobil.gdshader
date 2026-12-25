@@ -53,7 +53,8 @@ void fragment() {
 	float ao = clamp(UV.x, 0.0, 1.0); float bk = clamp(UV.y, 0.0, 1.0); vec3 b = abs(v_nl); b /= b.x + b.y + b.z; vec3 q = v_lok + v_acak * 3.0; vec3 up = atas_di(v_dunia);
 	float dkt = 1.0 - smoothstep(1.5, 6.0, jarak); float d1 = tri(q * 1.7, b, 0); float d2 = tri(q * 9.0, b, 1); float d3 = dkt > 0.0 ? tri(q * 41.0, b, 2) : 0.5;
 	vec3 col = v_w; float kasar = 0.5; float logam = 0.0; float spek = 0.5; vec3 emi = vec3(0.0); float lapis = 0.0; vec3 lk = vec3(0.0); float alur = 1.0 - ao; bool luar = false;
-	if (!FRONT_FACING) { col = vec3(0.010); kasar = 0.95; spek = 0.1; ao = 0.35; bk = 0.0; k = 99; }      // sisi balik panel: hitam seperti peredam
+	if (!FRONT_FACING) { float cl = k == 0 ? smoothstep(2.5, 8.0, jarak) : 0.0; col = mix(vec3(0.010), v_ins * v_w * 0.55, cl); kasar = 0.95; spek = 0.1; ao = mix(0.35, 0.8, cl); bk = 0.0; k = 99; }      // celah panel 5 mm menutup dari jauh: di bawah satu piksel ia hanya jadi titik-titik hitam
+	// sisi balik panel: hitam seperti peredam
 	else if (k == 0) {                                              // cat dasar bermetalik halus di bawah lapisan bening
 		luar = true; col = v_ins * v_w; bool gelap = false; float sr = 0.0;
 		if (atap.x > 0.0 && !(v_ins.r > 0.45 && v_ins.g > 0.25 && v_ins.b < 0.12)) {      // taksi kuning tetap polos                                          // ragam atap (versi web 26f): 10% atap hitam, 10% seluruh kabin hitam, 15% sedan dan SUV beratap kaca

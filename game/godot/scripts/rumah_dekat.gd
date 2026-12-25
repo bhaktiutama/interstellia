@@ -25,6 +25,7 @@ var kumpulan: Array = SET
 var gaya: Array = [3, 9]
 var kecil: Array = KECIL
 var bayang: Array = ["cerobong"]
+static var faktor := 1.0                                  # menurut mutu (setelan.gd): kusen setipis satu piksel lebih baik dilukis daripada dibangun
 var jangkau := 96.0
 var lod0 := 24.0
 var peta: Peta
@@ -310,13 +311,13 @@ func perbarui(p: Vector3, semua := false) -> void:
 	_antre.clear()
 	if k.z < 120.0:
 		var s := Stasiun.bungkus(k.x)
-		for no in _sekitar(s, k.y, jangkau + 10.0):
+		for no in _sekitar(s, k.y, jangkau * faktor + 10.0):
 			var x := rumah[no]
 			var d := Vector3(maxf(absf(Stasiun.bungkus(x.s - s)) - x.w * 0.5, 0.0), maxf(k.z - x.t, 0.0), maxf(absf(x.za - k.y) - x.d * 0.5, 0.0)).length()
-			if d > jangkau * (1.06 if _dekat.has(no) else 1.0):
+			if d > jangkau * faktor * (1.06 if _dekat.has(no) else 1.0):
 				continue
 			if _jadi.has(no):
-				perlu[no] = 0 if d < lod0 else 1
+				perlu[no] = 0 if d < lod0 * maxf(faktor, 0.7) else 1
 			else:
 				_antre.append(no)
 	var kerja := _antre.size() if semua else 3

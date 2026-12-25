@@ -193,7 +193,7 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 		bool atas = f.q.y > (f.bk.y + f.bk.z) * 0.5; int dn_ = wn * 2 + (atas ? 1 : 0);
 		// tiap lembar kaca sedikit miring dan bergelombang, jadi pantulannya patah di tiap daun jendela
 		vec2 mr = (vec2(acak(dn_, 61), acak(dn_, 62)) - 0.5) * (g == 1 ? 0.012 : 0.018); vec3 gl = textureLod(derau, uy * (hunian ? 0.09 : 0.06) + float(dn_ & 63) * 0.31, 3.5).rgb - 0.5;      // tingkat kabur: kaca bergelombang pelan, bukan berbintik
-		vec3 nk = normalize(vec3((mr + gl.xy * (hunian ? 0.045 : 0.020) * (1.0 - jh)) * mix(1.0, 0.45, ss(20.0, 60.0, f.jarak)), 1.0));
+		vec3 nk = normalize(vec3((mr + gl.xy * (hunian ? 0.012 : 0.010) * (1.0 - jh)) * mix(1.0, 0.45, ss(20.0, 60.0, f.jarak)), 1.0));
 		vec3 vl = vec3(dot(f.V, f.T), dot(f.V, f.up), dot(f.V, f.N)); float c = clamp(dot(vl, nk), 0.0, 1.0); rl = reflect(-vl, nk); rl.z = abs(rl.z);
 		float F0 = mix(0.15, 0.08, st_malam); float F = F0 + (1.0 - F0) * pow(1.0 - c, 5.0); if (g == 1) F = mix(F, 1.0, 0.22);
 		vec3 rd = normalize(f.T * rl.x + f.up * rl.y + f.N * rl.z);

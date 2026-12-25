@@ -20,6 +20,15 @@ func _ready() -> void:
 	print("muat ", Time.get_ticks_msec() - t0, " ms")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	main.mesin.beku = true
+	if a.has("--skala"):                                 # --skala 1.0:0  atau 0.85:2 = skala gambar dan MSAA (0, 2, 4), untuk membandingkan tepi benda
+		var qs := String(ambil.call("--skala", "1:0")).split(":")
+		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if float(qs[0]) < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+		get_viewport().scaling_3d_scale = float(qs[0])
+		get_viewport().msaa_3d = {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X}[int(qs[1])]
+	if a.has("--dekat"):                                 # --dekat 30:22 = jangkauan bingkai jendela bervolume dan batas model rincinya
+		KotaDekat.jangkau = float(String(ambil.call("--dekat", "")).get_slice(":", 0))
+		KotaDekat.lod0 = float(String(ambil.call("--dekat", "")).get_slice(":", 1))
+		RumahDekat.faktor = float(String(ambil.call("--dekat", "")).get_slice(":", 2))
 	GameState.speed = 0.0
 	GameState.station_hours = jam
 	if a.has("--tanpa-hud"):
@@ -45,7 +54,7 @@ func _ready() -> void:
 		main.ladang.robot._antre = [[60.0, RobotPanen.RAIH]]
 	for k in String(ambil.call("--titik", "cooper")).split(","):
 		var hal := ""                          # nama@halaman: buka halaman itu (setelan, bantuan, peta, langit, fisika, jeda, mulai) di titik ini
-		if k.contains("@"):
+		if k.contains("@") and not k.begins_with("@"):
 			hal = k.get_slice("@", 1)
 			k = k.get_slice("@", 0)
 		if k.contains("#"):                    # titik#21: jam untuk titik ini saja
@@ -136,6 +145,7 @@ func _ready() -> void:
 			main.player.pindah(float(q[1]), float(q[2]), float(q[4]), float(q[5]))
 			main.player.set_physics_process(false)
 			main.player.global_position += Stasiun.atas(main.player.global_position) * float(q[3])
+			main.player.camera.fov = float(ambil.call("--fov", "70"))      # --fov 20: teropong, melihat bentuk jarak menengah pada tingkat rinci yang sebenarnya
 			main.peta.perbarui(main.player.global_position, true)
 			k = q[0]
 		else:

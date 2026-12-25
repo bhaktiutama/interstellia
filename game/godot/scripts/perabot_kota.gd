@@ -105,6 +105,9 @@ func muat(derau: Texture2D, induk: Node3D) -> void:
 		_bahan_jauh[nm].set_shader_parameter("rentang", Vector2(q[2][-1], 1e6))
 		_bahan_jauh[nm].set_shader_parameter("ikut", false)
 		_bahan_jauh[nm].set_shader_parameter("acu", Vector2(1e7, 0))
+		if nm == "p_signal":                                    # papan nama jalan di tiang lampu lalu lintas
+			_bahan[nm].set_shader_parameter("papan_jalan", 1.0)
+			_bahan[nm].set_shader_parameter("huruf_pelat", load(FOLDER + "T_Pelat.png"))
 		if nm == "p_bulb":
 			_bahan[nm].set_shader_parameter("titik", 0.075)
 			_bahan_jauh[nm].set_shader_parameter("titik", 0.075)

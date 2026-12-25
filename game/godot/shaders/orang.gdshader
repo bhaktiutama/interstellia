@@ -20,7 +20,7 @@ void vertex() {
 
 void fragment() {
 	bool atl = UV.y >= -0.001; vec3 col; float t; float kasar; vec3 n; vec2 u = vec2(UV.x, 1.0 - UV.y); float jarak = length(CAMERA_POSITION_WORLD - v_dunia);
-	if (atl) { vec4 w = texture(warna, u); vec4 r = texture(rinci, u); col = w.rgb; t = w.a; kasar = r.a; n = normalize((MODEL_MATRIX * vec4(v_kulit * normalize(r.rgb * 2.0 - 1.0 + vec3(0.0, 0.0, 1e-4)), 0.0)).xyz); }
+	if (atl) { vec4 w = texture(warna, u); vec4 r = texture(rinci, u); col = w.rgb; t = w.a; kasar = r.a; n = normalize((MODEL_MATRIX * vec4(v_kulit * normalize(r.rgb * 2.0 - 1.0 + vec3(0.0, 0.0, 1e-4)), 0.0)).xyz); vec3 ng = normalize((INV_VIEW_MATRIX * vec4(NORMAL + vec3(1e-5), 0.0)).xyz); if (dot(ng, n) < 0.0) ng = -ng; n = normalize(n + (n - ng) * 0.55); }      // lekuk muka dan lipatan kain sedikit ditegaskan
 	else { col = pow(max(v_c.rgb, vec3(0.0)), vec3(2.2)); t = UV.x; kasar = v_c.a; n = normalize((INV_VIEW_MATRIX * vec4(NORMAL + vec3(1e-5), 0.0)).xyz); kasar = max(kasar, 0.1); }
 	bool kulit = atl && u.x < 0.416 && t < 0.18; float kain = smoothstep(0.12, 0.24, t); if (kulit) col = mix(col, vec3(dot(col, vec3(0.3, 0.6, 0.1))), 0.05) * vec3(1.13, 1.08, 1.04); vec3 tn = mix(v_atas_w, v_bawah_w, smoothstep(0.70, 0.80, t)); col = mix(col, col * tn, kain);
 	float dkt = 1.0 - smoothstep(1.5, 5.0, jarak); { float g0 = texture(derau, u * 6.0).r; if (kulit) kasar = clamp(kasar * 0.86 + 0.16 * (g0 - 0.5), 0.34, 0.62); else if (kain > 0.5) kasar = max(kasar, 0.72) + 0.14 * (g0 - 0.5); }
@@ -29,7 +29,8 @@ void fragment() {
 	}
 	vec3 V = normalize(CAMERA_POSITION_WORLD - v_dunia); vec3 up = atas_di(v_dunia); float fr = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 4.0);
 	ALBEDO = col; ROUGHNESS = clamp(kasar, 0.08, 1.0); METALLIC = 0.0; SPECULAR = kulit ? 0.50 : mix(0.30, 0.14, kain); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); v_buka = 1.0;
-	EMISSION = kulit ? col * vec3(0.30, 0.08, 0.04) * (st_garis * 0.35 + st_ambien * 0.4) * (0.5 + 0.5 * fr) : col * (st_garis * 0.12 + st_ambien * 0.35) * fr * kain * 0.45;   // tembus cahaya kulit, bulu halus kain
-	float bwh = 0.66 + 0.34 * clamp(dot(n, up) * 0.5 + 0.5, 0.0, 1.0); IRRADIANCE = vec4((cahaya_rata(v_dunia, n) + cahaya_aula(v_dunia, n)) * bwh, 1.0); vec3 r = reflect(-V, n); RADIANCE = vec4(cahaya_rata(v_dunia, r) * 0.8, 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
+	EMISSION = kulit ? col * vec3(0.24, 0.06, 0.03) * (st_garis * 0.35 + st_ambien * 0.4) * (0.25 + 0.75 * fr) : col * (st_garis * 0.12 + st_ambien * 0.35) * fr * kain * 0.45;   // tembus cahaya kulit, bulu halus kain
+	float bwh = 0.46 + 0.62 * smoothstep(0.05, 0.95, dot(n, up) * 0.5 + 0.5);      // bawah dagu, hidung, dan ketiak lebih gelap: cahaya stasiun datang dari atas
+	 IRRADIANCE = vec4((cahaya_rata(v_dunia, n) + cahaya_aula(v_dunia, n)) * bwh, 1.0); vec3 r = reflect(-V, n); RADIANCE = vec4(cahaya_rata(v_dunia, r) * 0.8, 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
 }
 #include "cahaya_garis.gdshaderinc"

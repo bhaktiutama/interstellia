@@ -18,6 +18,9 @@ uniform vec2 acu = vec2(0.0);
 uniform vec4 jalan = vec4(0.0);              // mobil lalu lintas: setengah panjang, setengah lebar, tinggi bodi, 1 = bergerak
 global uniform float st_lalu;
 varying flat float v_rem;
+uniform float papan_jalan = 0.0;             // 1 = tiang lampu lalu lintas: papan hijaunya bertuliskan nama jalan (AVE 1..26 memanjang, ST 1..10 melingkar)
+uniform sampler2D huruf_pelat : filter_linear_mipmap_anisotropic, repeat_disable;
+varying flat vec3 v_nama;                    // nomor AVE, nomor ST, papan sejajar sumbu x menamai ST (1) atau AVE (0)
 uniform vec3 titik_pusat = vec3(0.0); uniform float titik = 0.0;                   // > 0: bohlam kecil dibesarkan menurut jarak supaya titik cahayanya tidak hilang di antara piksel
 varying vec3 v_dunia; varying vec3 v_lok; varying vec3 v_nl; varying vec3 v_w; varying float v_buka; varying flat int v_k; varying flat vec3 v_ins; varying flat float v_acak;
 
@@ -26,6 +29,10 @@ void vertex() {
 	if (titik > 0.0 && int(CUSTOM0.a * 255.0 / 16.0 + 0.5) == 7) VERTEX = titik_pusat + (VERTEX - titik_pusat) * clamp(length(MODEL_MATRIX[3].xyz - CAMERA_POSITION_WORLD) * titik, 1.0, 9.0);
 	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_nl = NORMAL; v_w = CUSTOM0.rgb * CUSTOM0.rgb; v_k = int(CUSTOM0.a * 255.0 / 16.0 + 0.5); v_ins = COLOR.rgb;
 	vec2 pt = ikut ? st_pemain : acu; vec2 sz = vec2(bungkus(atan(MODEL_MATRIX[3].y, MODEL_MATRIX[3].x) * R_ST - pt.x), MODEL_MATRIX[3].z + 4000.0 - pt.y); float jr = length(sz); if (jr < rentang.x || jr >= rentang.y) VERTEX = vec3(0.0);
+	if (papan_jalan > 0.5) {
+		float ps = atan(MODEL_MATRIX[3].y, MODEL_MATRIX[3].x) * R_ST; float av = floor(ps / 241.661 + 0.5); av = mod(av, 26.0) + 1.0;
+		v_nama = vec3(av, clamp(floor((MODEL_MATRIX[3].z + 4000.0) / 250.0 + 0.5), 1.0, 30.0), abs(MODEL_MATRIX[0].z) < 0.7 * length(MODEL_MATRIX[0].xyz) ? 1.0 : 0.0);
+	}
 	v_acak = fract(sin(dot(floor(MODEL_MATRIX[3].xyz * 3.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 	VERTEX = bayang_jauh(VERTEX, v_dunia, MODEL_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
@@ -50,6 +57,16 @@ void fragment() {
 	else if (k == 14) { float l1 = texture(derau, uv * 5.3).g; float l2 = texture(derau, uv * 15.7 + 0.37).b; float l3 = texture(derau, uv * 1.3).r; float g = smoothstep(0.34, 0.62, l1 * 0.55 + l2 * 0.45); col *= mix(0.22, 1.35, g) * (0.75 + 0.5 * l3); col = mix(col, col * vec3(1.35, 1.12, 0.6), smoothstep(0.55, 0.75, l3) * 0.5); dn = vec2(l1 - 0.5, l2 - 0.5) * 3.2; kasar = 0.62; spek = 0.35; }
 	else if (k == 9) { logam = 0.9; kasar = 0.16 + 0.16 * d2.g; }
 	else if (k == 11) { vec4 a = texture(kota_dasar, vec3(uv / 1.5, 6.0)); vec4 r = texture(kota_rinci, vec3(uv / 1.5, 6.0)); col *= a.rgb * 1.99 * (0.85 + 0.3 * d1.r); kasar = r.b * 0.85; dn = r.rg * 2.0 - 1.0; }
+	if (papan_jalan > 0.5 && k == 0 && v_w.g > 0.06 && v_w.r < 0.03 && jarak < 60.0) {
+		bool sb_x = b.z > 0.5; vec2 p = vec2(sb_x ? v_lok.x * sign(v_nl.z) : -v_lok.z * sign(v_nl.x), v_lok.y - (sb_x ? 3.60 : 3.95)); bool st = sb_x == (v_nama.z > 0.5);
+		float no = st ? v_nama.y : v_nama.x; int kt = st ? 2 : 3; int dg = no > 9.5 ? 2 : 1; float lb = 0.098; float tk = p.x / lb + float(kt + 1 + dg) * 0.5; int ke = int(floor(tk)); float g = -1.0;
+		if (ke >= 0 && ke < kt) g = st ? (ke == 0 ? 26.0 : 27.0) : (ke == 0 ? 10.0 : ke == 1 ? 29.0 : 14.0);
+		else if (ke > kt && ke <= kt + dg) g = dg == 1 ? no : (ke == kt + 1 ? floor(no / 10.0) : mod(no, 10.0));
+		float y = p.y / 0.165 + 0.5; vec2 dx = vec2(dFdx(p.x) / lb / 34.0, dFdx(p.y) / 0.165); vec2 dy = vec2(dFdy(p.x) / lb / 34.0, dFdy(p.y) / 0.165);
+		float h = g >= 0.0 && y > 0.0 && y < 1.0 ? textureGrad(huruf_pelat, vec2((g + clamp(fract(tk), 0.03, 0.97)) / 34.0, 1.0 - y), dx, dy).r : 0.0;
+		vec2 tp = abs(p) - vec2(0.655, 0.135); float bg = smoothstep(-0.016, -0.012, max(tp.x, tp.y)) * (1.0 - smoothstep(-0.010, -0.006, max(tp.x, tp.y)));
+		col = mix(vec3(0.010, 0.085, 0.042), vec3(0.78, 0.80, 0.78), max(h, bg)); kasar = 0.42; dn = vec2(0.0);
+	}
 	vec3 pantul = vec3(0.0); float naik = R_ST - length(v_dunia.xy);
 	if (k == 6 || k == 10 || k == 9) {                                       // pantulan stasiun, dengan deret gedung sebagai cakrawala gelap
 		vec3 r = reflect(-V, n); float up = dot(r, atas_di(v_dunia)); float c = clamp(dot(V, n), 0.0, 1.0);

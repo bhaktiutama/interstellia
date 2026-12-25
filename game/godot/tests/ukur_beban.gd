@@ -22,6 +22,7 @@ func _ready() -> void:
 	Setelan.uji = true
 	Setelan.isi["otomatis"] = false                      # mutu dikunci: tanpa ini mesin foto yang lambat menurunkan mutu dan skala gambar sendiri
 	Setelan.isi["skala_dinamis"] = false
+	Setelan.isi["mutu"] = int(a[a.find("--mutu") + 1]) if a.has("--mutu") else 1
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	GameState.speed = 0.0
