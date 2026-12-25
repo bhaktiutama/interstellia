@@ -394,11 +394,36 @@ func _buat_dasar() -> void:
 		elif k == "kaca":
 			n.mesh = TerminalDalam.buang(n.mesh, true)
 		n.mesh = _tanpa_rel(_tanpa_gerak(rumah_pemain.buang(n.mesh)))
+		if String(d["nama"]).ends_with("_-1"):
+			n.mesh = _tanpa_dermaga(n.mesh)
 		n.name = d["nama"]
 		n.visible = k != "t34"                                # papan keberangkatan lama; yang hidup ada di terminal_dalam.gd
 		if k == "kaca" or int(d["tri"]) < 40:
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		induk.add_child(n)
+
+
+## Buang dermaga dan batangnya dari peta versi web: yang dibangun di Blender ada di pelabuhan.gd dan tidak ikut berputar, jadi salinan lamanya
+## berputar menembus dermaga dan wahana yang sandar.
+func _tanpa_dermaga(m: ArrayMesh) -> ArrayMesh:
+	if m.get_surface_count() == 0:
+		return m
+	var a := m.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var baru := PackedInt32Array()
+	for i in range(0, ix.size(), 3):
+		var c := (v[ix[i]] + v[ix[i + 1]] + v[ix[i + 2]]) / 3.0
+		if c.z > -4006.0 or Vector2(c.x, c.y).length() > 150.0:
+			baru.append_array([ix[i], ix[i + 1], ix[i + 2]])
+	if baru.size() == ix.size():
+		return m
+	a[Mesh.ARRAY_INDEX] = baru
+	var b := ArrayMesh.new()
+	if baru.size() > 0:
+		b.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		b.surface_set_material(0, m.surface_get_material(0))
+	return b
 
 
 ## Buang benda yang di game bergerak sendiri: trem di halte New York, kabin lift di tanah, serta tiang dan palang perlintasan.

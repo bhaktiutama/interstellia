@@ -327,6 +327,7 @@ func perbarui(p: Vector3, semua := false) -> void:
 		_jadi[no] = _susun(no)
 		perlu[no] = 1
 		kerja -= 1
+		_acu = Vector3.INF                                       # panggilan berikutnya menghitung ulang tingkat rincinya
 	if perlu == _dekat:
 		return
 	for no in _dekat:

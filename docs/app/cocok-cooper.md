@@ -44,9 +44,12 @@ Semua foto diambil di mutu Sedang (tingkat yang dipilih setelan otomatis untuk G
 | Landasan helikopter rumah sakit | terlihat | |
 | Halte trem dan trem berhenti dengan pintu terbuka | terlihat | |
 | Lambung luar, radiator, jendela lambung yang menyala, end cap A dari luar | terlihat | |
+| Dek pandang menara 175 m | terlihat | |
+| Dermaga dan pilihan wahana | terlihat, dibetulkan | dermaga lama dari peta web ikut tergambar dan berputar menembus dermaga Blender, 57 ribu segitiga dibuang |
+| Rumah Cooper, silo, lumbung, plakat, siang dan malam | terlihat | |
 | Taman kota dengan jalur kerikil, bangku, pejalan | terlihat | |
 
-Yang belum difoto ulang di mutu Sedang: isi rumah dan apartemen, layar peta dan paspor, kapsul Lingkar Nol-G, kabin Ekspres, Rumah Cooper, dermaga dan wahana, bus dari dekat. Bagian itu tetap bertanda jadi karena kode dan uji otomatisnya ada.
+Yang belum difoto ulang di mutu Sedang: isi rumah dan apartemen, layar peta dan paspor, kapsul Lingkar Nol-G, kabin Ekspres, isi Rumah Cooper, bus dari dekat. Bagian itu tetap bertanda jadi karena kode dan uji otomatisnya ada.
 
 ## Bagian 1
 

@@ -213,7 +213,29 @@ func _ready() -> void:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(out.path_join("gd-%s%s.png" % [k, "" if jam < 18.0 else "-malam"]))
 		var r := RenderingServer
+		if a.has("--tunjuk"):                      # --tunjuk 320:190 = benda apa saja yang dilewati sinar dari titik layar itu
+			_tunjuk(String(ambil.call("--tunjuk", "0:0")))
 		print(k, " panggilan gambar ", r.get_rendering_info(r.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " segitiga ", r.get_rendering_info(r.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " vram MB ", r.get_rendering_info(r.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)
 		if hal != "":
 			main.mulai(false) if hal == "mulai" else main.layar.buka("")
 	get_tree().quit()
+
+
+func _tunjuk(xy: String) -> void:
+	var kam := get_viewport().get_camera_3d()
+	var px := Vector2(float(xy.get_slice(":", 0)), float(xy.get_slice(":", 1)))
+	var o := kam.project_ray_origin(px)
+	var d := kam.project_ray_normal(px)
+	var hasil := []
+	for n: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if not g.is_visible_in_tree():
+			continue
+		var bb := g.get_aabb()
+		var inv := g.global_transform.affine_inverse()
+		var kena = bb.intersects_ray(inv * o, (inv.basis * d).normalized())
+		if kena != null:
+			hasil.append([(g.global_transform * (kena as Vector3)).distance_to(o), bb.size.length(), str(g.get_path()).right(110)])
+	hasil.sort()
+	for q in hasil.slice(0, 14):
+		print("TUNJUK %.1f m, ukuran %.1f, %s" % q)
