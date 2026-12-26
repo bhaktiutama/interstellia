@@ -321,19 +321,18 @@ func _masukan(dt: float) -> void:
 	var l: Vector2 = d["lihat"]
 	var terbang: bool = main.pelabuhan.mode == "terbang"
 	var darat: bool = pl.kendaraan is Motor                 # mobil turunan motor
+	if not terbang and not main.pelabuhan.pad.is_empty():
+		main.pelabuhan.pad = {}
 	pl.analog = Vector2.ZERO
 	if darat:
 		var gas: float = d["picu"] - d["picu_kiri"]
 		pl.kendaraan.gas_uji = gas if absf(gas) > 0.05 else 0.0
 		pl.kendaraan.belok_uji = g.x * absf(g.x)
 	elif terbang:
-		_kunci(KEY_W, g.y > 0.5)
-		_kunci(KEY_S, g.y < -0.5)
-		_kunci(KEY_A, g.x < -0.5)
-		_kunci(KEY_D, g.x > 0.5)
-		_kunci(KEY_R, l.y > 0.5)
-		_kunci(KEY_F, l.y < -0.5)
-		_kunci(KEY_SHIFT, d["genggam"] > 0.5)
+		var gs: bool = d["genggam_kiri"] > 0.5                  # genggam kiri ditahan: stik kiri menggeser badan wahana, untuk merapat
+		var lm := _mati(l)
+		main.pelabuhan.pad = {"f": 0.0 if gs else g.y, "roll": 0.0 if gs else g.x * absf(g.x), "sx": g.x if gs else 0.0, "sy": g.y if gs else 0.0,
+			"kx": lm.x * absf(lm.x), "ky": -lm.y * absf(lm.y) * (-1.0 if Setelan.isi["balik_terbang"] else 1.0), "boost": 1.0 if d["genggam"] > 0.5 else 0.0}
 	elif pl.kendaraan == null and not main.luar.aktif:
 		pl.analog = Vector2(g.x, -g.y) * (1.0 if d["genggam"] > 0.5 else 0.38)      # 1,9 m/s jalan, 5 m/s lari
 	_kunci(KEY_E, d["picu"] > 0.5 and not darat or darat and d["genggam"] > 0.7)

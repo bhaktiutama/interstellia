@@ -313,7 +313,7 @@ func _kepala(dt: float) -> void:
 	var jalan := berpijak and v > 0.05 and v < 20.0 and not berenang
 	if jalan:
 		var f0: float = b["fase"]
-		b["fase"] += v * dt / (1.3 if v > 3.0 else 0.72)
+		b["fase"] += v * dt / (0.39 + 0.253 * v)              # panjang langkah tumbuh bersama laju: 1,9 m/s = 2,2 langkah per detik, 5 m/s = 3,0
 		if floorf(b["fase"]) != floorf(f0):
 			langkah_kaki += 1
 	b["lari"] = lerpf(b["lari"], 1.0 if v > 3.0 else 0.0, 1.0 - exp(-dt / 0.25))

@@ -15,6 +15,8 @@ void vertex() {
 	vec2 P = (id + vec2(h1, h2)) * sel;
 	float d = distance(P, mata);
 	float k = smoothstep(pudar.x, pudar.y, d) * (1.0 - smoothstep(pudar.z, pudar.w, d));
+	if (k < 0.03) { VERTEX = vec3(0.0); }                        // di luar jarak lapisnya: 20 lebih pembacaan peta di bawah dilewati
+	else {
 	P.x = mod(P.x, KEL);
 	vec2 uv = vec2(P.x / KEL, 1.0 - P.y / 8000.0);
 	vec3 lahan = textureLod(st_lahan, uv, 0.0).rgb;
@@ -75,6 +77,7 @@ void vertex() {
 		v_warna *= mix(vec3(1.0), mix(vec3(0.46, 0.62, 0.38), vec3(0.86, 0.84, 0.62), smoothstep(0.25, 0.75, g0 * 0.6 + g1 * 0.5)) * (0.78 + 0.44 * h2), padang);      // padang: rumpun hijau tua dan jerami bergantian, tidak satu warna
 		if (main_bola) v_warna = mix(v_warna, lahan * vec3(0.86, 0.98, 0.56), 0.45);      // rumput potong: helainya hampir sewarna hamparannya
 		v_t = t; v_ao = mix(main_bola ? 0.70 : 0.50, 1.0, smoothstep(0.0, 0.7, t));
+	}
 	}
 	v_dunia = VERTEX;
 }

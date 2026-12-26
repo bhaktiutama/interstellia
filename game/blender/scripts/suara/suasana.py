@@ -1,4 +1,4 @@
-"""Suara suasana, langkah kaki, bel, dan wahana, disintesis dari derau dan nada (tanpa rekaman). Resep dari versi web (copper5.md 2.9).
+"""Suara suasana, bel, dan wahana, disintesis dari derau dan nada (tanpa rekaman). Resep dari versi web (copper5.md 2.9).
 Keluaran: game/godot/assets/suara/*.wav 32 kHz mono (gelung menyambung) dan *.ogg tidak dipakai."""
 import numpy as np, os, wave
 from scipy.signal import butter, sosfilt, sosfiltfilt
@@ -46,15 +46,7 @@ for i in range(10):
         ph = 2 * np.pi * np.cumsum(f) / S; ke(x, t0, (np.sin(ph) + .18 * np.sin(2 * ph)) * np.hanning(n) ** .7 * rn.uniform(.6, 1)); t0 += n / S + rn.uniform(.03, .13)
     simpan('burung_%d' % i, x, .5)
 w = np.zeros(int(1.2 * S)); [ke(w, t0, fil(putih(.09), 'bandpass', [300, 1800]) * np.hanning(int(.09 * S)) * a) for t0, a in zip(np.arange(0, 1.0, .085), np.linspace(1, .15, 12))]; simpan('kepak', w, .6)
-# langkah kaki: [tumit Hz, vol, berat Hz, vol, gulir Hz, vol, lama, butir Hz, vol, jumlah]
-LK = {'keras': [1700, .07, 240, .05, 1100, .03, .08, 0, 0, 0], 'rumput': [0, 0, 200, .035, 700, .03, .16, 3200, .012, 6], 'tanah': [900, .03, 220, .045, 900, .035, .12, 2200, .016, 8], 'kayu': [800, .06, 320, .07, 900, .025, .08, 0, 0, 0], 'ubin': [2400, .065, 260, .04, 1500, .025, .06, 0, 0, 0], 'air': [500, .03, 180, .05, 900, .07, .30, 2600, .03, 14]}
-for nm, (a, va, b, vb, c, vc, lm, d, vd, nd) in LK.items():
-    for i in range(4):
-        x = np.zeros(int(.5 * S)); e = lambda t, tau: np.exp(-np.arange(int(t * S)) / S / tau); m = rn.uniform(.9, 1.1)
-        if a: y = fil(putih(.05), 'bandpass', [a * m * .55, min(a * m * 1.6, 15000)]); ke(x, .004, y / y.std() * e(.05, .010)[:len(y)] * va)
-        y = fil(putih(.12), 'lowpass', b * m); ke(x, .004, y / y.std() * e(.12, .024)[:len(y)] * vb); y = fil(putih(lm), 'bandpass', [c * .5, c * 1.8]); ke(x, .05, y / y.std() * np.hanning(len(y)) * vc)
-        for k in range(nd): y = fil(putih(.02), 'bandpass', [d * .7, min(d * 1.5, 15000)]); ke(x, rn.uniform(.02, .02 + lm), y / y.std() * e(.02, .004)[:len(y)] * vd * rn.uniform(.5, 1.5))
-        simpan('langkah_%s_%d' % (nm, i), x, .7)
+# langkah kaki: langkah.py
 # bel dan penanda
 ding = lambda f, t, tu: nada(f, t, tu) + .45 * nada(f * 2.76, t, tu * .5) + .2 * nada(f * 5.4, t, tu * .25)
 x = np.zeros(int(1.6 * S)); ke(x, 0, ding(1320, 1.3, .32)); ke(x, .28, ding(1320, 1.3, .32)); simpan('bel_trem', x, .7); simpan('bel_palang', ding(1850, .55, .13), .6)

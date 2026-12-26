@@ -95,7 +95,7 @@ void fragment() {
 	vec3 cr = cahaya_rata(v_dunia, n) + cahaya_rata(v_dunia, -n) * tembus * mix(mix(vec3(0.60, 0.68, 0.18), vec3(0.95, 0.80, 0.40), clamp(v_musim.a * 1.2, 0.0, 1.0)), vec3(0.45), mekar);
 	IRRADIANCE = vec4(cr * ao, 1.0); RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * ao * (v_jenis > 0.5 ? 0.35 : 0.8), 1.0);
 	FOG = vec4(st_kabut, kabut_di(length(v_dunia - CAMERA_POSITION_WORLD)));
-	SSS_STRENGTH = 0.0; AO = 1.0; BACKLIGHT = vec3(tembus);
+	AO = 1.0; BACKLIGHT = vec3(tembus);
 }
 
 // Muka daun yang menghadap garis cahaya memantulkan, muka sebaliknya bersinar tembus (hijau kekuningan, tulang daun gelap).

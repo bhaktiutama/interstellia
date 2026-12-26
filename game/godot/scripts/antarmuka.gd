@@ -16,7 +16,7 @@ const BANTUAN := [
 	["Kendaraan", [["C", "Panggil, naik, atau turun motor"], ["E", "Masuk atau keluar mobil yang diparkir, naik trem dan bus"], ["W S A D", "Gas, rem, belok"], ["Shift", "Mode sport"], ["Spasi", "Klakson"], ["V", "Mobil, trem, dan kereta: kamera kursi atau luar"],
 		["L", "Lampu depan: otomatis, menyala, atau padam"], ["Lift", "E di lift alun-alun: 1 km naik ke hub tanpa berat, di sana W A S D melayang"]]],
 	["Bertani", [["E", "Tanam, siram, panen di petak yang dilihat"], ["G", "Irigasi tetes hidup atau mati"], ["Kotak kendali", "Upgrade dari bahan ekspedisi"], ["KS-07S", "E di pesawat: berangkat ekspedisi"]]],
-	["Pesawat", [["E", "Masuk kapsul di gerbang B1, duduk, dan lepas sandar"], ["W S", "Dorong maju atau mundur"], ["Panah atau mouse", "Arah hidung"], ["A D", "Guling"], ["Z C", "Dorong ke samping"], ["R F", "Dorong naik atau turun"], ["Shift", "Tenaga penuh"], ["X", "Rem"], ["E", "Sandar otomatis dalam 400 m"], ["V", "Kamera kokpit atau belakang"]]],
+	["Pesawat", [["E", "Masuk kapsul di gerbang B1, duduk, dan lepas sandar"], ["Mouse atau panah", "Arahkan lingkar bidik, hidung wahana mengejar"], ["W S", "Tambah atau kurangi laju; laju bertahan sendiri"], ["A D", "Guling"], ["Shift", "Laju cepat selama ditahan"], ["Spasi", "Rem"], ["X", "Berhenti total"], ["R F Z C", "Geser halus naik, turun, kiri, kanan"], ["Klik kanan", "Lihat sekitar tanpa berbelok"], ["E", "Sandar otomatis dalam 2 km"], ["V", "Kamera kokpit atau belakang"], ["Gamepad", "Stik kiri arah, RT dan LT laju, RB dan LB guling, A cepat, X rem, B sandar"]]],
 	["Waktu dan cuaca", [["K", "Halaman langit: jam, cuaca, orbit, gerhana, dan bulan"], ["T dan I", "Laju orbit, lompat ke gerhana"], ["[ dan ]", "Mundur atau maju 1 jam"], ["Z", "Kecepatan waktu"], ["N", "Cuaca: otomatis, cerah, berawan, mendung"], ["Hujan", "Jatuh miring sekitar 8 derajat karena putaran stasiun"]]],
 	["Grafik dan suara", [["Q", "Ganti kualitas gambar"], ["U", "Suara nyala atau mati"], ["J", "Musik nyala atau mati"], ["F5 dan F9", "Simpan dan muat"]]]]
 
@@ -140,6 +140,10 @@ func _buat_hud() -> void:
 	kiri.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	kiri.add_theme_stylebox_override("panel", _kotak(Color(0.03, 0.042, 0.058, 0.66), 12, Color(1, 1, 1, 0.07), Vector2(16, 11)))
 	hud.add_child(kiri)
+	var ht: Control = load("res://scripts/hud_terbang.gd").new()
+	ht.main = main
+	ht.huruf = _h_med
+	hud.add_child(ht)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 1)
 	kiri.add_child(v)
@@ -782,7 +786,9 @@ func _buat_setelan() -> Control:
 	baris.call("Orang di jalan", pilih.call([1.0, 0.4, 0.0], ["Ramai", "Sedikit", "Tidak ada"], "pejalan"))
 	baris.call("Suara", geser.call("suara", 0.0, 1.0))
 	baris.call("Musik", geser.call("musik", 0.0, 1.0))
+	baris.call("Langkah kaki", geser.call("langkah", 0.0, 2.0))
 	baris.call("Kepekaan mouse", geser.call("tikus", 0.3, 2.5))
+	baris.call("Balik naik turun saat terbang", pilih.call([true, false], ["Ya", "Tidak"], "balik_terbang"))
 	baris.call("Gerak kepala saat jalan", geser.call("kepala", 0.0, 1.5))
 	baris.call("Bahasa", pilih.call(["id", "en"], ["Indonesia", "English"], "bahasa"))
 	v.add_child(_tombol(Bahasa.t("Keluar dari VR, main di layar" if main.vr else "Main dengan headset VR"), func(): main.ganti_vr(main.vr == null)))

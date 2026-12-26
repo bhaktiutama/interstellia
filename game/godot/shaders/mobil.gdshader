@@ -110,8 +110,8 @@ void fragment() {
 	if (lk != vec3(0.0)) n = normalize(n + (MODEL_MATRIX * vec4(lk, 0.0)).xyz);
 	if (k < 7 && k != 5 && k > 0) { float kt = (1.0 - smoothstep(0.05, 0.45, v_lok.y)) * 0.35 * d1 * (1.0 - roda); col = mix(col, vec3(0.16, 0.14, 0.115), kt); kasar = mix(kasar, 0.9, kt); }
 	float kabur = min(length(fwidth(n)) * 1.6, 0.6); vec3 r = reflect(-V, n); vec3 env; float buka = mix(0.12 + 0.88 * bk, 1.0, 0.15) * mix(0.25, 1.0, ao);
-	if (k > 90) env = vec3(0.0); else { env = min(langit_kota(r, clamp(kasar - 0.05 + kabur, 0.0, 1.0), up), vec3(3.0)) * buka; }
-	if (lapis > 0.0) { float c = clamp(dot(V, n), 0.0, 1.0); vec3 e2 = min(langit_kota(r, 0.015 + kabur, up), vec3(4.0)) * buka; emi += e2 * (0.043 + 0.957 * pow(1.0 - c, 5.0)) * lapis; env *= 0.45; }
+	if (k > 90) env = vec3(0.0); else { env = min(langit_kota(r, clamp((st_hemat > 0 && lapis > 0.0 ? 0.015 : kasar - 0.05) + kabur, 0.0, 1.0), up), vec3(3.0)) * buka; }
+	if (lapis > 0.0) { float c = clamp(dot(V, n), 0.0, 1.0); vec3 e2 = env; if (st_hemat == 0) e2 = min(langit_kota(r, 0.015 + kabur, up), vec3(4.0)) * buka; emi += e2 * (0.043 + 0.957 * pow(1.0 - c, 5.0)) * lapis; env *= 0.45; }
 	ALBEDO = col; ROUGHNESS = clamp(kasar, 0.05, 1.0); METALLIC = logam; SPECULAR = spek; EMISSION = emi; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); v_buka = bk;
 	vec3 pantul = textureLod(st_lahan, vec2(atan(v_dunia.y, v_dunia.x) * R_ST / KEL, 1.0 - (v_dunia.z + 4000.0) / 8000.0), 3.0).rgb * (st_garis * 0.55 + st_ambien * 0.4) * clamp(0.5 - 0.5 * dot(n, up), 0.0, 1.0);
 	IRRADIANCE = vec4((cahaya_rata(v_dunia, n) * (0.9 + 1.1 * kb) + pantul * 0.6) * mix(ao, sqrt(max(ao, 0.0)), 0.25), 1.0); RADIANCE = vec4(env, 1.0); FOG = vec4(st_kabut, kabut_di(jarak));

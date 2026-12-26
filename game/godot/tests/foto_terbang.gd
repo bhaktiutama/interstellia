@@ -1,5 +1,6 @@
 extends Node
-## Bingkai berurutan di dalam wahana: --wahana ks07|pr11|gx01 --keadaan sandar|terbang|luar --bingkai 6. Kedipan terlihat sebagai beda antar bingkai yang berdampingan.
+## Foto terbang tiap wahana. --wahana ks07,pr11,gx01 --keadaan sandar,terbang,luar,luarsandar --bingkai 1 --mutu 2 [--diam] [--belok 0.15].
+## terbang = dari kokpit, luar = kamera belakang; berakhiran "belok" = sedang menikung ke kanan. Beberapa bingkai berurutan memperlihatkan kedipan.
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	var ambil := func(k: String, d: String) -> String:
@@ -26,6 +27,7 @@ func _ready() -> void:
 		for md in String(ambil.call("--keadaan", "sandar,terbang,luar,luarsandar")).split(","):
 			pb.belakang = md.begins_with("luar")
 			pb._qk_ada = false
+			var laju := 45.0
 			if md.ends_with("sandar"):
 				pb.mode = "sandar"
 				pb.p = pb.sandaran(0)[0]
@@ -34,13 +36,21 @@ func _ready() -> void:
 				pb.mode = "terbang"
 				pb.p = Vector3(700, 900, -5200)
 				pb.q = Basis.looking_at(Vector3(-0.5, -0.45, 0.75)).get_rotation_quaternion()
-				pb.v = pb.q * Vector3(0, 0, -45)
+				pb.arah = pb.q
+				pb.w = Vector3.ZERO
+				pb._t_terbang = 0.0
 				if a.has("--diam"):                                        # tanpa gerak: beda antar bingkai yang tersisa = kedipan
-					pb.v = Vector3.ZERO
-				pb.uji = {"f": 0.0, "kx": 0.0 if a.has("--diam") else 0.15}
-			for i in range(8):
+					laju = 0.0
+				pb.gas = pow(laju / float(Pelabuhan.SIFAT[id]["laju"]), 1.0 / 1.6)
+				pb.v = pb.q * Vector3(0, 0, -laju)
+				pb.uji = {"f": 0.0, "kx": 1.0 if md.ends_with("belok") else 0.0}
+				RenderingServer.render_loop_enabled = false
+				for i in range(12):                                         # sikap menikung: langkah pasti, tidak bergantung cepatnya mesin foto
+					pb.langkah(0.05)
+				RenderingServer.render_loop_enabled = true
+			for i in range(3):
 				await get_tree().process_frame
-			for i in range(int(ambil.call("--bingkai", "6"))):
+			for i in range(int(ambil.call("--bingkai", "1"))):
 				await get_tree().process_frame
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png(out.path_join("%s-%s-%d.png" % [id, md, i]))

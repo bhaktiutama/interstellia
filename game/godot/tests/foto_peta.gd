@@ -25,6 +25,8 @@ func _ready() -> void:
 		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if float(qs[0]) < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 		get_viewport().scaling_3d_scale = float(qs[0])
 		get_viewport().msaa_3d = {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X}[int(qs[1])]
+	if a.has("--tanpa-ssao"):
+		main.cahaya.env.ssao_enabled = false
 	if a.has("--dekat"):                                 # --dekat 30:22 = jangkauan bingkai jendela bervolume dan batas model rincinya
 		KotaDekat.jangkau = float(String(ambil.call("--dekat", "")).get_slice(":", 0))
 		KotaDekat.lod0 = float(String(ambil.call("--dekat", "")).get_slice(":", 1))
@@ -213,6 +215,10 @@ func _ready() -> void:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(out.path_join("gd-%s%s.png" % [k, "" if jam < 18.0 else "-malam"]))
 		var r := RenderingServer
+		if a.has("--bedah"):                       # --bedah = segitiga tiap kelompok yang benar-benar digambar (terlihat dan bayangan)
+			await _bedah(main)
+		if a.has("--gpu-bedah"):                   # bersama --gpu-profile: waktu GPU tanpa benda bershader itu, satu per satu (ringkasan /tmp/ring.py)
+			await _gpu_bedah()
 		if a.has("--tunjuk"):                      # --tunjuk 320:190 = benda apa saja yang dilewati sinar dari titik layar itu
 			_tunjuk(String(ambil.call("--tunjuk", "0:0")))
 		print(k, " panggilan gambar ", r.get_rendering_info(r.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " segitiga ", r.get_rendering_info(r.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " vram MB ", r.get_rendering_info(r.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)
@@ -239,3 +245,65 @@ func _tunjuk(xy: String) -> void:
 	hasil.sort()
 	for q in hasil.slice(0, 14):
 		print("TUNJUK %.1f m, ukuran %.1f, %s" % q)
+
+
+func _prim() -> Vector3i:
+	for i in range(3):
+		await get_tree().process_frame
+	var r := get_viewport().get_viewport_rid()
+	return Vector3i(RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
+		RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
+		RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME) + RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
+
+
+func _shader(g: GeometryInstance3D) -> String:
+	var m: Material = g.material_override
+	if m == null:
+		var ms: Mesh = g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh != null else g.mesh if g is MeshInstance3D else null
+		if ms != null and ms.get_surface_count() > 0:
+			m = g.get_surface_override_material(0) if g is MeshInstance3D and g.get_surface_override_material(0) != null else ms.surface_get_material(0)
+	return (m as ShaderMaterial).shader.resource_path.get_file().get_basename() if m is ShaderMaterial else "standar"
+
+
+func _gpu_bedah() -> void:
+	var kel := {}
+	for n: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		if (n as Node3D).is_visible_in_tree():
+			var s := _shader(n)
+			if not kel.has(s):
+				kel[s] = []
+			kel[s].append(n)
+	for s: String in [""] + kel.keys():
+		var lama := []
+		for n: GeometryInstance3D in kel.get(s, []):
+			lama.append(n.layers)
+			n.layers = 0
+		for i in range(3):
+			await get_tree().process_frame
+		print("-%s panggilan gambar %d segitiga %d vram MB 0" % [s, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+		var i := 0
+		for n: GeometryInstance3D in kel.get(s, []):
+			n.layers = lama[i]
+			i += 1
+
+
+func _bedah(main: Node) -> void:
+	var d := await _prim()
+	print("BEDAH semua: terlihat %.2f jt, bayangan %.2f jt, %d gambar" % [d.x / 1e6, d.y / 1e6, d.z])
+	var daftar := []
+	for n in main.get_children():
+		if n is Node3D and n.name in ["Peta", "Tumbuhan"] or (n is Node3D and str(n.name).contains("eta")):
+			for c in n.get_children():
+				if c is Node3D:
+					daftar.append(c)
+		elif n is Node3D:
+			daftar.append(n)
+	for n: Node3D in daftar:
+		if not n.visible:
+			continue
+		var pos := n.position
+		n.position.y += 1e6
+		var q := await _prim()
+		n.position = pos
+		if d.x - q.x > 20000 or d.y - q.y > 20000 or d.z - q.z > 15:
+			print("BEDAH %-34s terlihat %6.2f jt  bayangan %6.2f jt  %4d gambar" % [str(main.get_path_to(n)).left(34), (d.x - q.x) / 1e6, (d.y - q.y) / 1e6, d.z - q.z])

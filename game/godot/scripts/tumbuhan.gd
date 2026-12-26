@@ -5,6 +5,7 @@ extends Node3D
 
 const F := "res://assets/distrik_cooper/"
 const JURING := 8
+const DEKAT_MIN := 0.45                 # pengali terkecil batas lapis dekat (atur)
 
 var peta: Peta
 var kualitas := 1.0
@@ -124,7 +125,7 @@ func _kisi(mesh: Mesh, sh: String, sel: Vector2, pudar: Vector4, kartu := false)
 		for j in range(-int(r / sel.y) - 1, int(r / sel.y) + 2):
 			var c := Vector2(i * sel.x, j * sel.y)
 			var d := c.length()
-			if d > r + 1.0 or d < pudar.x - 1.0 - sel.length():
+			if d > r + 1.0 or d < pudar.x * DEKAT_MIN - 1.0 - sel.length():      # sel di dalam batas dalam dipakai saat mutu memendekkan lapis di bawahnya
 				continue
 			juring[int(fposmod(c.angle(), TAU) / TAU * JURING) % JURING].append_array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, i, j, 0, 0])
 	for q in range(JURING):                              # urut dari yang terdekat supaya jangkauan bisa dipendekkan (atur)
@@ -162,16 +163,22 @@ func _kisi(mesh: Mesh, sh: String, sel: Vector2, pudar: Vector4, kartu := false)
 
 
 ## Kualitas gambar: jangkauan lapis terjauh rumput dan jagung, dan anggaran segitiga pohon (setelan.gd).
-func atur(m: float) -> void:
+func atur(m: float, dekat := 1.0) -> void:
 	pohon.pengali = m
+	var kali := func(x: float) -> float: return x * dekat if x > 0.0 and x < 60.0 else x * m if x >= 60.0 else x
 	for l in _lapis:
 		var q: Vector4 = l["pudar"]
-		if q.w < 60.0:
+		if l.has("hutan"):                                  # pakis sedikit dan besar: jarak rincinya tetap
 			continue
-		l["mat"].set_shader_parameter("pudar", Vector4(q.x, q.y, q.z * m, q.w * m))
+		var b := Vector4(kali.call(q.x), kali.call(q.y), kali.call(q.z), kali.call(q.w))
+		l["mat"].set_shader_parameter("pudar", b)
+		var r0 := maxf(q.x * DEKAT_MIN - 1.0 - (l["sel"] as Vector2).length(), 0.0)
+		var bagian := clampf((pow(b.w + 1.0, 2.0) - r0 * r0) / (pow(q.w + 1.0, 2.0) - r0 * r0), 0.0, 1.0)      # sel sudah urut dari yang terdekat
 		for n in l["simpul"].get_children():
 			var mm: MultiMesh = n.multimesh
-			mm.visible_instance_count = -1 if m >= 1.0 else int(mm.instance_count * m * m)
+			mm.visible_instance_count = -1 if bagian >= 1.0 else int(ceil(mm.instance_count * bagian))
+			if l["jagung"] and q.w < 60.0:
+				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if dekat >= 1.0 or q.w < 20.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func perbarui(p: Vector3) -> void:
@@ -184,6 +191,7 @@ func perbarui(p: Vector3) -> void:
 		var c := Vector2(floorf(k.x / s.x), floorf(k.y / s.y))
 		l["mat"].set_shader_parameter("pusat", c)
 		l["mat"].set_shader_parameter("mata", Vector2(k.x, k.y))
+	_saring_juring(k)
 	RenderingServer.global_shader_parameter_set("st_siklus", fposmod((15.0 + GameState.station_hours) / 96.0, 1.0))
 	if p.distance_to(_akhir) > 2.0:
 		_akhir = p
@@ -200,6 +208,31 @@ func perbarui(p: Vector3) -> void:
 		for l in _lapis:
 			l["mat"].set_shader_parameter("jumlah_kosong", ps.size())
 			l["mat"].set_shader_parameter("kosong", ps)
+
+
+## Kotak tiap juring memuat kamera, jadi penyaringan mesin selalu meloloskan kedelapannya: juring di luar sudut pandang disembunyikan di sini.
+## Bayangan tidak hilang: hanya juring yang seluruhnya di luar pandangan yang mati, dan bayangan jagung jatuh lurus ke bawah.
+func _saring_juring(k: Vector3) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var atas := Stasiun.atas(cam.global_position)
+	var maju := -cam.global_basis.z
+	var turun := absf(maju.dot(atas))
+	var vs := get_viewport().get_visible_rect().size
+	var lebar := atan(tan(deg_to_rad(cam.fov) * 0.5) * maxf(vs.x / maxf(vs.y, 1.0), 1.0))
+	# menunduk atau menengadah melebarkan sudut mendatar; di atas 60 derajat semua juring dipakai
+	var semua := turun > 0.86 or PohonNyata.segala_arah or ModeVR.hidup
+	var t := Vector3(-sin(k.x / Stasiun.R), cos(k.x / Stasiun.R), 0.0)
+	var arah := Vector2(maju.dot(t), maju.z).angle()
+	var batas := minf(lebar / maxf(sqrt(1.0 - turun * turun), 0.3) + 0.12, PI)
+	for l in _lapis:
+		if not l["simpul"].visible:
+			continue
+		var g := minf(asin(clampf(3.0 / l["r"], 0.0, 1.0)), 0.6)                   # mata tidak tepat di pusat kisi
+		for i in range(JURING):
+			var n: Node3D = l["simpul"].get_child(i)
+			n.visible = semua or absf(wrapf((i + 0.5) / JURING * TAU - arah, -PI, PI)) < batas + PI / JURING + g
 
 
 ## Lapisan disembunyikan di tempat yang pasti kosong: jagung hanya ada di za 3200..7850, rumput menurut peta petak 16 m.

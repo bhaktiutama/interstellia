@@ -10,7 +10,9 @@ var _v := {}                                               # volume sekarang
 var _satu: Array = []                                      # pemutar sekali bunyi berposisi
 var _pakai := 0
 var _s := {}
-var _kaki: AudioStreamPlayer
+var _kaki: Array[AudioStreamPlayer] = []                  # dua pemutar bergantian: ekor tapak kiri tidak dipotong tapak kanan
+var _kaki_i := 0
+var _kaki_urut := {}                                       # jenis -> sisa giliran, supaya satu berkas tidak berulang berdekatan
 var _tapak := 0
 var _t := {"burung": 2.0, "sinyal": 0.0, "palang": 0.0, "musik": 25.0}
 var _musik: AudioStreamPlayer
@@ -61,9 +63,11 @@ func pasang(m) -> void:
 		q.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP
 		add_child(q)
 		_satu.append(q)
-	_kaki = AudioStreamPlayer.new()
-	_kaki.bus = "Ruang"
-	add_child(_kaki)
+	for i in range(2):
+		var ka := AudioStreamPlayer.new()
+		ka.bus = "Ruang"
+		add_child(ka)
+		_kaki.append(ka)
 	_musik = AudioStreamPlayer.new()
 	add_child(_musik)
 	_musik.finished.connect(func(): _t["musik"] = 60.0)
@@ -212,10 +216,21 @@ func _langkah(pl) -> void:
 	var jn: String = "kayu" if main.rumah.kini else ("air" if basah else {"keras": "keras", "rumput": "rumput", "tanah": "tanah", "air": "keras"}[main.peta.jenis_tanah(k.x, k.y)])
 	if k.z > 100.0:
 		jn = "ubin"
-	_kaki.stream = ambil("langkah_%s_%d" % [jn, randi_range(0, 3)])
-	_kaki.volume_db = (-9.0 if mendarat else (-16.0 if pl.ayun["lari"] > 0.5 else -19.0)) + randf_range(-1.5, 1.0)
-	_kaki.pitch_scale = randf_range(0.94, 1.06)
-	_kaki.play()
+	var lari: bool = pl.ayun["lari"] > 0.5 or mendarat
+	var nm := "langkah_%s_%s" % [jn, "lari" if lari else "jalan"]
+	if _kaki_urut.get(nm, []).is_empty():
+		var u := range(10)
+		u.shuffle()
+		_kaki_urut[nm] = u
+	var kuat: float = float(Setelan.isi["langkah"])
+	if kuat < 0.02:
+		return
+	_kaki_i = 1 - _kaki_i
+	var p := _kaki[_kaki_i]
+	p.stream = ambil("%s_%d" % [nm, _kaki_urut[nm].pop_back()])
+	p.volume_db = (-12.0 if mendarat else (-15.5 if lari else -20.0)) + linear_to_db(kuat) + randf_range(-2.0, 1.0)
+	p.pitch_scale = randf_range(0.95, 1.05) * (1.015 if _kaki_i else 0.985)
+	p.play()
 
 
 func _musiknya(_dt: float) -> void:

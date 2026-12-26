@@ -4,9 +4,9 @@ class_name Setelan
 const BERKAS := "user://setelan.json"
 const MUTU := ["Ultra", "Tinggi", "Sedang", "Rendah", "Hemat"]
 ## Skala gambar, ukuran bayangan, SSAO, cahaya mekar, MSAA, kepadatan mobil, jarak rumput dan pohon (pengali).
-const PRESET := [[1.0, 4096, true, true, 2, 1.0, 1.0], [1.0, 4096, true, true, 1, 1.0, 1.0], [0.85, 2048, true, true, 0, 0.6, 0.85], [0.75, 2048, false, true, 0, 0.35, 0.7], [0.6, 1024, false, false, 0, 0.25, 0.55]]
+const PRESET := [[1.0, 4096, true, true, 2, 1.0, 1.0], [1.0, 4096, true, true, 1, 1.0, 1.0], [0.85, 2048, false, true, 0, 0.6, 0.85], [0.75, 2048, false, true, 0, 0.35, 0.7], [0.6, 1024, false, false, 0, 0.25, 0.55]]
 
-static var isi := {"youtube": "", "mutu": 1, "otomatis": true, "skala_dinamis": true, "suara": 0.9, "musik": 0.5, "bahasa": "id", "kepala": 1.0, "tikus": 1.0, "hud": true, "pejalan": 1.0, "burung": true, "daun": "campur", "rona": "auto", "taa": false, "layar_penuh": false,
+static var isi := {"versi_gambar": 0, "youtube": "", "mutu": 1, "otomatis": true, "skala_dinamis": true, "suara": 0.9, "musik": 0.5, "langkah": 1.0, "bahasa": "id", "kepala": 1.0, "tikus": 1.0, "balik_terbang": false, "hud": true, "pejalan": 1.0, "burung": true, "daun": "campur", "rona": "auto", "taa": false, "layar_penuh": false,
 	"mutu_vr": 3, "vr_belok": 30, "vr_vinyet": 1, "vr_resolusi": 1.0, "vr_tajam": "otomatis", "vr_tinggi": 0.0, "vr_jalan": 0}
 static var skala := 1.0                                   # skala dinamis saat ini
 static var _t_turun := 0.0
@@ -24,6 +24,24 @@ static var _lancar := 0
 static var uji := false                               # adegan uji dan foto: berkas setelan pemain tidak dibaca dan tidak ditulis
 
 
+## Naik bila biaya tiap mutu berubah besar: pilihan otomatis lama dibuang sekali, lalu mutu dipilih lagi menurut kartu grafis.
+const VERSI_GAMBAR := 2
+static var _gagal := {}                                    # mutu yang pernah terlalu berat di sesi ini, tidak dicoba lagi
+static var _t_longgar := 0.0
+static var _t_seret := 0.0
+
+
+## Mutu awal menurut nama kartu grafis. GTX 1060 dan sekelasnya mulai di Sedang.
+static func mutu_awal(nama: String) -> int:
+	var n := nama.to_upper()
+	for q in [["RTX 50", 1], ["RTX 40", 1], ["RTX 30", 1], ["RTX 20", 1], ["RX 9", 1], ["RX 7", 1], ["RX 68", 1], ["RX 69", 1], ["ARC", 2], ["GTX", 2], ["RX ", 2], ["INTEL", 4], ["RADEON", 4], ["GEFORCE MX", 4], ["LLVMPIPE", 4]]:
+		if n.contains(q[0]):
+			if q[1] == 2 and (n.contains("GTX 9") or n.contains("GTX 1050") or n.contains("GTX 1630") or n.contains("RX 4") or n.contains("RX 550") or n.contains("RX 560")):
+				return 3
+			return q[1]
+	return 2
+
+
 static func muat() -> void:
 	if uji:
 		return
@@ -34,6 +52,11 @@ static func muat() -> void:
 				if isi.has(k):
 					isi[k] = d[k]
 	isi["mutu"] = clampi(int(isi["mutu"]), 0, 4)
+	if int(isi["versi_gambar"]) < VERSI_GAMBAR:
+		isi["versi_gambar"] = VERSI_GAMBAR
+		isi["mutu"] = mutu_awal(RenderingServer.get_video_adapter_name())
+		isi["otomatis"] = true
+		isi["skala_dinamis"] = true
 	if ModeVR.siap():                                    # headset punya mutu sendiri yang lebih ringan
 		_mutu_layar = isi["mutu"]
 		isi["mutu"] = clampi(int(isi["mutu_vr"]), 0, 4)
@@ -59,6 +82,7 @@ static func terapkan(main) -> void:
 	var q := baris()
 	var vp: Viewport = main.get_viewport()
 	skala = 1.0
+	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q[0] < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = q[0]
 	vp.fsr_sharpness = 1.1                              # 0 paling tajam; bawaan 0,2 membuat garis gelap di tepi daun, rumput, dan genteng
@@ -66,6 +90,12 @@ static func terapkan(main) -> void:
 	KotaDekat.jangkau = [72.0, 72.0, 34.0, 28.0, 22.0][m]
 	KotaDekat.lod0 = [46.0, 46.0, 22.0, 16.0, 12.0][m]
 	RumahDekat.faktor = [1.0, 0.8, 0.3, 0.25, 0.2][m]
+	RenderingServer.global_shader_parameter_set("st_hemat", [0, 0, 1, 2, 2][m])
+	PerabotKota.faktor = [1.0, 0.85, 0.55, 0.45, 0.35][m]
+	PerabotKota.faktor_jauh = [1.0, 0.9, 0.55, 0.42, 0.3][m]
+	main.peta.atur_mutu()
+	main.cahaya.matahari.directional_shadow_max_distance = [200.0, 150.0, 90.0, 70.0, 50.0][m]
+	main.cahaya.matahari.directional_shadow_blend_splits = m < 2
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q[4]]
 	RenderingServer.directional_shadow_atlas_set_size(q[1], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW][int(isi["mutu"])])
@@ -89,7 +119,7 @@ static func terapkan(main) -> void:
 	main.orang.pengali = [1.0, 1.0, 0.85, 0.6, 0.3][int(isi["mutu"])] * float(isi["pejalan"])
 	main.orang.radius = [300.0, 250.0, 180.0, 120.0, 80.0][int(isi["mutu"])]
 	main.tumbuhan.musim(String(isi["daun"]))
-	main.tumbuhan.atur(q[6])
+	main.tumbuhan.atur(q[6], [1.0, 0.85, 0.6, 0.52, 0.45][int(isi["mutu"])])
 	main.tumbuhan.gugur.jumlah([3000, 2200, 1500, 900, 0][int(isi["mutu"])])
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(float(isi["suara"]), 0.0001)))
 	AudioServer.set_bus_mute(0, float(isi["suara"]) < 0.01)
@@ -97,7 +127,8 @@ static func terapkan(main) -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if isi["layar_penuh"] else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
-## Skala gambar turun bila di bawah 50 FPS dan naik lagi di atas 57; preset turun satu bila di bawah 30 FPS selama 4 detik.
+## Skala gambar turun bila di bawah 50 FPS dan naik lagi di atas 57. Preset turun satu bila di bawah 30 FPS selama 4 detik, atau di bawah 48 FPS selama
+## 8 detik padahal skala sudah di batas bawah; naik satu bila kartu grafis bekerja di bawah 8 ms per bingkai selama 24 detik.
 static func pantau(main, dt: float) -> String:
 	if DisplayServer.get_name() == "headless" or dt <= 0.0 or ModeVR.hidup:      # di headset: mode_vr.gd
 		return ""
@@ -113,7 +144,7 @@ static func pantau(main, dt: float) -> String:
 		var s := skala
 		_t_atap += 2.0
 		if fps < 50.0:
-			skala = maxf(0.6, skala - 0.08)
+			skala = maxf(maxf(0.6, 0.5 / baris()[0]), skala - 0.08)      # hasil akhir tidak pernah di bawah separuh layar: lebih kecil dari itu gambarnya buram
 			_atap = skala                                  # batas atas sementara: tanpa ini skala naik turun terus dan gambar berkedip tiap beberapa detik
 			_t_atap = 0.0
 			_lancar = 0
@@ -126,14 +157,25 @@ static func pantau(main, dt: float) -> String:
 		if s != skala:
 			main.get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if baris()[0] * skala < 0.999 else Viewport.SCALING_3D_MODE_BILINEAR
 			main.get_viewport().scaling_3d_scale = baris()[0] * skala
-	if isi["otomatis"] and fps < 30.0 and _jeda <= 0.0 and int(isi["mutu"]) < 4:
-		_t_turun += 2.0
-		if _t_turun >= 4.0:
-			_t_turun = 0.0
-			_jeda = 6.0
-			isi["mutu"] = int(isi["mutu"]) + 1
-			terapkan(main)
-			return Bahasa.t("Kualitas diturunkan ke %s supaya tetap lancar.") % Bahasa.t(MUTU[isi["mutu"]])
-	else:
+	if not isi["otomatis"] or _jeda > 0.0:
+		return ""
+	var m := int(isi["mutu"])
+	_t_turun = _t_turun + 2.0 if fps < 30.0 else 0.0
+	_t_seret = _t_seret + 2.0 if fps < 48.0 and (not isi["skala_dinamis"] or skala <= maxf(0.6, 0.5 / baris()[0]) + 0.01) else 0.0
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(main.get_viewport().get_viewport_rid())
+	_t_longgar = _t_longgar + 2.0 if fps > 57.0 and gpu > 0.1 and gpu < 8.0 and skala > 0.99 else 0.0
+	var tuju := m
+	if m < 4 and (_t_turun >= 4.0 or _t_seret >= 8.0):
+		_gagal[m] = true
+		tuju = m + 1
+	elif _t_longgar >= 24.0 and m > mutu_awal(RenderingServer.get_video_adapter_name()) and not _gagal.has(m - 1):
+		tuju = m - 1
+	if tuju != m:
 		_t_turun = 0.0
+		_t_seret = 0.0
+		_t_longgar = 0.0
+		_jeda = 6.0
+		isi["mutu"] = tuju
+		terapkan(main)
+		return Bahasa.t("Kualitas diturunkan ke %s supaya tetap lancar." if tuju > m else "Kualitas dinaikkan ke %s.") % Bahasa.t(MUTU[tuju])
 	return ""

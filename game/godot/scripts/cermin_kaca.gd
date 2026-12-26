@@ -56,9 +56,10 @@ func _tulis(k: float) -> void:
 	RenderingServer.global_shader_parameter_set("st_cermin_k", k)
 
 
-## Mutu 0 Ultra: 0,75 layar tiap bingkai; 1 Tinggi: 0,5 layar tiap dua bingkai; 2 Sedang (GTX 1060): 0,4 layar tiap tiga bingkai, benda sampai 130 m; mutu lain memakai pantulan peta (pantulan_jalan.gdshaderinc).
+## Mutu 0 Ultra: 0,75 layar tiap bingkai; 1 Tinggi: 0,5 layar tiap tiga bingkai; mutu lain memakai pantulan peta (pantulan_jalan.gdshaderinc). Cermin ini
+## menggambar kota sekali lagi: di GTX 1060 biayanya sama dengan seluruh gambar utama.
 func atur(mutu: int, layar: Vector2) -> void:
-	_jeda = [1, 2, 3, 0, 0][mutu]
+	_jeda = [1, 3, 0, 0, 0][mutu]
 	var q: Vector2 = [0.75, 0.5, 0.4, 0.4, 0.4][mutu] * layar
 	_vp.size = Vector2i(maxi(320, int(q.x)), maxi(180, int(q.y)))
 	_jarak_gambar = [420.0, 220.0, 130.0, 130.0, 130.0][mutu]

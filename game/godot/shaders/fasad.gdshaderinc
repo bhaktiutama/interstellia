@@ -116,7 +116,7 @@ vec3 isi_ruang(vec2 pr, vec3 dl, int lapis, float lod) {
 	vec2 k = (sign(d.xy) - pr) / (d.xy + sign(d.xy) * 1e-5 + vec2(1e-6)); float t = min(min(k.x, k.y), 1.0 / d.z); t = max(t, 0.0);
 	vec3 h = vec3(pr + d.xy * t, clamp(d.z * t, 0.0, 1.0));
 	float sisi = 0.0;                                                       // 1 = sinar mengenai sisi samping perabot, yang tidak ada di gambar: warnanya diburamkan dan diteduhkan, bukan ditarik memanjang
-	if (lod < 3.0) {                                                       // alfa = kedalaman: sinar berhenti di perabot, bukan menembus sampai dinding
+	if (lod < 3.0 - float(st_hemat)) {                                                       // alfa = kedalaman: sinar berhenti di perabot, bukan menembus sampai dinding
 		float t0 = 0.0;
 		for (int i = 1; i <= 13; i++) {
 			float t1 = t * float(i) / 14.0; vec3 q = vec3(pr + d.xy * t1, d.z * t1); vec2 w = 0.5 + 0.5 * q.xy / (1.0 + q.z); w.y = 1.0 - w.y;

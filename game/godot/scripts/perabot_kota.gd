@@ -39,6 +39,10 @@ const PINDAHAN := -1                                      # id sel semu untuk mo
 const UBIN := 20.0
 const LANGKAH := 2.5
 
+static var faktor_jauh := 1.0                             # pengali jarak tampil benda di luar batas itu
+static var faktor := 1.0                                  # pengali semua batas jarak, menurut mutu (setelan.gd)
+var _faktor := 1.0
+
 var _mesh := {}                                           # nama -> Array[ArrayMesh]
 var _bahan := {}                                          # nama set -> ShaderMaterial tingkat rinci
 var _bahan_jauh := {}
@@ -192,6 +196,11 @@ func hapus(id: int) -> void:
 
 ## Bagi benda ke tingkat detail menurut jarak di lantai; beberapa jenis per panggilan supaya bebannya rata.
 func pilih(s: float, za: float, semua: bool) -> void:
+	if _faktor != faktor:
+		_faktor = faktor
+		for nm in GANTI:
+			_bahan_jauh[nm].set_shader_parameter("rentang", Vector2(GANTI[nm][2][-1] * faktor, 1e6))
+			_acu[nm] = Vector2(1e7, 0)
 	var nama := GANTI.keys()
 	var kerja := nama.size() if semua else 3
 	for a in range(nama.size()):
@@ -203,7 +212,7 @@ func pilih(s: float, za: float, semua: bool) -> void:
 			continue
 		kerja -= 1
 		var batas: Array = GANTI[nm][2]
-		var jr: float = batas[-1]
+		var jr: float = batas[-1] * faktor
 		var buf: Array[PackedFloat32Array] = []
 		for l in range(batas.size()):
 			buf.append(PackedFloat32Array())
@@ -217,7 +226,7 @@ func pilih(s: float, za: float, semua: bool) -> void:
 				for i in range(q[1].size()):
 					var d := Vector2(Stasiun.bungkus(q[1][i].x - s), q[1][i].y - za).length()
 					for l in range(batas.size()):
-						if d < batas[l]:
+						if d < batas[l] * faktor:
 							buf[l].append_array(q[0].slice(i * 16, i * 16 + 16))
 							break
 		_acu[nm] = Vector2(s, za)

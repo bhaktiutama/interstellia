@@ -20,6 +20,13 @@ const GESER_KABIN := {"ks07": Vector3.ZERO, "pr11": Vector3(0, 0.15, -1.25), "gx
 ## Bagian lambung yang tidak digambar saat dilihat dari kursi pilot: [bak kokpit dari, sampai, gelembung dari, sampai].
 const LUBANG := {"pr11": [Vector3(-0.585, 0.05, -4.25), Vector3(0.585, 2.0, -2.05), Vector3(-0.74, 0.80, -5.7), Vector3(0.74, 1.6, -1.0)], "gx01": [Vector3(-0.62, -0.74, -8.2), Vector3(0.62, 0.45, -5.95), Vector3.ZERO, Vector3.ZERO]}
 const KOTAK := {"ks07": Vector3(5.6, 2.2, 5.6), "pr11": Vector3(7.3, 2.2, 10.0), "gx01": Vector3(5.6, 2.4, 14.2)}
+## Sifat terbang tiap wahana: laju penuh dan laju Shift (m/s), percepatan, rem (m/s2), putaran angguk, geleng, guling (rad/s), miring saat menikung (rad).
+const SIFAT := {"ks07": {"laju": 260.0, "cepat": 1100.0, "tarik": 45.0, "rem": 95.0, "putar": Vector3(1.25, 1.10, 2.4), "miring": 0.75},
+	"pr11": {"laju": 220.0, "cepat": 900.0, "tarik": 34.0, "rem": 80.0, "putar": Vector3(0.95, 0.85, 1.7), "miring": 0.60},
+	"gx01": {"laju": 240.0, "cepat": 1000.0, "tarik": 28.0, "rem": 70.0, "putar": Vector3(0.75, 0.68, 1.3), "miring": 0.50}}
+const JAUH_SANDAR := 2000.0                                # tombol E: sandar otomatis dari jarak ini
+const LAJU_SANDAR := 300.0
+const BATAS_BIDIK := Vector2(0.55, 1.25)                   # sudut terjauh lingkar bidik dari hidung: kokpit, kamera luar
 const JAUH_PILIH := {"ks07": 20.0, "pr11": 27.0, "gx01": 35.0}
 
 var main
@@ -54,6 +61,13 @@ var gas := 0.0
 var mesin := 0.0
 var dorong := 1.0
 var belok := 0.0
+var arah := Quaternion.IDENTITY                            # kerangka bidik: mouse, panah, atau stik memutarnya, hidung wahana mengejar, kamera luar mengikutinya
+var pad := {}                                              # masukan analog dari gamepad atau tangan VR (gamepad.gd, mode_vr.gd)
+var laju_tuju := 0.0
+var dibatasi := false                                      # laju dipangkas karena mendekati sandaran
+var _lihat_bebas := false
+var _t_terbang := 0.0
+var _magnet := false                                       # sandar sendiri bila merapat pelan; baru hidup setelah pernah menjauh 60 m
 var rem := false
 var thr := 0.0
 var rcs := 0.0
@@ -65,6 +79,7 @@ var _lihat := Vector2.ZERO
 var _lihat_kapsul := Vector2.ZERO
 var _kepala := Vector3.ZERO
 var _akel := Vector3.ZERO
+var _toleh := Vector2.ZERO
 var _qk := Quaternion.IDENTITY
 var _qk_ada := false
 var _p0 := Transform3D.IDENTITY
@@ -488,7 +503,10 @@ func aksi() -> Array:
 		"auto":
 			return ["", "Sandar otomatis, %s lagi" % _m(p.distance_to(sandaran(0)[0]))]
 		"terbang":
-			return ["sandar_auto", "Sandar otomatis ke sandaran 1"] if boleh_sandar() else []
+			if boleh_sandar():
+				return ["sandar_auto", "Sandar otomatis (%s)" % _m(p.distance_to(sandaran(0)[0]))]
+			if p.distance_to(sandaran(0)[0]) < JAUH_SANDAR:
+				return ["", "Kurangi laju di bawah %d m/s untuk sandar otomatis" % int(LAJU_SANDAR)]
 	return []
 
 
@@ -510,14 +528,53 @@ func lakukan(kunci: String) -> void:
 			_bunyi("lepas")
 			pesan.emit("Lepas sandar: menjauh 15 m dari cincin, lalu kendali di tanganmu.")
 		"sandar_auto":
-			mode = "auto"
-			_t = 0.0
-			_dari = {"p": p, "v": v, "q": q, "T": clampf(p.distance_to(sandaran(0)[0]) / 6.0, 8.0, 40.0)}
+			_mulai_sandar()
 			pesan.emit("Sandar otomatis ke sandaran 1.")
 
 
 func boleh_sandar() -> bool:
-	return mode == "terbang" and p.distance_to(sandaran(0)[0]) < 400.0 and v.length() < 30.0
+	return mode == "terbang" and p.distance_to(sandaran(0)[0]) < JAUH_SANDAR and v.length() < LAJU_SANDAR
+
+
+## Jalur sandar otomatis: dari letak sekarang memutari batang dermaga dan tutup stasiun bila perlu, ke gerbang 60 m di luar sandaran, lalu lurus masuk.
+func _mulai_sandar() -> void:
+	mode = "auto"
+	_t = 0.0
+	var s1: Vector3 = sandaran(0)[0]
+	var u := Vector3(cos(SUDUT[0]), sin(SUDUT[0]), 0)
+	var gerbang := s1 + u * 60.0
+	var titik: Array[Vector3] = [p]
+	if p.distance_to(s1) > 45.0 or (p - s1).normalized().dot(u) < 0.6:
+		var a := p
+		var r := Vector2(a.x, a.y).length()
+		if r > 900.0 and a.z > -4250.0 and a.z < 4250.0:                 # di samping lambung: maju dulu melewati tepi tutup stasiun
+			a = Vector3(a.x, a.y, 0.0) * (maxf(r, 1250.0) / r) + Vector3(0, 0, -4300.0)
+			titik.append(a)
+		var dekat := _dekat_sumbu(a, gerbang)
+		if Vector2(dekat.x, dekat.y).length() < 130.0 and dekat.z > -4900.0:
+			var n := Vector3(dekat.x, dekat.y, 0)
+			if n.length() < 5.0:
+				n = Vector3(-u.y, u.x, 0)
+			n = (n.normalized() + u * 0.35).normalized()
+			titik.append(n * 260.0 + Vector3(0, 0, clampf(dekat.z, -4900.0, -4600.0)))
+		titik.append(gerbang)
+	titik.append(s1)
+	var c := Curve3D.new()
+	c.bake_interval = 2.0
+	for i in range(titik.size()):
+		var t := Vector3.ZERO
+		if i > 0 and i < titik.size() - 1:
+			t = (titik[i + 1] - titik[i]).normalized() if titik[i] == gerbang else (titik[i + 1] - titik[i - 1]).normalized()
+			t *= minf(titik[i].distance_to(titik[i + 1]), titik[i].distance_to(titik[i - 1])) * 0.35
+		c.add_point(titik[i], -t, t)
+	var L := maxf(c.get_baked_length(), 1.0)
+	_dari = {"p": p, "v": v.limit_length(p.distance_to(s1) * 0.15), "q": q, "jalur": c, "L": L, "T": clampf(L / 42.0 + 8.0, 6.0, 48.0)}
+
+
+static func _dekat_sumbu(a: Vector3, b: Vector3) -> Vector3:              # titik ruas a-b yang paling dekat ke sumbu stasiun
+	var d := Vector2(b.x - a.x, b.y - a.y)
+	var t := clampf(-Vector2(a.x, a.y).dot(d) / maxf(d.length_squared(), 1e-6), 0.0, 1.0)
+	return a.lerp(b, t)
 
 
 func tombol(k: int) -> bool:
@@ -547,13 +604,12 @@ func tombol(k: int) -> bool:
 			if mode in ["sandar", "terbang", "lepas", "auto"]:
 				belakang = not belakang
 				_qk_ada = false
-				_lihat = Vector2(0, -0.05) if not belakang else Vector2.ZERO
+				_lihat = Vector2(0, -0.05) if not belakang and mode != "terbang" else Vector2.ZERO
 			return true
 		KEY_X:
-			if mode == "terbang":
-				rem = not rem
-				if rem:
-					gas = 0.0
+			if mode == "terbang":                              # berhenti total
+				gas = 0.0
+				rem = true
 			return true
 	return k in [KEY_Z, KEY_C, KEY_R, KEY_F, KEY_B, KEY_G, KEY_T, KEY_O, KEY_SPACE, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
 
@@ -561,8 +617,15 @@ func tombol(k: int) -> bool:
 func tengok(dx: float, dy: float) -> void:
 	if mode == "kapsul":
 		_lihat_kapsul = Vector2(wrapf(_lihat_kapsul.x + dx, -PI, PI), clampf(_lihat_kapsul.y + dy, -1.4, 1.4))
+	elif mode == "terbang" and not (_lihat_bebas or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
+		_bidik(dx, -dy if Setelan.isi["balik_terbang"] else dy)
 	elif mode in ["sandar", "lepas", "terbang", "auto"]:
-		_lihat = Vector2(clampf(_lihat.x + dx, -2.4, 2.4), clampf(_lihat.y + dy, -1.2, 1.3))
+		_lihat = Vector2(clampf(_lihat.x + dx, -2.6, 2.6), clampf(_lihat.y + dy, -1.2, 1.3))
+
+
+## Putar kerangka bidik: x ke kiri, y ke atas (radian).
+func _bidik(x: float, y: float) -> void:
+	arah = (arah * Quaternion(Vector3.UP, x) * Quaternion(Vector3.RIGHT, y)).normalized()
 
 
 # ---------- langkah ----------
@@ -628,8 +691,11 @@ func masukan() -> Dictionary:
 		return uji
 	if main.layar.layar != "":
 		return {}
-	return {"f": _tekan([KEY_W]) - _tekan([KEY_S]), "sx": _tekan([KEY_C]) - _tekan([KEY_Z]), "sy": _tekan([KEY_R, KEY_SPACE]) - _tekan([KEY_F]), "roll": _tekan([KEY_D]) - _tekan([KEY_A]),
-			"kx": _tekan([KEY_RIGHT]) - _tekan([KEY_LEFT]), "ky": _tekan([KEY_UP]) - _tekan([KEY_DOWN]), "boost": _tekan([KEY_SHIFT])}
+	var m := {"f": _tekan([KEY_W]) - _tekan([KEY_S]), "sx": _tekan([KEY_C]) - _tekan([KEY_Z]), "sy": _tekan([KEY_R]) - _tekan([KEY_F]), "roll": _tekan([KEY_D]) - _tekan([KEY_A]),
+			"kx": _tekan([KEY_RIGHT]) - _tekan([KEY_LEFT]), "ky": (_tekan([KEY_UP]) - _tekan([KEY_DOWN])) * (-1.0 if Setelan.isi["balik_terbang"] else 1.0), "boost": _tekan([KEY_SHIFT]), "rem": _tekan([KEY_SPACE])}
+	for k in pad:
+		m[k] = clampf(m.get(k, 0.0) + pad[k], -1.0, 1.0)
+	return m
 
 
 func _langkah_kapal(dt: float) -> void:
@@ -651,21 +717,24 @@ func _langkah_kapal(dt: float) -> void:
 				v = Vector3.ZERO
 				w = Vector3.ZERO
 				geser = Vector3.ZERO
-				stk = Vector2.ZERO
+				arah = q
+				_lihat = Vector2.ZERO
+				_t_terbang = 0.0
+				_magnet = false
 				mesin = 0.0
 				gas = 0.0
 				dorong = 1.0
 				rem = false
-				pesan.emit("Terbang bebas. W/S gas, panah mengarahkan hidung, A/D guling, R/F naik turun, Z/C geser samping, Shift dorongan 10x, X rem, V kamera.")
+				pesan.emit("Terbang bebas. Mouse mengarahkan hidung, W S mengatur laju, A D guling, Shift cepat, Spasi rem, E sandar otomatis.")
 		"auto":
 			var T: float = _dari["T"]
 			var u := clampf(_t / T, 0.0, 1.0)
-			var u2 := u * u
-			var u3 := u2 * u
-			var p1: Vector3 = _dari["p"] * (2.0 * u3 - 3.0 * u2 + 1.0) + _dari["v"] * T * (u3 - 2.0 * u2 + u) + s1 * (3.0 * u2 - 2.0 * u3)
+			var tempuh := u * u * u * (10.0 + u * (-15.0 + 6.0 * u))                # berangkat dan tiba tanpa sentakan
+			var sisa_laju: Vector3 = _dari["v"] * 1.2 * (1.0 - exp(-_t / 1.2)) * (1.0 - _sm(_t / (T * 0.6)))      # laju semula diredam, bukan diputus
+			var p1: Vector3 = (_dari["jalur"] as Curve3D).sample_baked(tempuh * float(_dari["L"]), true) + sisa_laju
 			v = (p1 - p) / maxf(dt, 1e-4)
 			p = p1
-			q = (_dari["q"] as Quaternion).slerp(qs, u2 * (3.0 - 2.0 * u))
+			q = (_dari["q"] as Quaternion).slerp(qs, _sm(u / 0.8))
 			thr = 0.3 * (1.0 - u)
 			rcs = 0.4 if fmod(3.0 * _t, 1.0) < 0.35 else 0.0
 			if u >= 1.0:
@@ -685,38 +754,101 @@ func _langkah_kapal(dt: float) -> void:
 	_bahan_mesin.set_shader_parameter("semburan", thr)
 
 
+## Terbang dengan bantuan kendali seperti gim pesawat pada umumnya: hidung mengejar lingkar bidik, laju menuju gas yang dipasang, dan arah gerak
+## ikut hidung (hanyutan ke samping diredam sendiri). Susunannya: docs/app/tambahan-di-luar-web.md, bagian kendali pesawat.
 func _terbang(dt: float) -> void:
 	var m := masukan()
+	var sf: Dictionary = SIFAT[pilihan]
+	var pt: Vector3 = sf["putar"]
 	var f: float = m.get("f", 0.0)
-	var boost: bool = m.get("boost", 0.0) > 0.0
-	stk += (Vector2(m.get("kx", 0.0), m.get("ky", 0.0)) - stk) * (1.0 - exp(-8.0 * dt))
-	var e := Vector3(-0.8 * stk.y, -0.8 * stk.x, -1.0 * m.get("roll", 0.0)) - w
-	w += e.clamp(Vector3.ONE * -1.6 * dt, Vector3.ONE * 1.6 * dt)
+	var ngebut: bool = m.get("boost", 0.0) > 0.5
+	_t_terbang += dt
+	_lihat_bebas = m.get("lihat", 0.0) > 0.5
+	if not _lihat_bebas and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		_lihat = _lihat.lerp(Vector2.ZERO, 1.0 - exp(-dt / 0.18))
+	# ---- bidik ----
+	stk += (Vector2(m.get("kx", 0.0), m.get("ky", 0.0)) - stk) * (1.0 - exp(-9.0 * dt))
+	_bidik(-stk.x * pt.y * 0.92 * dt, stk.y * pt.x * 0.92 * dt)
+	arah = (arah * Quaternion(Vector3.BACK, -m.get("roll", 0.0) * pt.z * 0.75 * dt)).normalized()
+	var hidung := q * Vector3(0, 0, -1)
+	var tuju := arah * Vector3(0, 0, -1)
+	var batas: float = BATAS_BIDIK.y if belakang else BATAS_BIDIK.x
+	var sudut := hidung.angle_to(tuju)
+	if sudut > batas and sudut < PI - 1e-3:
+		arah = (Quaternion(tuju.cross(hidung).normalized(), sudut - batas) * arah).normalized()
+		tuju = arah * Vector3(0, 0, -1)
+	# ---- hidung mengejar bidik, badan miring ke arah belokan ----
+	var lok := q.inverse() * tuju
+	var miring: float = clampf(atan2(lok.x, maxf(-lok.z, 0.2)) * 1.6, -1.0, 1.0) * sf["miring"] * (1.0 if belakang else 0.6)
+	var beda := (q.inverse() * arah * Quaternion(Vector3.BACK, -miring)).normalized()
+	if beda.w < 0.0:
+		beda = -beda
+	var e := Vector3(beda.x, beda.y, beda.z) * 2.0
+	var mau := Vector3.ZERO
+	for i in range(3):
+		var ac: float = pt[i] * 4.0
+		mau[i] = clampf(signf(e[i]) * minf(absf(e[i]) * 5.0, sqrt(1.6 * ac * absf(e[i]))), -pt[i], pt[i])
+		var dw := mau[i] - w[i]
+		w[i] += clampf(dw, -ac * dt, ac * dt)
+	belok = _h(belok, minf(1.0, (mau - w).length() / 0.5), dt, 0.1)
 	var wl := w.length()
 	if wl > 1e-6:
 		q = (q * Quaternion(w / wl, wl * dt)).normalized()
-	belok = minf(1.0, (absf(e.x) + absf(e.y) + absf(e.z)) / 0.4)
-	gas = clampf(gas + f * 0.5 * dt, 0.0, 1.0)
-	if rem:
+	hidung = q * Vector3(0, 0, -1)
+	# ---- gas dan laju ----
+	if f != 0.0:
+		var gl := gas + f * 0.45 * dt
+		gas = clampf(gl, 0.0 if gas > 0.0 or f > 0.0 and gas >= 0.0 else -0.12, 1.0)       # S berhenti dulu di nol; ditekan lagi baru mundur
+		if f < 0.0 and gas == 0.0 and v.length() < 1.0:
+			gas = -0.001
+	elif gas < 0.0:
 		gas = 0.0
-	mesin = _h(mesin, gas, dt, 0.35 if gas > mesin else 0.2)
-	dorong = _h(dorong, 10.0 if boost and f > 0.0 else 1.0, dt, 1.2 if boost else 0.3)
-	geser.x = _h(geser.x, m.get("sx", 0.0), dt, 0.08)
-	geser.y = _h(geser.y, m.get("sy", 0.0), dt, 0.08)
-	geser.z = _h(geser.z, 1.0 if f < 0.0 and gas < 0.01 else 0.0, dt, 0.08)
-	_akel = Vector3(3.0 * geser.x, 3.0 * geser.y, -25.0 * mesin * dorong + 4.5 * geser.z)
-	var a := q * _akel
-	if rem:
-		var vl := v.length()
-		if vl < 0.05:
-			rem = false
-			v = Vector3.ZERO
-		else:
-			a -= v / vl * minf(vl / dt, 75.0)
-	v += a * dt
+	if f > 0.0 or ngebut:
+		rem = false
+	var rem_kini: bool = rem or m.get("rem", 0.0) > 0.5
+	if m.get("rem", 0.0) > 0.5:
+		gas = maxf(gas - 1.2 * dt, 0.0)
+	var maju := v.dot(hidung)
+	laju_tuju = float(sf["laju"]) * (pow(gas, 1.6) if gas >= 0.0 else gas)
+	dibatasi = false
+	if ngebut and not rem_kini:
+		laju_tuju = sf["cepat"]
+	else:
+		var ks: Vector3 = sandaran(0)[0] - p
+		var js := ks.length()
+		if js < 700.0 and ks.dot(hidung) > 0.5 * js:                   # mendekati sandaran: gas penuh pun melambat dengan sendirinya
+			var lb := 3.0 + 0.16 * js if js < 60.0 else 12.6 + 0.32 * (js - 60.0)
+			dibatasi = laju_tuju > lb
+			laju_tuju = minf(laju_tuju, lb)
+	if rem_kini:
+		laju_tuju = 0.0
+	geser.x = _h(geser.x, m.get("sx", 0.0), dt, 0.10)
+	geser.y = _h(geser.y, m.get("sy", 0.0), dt, 0.10)
+	var vt := hidung * laju_tuju + q * Vector3(geser.x, geser.y, 0.0) * 9.0
+	var dv := q.inverse() * (vt - v)
+	var tarik: float = sf["tarik"] * (6.0 if ngebut else 1.0)
+	var samping: float = 35.0 + 1.3 * v.length()                                   # makin cepat makin kuat menahan hanyutan, jadi belokan terasa di semua laju
+	var a := Vector3(clampf(dv.x * 2.4, -samping, samping), clampf(dv.y * 2.4, -samping, samping),
+			clampf(dv.z * 2.4, -tarik, maxf(sf["rem"] * (1.6 if rem_kini else 1.0), v.length() * 0.8)))
+	_akel = Vector3(clampf(a.x, -40.0, 40.0) * 0.3, clampf(a.y, -40.0, 40.0) * 0.3, clampf(a.z, -90.0, 90.0) * 0.35)
+	v += q * a * dt
+	if rem and v.length() < 0.05:
+		rem = false
+		v = Vector3.ZERO
 	p += v * dt
-	thr = mesin * (0.55 + 0.45 * (dorong - 1.0) / 9.0 if dorong > 1.5 else 0.55) + (0.4 if rem else 0.0)
-	rcs = minf(1.0, absf(geser.x) + absf(geser.y) + 0.8 * geser.z + belok + (0.3 if rem else 0.0))
+	geser.z = _h(geser.z, 1.0 if maju > 1.0 and laju_tuju < maju - 3.0 or gas < 0.0 else 0.0, dt, 0.12)
+	mesin = _h(mesin, clampf(maxf(gas, 0.0) * 0.55 + clampf(-a.z / float(sf["tarik"]), 0.0, 1.0) * 0.45, 0.0, 1.0), dt, 0.25)
+	dorong = _h(dorong, 10.0 if ngebut and not rem_kini else 1.0, dt, 0.7 if ngebut else 0.3)
+	thr = mesin * (0.55 + 0.45 * (dorong - 1.0) / 9.0 if dorong > 1.5 else 0.55)
+	rcs = minf(1.0, absf(geser.x) + absf(geser.y) + 0.8 * geser.z + belok * 0.8)
+	# ---- merapat sendiri ----
+	var ds := p.distance_to(sandaran(0)[0])
+	if ds > 60.0:
+		_magnet = true
+	elif _magnet and ds < 24.0 and v.length() < 12.0:
+		_mulai_sandar()
+		pesan.emit("Merapat ke sandaran 1.")
+		return
 	# lambung dan batang dermaga tidak bisa ditembus
 	var r := Vector2(p.x, p.y).length()
 	if absf(p.z) < 4034.0 and r < 1110.0:
@@ -769,13 +901,18 @@ func kamera_dunia(dt: float) -> Transform3D:
 	var tt := Time.get_ticks_msec() * 0.061
 	var vib := 0.0012 * mesin * sqrt(dorong) + 0.0006 * belok if mode == "terbang" else 0.0
 	_kepala = _kepala.lerp((-0.006 * _akel).limit_length(0.09), 1.0 - exp(-dt / 0.15))
+	if mode == "terbang" and not belakang and not ModeVR.hidup:         # kepala pilot sedikit menoleh ke arah belokan
+		var lk := q.inverse() * (arah * Vector3(0, 0, -1))
+		_toleh = _toleh.lerp(Vector2(atan2(-lk.x, -lk.z), asin(clampf(lk.y, -1.0, 1.0))) * 0.35, 1.0 - exp(-dt / 0.08))
+	else:
+		_toleh = _toleh.lerp(Vector2.ZERO, 1.0 - exp(-dt / 0.2))
 	if not belakang:
 		var pos := S * (mata() + _kepala + Vector3(vib * sin(tt), vib * sin(1.37 * tt + 2.0), 0))
-		return D * Transform3D(S.basis * Basis.from_euler(Vector3(_lihat.y + 0.6 * vib * sin(1.7 * tt), _lihat.x + 0.6 * vib * sin(1.3 * tt + 1.0), 0)), pos)
+		return D * Transform3D(S.basis * Basis.from_euler(Vector3(_lihat.y + _toleh.y + 0.6 * vib * sin(1.7 * tt), _lihat.x + _toleh.x + 0.6 * vib * sin(1.3 * tt + 1.0), 0)), pos)
 	if not _qk_ada:
 		_qk = q
 		_qk_ada = true
-	_qk = _qk.slerp(q, 1.0 - exp(-dt / 0.25))
+	_qk = _qk.slerp(arah if mode == "terbang" else q, 1.0 - exp(-dt / (0.06 if mode == "terbang" else 0.35)))      # terbang: kamera melihat ke bidik, wahana berbelok di depannya
 	_samping = lerpf(_samping, 1.0 if mode == "sandar" else 0.0, 1.0 - exp(-dt / 0.9))          # di sandaran kamera menyerong supaya wahana tidak tertutup rangka dok
 	var E := Basis.from_euler(Vector3(-0.7 * _lihat.y + 0.14 * _samping, _lihat.x - 0.92 * _samping, 0))
 	return D * Transform3D(Basis(_qk) * E * Basis(Vector3.RIGHT, -0.12), p + Basis(_qk) * (E * Vector3(0, 7.0 / 34.0, 1.0) * jarak_kejar * (1.0 if pilihan == "ks07" else 1.5) + 12.0 * _kepala))
@@ -864,7 +1001,7 @@ func teks_terbang() -> String:
 	if mode != "terbang":
 		return ""
 	var d := data_sandar()
-	return "%.1f m/s · sandaran %s · mendekat %.1f m/s · gas %d%%%s" % [d["v"], _m(d["jarak"]), d["dekat"], int(gas * 100.0), " · REM" if rem else ""]
+	return "%.0f m/s · sandaran %s%s" % [d["v"], _m(d["jarak"]), " · REM" if rem else (" · laju dibatasi dekat dermaga" if dibatasi else "")]
 
 
 func _lukis() -> void:
@@ -912,7 +1049,7 @@ func _lukis() -> void:
 				g.draw_line(o + e[0], o + e[1], Color(0.91, 0.93, 0.95), 2.5)
 	tl.call(266, 26, "SANDARAN 1 · " + _m(d["jarak"]), 18, hj)
 	# kanan: keadaan
-	var jauh: bool = mode == "terbang" and d["jarak"] < 400.0 and d["v"] >= 30.0
+	var jauh: bool = mode == "terbang" and d["jarak"] < JAUH_SANDAR and d["v"] >= LAJU_SANDAR
 	var md: String = "REM" if rem else ("E SANDAR" if ok else ("KURANGI LAJU" if jauh else {"terbang": "TERBANG", "sandar": "SANDAR", "lepas": "LEPAS", "auto": "SANDAR...", "masuk": "SIAP"}.get(mode, "")))
 	tl.call(528, 52, md, 30, kn if rem or jauh else hj)
 	tl.call(528, 100, "STASIUN  " + _m(p.length()), 21, hj)

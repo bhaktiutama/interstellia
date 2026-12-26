@@ -39,7 +39,7 @@ func ganti() -> void:
 	if berjalan:
 		return
 	visible = not visible
-	RenderingServer.viewport_set_measure_render_time(main.vp_3d().get_viewport_rid(), visible)
+	RenderingServer.viewport_set_measure_render_time(main.vp_3d().get_viewport_rid(), true)
 	_kosong()
 
 

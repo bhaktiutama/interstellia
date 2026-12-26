@@ -692,6 +692,22 @@ func _rinci_sekitar(s: float, za: float, semua: bool) -> void:
 	perabot.pilih(s, za, semua)
 
 
+## Jarak tampil perabot jalan menurut mutu; mobil dan tangga darurat, yang besar dan terlihat dari jauh, dipendekkan lebih sedikit.
+func _jarak_perabot(g: GeometryInstance3D) -> void:
+	var nm: String = g.get_meta("set")
+	var besar: bool = nm.contains("car") or nm.contains("fire") or nm.begins_with("isian") or nm.begins_with("lapak")
+	g.visibility_range_end = float(g.get_meta("jarak")) * (lerpf(1.0, PerabotKota.faktor_jauh, 0.4) if besar else PerabotKota.faktor_jauh) + 170.0 * lerpf(1.0, PerabotKota.faktor_jauh, 0.5)
+	if PerabotKota.GANTI[nm][4]:
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if besar or PerabotKota.faktor_jauh > 0.6 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func atur_mutu() -> void:
+	for id in _sel_aktif:
+		for g in _sel_aktif[id].get_children():
+			if g.has_meta("jarak"):
+				_jarak_perabot(g)
+
+
 func _lampu_lalin() -> ShaderMaterial:
 	if not _mat.has("lampu_lalin"):
 		var m := ShaderMaterial.new()
@@ -713,7 +729,8 @@ func _buat_sel(id: int) -> void:
 		var w: int = d["lebar"]
 		if PerabotKota.GANTI.has(nm):
 			var g := perabot.jauh(nm, _perabot_sel(nm, id))
-			g.visibility_range_end = d["jarak"] + 170.0
+			g.set_meta("jarak", d["jarak"])
+			_jarak_perabot(g)
 			induk.add_child(g)
 			continue
 		var n := _multi(d["mesh"], d["data"].slice(r.x * w, (r.x + r.y) * w), w)

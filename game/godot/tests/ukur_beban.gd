@@ -34,7 +34,7 @@ func _ready() -> void:
 			main.peta.perbarui(main.player.global_position, true)
 		else:
 			main.ke_tempat(k)
-		for x in range(60):
+		for x in range(60 if DisplayServer.get_name() == "headless" else 8):
 			await get_tree().process_frame
 		var cam := get_viewport().get_camera_3d()
 		var bid := cam.get_frustum()
@@ -65,6 +65,8 @@ func _ready() -> void:
 			var bayang := n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and (Vector3(clampf(cam.global_position.x, kt.position.x, kt.end.x), clampf(cam.global_position.y, kt.position.y, kt.end.y), clampf(cam.global_position.z, kt.position.z, kt.end.z)) - cam.global_position).length() < 200.0
 			var ind: Node = n.get_parent()
 			var kunci := "%s/%s" % ["sel" if String(ind.name).begins_with("@") else ind.name, n.get_meta("set") if n.has_meta("set") else String(n.name).rstrip("0123456789").trim_suffix("_") if not String(n.name).begins_with("@") else ""]
+			if kunci == "Peta/" or kunci == "sel/":
+				kunci += str(main.get_path_to(n)).substr(0, 40).rstrip("0123456789") + (" " + str(n.multimesh.mesh.resource_path) if n is MultiMeshInstance3D else "") + (" " + str((n.material_override as ShaderMaterial).shader.resource_path).get_file() if n.material_override is ShaderMaterial else "")
 			var e: Array = kel.get(kunci, [0, 0, 0, 0])
 			if lihat:
 				e[0] += t
@@ -80,6 +82,6 @@ func _ready() -> void:
 			for q in range(3):
 				jl[q] += kel[x][q]
 		print("== %s: %.2f juta segitiga terlihat, %.2f juta calon bayangan, %d simpul" % [k, jl[0] / 1e6, jl[1] / 1e6, jl[2]])
-		for x in u.slice(0, 20):
+		for x in u.slice(0, 26):
 			print("  %9d terlihat %9d bayangan %4d simpul %6d benda  %s" % [kel[x][0], kel[x][1], kel[x][2], kel[x][3], x])
 	get_tree().quit()
