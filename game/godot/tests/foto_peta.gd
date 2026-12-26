@@ -207,6 +207,12 @@ func _ready() -> void:
 				main.layar.buka(hal)
 			k += "-" + hal
 		main.serangga._ada = 1.0
+		if a.has("--riil-bolak"):                   # titik kedua, keempat, dst. memakai warna daun lama: membandingkan biaya dalam satu kali jalan
+			_urut += 1
+			for m: ShaderMaterial in main.tumbuhan.pohon._mat:
+				if not m.has_meta("riil"):
+					m.set_meta("riil", m.get_shader_parameter("riil"))
+				m.set_shader_parameter("riil", m.get_meta("riil") if _urut % 2 == 1 else 0.0)
 		RenderingServer.render_loop_enabled = false        # bingkai pemanasan tidak digambar: di prosesor tanpa GPU tiap gambar makan belasan detik
 		for i in range(int(ambil.call("--bingkai", "8"))):
 			await get_tree().process_frame
@@ -225,6 +231,9 @@ func _ready() -> void:
 		if hal != "":
 			main.mulai(false) if hal == "mulai" else main.layar.buka("")
 	get_tree().quit()
+
+
+var _urut := 0
 
 
 func _tunjuk(xy: String) -> void:

@@ -120,26 +120,38 @@ def berbilah(rng, nx, ny, celah, silang, warna, lekuk, dalam, lumut, serat=0.12,
 
 
 def birch(rng):
-    t = 0.60 + 0.030 * derau(rng, 4, 14, 4) + 0.012 * derau(rng, 10, 90, 3)
-    c = np.broadcast_to(np.array([222, 217, 208.0]), (N, N, 3)).copy()
-    c = campur(c, (206, 184, 158), sm(0.2, 1.8, derau(rng, 2, 9, 4)) * 0.75)
-    c = campur(c, (176, 172, 164), sm(0.6, 2.0, derau(rng, 5, 24, 4)) * 0.6)
-    for _ in range(330):                                          # lentisel mendatar
-        x, y, w, h = rng.random(), rng.random(), rng.uniform(0.008, 0.050), rng.uniform(0.0012, 0.0030)
+    """Birch kertas: putih kapur berpita kelabu dan krem tipis, lentisel mendatar banyak ukuran, tepi kertas yang menggulung, bekas dahan berbentuk V terbalik yang melebar."""
+    t = 0.60 + 0.022 * derau(rng, 3, 18, 4) + 0.010 * derau(rng, 8, 110, 3)
+    c = np.broadcast_to(np.array([233, 230, 223.0]), (N, N, 3)).copy()
+    c = campur(c, (214, 200, 178), sm(0.3, 2.0, derau(rng, 2, 16, 4)) * 0.70)
+    c = campur(c, (168, 163, 156), sm(0.8, 2.2, derau(rng, 3, 30, 4)) * 0.60)
+    c = campur(c, (246, 244, 238), sm(0.6, 2.0, derau(rng, 4, 22, 3)) * 0.6)
+    n = derau(rng, 60, 60, 2)
+    for k in range(520):                                          # lentisel: banyak yang pendek, sedikit yang panjang
+        x, y, w = rng.random(), rng.random(), 0.006 + 0.050 * rng.random() ** 3.2
+        h = rng.uniform(0.0011, 0.0021) * (1 + w * 9)
         dx, dy = (X - x + 0.5) % 1 - 0.5, (Y - y + 0.5) % 1 - 0.5
-        z = np.exp(-((dx / w) ** 4 + (dy / h) ** 2))
-        c = campur(c, (92, 80, 70), z * 0.85)
-        t = t + 0.05 * z
-    kelupas = sm(1.25, 1.45, derau(rng, 2, 6, 4, 0.6))            # kulit kertas terkelupas, bawahnya jingga pucat
-    c = campur(c, (196, 146, 108), kelupas * 0.8)
-    t = t - 0.10 * kelupas + 0.12 * np.exp(-((gs(kelupas, 2) - 0.5) / 0.22) ** 2) * (kelupas < 0.98)
-    for _ in range(5):                                            # bercak dahan hitam berbentuk alis
-        x, y, w = rng.random(), rng.random(), rng.uniform(0.05, 0.10)
+        z = np.exp(-((dx / w) ** 4 + (dy / h) ** 2)) * np.clip(0.85 + 0.25 * n, 0, 1)
+        c = campur(c, (66, 56, 49) if k % 3 else (112, 90, 72), z * rng.uniform(0.6, 1.0))
+        t = t + 0.045 * z
+    # kertas tipis yang lepas: pita mendatar pendek; sisi atasnya menggulung keluar, bawahnya kulit muda merah muda pucat
+    z0 = derau(rng, 2, 20, 4, 0.55)
+    kelupas = sm(1.62, 1.80, z0)
+    c = campur(c, (206, 160, 126), kelupas * 0.75)
+    gulung = np.clip(kelupas - np.roll(kelupas, 5, 0), 0, 1)
+    c = campur(c, (238, 233, 224), gs(gulung, 1.2) * 0.8)
+    c = campur(c, (120, 102, 88), gs(np.roll(gulung, 7, 0), 1.5) * 0.55)
+    t = t - 0.05 * kelupas + 0.16 * gs(gulung, 1.5)
+    for _ in range(4):                                            # bekas dahan: lengan panjang menipis ke dua sisi, tengahnya kasar dan retak
+        x, y, w = rng.random(), rng.random(), rng.uniform(0.07, 0.13)
         dx, dy = (X - x + 0.5) % 1 - 0.5, (Y - y + 0.5) % 1 - 0.5
-        z = sm(1.0, 0.55, np.hypot(dx / w, (dy - np.abs(dx) * 0.55) / (w * 0.35)) + 0.12 * derau(rng, 24, 24, 3))
-        c = campur(c, (42, 38, 36), z)
-        t = t + 0.10 * z * (1 + 0.4 * derau(rng, 40, 40, 2))
-    return hasil(np.clip(t, 0, 1), c, 0.020, 0.62, 0.15, rng)
+        u = np.abs(dx) / w
+        tebal = w * (0.030 + 0.16 * np.clip(1 - u, 0, 1) ** 1.6)
+        z = sm(1.15, 0.35, np.abs(dy - dx * dx / w * 0.45 - 0.02 * w) / tebal + 0.16 * derau(rng, 30, 46, 3)) * sm(1.05, 0.80, u + 0.05 * n)
+        c = campur(c, (40, 36, 33), z * 0.95)
+        c = campur(c, (150, 143, 134), sm(1.9, 0.7, np.hypot(dx / w, dy / (w * 0.5))) * (1 - z) * 0.35)
+        t = t + 0.10 * z * (1 + 0.5 * derau(rng, 46, 46, 2))
+    return hasil(np.clip(t, 0, 1), c, 0.016, 0.60, 0.12, rng)
 
 
 def aspen(rng):

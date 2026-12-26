@@ -17,3 +17,19 @@ vec3 musim_helai(vec3 daun, vec4 w, float id, vec2 tk, float hijau) {
 	kn = mix(kn, vec3(0.155, 0.088, 0.040) * (0.55 + l * 4.0), 0.75 * smoothstep(0.93, 1.0, fract(id * 3.77 + tk.y)));      // sedikit helai sudah cokelat
 	return mix(daun, kn, smoothstep(0.0, 0.35, k));
 }
+
+// ---- daun menurut sifat pantulan daun asli, bukan warna cat (uniform riil; baru birch) ----
+// Pantulan linear muka atas: hijau tua, hijau muda, hijau kekuningan, kuning, emas tua, cokelat. Angkanya dipilih dengan mata dari sifat umum daun (docs/app/analisa-pohon.md), bukan dibaca dari tabel ukur. Kuning daun asli masih memantulkan sedikit biru, jadi kusam;
+// kuning palet web hampir tanpa biru dan itulah yang tampak seperti plastik.
+vec3 pantul_daun(float u) {
+	const vec3 W[6] = {vec3(0.060, 0.104, 0.032), vec3(0.105, 0.158, 0.040), vec3(0.250, 0.258, 0.046), vec3(0.520, 0.395, 0.052), vec3(0.450, 0.285, 0.046), vec3(0.135, 0.082, 0.042)};
+	float x = clamp(u, 0.0, 1.0) * 5.0; int i = int(min(floor(x), 4.0)); return mix(W[i], W[i + 1], smoothstep(0.0, 1.0, x - float(i)));
+}
+// Umur warna satu helai: banyaknya musim, tinggi di tajuk dan sisi luar lebih dulu menguning, tiap dahan sedikit berbeda, lalu acak per helai.
+float umur_daun(float banyak, float tinggi, float dahan, float luar, float id, float pohon) {
+	float t = 0.06 + banyak * 0.65 + (pohon - 0.5) * 0.14 * banyak + (0.16 * (tinggi - 0.5) + 0.22 * (dahan - 0.5) + 0.12 * (luar - 0.5)) * smoothstep(0.02, 0.4, banyak);
+	float a = id * 2.0 - 1.0; t += (0.10 + 0.10 * smoothstep(0.1, 0.6, banyak)) * a * abs(a) + 0.05 * a;
+	return t + 0.32 * smoothstep(0.955, 1.0, fract(id * 7.77 + dahan)) * smoothstep(0.02, 0.3, banyak + 0.02);      // beberapa helai sudah emas tua atau cokelat
+}
+// Tembus cahaya terhadap pantulan: hijau meneruskan hijau, kuning meneruskan kuning hangat, birunya hampir habis.
+vec3 tembus_daun(float u) { return mix(vec3(0.62, 1.12, 0.22), vec3(0.98, 0.82, 0.30), smoothstep(0.25, 0.60, u)) * (1.0 - 0.55 * smoothstep(0.80, 1.0, u)); }

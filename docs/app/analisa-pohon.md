@@ -40,6 +40,22 @@ Kepadatan tajuk = bagian garis luar tajuk yang tertutup daun dan ranting, diliha
 | arborvitae | sisik | sama | 26 | 16 | 43.602 | 26.161 | 92% | 91% | - |
 | redcedar | sisik kecil | sama | 40 | 24 | 71.200 | 42.720 | 87% | 83% | - |
 
+## Warna daun, 26 Desember 2026 (baru birch kuning)
+
+Keluhan pemilik: warna pohon seperti imitasi atau plastik. Penyebab dan perbaikannya di birch:
+
+| Yang membuat tampak plastik | Perbaikan |
+|---|---|
+| Kuning palet web hampir tanpa biru dan sama di semua helai | Tiap helai punya umur warna sendiri: hijau tua, hijau muda, kuning, emas tua, cokelat. Pucuk dan sisi luar menguning lebih dulu, tulang daun terakhir |
+| Muka atas dan bawah helai sama terang | Muka bawah lebih pucat dan buram |
+| Helai di sisi teduh hanya gelap | Cahaya menembus helai: hijau meneruskan hijau, kuning meneruskan kuning hangat |
+| Kilap rata di seluruh tajuk | Kilap lilin tipis hanya di muka atas, hilang saat daun menua |
+| Gumpalan rata di jarak menengah dan jauh | Tiap titik gambar diperlakukan sebagai helai sendiri: lubang, terang, dan arahnya acak |
+| Batang abu-abu polos | Kulit putih dengan garis pori mendatar yang tipis |
+
+Sifat umumnya (daun menua kehilangan hijau lebih dulu, muka bawah lebih memantul, daun meneruskan cahaya hijau dan kuning) diambil dari [Silva Fennica 7753](https://www.silvafennica.fi/article/7753) dan [PMC2576631](https://pmc.ncbi.nlm.nih.gov/articles/PMC2576631/). Angka pantulan di `daun.gdshaderinc` dipilih dengan mata, bukan dibaca dari tabel ukur.
+Beban gambar naik 1 sampai 7% saat satu birch memenuhi layar (dua kali ukur, tanpa kartu grafis sungguhan). Jenis lain sengaja belum diubah sampai birch dinilai.
+
 ## Sumber dan batasnya
 
 - Acuan kepadatan: rata-rata kepadatan tajuk pohon jalan di [Predicting Tree Shade, Hixon Center, Yale](https://hixon.yale.edu/sites/default/files/2025-05/HIX25_CaseStudy_PredictingTreeShade_0.pdf). Hanya enam jenis yang punya angka atau kerabat dekat di sana, sisanya ditulis "-".

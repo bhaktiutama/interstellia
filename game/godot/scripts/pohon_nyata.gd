@@ -8,6 +8,8 @@ const JENIS := ["oak", "elm", "poplar", "maple", "birch", "pine", "willow", "bun
 ## Jenis yang juga punya model hutan (akhiran _b); batas = skala peta tempat model hutan mulai dipakai.
 const HUTAN := {"oak": 1.4, "elm": 1.15, "birch": 1.0, "pine": 1.3, "fir": 1.3, "hemlock": 1.45}
 const KAYU := {"maple": [116, 92, 72], "birch": [92, 62, 48], "beech": [112, 102, 92], "willow": [150, 142, 74], "bunga": [104, 74, 64], "pine": [128, 92, 62], "fir": [118, 104, 88], "hemlock": [128, 100, 74], "poplar": [142, 132, 100], "aspen": [118, 96, 74], "arborvitae": [120, 96, 66], "redcedar": [110, 80, 56]}
+## Jenis yang warnanya sudah memakai sifat pantulan daun asli (daun.gdshaderinc). Yang lain menyusul setelah birch dinilai.
+const RIIL := ["birch"]
 const GANTI := Vector2(4.2, 5.2)
 ## Kartu ranting dipakai sampai 10 m + 0,8 x tinggi pohon.
 const RINCI := Vector2(10.0, 0.8)
@@ -159,6 +161,7 @@ func _muat(j: String) -> Dictionary:
 		m.set_shader_parameter("kilap", h["kilap"])
 		m.set_shader_parameter("tinggi", h["H"])
 		m.set_shader_parameter("panjang", h["L"])
+		m.set_shader_parameter("riil", 1.0 if dasar in RIIL else 0.0)
 		m.set_shader_parameter("mekar", 1.0 if j == "bunga" else 0.0)
 		m.set_shader_parameter("ganti", GANTI)
 		var rc := RINCI.x + RINCI.y * float(h["H"])
@@ -202,6 +205,10 @@ func _pasang_jauh(n: int) -> void:
 			continue
 		uk.append(Vector3(_model[i]["H"], _model[i]["jauh"], _model[i].get("lapis", i)))
 	_jauh.set_shader_parameter("ukuran", uk)
+	var rl := PackedFloat32Array()
+	for m in _model:
+		rl.append(1.0 if not m.is_empty() and String(m["nama"]).trim_suffix("_b") in RIIL else 0.0)
+	_jauh.set_shader_parameter("riil", rl)
 	var b := _data.duplicate()
 	for i in range(n):
 		var o := i * 20
