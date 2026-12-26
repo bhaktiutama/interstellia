@@ -1,6 +1,6 @@
 extends Node3D
 ## Foto tiap jenis pohon di panggung kecil berpencahayaan stasiun (tanpa peta, jadi cepat).
-##   res://tests/foto_pohon.tscn -- --out <folder> --jenis oak,maple --sudut dekat,main,sedang,jauh --jam 10 [--musim 0.8] [--jajar]
+##   res://tests/foto_pohon.tscn -- --out <folder> --jenis oak,maple --sudut dekat,main,sedang,jauh --jam 10 [--musim 0.8] [--warna 0] [--jajar]
 
 const Cahaya := preload("res://scripts/waktu_cahaya.gd")
 
@@ -46,7 +46,7 @@ func _ready() -> void:
 	var ph := PohonNyata.new()
 	add_child(ph)
 	var data := PackedFloat32Array()
-	var warna: Array = [0.72, 0.42, 0.05] if a.has("--kuning") else [0.62, 0.13, 0.05]
+	var warna: Array = [0.0, 0.0, 0.0]                      # --warna n = palet musim gugur ke-n jenis itu di versi web (PohonNyata.GUGUR)
 	var w := float(ambil.call("--musim", "0"))
 	var jarak := float(ambil.call("--spasi", "60"))
 	for i in range(daftar.size()):
@@ -62,8 +62,11 @@ func _ready() -> void:
 		var t := Stasiun.di(500.0, 4000.0 + (i - daftar.size() / 2) * jarak, -0.3, 1.97)
 		var b := t.basis.scaled(Vector3.ONE * s)
 		var bunga := j == "bunga"
+		var g: Array = PohonNyata.GUGUR.get(j.trim_suffix("_b"), [0.0, 0.0, ["kuning"]])
+		var cw: Color = PohonNyata.PALET[g[2][int(ambil.call("--warna", "0")) % g[2].size()]].srgb_to_linear()
+		warna = [cw.r, cw.g, cw.b]
 		data.append_array([b.x.x, b.y.x, b.z.x, t.origin.x, b.x.y, b.y.y, b.z.y, t.origin.y, b.x.z, b.y.z, b.z.z, t.origin.z,
-			0.89 if bunga else warna[0], 0.52 if bunga else warna[1], 0.64 if bunga else warna[2], 1.0 if bunga else w, PohonNyata.JENIS.find(j.trim_suffix("_b")) * 2, ms["H"] / s, ms["W"] / s, 0.0])
+			0.89 if bunga else warna[0], 0.52 if bunga else warna[1], 0.64 if bunga else warna[2], 1.0 if bunga else (w if g[0] > 0.0 else 0.0), PohonNyata.JENIS.find(j.trim_suffix("_b")) * 2, ms["H"] / s, ms["W"] / s, 0.0])
 	ph.pasang_data(data, Array(daftar))
 	var muat := func(nama: String, dari: Vector3, ke: Vector3, atas: Vector3) -> void:
 		cam.global_position = dari

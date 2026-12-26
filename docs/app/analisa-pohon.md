@@ -40,9 +40,9 @@ Kepadatan tajuk = bagian garis luar tajuk yang tertutup daun dan ranting, diliha
 | arborvitae | sisik | sama | 26 | 16 | 43.602 | 26.161 | 92% | 91% | - |
 | redcedar | sisik kecil | sama | 40 | 24 | 71.200 | 42.720 | 87% | 83% | - |
 
-## Warna daun, 26 Desember 2026 (baru birch kuning)
+## Warna daun, 26 Desember 2026
 
-Keluhan pemilik: warna pohon seperti imitasi atau plastik. Penyebab dan perbaikannya di birch:
+Keluhan pemilik: warna pohon seperti imitasi atau plastik. Penyebab dan perbaikannya, mula-mula di birch kuning, lalu di semua jenis setelah birch dinilai cocok:
 
 | Yang membuat tampak plastik | Perbaikan |
 |---|---|
@@ -50,11 +50,33 @@ Keluhan pemilik: warna pohon seperti imitasi atau plastik. Penyebab dan perbaika
 | Muka atas dan bawah helai sama terang | Muka bawah lebih pucat dan buram |
 | Helai di sisi teduh hanya gelap | Cahaya menembus helai: hijau meneruskan hijau, kuning meneruskan kuning hangat |
 | Kilap rata di seluruh tajuk | Kilap lilin tipis hanya di muka atas, hilang saat daun menua |
-| Gumpalan rata di jarak menengah dan jauh | Tiap titik gambar diperlakukan sebagai helai sendiri: lubang, terang, dan arahnya acak |
-| Batang abu-abu polos | Kulit putih dengan garis pori mendatar yang tipis |
+| Gumpalan rata di jarak menengah dan jauh | Begitu satu helai lebih kecil dari beberapa titik layar, tiap petak seukuran helai jadi helai sendiri: lubang, terang, dan arahnya acak. Sebelum itu helainya digambar utuh, jadi tidak berbintik |
+| Bagian dalam tajuk cokelat gelap bila dilihat dari bawah | Cahaya yang sudah menembus helai di atasnya ikut menerangi helai di dalam |
+| Satu pohon satu warna musim | Helai di dalam tajuk punya warna sendiri: maple merah di luar tetap jingga dan kuning di dalam |
+| Batang birch abu-abu polos | Kulit putih dengan garis pori mendatar yang tipis |
 
 Sifat umumnya (daun menua kehilangan hijau lebih dulu, muka bawah lebih memantul, daun meneruskan cahaya hijau dan kuning) diambil dari [Silva Fennica 7753](https://www.silvafennica.fi/article/7753) dan [PMC2576631](https://pmc.ncbi.nlm.nih.gov/articles/PMC2576631/). Angka pantulan di `daun.gdshaderinc` dipilih dengan mata, bukan dibaca dari tabel ukur.
-Beban gambar naik 1 sampai 7% saat satu birch memenuhi layar (dua kali ukur, tanpa kartu grafis sungguhan). Jenis lain sengaja belum diubah sampai birch dinilai.
+### Tiap jenis
+
+Warna tiap jenis ada di `game/godot/scripts/warna_daun.gd`. Letak pohon, jenisnya, dan palet musim mana yang dipakai tetap dari peta web; hanya warna paletnya yang diganti dengan warna daun asli jenis itu.
+
+| Jenis | Hijau | Warna musim | Yang khas |
+|---|---|---|---|
+| ek putih | hijau tua | cokelat kemerahan, dalam lebih cokelat | muka bawah keputihan |
+| elm, poplar, basswood, ash, walnut, locust hitam | sedang; ash dan locust lebih dingin | kuning pucat sampai kusam, dalam masih kehijauan | muka bawah ash paling pucat |
+| maple gula | sedang | kuning, jingga, atau merah, dalam lebih kuning | campuran warna paling kuat |
+| aspen, locust madu | terang | kuning emas jernih | tajuk paling renggang |
+| beech | tua mengilap | perunggu keemasan | helai lama sampai tembaga |
+| hickory, chestnut | sedang | kuning tua keemasan | - |
+| willow | hijau keabu-abuan | hijau kekuningan | muka bawah keperakan |
+| ceri hias | mahkota merah muda | - | cahaya menembus mahkota |
+| pinus merah | hijau kekuningan gelap | tetap hijau | muka bawah jarum lebih gelap |
+| fir, hemlock | hijau kebiruan | tetap hijau | muka bawah jarum lebih pucat |
+| arborvitae, redcedar | kekuningan, keabu-abuan | tetap hijau | - |
+
+Uraian warna musim dicek di [University of Maine Extension 7078e](https://extension.umaine.edu/publications/7078e/) (birch, aspen, hickory kuning; maple gula jingga, merah, atau kuning; beech perunggu keemasan; ek kecokelatan; pohon jarum tetap hijau) dan [Binghamton University](https://www.binghamton.edu/nature-preserve/flora-funa/trees/color-chart.html). Terang muka bawah menurut jenis (daun lebar dan fir lebih terang, pinus lebih gelap) dari Silva Fennica 7753. Warna hijau tiap jenis dan sisa tabel di atas adalah pengetahuan umum yang belum dicek satu per satu.
+
+Beban gambar di mutu Sedang rata-rata sama dengan versi sebelumnya (lima tempat, tiap versi dua kali ukur bergantian, tanpa kartu grafis sungguhan; satu tempat bisa berbeda sampai 9% ke dua arah).
 
 ## Sumber dan batasnya
 

@@ -8,8 +8,6 @@ const JENIS := ["oak", "elm", "poplar", "maple", "birch", "pine", "willow", "bun
 ## Jenis yang juga punya model hutan (akhiran _b); batas = skala peta tempat model hutan mulai dipakai.
 const HUTAN := {"oak": 1.4, "elm": 1.15, "birch": 1.0, "pine": 1.3, "fir": 1.3, "hemlock": 1.45}
 const KAYU := {"maple": [116, 92, 72], "birch": [92, 62, 48], "beech": [112, 102, 92], "willow": [150, 142, 74], "bunga": [104, 74, 64], "pine": [128, 92, 62], "fir": [118, 104, 88], "hemlock": [128, 100, 74], "poplar": [142, 132, 100], "aspen": [118, 96, 74], "arborvitae": [120, 96, 66], "redcedar": [110, 80, 56]}
-## Jenis yang warnanya sudah memakai sifat pantulan daun asli (daun.gdshaderinc). Yang lain menyusul setelah birch dinilai.
-const RIIL := ["birch"]
 const GANTI := Vector2(4.2, 5.2)
 ## Kartu ranting dipakai sampai 10 m + 0,8 x tinggi pohon.
 const RINCI := Vector2(10.0, 0.8)
@@ -50,8 +48,18 @@ const GUGUR := {"maple": [1.0, 0.95, ["kuning", "jingga", "merah", "jingga"]], "
 
 
 func _musim() -> void:
-	if suasana == "campur":
-		return
+	if suasana != "campur":
+		_ganti_musim()
+	for o in range(0, _data.size(), 20):                     # palet web ke warna daun asli jenisnya
+		var j: String = JENIS[int(_data[o + 16] + 0.5) / 2]
+		if j != "bunga" and _data[o + 15] > 0.01:
+			var w := WarnaDaun.musim(j, Vector3(_data[o + 12], _data[o + 13], _data[o + 14]))
+			_data[o + 12] = w.x
+			_data[o + 13] = w.y
+			_data[o + 14] = w.z
+
+
+func _ganti_musim() -> void:
 	for o in range(0, _data.size(), 20):
 		var j: String = JENIS[int(_data[o + 16] + 0.5) / 2]
 		if j == "bunga":
@@ -146,7 +154,6 @@ func _muat(j: String) -> Dictionary:
 			var m := ArrayMesh.new()
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 			r[b["nama"]] = m
-	var bw: Array = h["bawah"]
 	var ky: Array = KAYU.get(dasar, [108, 90, 72])
 	for t in range(4):                                       # 0 ranting, 1 kartu ranting, 2 kartu dahan, 3 bayangan saja
 		var m := ShaderMaterial.new()
@@ -156,12 +163,11 @@ func _muat(j: String) -> Dictionary:
 		m.set_shader_parameter("daun_r", load(F + j + "_rinci.webp"))
 		m.set_shader_parameter("kulit", load(F + "T_Kulit_Warna.webp"))
 		m.set_shader_parameter("kulit_r", load(F + "T_Kulit_Rinci.webp"))
-		m.set_shader_parameter("bawah", Vector3(bw[0], bw[1], bw[2]))
 		m.set_shader_parameter("kayu", Color8(ky[0], ky[1], ky[2]))
 		m.set_shader_parameter("kilap", h["kilap"])
 		m.set_shader_parameter("tinggi", h["H"])
 		m.set_shader_parameter("panjang", h["L"])
-		m.set_shader_parameter("riil", 1.0 if dasar in RIIL else 0.0)
+		WarnaDaun.isi(m, dasar, h["L"])
 		m.set_shader_parameter("mekar", 1.0 if j == "bunga" else 0.0)
 		m.set_shader_parameter("ganti", GANTI)
 		var rc := RINCI.x + RINCI.y * float(h["H"])
@@ -205,10 +211,7 @@ func _pasang_jauh(n: int) -> void:
 			continue
 		uk.append(Vector3(_model[i]["H"], _model[i]["jauh"], _model[i].get("lapis", i)))
 	_jauh.set_shader_parameter("ukuran", uk)
-	var rl := PackedFloat32Array()
-	for m in _model:
-		rl.append(1.0 if not m.is_empty() and String(m["nama"]).trim_suffix("_b") in RIIL else 0.0)
-	_jauh.set_shader_parameter("riil", rl)
+	WarnaDaun.isi_jauh(_jauh, _model.map(func(x): return x.get("nama", "")))
 	var b := _data.duplicate()
 	for i in range(n):
 		var o := i * 20

@@ -54,6 +54,7 @@ Screenshot dari titik kamera yang sama dengan web (butuh layar atau Xvfb): `test
 | `scripts/gudang_dekat.gd` | Gudang, tangki, dan hanggar kompleks utilitas dan spaceport |
 | `scripts/monumen.gd` | Masjid, gereja, balai distrik, atap pasar, lapak, lumbung, dan silo rumah tani |
 | `scripts/pohon_nyata.gd` | 21.910 pohon: daun satu per satu di dekat kamera, versi ringan menurut jarak dan kelebatan hutan |
+| `scripts/warna_daun.gd` | Warna daun tiap jenis pohon: hijau, musim gugur, muka bawah, tembus cahaya |
 | `scripts/perabot_kota.gd` | Perabot jalan dan mobil parkir, tingkat detail menurut jarak |
 | `shaders/fasad.gdshaderinc` | Tata letak jendela, bahan, kaca, isi ruangan, papan nama; dipakai gedung dekat dan jauh |
 | `scripts/motor.gd` | Motor pribadi: gerak, gigi, miring, suspensi, kamera pengendara, lengan, lampu, suara |
