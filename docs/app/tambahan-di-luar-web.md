@@ -18,7 +18,7 @@ yang dipindah atau dibuang karenanya.
 | Setelan kenyamanan headset | menu VR | menu VR |
 | Nama jalan di papan tiang lampu lalu lintas (AVE 1 sampai 26, ST 1 sampai 10) | arteri kota | `papan_jalan` di `perabot_kota.gd` |
 | Cahaya etalase toko di trotoar malam hari | kota | baris `tumpah_toko` di `tanah.gdshader` |
-| Kendali pesawat gaya gim pesawat: lingkar bidik, laju bertahan, sandar otomatis dari 2 km, penunjuk di layar | sekitar dermaga | `kendali-pesawat.md`; versi web memakai gerak Newton murni |
+| Kendali pesawat gaya gim pesawat: W S A D Q E menerbangkan, gas bertahan, mouse hanya melihat, sandar otomatis (G) dari 2 km, penunjuk di layar | sekitar dermaga | `kendali-pesawat.md`; versi web memakai gerak Newton murni |
 | Laju dipangkas dan merapat sendiri dekat sandaran | dermaga | `_terbang` di `pelabuhan.gd` |
 | Suara langkah buatan sendiri, 10 ragam jalan dan 10 ragam lari untuk enam permukaan | di mana saja | Setelan "Langkah kaki" |
 | Panjang langkah tumbuh bersama laju (lari 3,0 langkah per detik, dulu 3,8) | jalan kaki | `_kepala` di `player.gd` |

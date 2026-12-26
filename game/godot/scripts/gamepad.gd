@@ -62,13 +62,12 @@ func _process(dt: float) -> void:
 		pl.kendaraan.gas_uji = rt - lt if maxf(rt, lt) > 0.05 else 0.0
 		pl.kendaraan.belok_uji = _kurva(lx)
 	elif pb.mode == "terbang":
-		for k in [KEY_W, KEY_S, KEY_A, KEY_D, KEY_SHIFT, KEY_SPACE]:      # sisa jalan kaki dilepas; terbang memakai nilai analog langsung
+		for k in [KEY_W, KEY_S, KEY_A, KEY_D, KEY_SHIFT, KEY_SPACE, KEY_E]:      # sisa jalan kaki dilepas; terbang memakai nilai analog langsung
 			_kunci(k, false)
 		var tk := func(t: int) -> float: return 1.0 if Input.is_joy_button_pressed(0, t) else 0.0
-		pb.pad = {"f": rt - lt if maxf(rt, lt) > 0.06 else 0.0, "kx": _kurva(lx), "ky": _kurva(ly) * (-1.0 if Setelan.isi["balik_terbang"] else 1.0),
-			"roll": tk.call(JOY_BUTTON_RIGHT_SHOULDER) - tk.call(JOY_BUTTON_LEFT_SHOULDER), "boost": tk.call(JOY_BUTTON_A), "rem": tk.call(JOY_BUTTON_X),
-			"sx": tk.call(JOY_BUTTON_DPAD_RIGHT) - tk.call(JOY_BUTTON_DPAD_LEFT), "sy": tk.call(JOY_BUTTON_DPAD_UP) - tk.call(JOY_BUTTON_DPAD_DOWN),
-			"lihat": 1.0 if absf(rx) + absf(ry) > 0.0 else 0.0}      # stik kanan menengok; dilepas, pandangan kembali ke depan
+		pb.pad = {"f": rt - lt if maxf(rt, lt) > 0.06 else 0.0, "roll": _kurva(lx), "ky": _kurva(ly) * (-1.0 if Setelan.isi["balik_terbang"] else 1.0),
+			"kx": tk.call(JOY_BUTTON_RIGHT_SHOULDER) - tk.call(JOY_BUTTON_LEFT_SHOULDER), "boost": tk.call(JOY_BUTTON_A), "rem": tk.call(JOY_BUTTON_X),
+			"sx": tk.call(JOY_BUTTON_DPAD_RIGHT) - tk.call(JOY_BUTTON_DPAD_LEFT), "sy": tk.call(JOY_BUTTON_DPAD_UP) - tk.call(JOY_BUTTON_DPAD_DOWN)}      # stik kiri menerbangkan, stik kanan hanya melihat; tekan stik kanan = lurus ke depan
 	else:
 		_kunci(KEY_W, ly < -0.35)
 		_kunci(KEY_S, ly > 0.35)
@@ -84,7 +83,7 @@ func _process(dt: float) -> void:
 		Input.parse_input_event(m)
 	var foto: bool = main.foto.aktif
 	if pb.mode == "terbang" and main.layar.layar == "":
-		for q in [[JOY_BUTTON_B, KEY_E], [JOY_BUTTON_Y, KEY_M], [JOY_BUTTON_START, KEY_ESCAPE], [JOY_BUTTON_BACK, KEY_V]]:
+		for q in [[JOY_BUTTON_B, KEY_G], [JOY_BUTTON_RIGHT_STICK, KEY_H], [JOY_BUTTON_Y, KEY_M], [JOY_BUTTON_START, KEY_ESCAPE], [JOY_BUTTON_BACK, KEY_V]]:
 			_sekali(q[0], q[1])
 		return
 	_sekali(JOY_BUTTON_A, KEY_ENTER if foto else KEY_SPACE)

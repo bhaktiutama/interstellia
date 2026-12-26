@@ -442,6 +442,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if siap and rd and rd.pressed and rd.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and pelabuhan.aktif() and layar.layar == "":
 		pelabuhan.roda(rd.button_index == MOUSE_BUTTON_WHEEL_UP)
 		return
+	if siap and rd and rd.pressed and rd.button_index == MOUSE_BUTTON_RIGHT and pelabuhan.mode in ["sandar", "lepas", "terbang", "auto"] and layar.layar == "":
+		pelabuhan.lurus()
+		return
 	if luar and luar.aktif and siap and layar.layar == "":
 		var mm := event as InputEventMouseMotion
 		if mm and (mm.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT) or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):

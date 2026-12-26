@@ -335,12 +335,12 @@ func _masukan(dt: float) -> void:
 			"kx": lm.x * absf(lm.x), "ky": -lm.y * absf(lm.y) * (-1.0 if Setelan.isi["balik_terbang"] else 1.0), "boost": 1.0 if d["genggam"] > 0.5 else 0.0}
 	elif pl.kendaraan == null and not main.luar.aktif:
 		pl.analog = Vector2(g.x, -g.y) * (1.0 if d["genggam"] > 0.5 else 0.38)      # 1,9 m/s jalan, 5 m/s lari
-	_kunci(KEY_E, d["picu"] > 0.5 and not darat or darat and d["genggam"] > 0.7)
+	_kunci(KEY_E, d["picu"] > 0.5 and not darat and not terbang or darat and d["genggam"] > 0.7)
 	_kunci(KEY_SPACE, d["a"])
 	_kunci(KEY_V, d["b"])
 	_kunci(KEY_C, d["picu_kiri"] > 0.5 and not darat and not terbang)
 	_kunci(KEY_B, d["genggam_kiri"] > 0.5 and bebas())
-	_kunci(KEY_G, d["stik_kiri"])
+	_kunci(KEY_G, d["picu"] > 0.5 if terbang else d["stik_kiri"])      # terbang: E = geleng, jadi sandar otomatis di G
 	_kunci(KEY_M, d["stik_kanan"])
 	# belok
 	if not terbang:

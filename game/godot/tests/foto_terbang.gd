@@ -36,7 +36,6 @@ func _ready() -> void:
 				pb.mode = "terbang"
 				pb.p = Vector3(700, 900, -5200)
 				pb.q = Basis.looking_at(Vector3(-0.5, -0.45, 0.75)).get_rotation_quaternion()
-				pb.arah = pb.q
 				pb.w = Vector3.ZERO
 				pb._t_terbang = 0.0
 				if a.has("--diam"):                                        # tanpa gerak: beda antar bingkai yang tersisa = kedipan
@@ -44,6 +43,7 @@ func _ready() -> void:
 				pb.gas = pow(laju / float(Pelabuhan.SIFAT[id]["laju"]), 1.0 / 1.6)
 				pb.v = pb.q * Vector3(0, 0, -laju)
 				pb.uji = {"f": 0.0, "kx": 1.0 if md.ends_with("belok") else 0.0}
+				pb._lihat = Vector2(1.2, 0.0) if md.contains("toleh") else Vector2.ZERO      # toleh: kepala atau kamera diputar mouse 70 derajat ke kiri
 				RenderingServer.render_loop_enabled = false
 				for i in range(12):                                         # sikap menikung: langkah pasti, tidak bergantung cepatnya mesin foto
 					pb.langkah(0.05)

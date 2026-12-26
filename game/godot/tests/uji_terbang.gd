@@ -1,5 +1,5 @@
 extends Node
-## Uji kendali wahana seperti pemain sungguhan: tombol, mouse, dan stik lewat jalur masukan yang sebenarnya, untuk ketiga wahana, dari lepas sandar,
+## Uji kendali wahana seperti pemain sungguhan: tombol, pandangan mouse, dan stik lewat jalur masukan yang sebenarnya, untuk ketiga wahana, dari lepas sandar,
 ## menikung, ngebut, rem, menuju titik, sampai sandar otomatis dan merapat manual.
 var main
 var pb: Pelabuhan
@@ -40,12 +40,30 @@ func hidung() -> Vector3:
 	return pb.q * Vector3(0, 0, -1)
 
 
-## Pilot sederhana: menggeser mouse supaya lingkar bidik menuju titik, seperti orang mengejar tanda di layar.
+func lepas_semua() -> void:
+	for k in [KEY_W, KEY_S, KEY_Q, KEY_E, KEY_A, KEY_D, KEY_SHIFT, KEY_CTRL, KEY_TAB]:
+		tahan(k, false)
+
+
+var _tahan := {}
+func tahan(k: int, ya: bool) -> void:
+	if _tahan.get(k, false) != ya:
+		_tahan[k] = ya
+		tombol(k, ya)
+
+
+## Pilot papan ketik: menekan Q E W S menuju titik seperti orang, sambil kepalanya terus menoleh ke samping.
 func menuju(t: Vector3) -> float:
-	var l := pb.arah.inverse() * (t - pb.p)
+	var l := pb.q.inverse() * (t - pb.p)
 	var x := atan2(l.x, -l.z)
 	var y := atan2(l.y, Vector2(l.x, l.z).length())
-	mouse(clampf(x, -0.05, 0.05) / 0.0022, -clampf(y, -0.05, 0.05) / 0.0022)
+	var sx := x + pb.w.y * 0.25                                # berhenti menekan sedikit lebih awal, sisa putaran ikut dihitung
+	var sy := y - pb.w.x * 0.25
+	tahan(KEY_E, sx > 0.03)
+	tahan(KEY_Q, sx < -0.03)
+	tahan(KEY_S, sy > 0.03)
+	tahan(KEY_W, sy < -0.03)
+	mouse(sin(Time.get_ticks_msec() * 0.003) * 30.0, cos(Time.get_ticks_msec() * 0.002) * 12.0)
 	return hidung().angle_to(t - pb.p)
 
 
@@ -73,43 +91,75 @@ func _ready() -> void:
 		cek("%s: tidak ditarik kembali ke sandaran" % id, pb.mode == "terbang" and pb.p.distance_to(s1) < 16.0, pb.mode)
 		if id == "pr11":
 			await tekan(KEY_V)
-		tombol(KEY_W, true)
+		tombol(KEY_SHIFT, true)
 		await langkah(60 * 4)
-		tombol(KEY_W, false)
+		tombol(KEY_SHIFT, false)
 		await langkah(60 * 5)
-		cek("%s: W ditahan 4 detik, laju penuh lalu bertahan tanpa ditekan" % id, absf(pb.v.length() - sf["laju"]) < 3.0, "%.0f m/s" % pb.v.length())
-		var h0 := hidung()
-		for i in range(20):                                   # mouse ke kanan 45 derajat dalam sepertiga detik
-			mouse(PI / 4.0 / 20.0 / 0.0022, 0.0)
-			await langkah(1)
-		var t := 0
-		while hidung().angle_to(pb.arah * Vector3(0, 0, -1)) > 0.02 and t < 600:
-			await langkah(1)
-			t += 1
-		var belok := h0.signed_angle_to(hidung(), -(pb.sandaran(0)[1] as Quaternion * Vector3.UP))
-		cek("%s: mouse ke kanan, hidung ke kanan" % id, belok > 0.45, "%.0f derajat, %.1f detik" % [rad_to_deg(belok), t / 60.0])
-		await langkah(75)
+		cek("%s: Shift ditahan 4 detik, laju penuh lalu bertahan tanpa ditekan" % id, absf(pb.v.length() - sf["laju"]) < 4.0, "%.0f m/s" % pb.v.length())
+		# ---- melihat sekeliling tidak pernah membelokkan, di kokpit maupun kamera luar ----
+		var luar0: bool = pb.belakang
+		for luar in [false, true]:
+			pb.belakang = luar
+			pb._lihat = Vector2.ZERO
+			await langkah(60)
+			var nm := "%s %s" % [id, "kamera luar" if luar else "kokpit"]
+			var q0 := pb.q
+			var kam0: Basis = main.player.camera.global_basis
+			var maks := 0.0
+			var sudut := 0.0
+			for i in range(120):
+				mouse(9.0, 3.0 if i < 60 else -5.0)
+				await langkah(1)
+				maks = maxf(maks, pb.q.angle_to(q0))
+				sudut = maxf(sudut, main.player.camera.global_basis.z.angle_to(kam0.z))
+			cek("%s: mouse digeser jauh, arah wahana tidak berubah" % nm, maks < 1e-4 and pb.w.length() < 1e-4, "%.5f derajat" % rad_to_deg(maks))
+			cek("%s: pandangan ikut mouse" % nm, sudut > 1.2, "%.0f derajat" % rad_to_deg(sudut))
+			var l0: Vector2 = pb._lihat
+			await langkah(90)
+			cek("%s: pandangan diam di tempat, tidak tertarik kembali" % nm, l0.length() > 0.8 and pb._lihat.distance_to(l0) < 1e-4, "%.2f" % pb._lihat.length())
+			await tekan(KEY_H)
+			await langkah(60)
+			cek("%s: H mengembalikan pandangan lurus" % nm, pb._lihat.length() < 0.01, "%.3f" % pb._lihat.length())
+			mouse(400.0, 0.0)
+			await langkah(5)
+			var kk := InputEventMouseButton.new()
+			kk.button_index = MOUSE_BUTTON_RIGHT
+			kk.pressed = true
+			Input.parse_input_event(kk)
+			await langkah(60)
+			cek("%s: klik kanan mengembalikan pandangan lurus" % nm, pb._lihat.length() < 0.01, "%.3f" % pb._lihat.length())
+			kk = kk.duplicate()
+			kk.pressed = false
+			Input.parse_input_event(kk)
+		pb.belakang = luar0
+		mouse(-600.0, 0.0)                                       # sisa penerbangan dengan kepala menoleh
+		for u2 in [[KEY_E, Vector3(1, 0, 0), "E hidung ke kanan"], [KEY_Q, Vector3(-1, 0, 0), "Q hidung ke kiri"], [KEY_W, Vector3(0, -1, 0), "W hidung turun"], [KEY_S, Vector3(0, 1, 0), "S hidung naik"]]:
+			var qa := pb.q
+			tombol(u2[0], true)
+			await langkah(60)
+			tombol(u2[0], false)
+			await langkah(60)
+			var geser: float = (qa.inverse() * hidung()).dot(u2[1])
+			cek("%s: %s" % [id, u2[2]], geser > 0.4 and pb.w.length() < 0.01, "%.2f" % geser)
+		await langkah(60)
 		cek("%s: arah gerak ikut hidung, tidak hanyut" % id, pb.v.normalized().angle_to(hidung()) < 0.03, "%.1f derajat" % rad_to_deg(pb.v.normalized().angle_to(hidung())))
-		cek("%s: badan kembali tegak setelah belok" % id, (pb.q * Vector3.UP).angle_to(pb.arah * Vector3.UP) < 0.05)
-		h0 = hidung()
-		var at := pb.q * Vector3.UP
-		tombol(KEY_UP, true)
-		await langkah(60)
-		tombol(KEY_UP, false)
-		await langkah(60)
-		cek("%s: panah atas menaikkan hidung" % id, hidung().dot(at) > 0.3, "%.2f" % hidung().dot(at))
-		at = pb.q * Vector3.UP
+		var at := pb.q * Vector3.RIGHT
 		tombol(KEY_D, true)
 		await langkah(45)
 		tombol(KEY_D, false)
 		await langkah(60)
-		cek("%s: D guling ke kanan" % id, (pb.q * Vector3.UP).dot((h0).cross(at)) != 0.0 and (pb.q * Vector3.UP).angle_to(at) > 0.4 and pb.w.length() < 0.05, "%.0f derajat" % rad_to_deg((pb.q * Vector3.UP).angle_to(at)))
-		tombol(KEY_SHIFT, true)
+		cek("%s: D guling ke kanan" % id, (pb.q * Vector3.UP).dot(at) > 0.4 and pb.w.length() < 0.05, "%.2f" % (pb.q * Vector3.UP).dot(at))
+		tombol(KEY_TAB, true)
 		await langkah(60 * 7)
 		var vc := pb.v.length()
-		tombol(KEY_SHIFT, false)
+		tombol(KEY_TAB, false)
 		await langkah(60 * 6)
-		cek("%s: Shift ngebut, dilepas kembali ke laju gas" % id, vc > sf["cepat"] * 0.95 and absf(pb.v.length() - sf["laju"]) < 5.0, "%.0f lalu %.0f m/s" % [vc, pb.v.length()])
+		cek("%s: Tab ngebut, dilepas kembali ke laju gas" % id, vc > sf["cepat"] * 0.95 and absf(pb.v.length() - sf["laju"]) < 5.0, "%.0f lalu %.0f m/s" % [vc, pb.v.length()])
+		tombol(KEY_CTRL, true)
+		await langkah(60)
+		tombol(KEY_CTRL, false)
+		cek("%s: Ctrl menurunkan gas" % id, absf(pb.gas - 0.55) < 0.06, "%.2f" % pb.gas)
+		var t := 0
 		tombol(KEY_SPACE, true)
 		await langkah(60 * 5)
 		tombol(KEY_SPACE, false)
@@ -119,37 +169,35 @@ func _ready() -> void:
 		var jauh := pb.p.distance_to(s1)
 		var u := Vector3(cos(Pelabuhan.SUDUT[0]), sin(Pelabuhan.SUDUT[0]), 0)
 		var tj := s1 + u * 900.0 + Vector3(0, 0, -500)
-		tombol(KEY_W, true)
+		tombol(KEY_SHIFT, true)
 		t = 0
 		while pb.p.distance_to(tj) > 250.0 and t < 60 * 120:
 			var a := menuju(tj)
 			if t == 240:
-				tombol(KEY_W, false)
-			if t == 300 and a < 0.2:
-				tombol(KEY_SHIFT, true)
-			if pb.p.distance_to(tj) < 2500.0:
 				tombol(KEY_SHIFT, false)
+			tahan(KEY_TAB, t > 300 and a < 0.12 and pb.p.distance_to(tj) > 2800.0)
 			await langkah(1)
 			t += 1
+		lepas_semua()
 		tombol(KEY_SHIFT, false)
-		tombol(KEY_W, false)
-		cek("%s: terbang pulang dengan mouse" % id, t < 60 * 120, "%s dalam %d detik" % [Pelabuhan._m(jauh), t / 60])
+		cek("%s: terbang pulang dengan papan ketik sambil menoleh" % id, t < 60 * 120, "%s dalam %d detik" % [Pelabuhan._m(jauh), t / 60])
 		await langkah(60 * 3)
-		cek("%s: E tersedia" % id, pb.boleh_sandar(), "%s, %.0f m/s" % [Pelabuhan._m(pb.p.distance_to(s1)), pb.v.length()])
+		cek("%s: G tersedia" % id, pb.boleh_sandar(), "%s, %.0f m/s" % [Pelabuhan._m(pb.p.distance_to(s1)), pb.v.length()])
 		if id == "gx01":                                       # merapat manual: arahkan ke sandaran dengan gas kecil
 			t = 0
-			tombol(KEY_W, true)
+			tombol(KEY_SHIFT, true)
 			while pb.mode == "terbang" and t < 60 * 150:
 				menuju(s1)
 				if pb.gas > 0.6:
-					tombol(KEY_W, false)
+					tombol(KEY_SHIFT, false)
 				await langkah(1)
 				t += 1
-			tombol(KEY_W, false)
+			lepas_semua()
+			tombol(KEY_SHIFT, false)
 			cek("%s: gas penuh ke sandaran melambat sendiri lalu merapat" % id, pb.mode == "auto", "%d detik, %.1f m/s" % [t / 60, pb.v.length()])
 		else:
-			await tekan(KEY_E)
-			cek("%s: E sandar otomatis" % id, pb.mode == "auto", pb.mode)
+			await tekan(KEY_G)
+			cek("%s: G sandar otomatis" % id, pb.mode == "auto", pb.mode)
 		var r_min := 1e9
 		var v_maks := 0.0
 		t = 0
@@ -167,7 +215,6 @@ func _ready() -> void:
 		pb.p = q[1]
 		pb.v = Vector3(40, 0, 0)
 		pb.q = Quaternion.IDENTITY
-		pb.arah = pb.q
 		pb._mulai_sandar()
 		var r_min := 1e9
 		var tembus := false
@@ -189,5 +236,14 @@ func _ready() -> void:
 	pb.pad = {"f": 0.0, "kx": 0.0, "ky": 0.0}
 	await langkah(90)
 	cek("stik analog: gas dan belok", pb.v.length() > 30.0 and pb.q.angle_to(Pelabuhan.sandaran(0)[1]) > 0.8, "%.0f m/s, %.0f derajat" % [pb.v.length(), rad_to_deg(pb.q.angle_to(Pelabuhan.sandaran(0)[1]))])
+	Setelan.isi["balik_terbang"] = true
+	pb.pad = {}
+	var qb := pb.q
+	tombol(KEY_W, true)
+	await langkah(40)
+	tombol(KEY_W, false)
+	await langkah(40)
+	cek("setelan balik: W menaikkan hidung", (qb.inverse() * hidung()).y > 0.2, "%.2f" % (qb.inverse() * hidung()).y)
+	Setelan.isi["balik_terbang"] = false
 	print("SELESAI: %d gagal" % gagal)
 	get_tree().quit(1 if gagal else 0)

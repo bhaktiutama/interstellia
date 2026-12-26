@@ -1,13 +1,13 @@
 extends Control
-## Penunjuk di layar saat menerbangkan wahana: lingkar bidik, tanda hidung, arah sandaran, bilah laju, dan ringkasan tombol.
+## Penunjuk di layar saat menerbangkan wahana: tanda arah hidung, arah sandaran, bilah laju, dan ringkasan tombol.
 
 var main
 var huruf: Font
 const HIJAU := Color(0.55, 1.0, 0.80)
 const KUNING := Color(1.0, 0.78, 0.33)
 const PUTIH := Color(0.94, 0.96, 0.98)
-const TOMBOL := [["Mouse / panah", "arah"], ["W S", "laju"], ["A D", "guling"], ["Shift", "cepat"], ["Spasi", "rem"], ["R F Z C", "geser halus"], ["Klik kanan", "lihat sekitar"], ["V", "kamera"], ["E", "sandar"]]
-const TOMBOL_PAD := [["Stik kiri", "arah"], ["RT LT", "laju"], ["RB LB", "guling"], ["A", "cepat"], ["X", "rem"], ["Stik kanan", "lihat sekitar"], ["Back", "kamera"], ["B", "sandar"]]
+const TOMBOL := [["W S", "hidung"], ["A D", "guling"], ["Q E", "belok"], ["Shift Ctrl", "gas"], ["Tab", "cepat"], ["Spasi", "rem"], ["Mouse", "melihat"], ["Klik kanan", "lurus"], ["V", "kamera"], ["G", "sandar"]]
+const TOMBOL_PAD := [["Stik kiri", "terbang"], ["LB RB", "belok"], ["RT LT", "gas"], ["A", "cepat"], ["X", "rem"], ["Stik kanan", "melihat"], ["Tekan stik kanan", "lurus"], ["Back", "kamera"], ["B", "sandar"]]
 
 
 func _init() -> void:
@@ -40,17 +40,13 @@ func _draw() -> void:
 	var depan := Vector3(0, 0, -1)
 	if terbang:
 		var h := _titik(pb.q * depan)
-		var b := _titik(pb.arah * depan)
 		if h != Vector2.INF:                                  # hidung
 			for s in [-1.0, 1.0]:
 				draw_line(h + Vector2(s * 9, 0) * sk, h + Vector2(s * 24, 0) * sk, Color(0, 0, 0, 0.45), 4.0 * sk)
 				draw_line(h + Vector2(s * 9, 0) * sk, h + Vector2(s * 24, 0) * sk, PUTIH, 2.0 * sk)
 			draw_circle(h, 2.4 * sk, PUTIH)
-		if b != Vector2.INF:                                  # bidik
-			draw_arc(b, 17.0 * sk, 0.0, TAU, 40, Color(0, 0, 0, 0.45), 4.5 * sk, true)
-			draw_arc(b, 17.0 * sk, 0.0, TAU, 40, HIJAU, 2.0 * sk, true)
-			if h != Vector2.INF and h.distance_to(b) > 40.0 * sk:
-				draw_line(h.move_toward(b, 28.0 * sk), b.move_toward(h, 20.0 * sk), Color(HIJAU, 0.35), 1.5 * sk, true)
+		if absf(pb._lihat.x) + absf(pb._lihat.y) > 0.5:       # sedang menoleh: cara kembali
+			_bayang(Bahasa.t("Tekan stik kanan" if main.gamepad.tersambung else "Klik kanan") + "  " + Bahasa.t("lurus ke depan"), Vector2(0, size.y - 150 * sk), int(13 * sk), Color(PUTIH, 0.8), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	_sandaran(pb, sk)
 	# bilah laju di kiri: laju kini terisi, segitiga = laju yang dituju
 	var sf: Dictionary = Pelabuhan.SIFAT[pb.pilihan]
