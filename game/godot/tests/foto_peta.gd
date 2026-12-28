@@ -212,6 +212,7 @@ func _ready() -> void:
 		RenderingServer.render_loop_enabled = false        # bingkai pemanasan tidak digambar: di prosesor tanpa GPU tiap gambar makan belasan detik
 		for i in range(int(ambil.call("--bingkai", "8"))):
 			await get_tree().process_frame
+		main.cahaya.perbarui(GameState.jam(), main.player.global_position, 0.0, main.awan.tutup, main.awan.pekat)      # mata sudah terbiasa dan kabut hutan sudah penuh, seperti sesudah beberapa detik di tempat itu
 		RenderingServer.render_loop_enabled = true
 		for i in range(int(ambil.call("--gambar", "2"))):
 			await get_tree().process_frame

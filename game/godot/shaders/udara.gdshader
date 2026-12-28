@@ -47,7 +47,7 @@ void fragment() {
 			float c = textureLod(derau, q / vec2(37.0, 95.0), lod).g * 0.72 + textureLod(derau, q / vec2(41.0, 90.0) + 0.31, lod).b * 0.28 + 0.012 * sin(TIME * 0.35 + q.y * 0.8);      // garis cahaya memanjang searah sumbu, jadi kolomnya juga
 			e += smoothstep(0.57, 0.65, c) * smoothstep(-0.5, 3.0, h) * (1.0 - smoothstep(15.0, 24.0, h)) * dt * exp(-t * 0.016);
 		}
-		tambah += st_garis * vec3(1.0, 0.95, 0.76) * e * 0.015 * hutan;
+		tambah += st_garis * vec3(1.0, 0.95, 0.76) * e * 0.0125 * hutan;
 	}
 	if (lampu > 0.0 && st_malam > 0.05) {                      // hamburan satu lampu di sepanjang sinar pandang: (atan b - atan a) / jarak terdekat
 		vec3 e = vec3(0.0);

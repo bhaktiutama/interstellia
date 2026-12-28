@@ -124,7 +124,7 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	env.ambient_light_energy = 1.0
 	env.glow_intensity = lerpf(0.85, 0.40, day)               # siang mata sudah terbiasa terang: hanya garis sumbu dan kilap kuat yang silau
 	env.glow_hdr_threshold = lerpf(1.0, 1.45, day)
-	env.tonemap_exposure = (0.85 if luar else lerpf(1.65, 0.85, day) * (1.0 + 0.45 * hutan)) * _adaptasi(kh, day, dt)
+	env.tonemap_exposure = (0.85 if luar else lerpf(1.65, 0.89, day) * (1.0 + 0.45 * hutan)) * _adaptasi(kh, day, dt)
 	var up := Stasiun.atas(p)
 	if up.length_squared() > 0.5:                          # tepat di sumbu stasiun tidak ada arah atas
 		matahari.global_basis = Basis.looking_at(-up, Vector3(0, 0, 1))
