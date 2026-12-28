@@ -1,8 +1,15 @@
 // Pantulan keadaan jalan yang sebenarnya: sinar pantul ditelusuri di atas peta gedung dan pohon (scripts/peta_pantul.gd). Butuh pantulan.gdshaderinc.
 // Letak, tinggi, dan warna gedung di pantulan sama dengan yang berdiri di sana, dari sudut pandang mana pun. Di luar kota kembali ke pantulan daratan.
 global uniform int st_hemat;          // 0 Ultra dan Tinggi, 1 Sedang, 2 Rendah dan Hemat (setelan.gd): langkah telusur lebih sedikit dan lebih panjang
+#ifndef PETA_PANTUL
+#define PETA_PANTUL
 global uniform sampler2D st_pantul : filter_linear, repeat_enable;
+#endif
 vec4 petak_pantul(vec2 q) { ivec2 c = ivec2(int(mod(q.x, 6284.0) * 0.5), clamp(int((q.y - 225.0) * 0.5), 0, 1149)); return texelFetch(st_pantul, c, 0); }      // tanpa campuran tetangga: tinggi gedung tidak boleh tercampur dengan jalan
+// PANTUL_LUNAK (jalan basah): tajuk pohon di pantulan bertepi daun, tidak kotak menurut petak peta 2 m. Kaca toko tidak memerlukannya karena pantulannya tipis.
+#ifdef PANTUL_LUNAK
+vec2 goyang_daun(vec2 q, float h) { return (vec2(textureLod(derau, (q + h) / 6.1, 1.0).g, textureLod(derau, (q - h) / 7.3 + 0.4, 1.0).g) - 0.5) * 7.0; }
+#endif
 vec3 pantulan_jalan(vec3 p, vec3 r, float kasar, float mula) {
 	vec3 jauh = pantulan(p, r, kasar); vec2 P = vec2(atan(p.y, p.x) * R_ST, p.z + 4000.0);
 	if (P.y < 230.0 || P.y > 2520.0) return jauh;
@@ -15,7 +22,11 @@ vec3 pantulan_jalan(vec3 p, vec3 r, float kasar, float mula) {
 		if (h < 0.05 || h > 160.0) break;
 		c = petak_pantul(q); float a = c.a * 255.0;
 		if (a > 63.5 && h < (a - 63.0) / 1.3) { kena = 1.0; break; }
+#ifdef PANTUL_LUNAK
+		if (a < 61.0 && i > 0 && h < 24.0) { vec4 e = petak_pantul(q + goyang_daun(q, h)); float ae = e.a * 255.0; if (ae > 0.5 && ae < 61.0 && h < ae / 3.0 && h > ae / 9.5) { c = e; kena = 2.0; break; } }
+#else
 		if (a > 0.5 && a < 61.0 && h < a / 3.0 && h > a / 9.5 && i > 0) { kena = 2.0; break; }
+#endif
 		t0 = t; t += 1.2 + t * lebar;
 	}
 	if (kena < 0.5) {

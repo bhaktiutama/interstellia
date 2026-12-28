@@ -1,5 +1,8 @@
 // Cahaya etalase yang tumpah ke trotoar dan tepi jalan di malam hari. Letak gedung dari peta pantulan (scripts/peta_pantul.gd), jadi hanya ada di depan gedung yang nyata.
+#ifndef PETA_PANTUL
+#define PETA_PANTUL
 global uniform sampler2D st_pantul : filter_linear, repeat_enable;
+#endif
 vec3 tumpah_toko(vec2 P) {
 	if (st_malam < 0.02 || P.y < 240.0 || P.y > 1240.0) return vec3(0.0);
 	vec3 cah = vec3(0.0);

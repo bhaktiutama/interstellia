@@ -207,6 +207,8 @@ func _ready() -> void:
 				main.layar.buka(hal)
 			k += "-" + hal
 		main.serangga._ada = 1.0
+		if a.has("--basah"):                       # --basah 0.95 = jalan sesudah hujan
+			main.hujan.basah = float(ambil.call("--basah", "0.95"))
 		RenderingServer.render_loop_enabled = false        # bingkai pemanasan tidak digambar: di prosesor tanpa GPU tiap gambar makan belasan detik
 		for i in range(int(ambil.call("--bingkai", "8"))):
 			await get_tree().process_frame

@@ -52,7 +52,7 @@ def daun_perdu(m, g, c, r, n, w, uk):
         nn = np.cross(e, s)
         nn *= 1 if nn @ d > 0 else -1
         L, W = uk * g.uniform(0.75, 1.35), uk * g.uniform(0.28, 0.40)
-        gl = 0.55 + 0.45 * np.clip((dl - 0.78) / 0.25, 0, 1)
+        gl = 0.62 + 0.38 * np.clip((dl - 0.78) / 0.25, 0, 1)
         m.warna = tuple(int(q * gl) for q in ubah(g, w, 18))
         A, B, C, D = p, p + s * L * 0.45 + e * W + nn * W * 0.35, p + s * L - nn * L * 0.12, p + s * L * 0.45 - e * W + nn * W * 0.35
         N = np.array([d * 0.6 + nn * 0.5] * 4)
@@ -112,7 +112,7 @@ def bak_tanaman(r):
         m.di()
     else:
         m.kotak(-0.65, 0.65, 0, 0.55, -0.65, 0.65, BETON, 0, "y")
-    HB = [(62, 98, 44), (78, 112, 50), (54, 88, 46), (92, 118, 60)]
+    HB = [(104, 146, 72), (124, 160, 78), (94, 136, 74), (138, 164, 88)]
     # satu perdu tengah, empat gumpal sudut, dan juntai di bibir bak
     GP = [((0.02, 0.72, -0.02), (0.34, 0.40, 0.34), HB[0], 560, 0.062)]
     for i, (sx, sz) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):

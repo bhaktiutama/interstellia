@@ -16,7 +16,8 @@ var mutu := 1:
 	set(x):
 		mutu = x
 		if _pasca:
-			_pasca.material.shader = load("res://shaders/pasca_ultra.gdshader" if x == 0 else "res://shaders/pasca.gdshader")      # Ultra: noda lensa
+			_pasca.material.shader = load(_shader_pasca())
+			_isi_tabel = []
 #                                             # 0 Ultra .. 4 Hemat (setelan.gd)
 var hujan := 0.0
 var rona := true
@@ -50,7 +51,6 @@ func _ready() -> void:
 	env.ssao_light_affect = 0.25                       # sudut dan kolong ikut sedikit gelap di bawah cahaya langsung
 	env.glow_enabled = true                             # hanya yang lebih terang dari putih layar yang mekar: lampu, neon, garis sumbu, pantulan kilap
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	env.glow_intensity = 0.55
 	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = 1.0
 	env.glow_hdr_scale = 1.6
@@ -122,6 +122,7 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	matahari.light_energy = kuat * 1.0
 	env.ambient_light_color = Color(amb.x, amb.y, amb.z).linear_to_srgb()
 	env.ambient_light_energy = 1.0
+	env.glow_intensity = lerpf(0.85, 0.40, day)               # siang mata sudah terbiasa terang: silau garis sumbu cukup tipis
 	env.tonemap_exposure = (0.85 if luar else lerpf(1.65, 0.85, day) * (1.0 + 0.45 * hutan)) * _adaptasi(kh, day, dt)
 	var up := Stasiun.atas(p)
 	if up.length_squared() > 0.5:                          # tepat di sumbu stasiun tidak ada arah atas
@@ -178,11 +179,11 @@ func _udara(pagi: float, day: float, senja: float, ov: float, dt: float) -> void
 		_pasca.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_pasca.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_pasca.material = ShaderMaterial.new()
-		_pasca.material.shader = load("res://shaders/pasca_ultra.gdshader" if mutu == 0 else "res://shaders/pasca.gdshader")
+		_pasca.material.shader = load(_shader_pasca())
 		cl.add_child(_pasca)
 	var m: ShaderMaterial = _lembap.material_override
 	var br := (0.0 if mutu > 2 else 1.0) * (0.7 + 0.9 * senja) * (1.0 - 0.6 * ov) * (1.0 if day > 0.02 or senja > 0.05 else 0.0)
-	var lp := (0.10 * hujan + 0.05 * pagi + 0.02 * ov + 0.030) if mutu < 4 and malam > 0.05 else 0.0
+	var lp := (0.10 * hujan + 0.05 * pagi + 0.02 * ov + 0.045) if mutu < 4 and malam > 0.05 else 0.0
 	var ht := hutan * minf(day + 0.6 * senja, 1.0) * (1.0 - ov) if mutu < 4 else 0.0
 	_lembap.visible = not luar and (pagi > 0.02 or br > 0.0 or (lp > 0.0 and _banyak_lampu > 0) or ht > 0.01)
 	m.set_shader_parameter("hutan", ht)
@@ -212,8 +213,8 @@ func _udara(pagi: float, day: float, senja: float, ov: float, dt: float) -> void
 	for i in range(6):
 		_kini_rona[i] = lerp(_kini_rona[i], o[i], f)
 		_pasca.material.set_shader_parameter(["angkat", "kuat", "jenuh", "kontras", "bayang", "terang"][i], _kini_rona[i])
-	if ModeVR.hidup:
-		_rona_headset()
+	_pasca.visible = not ModeVR.hidup
+	_tabel_rona()
 
 
 ## Kepala lampu jalan dari peta, dipilah per petak 80 m, untuk pendar di udara (udara.gdshader).
@@ -259,14 +260,79 @@ func _lampu_dekat(p: Vector3) -> void:
 	_lembap.material_override.set_shader_parameter("banyak_lampu", _banyak_lampu)
 
 
-## Di headset tidak ada layar 2D di atas gambar mata, jadi rona warna dipasang lewat penyesuaian lingkungan.
-func _rona_headset() -> void:
-	_pasca.visible = false
-	var g: Vector3 = _kini_rona[1]
-	env.adjustment_enabled = true
-	env.adjustment_brightness = (g.x + g.y + g.z) / 3.0
-	env.adjustment_contrast = _kini_rona[3]
-	env.adjustment_saturation = _kini_rona[2]
+## Ultra menggambar rona bersama noda lensa di atas salinan layar; mutu lain dan headset memakai tabel warna.
+func _shader_pasca() -> String:
+	return "res://shaders/pasca_ultra.gdshader" if mutu == 0 else "res://shaders/pasca_ringan.gdshader"
+
+
+const SISI_TABEL := 33                                     # Godot membaca tabel tanpa geseran setengah titik; 33 membuat yang terpotong hanya 1,5% di kedua ujung
+var _isi_tabel: Array = []
+var _tugas_tabel := -1
+var _hasil_tabel: Array[Image] = []
+
+
+## Tabel warna 33 x 33 x 33 dari nilai rona sekarang, dihitung di utas kerja saat nilainya berubah, lalu dipasang sekaligus.
+func _tabel_rona() -> void:
+	if mutu == 0 and not ModeVR.hidup:
+		env.adjustment_enabled = false
+		return
+	if _tugas_tabel >= 0:
+		if not WorkerThreadPool.is_task_completed(_tugas_tabel):
+			return
+		WorkerThreadPool.wait_for_task_completion(_tugas_tabel)
+		_tugas_tabel = -1
+		var t := ImageTexture3D.new()
+		t.create(Image.FORMAT_RGBA8, SISI_TABEL, SISI_TABEL, SISI_TABEL, false, _hasil_tabel)
+		env.adjustment_color_correction = t
+		env.adjustment_enabled = true
+	var beda := 1.0 if _isi_tabel.is_empty() else 0.0
+	for i in range(_isi_tabel.size()):
+		beda = maxf(beda, (_isi_tabel[i] - _kini_rona[i]).abs().length() if _kini_rona[i] is Vector3 else absf(_isi_tabel[i] - _kini_rona[i]))
+	if beda < 0.003:
+		return
+	_isi_tabel = _kini_rona.duplicate()
+	if env.adjustment_enabled and env.adjustment_color_correction:
+		_tugas_tabel = WorkerThreadPool.add_task(_hitung_tabel.bind(_isi_tabel))
+	else:                                                  # pertama kali: langsung, supaya bingkai pertama sudah berona
+		_hitung_tabel(_isi_tabel)
+		var t := ImageTexture3D.new()
+		t.create(Image.FORMAT_RGBA8, SISI_TABEL, SISI_TABEL, SISI_TABEL, false, _hasil_tabel)
+		env.adjustment_color_correction = t
+		env.adjustment_enabled = true
+
+
+func _hitung_tabel(o: Array) -> void:
+	var angkat: Vector3 = o[0]
+	var kuat: Vector3 = o[1]
+	var jenuh: float = o[2]
+	var kontras: float = o[3]
+	var bayang: Vector3 = o[4]
+	var terang: Vector3 = o[5]
+	var luma := Vector3(0.2126, 0.7152, 0.0722)
+	var r: Array[Image] = []
+	for b in range(SISI_TABEL):
+		var p := PackedByteArray()
+		p.resize(SISI_TABEL * SISI_TABEL * 4)
+		var j := 0
+		for g in range(SISI_TABEL):
+			for m in range(SISI_TABEL):
+				var c := Vector3(m + 0.5, g + 0.5, b + 0.5) / SISI_TABEL
+				var v := (c * kuat + angkat * (Vector3.ONE - c)).max(Vector3.ZERO)
+				var l := v.dot(luma)
+				var ll := Vector3(l, l, l)
+				v = ((ll + (v - ll) * jenuh) - Vector3(0.45, 0.45, 0.45)) * kontras + Vector3(0.45, 0.45, 0.45) + bayang * ((1.0 - l) * (1.0 - l)) + terang * (l * l)
+				p[j] = int(clampf(v.x, 0.0, 1.0) * 255.0 + 0.5)
+				p[j + 1] = int(clampf(v.y, 0.0, 1.0) * 255.0 + 0.5)
+				p[j + 2] = int(clampf(v.z, 0.0, 1.0) * 255.0 + 0.5)
+				p[j + 3] = 255
+				j += 4
+		r.append(Image.create_from_data(SISI_TABEL, SISI_TABEL, false, Image.FORMAT_RGBA8, p))
+	_hasil_tabel = r
+
+
+func _exit_tree() -> void:
+	if _tugas_tabel >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tugas_tabel)
 
 
 ## Mata menyesuaikan (versi web: ke terang 1,8 per detik, ke gelap 0,4 per detik, pangkat 0,6, batas 0,45 sampai 2,2): keluar dari aula atau rumah sejenak silau,

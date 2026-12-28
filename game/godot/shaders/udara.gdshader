@@ -41,20 +41,20 @@ void fragment() {
 		tambah += st_garis * hz * 3.2e-5 * berkas + sinar * br * 6.0e-6 * ph * berkas; tutup = clamp(gelap * 0.8 * berkas, 0.0, 0.6);
 	}
 	if (hutan > 0.01) {                                       // cahaya jatuh tegak dari sumbu lewat sela daun: kolom terang yang diam di tempatnya
-		float L = min(D, 75.0); vec3 up = atas_di(a); vec2 P0 = vec2(atan(a.y, a.x) * R_ST, a.z); vec2 dp = vec2(dot(d.xy, vec2(up.y, -up.x)), d.z); float h0 = R_ST - length(a.xy); float dh = dot(d, up); float e = 0.0;
-		for (int i = 0; i < 9; i++) {
-			float x = (float(i) + 0.3 + 0.4 * ig) / 9.0; float t = L * x * x; float dt = 2.0 * L * x / 9.0; vec2 q = P0 + dp * t; float h = h0 + dh * t; float lod = log2(max(dt * length(dp), 0.3) * 40.0);
-			float c = textureLod(derau, q / vec2(9.0, 21.0), lod).g * 0.62 + textureLod(derau, q / vec2(4.1, 9.7) + 0.31, lod).b * 0.38 + 0.03 * sin(TIME * 0.35 + q.y * 0.8);      // garis cahaya memanjang searah sumbu, jadi kolomnya juga
-			e += smoothstep(0.54, 0.70, c) * smoothstep(-0.5, 3.0, h) * (1.0 - smoothstep(15.0, 24.0, h)) * dt * exp(-t * 0.022);
+		float L = min(D, 42.0); vec3 up = atas_di(a); vec2 P0 = vec2(atan(a.y, a.x) * R_ST, a.z); vec2 dp = vec2(dot(d.xy, vec2(up.y, -up.x)), d.z); float h0 = R_ST - length(a.xy); float dh = dot(d, up); float e = 0.0;
+		for (int i = 0; i < 14; i++) {
+			float x = (float(i) + 0.42 + 0.16 * ig) / 14.0; float t = L * x * x; float dt = 2.0 * L * x / 14.0; vec2 q = P0 + dp * t; float h = h0 + dh * t; float lod = log2(max(dt * length(dp), 0.1) * 5.5);
+			float c = textureLod(derau, q / vec2(37.0, 95.0), lod).g * 0.72 + textureLod(derau, q / vec2(41.0, 90.0) + 0.31, lod).b * 0.28 + 0.012 * sin(TIME * 0.35 + q.y * 0.8);      // garis cahaya memanjang searah sumbu, jadi kolomnya juga
+			e += smoothstep(0.57, 0.65, c) * smoothstep(-0.5, 3.0, h) * (1.0 - smoothstep(15.0, 24.0, h)) * dt * exp(-t * 0.016);
 		}
-		tambah += st_garis * vec3(1.0, 0.95, 0.76) * e * 0.0105 * hutan;
+		tambah += st_garis * vec3(1.0, 0.95, 0.76) * e * 0.015 * hutan;
 	}
 	if (lampu > 0.0 && st_malam > 0.05) {                      // hamburan satu lampu di sepanjang sinar pandang: (atan b - atan a) / jarak terdekat
 		vec3 e = vec3(0.0);
 		for (int i = 0; i < banyak_lampu; i++) {
 			vec3 l = letak_lampu[i].xyz - a; float t0 = dot(l, d); float j2 = max(dot(l, l) - t0 * t0, 0.02); float j = sqrt(j2); float g = (atan((D - t0) / j) + atan(t0 / j)) / j;
 			vec3 q = a + d * clamp(t0, 0.0, D); float turun = dot(letak_lampu[i].xyz - q, atas_di(letak_lampu[i].xyz)) / (j + 0.25);              // tudung lampu: terang ke bawah, redup ke atas
-			e += min(g, 5.0) * (0.30 + 0.70 * smoothstep(-0.35, 0.75, turun)) * letak_lampu[i].w;
+			e += min(max(g - 0.035, 0.0), 6.0) * (0.30 + 0.70 * smoothstep(-0.35, 0.75, turun)) * letak_lampu[i].w;
 		}
 		tambah += vec3(1.0, 0.72, 0.42) * st_malam * e * lampu;
 	}

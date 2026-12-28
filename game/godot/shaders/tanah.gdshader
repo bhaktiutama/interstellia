@@ -16,6 +16,9 @@ global uniform sampler2D st_rindang : filter_linear_mipmap, repeat_enable;      
 global uniform float st_siklus;            // siklus tanam 96 jam, 0..1
 uniform sampler2D ladang : filter_nearest, repeat_disable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
+#define PANTUL_LUNAK
+#include "pantulan_jalan.gdshaderinc"
+#include "basah.gdshaderinc"
 uniform vec4 relung = vec4(-10.0, -9.0, 0.0, 0.0);   // lahan pemain (s0, s1, za0, za1): tanah olahan tanpa serasah
 // permukaan (tekstur_jalan.py): 0 kerikil, 1 tanah padat, 2 aspal, 3 beton, 4 tanah olahan, 5 tanah berserasah daun jagung
 uniform sampler2DArray jalan_dasar : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -283,9 +286,11 @@ void fragment() {
 		col = mix(col, vec3(0.20, 0.185, 0.16) * (0.6 + 0.8 * d1), smoothstep(0.2, 1.2, -v_sz.z));
 	}
 	if (!air) { float jh = smoothstep(200.0, 1500.0, jarak); col = mix(col, mix(vec3(dot(col, vec3(0.30, 0.59, 0.11))) * vec3(1.02, 1.0, 0.90), col, 0.62), jh); }   // warna memudar oleh udara dan butir tanah
-	if (st_basah > 0.0 && !air) {                                             // tanah basah dan genangan sesudah hujan (hujan.gd)
-		vec2 pb = v_sz.xy; float ge = smoothstep(0.62, 0.72, texture(derau, pb / 6.0).g * 0.6 + texture(derau, pb / 1.7).b * 0.4) * smoothstep(0.45, 0.9, st_basah) * step(0.55, kasar);
-		col *= 1.0 - st_basah * mix(0.25, 0.45, smoothstep(0.55, 0.8, kasar)); kasar = mix(kasar, 0.05, ge); kasar = mix(kasar, min(kasar, 0.38), st_basah * 0.7); n = normalize(mix(n, atas_di(v_dunia), ge));
+	bool lembap = st_basah > 0.02 && !air; float ge = 0.0;
+	if (lembap) {                                             // tanah basah dan genangan sesudah hujan (hujan.gd)
+		vec3 atas = atas_di(v_dunia); ge = genangan(v_sz.xy, st_basah) * step(0.55, kasar) * smoothstep(0.80, 0.95, dot(n, atas));
+		col *= 1.0 - st_basah * mix(0.25, 0.45, smoothstep(0.55, 0.8, kasar)); kasar = mix(kasar, min(kasar, 0.38), st_basah * 0.7 * (1.0 - 0.6 * smoothstep(25.0, 90.0, jarak))); kasar = mix(kasar, 0.04, ge); col *= 1.0 - 0.35 * ge; vec2 rk = ge > 0.0 && jarak < 32.0 ? cincin_hujan(v_sz.xy, jarak) * 0.05 * ge : vec2(0.0);
+		n = normalize(mix(n, atas, ge) + T * rk.x + vec3(0.0, 0.0, 1.0) * rk.y);
 	}
 	col = mix(col, vec3(0.070, 0.058, 0.040), rambat * 0.6);
 	ALBEDO = col; ROUGHNESS = kasar;
@@ -303,6 +308,7 @@ void fragment() {
 		RADIANCE = vec4(jml / 6.0 * mix(0.92, 0.62, jx), 1.0);
 	}
 	else RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) + (air ? st_garis * (6.0 * pow(gl, 900.0) + 0.25 * pow(gl, 40.0)) : vec3(0.0)), 1.0);
+	if (lembap && jarak < 160.0 && kasar < 0.6) RADIANCE.rgb = mix(RADIANCE.rgb, pantulan_basah(v_dunia, normalize(CAMERA_POSITION_WORLD - v_dunia), normalize(mix(n, up, mix(0.80, 1.0, smoothstep(5.0, 30.0, jarak)))), kasar + 0.10 * smoothstep(20.0, 90.0, jarak)), st_basah * (1.0 - smoothstep(110.0, 160.0, jarak)));
 	FOG = vec4(st_kabut, kabut_di(jarak));
 }
 
