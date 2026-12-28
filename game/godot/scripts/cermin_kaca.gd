@@ -48,10 +48,21 @@ func pasang(env: Environment) -> void:
 	_env.adjustment_enabled = false
 	_kamera = Camera3D.new()
 	_kamera.environment = _env
-	_kamera.cull_mask = 0xFFFFF & ~(LAPIS_HALUS | ModeVR.LAPIS_TANGAN | Awan.LAPIS)
+	_kamera.cull_mask = 0xFFFFF & ~(LAPIS_HALUS | LAPIS_RINGAN | ModeVR.LAPIS_TANGAN | Awan.LAPIS)
 	_vp.add_child(_kamera)
 	RenderingServer.global_shader_parameter_set("st_cermin", _vp.get_texture())
 	_tulis(0.0)
+
+
+## Kembaran sebuah simpul bayangan (mesh ringan, isi sama) yang hanya terlihat oleh cermin ringan.
+static func kembaran(bayangan: MultiMeshInstance3D) -> MultiMeshInstance3D:
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = bayangan.multimesh
+	n.material_override = bayangan.material_override
+	n.custom_aabb = bayangan.custom_aabb
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.layers = LAPIS_RINGAN
+	return n
 
 
 func _tulis(k: float) -> void:
@@ -65,7 +76,7 @@ func _tulis(k: float) -> void:
 func atur(mutu: int, layar: Vector2) -> void:
 	_jeda = [1, 3, 3, 0, 0][mutu]
 	_ringan = mutu == 2
-	_kamera.cull_mask = LAPIS_RINGAN | LAPIS_KENDARAAN if _ringan else 0xFFFFF & ~(LAPIS_HALUS | ModeVR.LAPIS_TANGAN | Awan.LAPIS)
+	_kamera.cull_mask = LAPIS_RINGAN | LAPIS_KENDARAAN if _ringan else 0xFFFFF & ~(LAPIS_HALUS | LAPIS_RINGAN | ModeVR.LAPIS_TANGAN | Awan.LAPIS)
 	_vp.msaa_3d = Viewport.MSAA_2X if _ringan else Viewport.MSAA_4X
 	var q: Vector2 = [0.75, 0.5, 0.4, 0.4, 0.4][mutu] * layar
 	_vp.size = Vector2i(maxi(320, int(q.x)), maxi(180, int(q.y)))

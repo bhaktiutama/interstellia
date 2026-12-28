@@ -563,11 +563,10 @@ func _tampilan() -> void:
 		_mm[t * 3] = [_multi(k["p1"], bh), _multi(k["k1"], kc)]
 		_mm[t * 3 + 1] = [_multi(k["p2"], bh)]
 		_mm[t * 3 + 2] = [_multi(peta.perabot._mesh[nm][-1], sil)]
-		for n: MultiMeshInstance3D in _mm[t * 3] + _mm[t * 3 + 1]:
-			n.layers |= CerminKaca.LAPIS_RINGAN
 		var by := _multi(k["p2"], bh)
 		by.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		_mm["b%d" % t] = [by]
+		add_child(CerminKaca.kembaran(by))
 	var tk := PerabotKota.bahan(peta.derau, 0.0)
 	tk.set_shader_parameter("jalan", Vector4(9.0, 0.0, 0.0, 1.0))
 	tk.set_shader_parameter("nyala_siang", 0.3)
@@ -634,7 +633,7 @@ static func _isi(d: Array, b: PackedFloat32Array) -> void:
 				x = b.duplicate()
 				x.resize(n.multimesh.instance_count * 20)
 			n.multimesh.buffer = x
-			n.multimesh.visible_instance_count = c
+		n.multimesh.visible_instance_count = c                     # juga nol: kembaran di cermin ringan memakai isi yang sama
 
 
 ## Dipanggil tiap bingkai dari main.gd.

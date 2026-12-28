@@ -11,7 +11,7 @@ vec2 cincin_hujan(vec2 P, float jarak) {
 	return rk * (1.0 - smoothstep(12.0, 32.0, jarak));
 }
 vec3 pantulan_basah(vec3 p, vec3 V, vec3 n, float kasar) {
-	vec3 up = atas_di(p); vec3 r = reflect(-V, n); r = normalize(r + up * max(0.03 - dot(r, up), 0.0)); vec3 w = pantulan_jalan(p, r, kasar * 0.35, 0.6);
+	vec3 up = atas_di(p); vec3 r = reflect(-V, n); r = normalize(r + up * max(0.03 - dot(r, up), 0.0)); vec3 w = pantulan_jalan(p, r, kasar * mix(0.35, 0.85, smoothstep(0.08, 0.35, kasar)), 0.6);
 	if (st_malam > 0.02) {                                       // kepala lampu jalan setinggi 7,7 m: bulat di genangan, memanjang di aspal lembap
 		vec2 P = vec2(atan(p.y, p.x) * R_ST, p.z + 4000.0); vec2 d = vec2(dot(r.xy, vec2(up.y, -up.x)), r.z); float dh = dot(r, up); float t = 7.7 / dh; float e = 0.0; float lb = kasar * 1.1;
 		for (int i = -1; i < 2; i++) { float ti = t * (1.0 + lb * float(i)); if (ti < 140.0) e += pow(min(kolam_lampu(P + d * ti), 1.0), mix(70.0, 5.0, clamp(kasar * 2.4, 0.0, 1.0))) * (i == 0 ? 1.0 : 0.45); }

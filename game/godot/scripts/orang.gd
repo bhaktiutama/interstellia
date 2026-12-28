@@ -149,14 +149,13 @@ func _tampilan(n: int) -> void:
 		var b := []
 		for l in range(4):
 			b.append(_multi(Tokoh.jaring(i, l), l))
-			if l < 3:
-				b[l].layers |= CerminKaca.LAPIS_RINGAN
 			for sf in range(b[l].multimesh.mesh.get_surface_count()):
 				(b[l].multimesh.mesh.surface_get_material(sf) as ShaderMaterial).set_shader_parameter("derau", peta.derau)
 		_mm.append(b)
 		var by := _multi(Tokoh.jaring(i, 2), 2)
 		by.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		_bayang.append(by)
+		add_child(CerminKaca.kembaran(by))
 	_payung = _multi(Payung.jaring(), 9)
 	_payung.material_override = Payung.bahan(peta.derau)
 
@@ -692,6 +691,7 @@ static func _isi(n: MultiMeshInstance3D, b: PackedFloat32Array) -> void:
 	var c := b.size() / 16
 	n.visible = c > 0
 	if c == 0:
+		n.multimesh.visible_instance_count = 0                 # kembaran di cermin ringan memakai isi yang sama
 		return
 	if n.multimesh.instance_count < c:
 		n.multimesh.instance_count = c + 8

@@ -591,6 +591,7 @@ func buka_menu() -> void:
 	_kamera_menu.fov = 52.0
 	_kamera_menu.near = 0.3
 	_kamera_menu.far = 9500.0
+	_kamera_menu.cull_mask = 0xFFFFF & ~CerminKaca.LAPIS_RINGAN
 	add_child(_kamera_menu)
 	_kamera_menu.make_current()
 	player.set_physics_process(false)

@@ -44,6 +44,7 @@ func pasang(m) -> void:
 	kamera.fov = 60.0
 	kamera.near = 2.0
 	kamera.far = 120000.0
+	kamera.cull_mask = 0xFFFFF & ~CerminKaca.LAPIS_RINGAN
 	add_child(kamera)
 	_tex_n = load("res://assets/luar/T_Lambung_N.png")
 	_tex_m = load("res://assets/luar/T_Lambung_M.png")

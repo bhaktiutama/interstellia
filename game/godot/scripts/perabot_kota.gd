@@ -59,6 +59,7 @@ var _isi := {}                                            # nama set -> { id sel
 var _simpul := {}                                         # nama set -> Array[MultiMeshInstance3D]: tiap tingkat rinci, lalu bayangan
 var _acu := {}                                            # nama set -> Vector2 tempat pemilihan terakhir
 var _giliran := 0
+var _di_cermin := {}                                      # nama set mobil -> kembarannya di cermin ringan
 var _ikut := {}                                           # nama set mobil -> Array per tingkat: MultiMesh yang memakai data yang sama (kabin, roda, kaca)
 var _diambil := {}                                        # kunci mobil yang sudah dipakai dan tidak lagi di tempat asalnya
 var _induk: Node3D
@@ -135,10 +136,13 @@ func muat(derau: Texture2D, induk: Node3D) -> void:
 			var bayang := i == l.size() - 1
 			var n := _multi(l[maxi(i - 1, 0) if bayang and l.size() > 2 else i], PackedFloat32Array(), _bahan[nm])
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if bayang else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if not bayang and (MOBIL.has(nm) or nm == LAMPU_TAKSI or nm in DI_CERMIN):
-				n.layers |= CerminKaca.LAPIS_RINGAN
 			_simpul[nm].append(n)
 			induk.add_child(n)
+			if bayang and q[4] and (MOBIL.has(nm) or nm in DI_CERMIN):
+				var c := CerminKaca.kembaran(n)
+				induk.add_child(c)
+				if MOBIL.has(nm):
+					_di_cermin[nm] = c
 		if MOBIL.has(nm):
 			_pasang_mobil(nm, derau, induk)
 	for f in g:
@@ -151,7 +155,7 @@ func _pasang_mobil(nm: String, derau: Texture2D, induk: Node3D) -> void:
 	bh.set_shader_parameter("atap", k["atap"])
 	bh.set_shader_parameter("pelat", k["pelat"])
 	var kc := MobilAset.bahan_kaca(derau)
-	for n in _simpul[nm]:
+	for n in _simpul[nm] + [_di_cermin[nm]]:
 		n.material_override = bh
 	_ikut[nm] = []
 	for q in [[["isi0", bh], ["kaca", kc]], [["k1", kc]], []]:
@@ -159,7 +163,6 @@ func _pasang_mobil(nm: String, derau: Texture2D, induk: Node3D) -> void:
 		for x in q:
 			var n := _multi(k[x[0]], PackedFloat32Array(), x[1])
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			n.layers |= CerminKaca.LAPIS_RINGAN
 			induk.add_child(n)
 			l.append(n)
 		_ikut[nm].append(l)
