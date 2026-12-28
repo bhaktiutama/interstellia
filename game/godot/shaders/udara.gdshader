@@ -2,13 +2,17 @@ shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled;
 #include "stasiun.gdshaderinc"
 // Udara stasiun, dihitung sekali di layar dari kedalaman: kabut pagi setebal 30 m yang menempel di tanah, berkas cahaya garis sumbu di sela awan,
-// berkas Matahari lewat end cap, dan pendar lampu jalan di udara lembap (rumus versi web, copper5.md 2.7 sampai 2.9).
+// berkas Matahari lewat end cap, dan pendar lampu jalan di udara lembap (rumus versi web, copper5.md 2.7 sampai 2.9). Ditambah berkas cahaya di sela tajuk
+// hutan. Pendar lampu dihitung tepat dari letak lampu terdekat, tanpa langkah, jadi tidak berbintik dan murah di semua mutu.
 uniform sampler2D kedalaman : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 global uniform sampler2D st_awan : filter_linear_mipmap, repeat_enable;
 uniform float pagi = 0.0;          // kabut tanah
 uniform float berkas = 0.0;        // 0 = tanpa berkas cahaya
 uniform float lampu = 0.0;         // kelembapan yang memperlihatkan pendar lampu
+uniform int banyak_lampu = 0; uniform vec4 letak_lampu[16];      // kepala lampu jalan terdekat (dunia), w = kuat menurut jarak (waktu_cahaya.gd)
+uniform int langkah = 24;          // langkah berkas garis sumbu: 24 Ultra dan Tinggi, 12 Sedang
+uniform float hutan = 0.0;         // berkas di sela tajuk Hutan Lebat
 uniform float halus = 0.0;         // 1 = tanpa TAA (headset): awan di sepanjang berkas diambil tiga kali per langkah supaya tidak bergaris
 uniform vec3 sinar = vec3(0.0);    // warna sinar Matahari x terang
 
@@ -21,11 +25,11 @@ void fragment() {
 	float ig = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	vec3 tambah = vec3(0.0); float tutup = 0.0;
 	if (berkas > 0.0) {
-		float L = min(D, 8500.0); float gelap = 0.0; float hz = 0.0; float br = 0.0;
-		for (int i = 0; i < 24; i++) {
-			float x = (float(i) + mix(0.25 + 0.5 * ig, ig, halus)) / 24.0; float t = L * x * x; float dt = 2.0 * L * x / 24.0; vec3 q = a + d * t; float r = length(q.xy);
+		float L = min(D, 8500.0); float lod = langkah < 20 ? 2.0 : 1.0; float gelap = 0.0; float hz = 0.0; float br = 0.0;
+		for (int i = 0; i < langkah; i++) {
+			float x = (float(i) + mix(0.25 + 0.5 * ig, ig, halus)) / float(langkah); float t = L * x * x; float dt = 2.0 * L * x / float(langkah); vec3 q = a + d * t; float r = length(q.xy);
 			if (r > R_ST || abs(q.z) > 4000.0) continue;
-			float aw = textureLod(st_awan, vec2(atan(q.y, q.x) * R_ST / KEL, 0.5 - q.z / 8000.0), 1.0).r;
+			float aw = textureLod(st_awan, vec2(atan(q.y, q.x) * R_ST / KEL, 0.5 - q.z / 8000.0), lod).r;
 			if (halus > 0.5) for (int k = -1; k < 2; k += 2) { vec3 q2 = q + d * dt * 0.33 * float(k); aw += textureLod(st_awan, vec2(atan(q2.y, q2.x) * R_ST / KEL, 0.5 - q2.z / 8000.0), 1.0).r; }
 			if (halus > 0.5) aw /= 3.0;
 			 float lit = 1.0 - clamp(aw * 1.6, 0.0, 1.0) * smoothstep(560.0, 760.0, r);
@@ -36,15 +40,23 @@ void fragment() {
 		float ct = dot(d, normalize(st_surya)); float ph = 0.08 + 0.64 / (12.566 * pow(1.36 - 1.2 * ct, 1.5));
 		tambah += st_garis * hz * 3.2e-5 * berkas + sinar * br * 6.0e-6 * ph * berkas; tutup = clamp(gelap * 0.8 * berkas, 0.0, 0.6);
 	}
-	if (lampu > 0.0 && st_malam > 0.05 && R_ST - length(a.xy) < 60.0) {
-		float L = min(D, 160.0); vec3 e = vec3(0.0);
-		for (int i = 0; i < 12; i++) {
-			float x = (float(i) + ig) / 12.0; float t = L * x * x; float dt = 2.0 * L * x / 12.0; vec3 q = a + d * t; float h = R_ST - length(q.xy);
-			if (h > 14.0 || h < -4.0) continue;
-			float pl = min(kolam_lampu(vec2(atan(q.y, q.x) * R_ST, q.z + 4000.0)), 1.0); float p3 = pl * pl * pl;
-			e += (p3 * (1.0 - smoothstep(6.5, 8.6, h)) + p3 * pl * exp(-(h - 8.0) * (h - 8.0) / 5.0) * 1.6 * min(1.0, lampu / 0.01)) * dt * exp(-t * 0.004);
+	if (hutan > 0.01) {                                       // cahaya jatuh tegak dari sumbu lewat sela daun: kolom terang yang diam di tempatnya
+		float L = min(D, 75.0); vec3 up = atas_di(a); vec2 P0 = vec2(atan(a.y, a.x) * R_ST, a.z); vec2 dp = vec2(dot(d.xy, vec2(up.y, -up.x)), d.z); float h0 = R_ST - length(a.xy); float dh = dot(d, up); float e = 0.0;
+		for (int i = 0; i < 9; i++) {
+			float x = (float(i) + 0.3 + 0.4 * ig) / 9.0; float t = L * x * x; float dt = 2.0 * L * x / 9.0; vec2 q = P0 + dp * t; float h = h0 + dh * t; float lod = log2(max(dt * length(dp), 0.3) * 40.0);
+			float c = textureLod(derau, q / vec2(9.0, 21.0), lod).g * 0.62 + textureLod(derau, q / vec2(4.1, 9.7) + 0.31, lod).b * 0.38 + 0.03 * sin(TIME * 0.35 + q.y * 0.8);      // garis cahaya memanjang searah sumbu, jadi kolomnya juga
+			e += smoothstep(0.54, 0.70, c) * smoothstep(-0.5, 3.0, h) * (1.0 - smoothstep(15.0, 24.0, h)) * dt * exp(-t * 0.022);
 		}
-		tambah += vec3(1.0, 0.72, 0.42) * 1.5 * st_malam * e * (0.0006 + lampu);
+		tambah += st_garis * vec3(1.0, 0.95, 0.76) * e * 0.0105 * hutan;
+	}
+	if (lampu > 0.0 && st_malam > 0.05) {                      // hamburan satu lampu di sepanjang sinar pandang: (atan b - atan a) / jarak terdekat
+		vec3 e = vec3(0.0);
+		for (int i = 0; i < banyak_lampu; i++) {
+			vec3 l = letak_lampu[i].xyz - a; float t0 = dot(l, d); float j2 = max(dot(l, l) - t0 * t0, 0.02); float j = sqrt(j2); float g = (atan((D - t0) / j) + atan(t0 / j)) / j;
+			vec3 q = a + d * clamp(t0, 0.0, D); float turun = dot(letak_lampu[i].xyz - q, atas_di(letak_lampu[i].xyz)) / (j + 0.25);              // tudung lampu: terang ke bawah, redup ke atas
+			e += min(g, 5.0) * (0.30 + 0.70 * smoothstep(-0.35, 0.75, turun)) * letak_lampu[i].w;
+		}
+		tambah += vec3(1.0, 0.72, 0.42) * st_malam * e * lampu;
 	}
 	if (pagi > 0.02) {
 		float L = min(min(D, 6000.0), max((4000.0 - a.z * sign(d.z)) / max(abs(d.z), 1e-4), 1.0)); float tau = 0.0; float x0 = 0.0; float h0 = R_ST - length(a.xy);

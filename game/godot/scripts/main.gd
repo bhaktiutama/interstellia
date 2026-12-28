@@ -95,6 +95,7 @@ func _susun_kota() -> void:
 	cahaya.name = "Cahaya"
 	add_child(cahaya)
 	cahaya.derau = peta.derau
+	cahaya.pasang_lampu(peta._set["i415"]["data"], peta._set["i415"]["mesh"].get_aabb().get_center())
 	var kecil := peta.lahan_cpu.duplicate() as Image
 	while kecil.get_width() > 96:
 		kecil.shrink_x2()

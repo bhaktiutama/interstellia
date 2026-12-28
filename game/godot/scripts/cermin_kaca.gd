@@ -8,6 +8,8 @@ extends Node
 const JAUH := 60.0                                        # kaca lebih jauh dari ini memakai pantulan hitungan
 const GESER := 0.45                                       # bidang potong di depan kaca supaya muka gedungnya sendiri tidak ikut
 const LAPIS_HALUS := 1 << 4                               # rumput dan tanaman kecil: tidak digambar di cermin
+const LAPIS_RINGAN := 1 << 5                              # orang, kendaraan, dan perabot jalan: satu-satunya isi cermin ringan (Sedang)
+const LAPIS_KENDARAAN := 1 << 1                           # mobil dan motor yang sedang dikemudikan
 
 var kuat := 0.0
 var paksa_mati := false                                  # alat ukur
@@ -23,6 +25,7 @@ var _nyala := false                                       # pengalih pudar: bida
 var _bingkai := 0
 var _jeda := 1
 var _jarak_gambar := 260.0
+var _ringan := false
 
 
 func pasang(env: Environment) -> void:
@@ -56,13 +59,17 @@ func _tulis(k: float) -> void:
 	RenderingServer.global_shader_parameter_set("st_cermin_k", k)
 
 
-## Mutu 0 Ultra: 0,75 layar tiap bingkai; 1 Tinggi: 0,5 layar tiap tiga bingkai; mutu lain memakai pantulan peta (pantulan_jalan.gdshaderinc). Cermin ini
-## menggambar kota sekali lagi: di GTX 1060 biayanya sama dengan seluruh gambar utama.
+## Mutu 0 Ultra: 0,75 layar tiap bingkai; 1 Tinggi: 0,5 layar tiap tiga bingkai; keduanya menggambar kota sekali lagi. 2 Sedang: cermin ringan, 0,4 layar
+## tiap tiga bingkai, isinya hanya orang, kendaraan, dan perabot dalam 34 m; latarnya bening, jadi gedung dan pohon di belakangnya tetap dari pantulan
+## peta (pantulan_jalan.gdshaderinc), yang letaknya sama. Rendah dan Hemat: pantulan peta saja.
 func atur(mutu: int, layar: Vector2) -> void:
-	_jeda = [1, 3, 0, 0, 0][mutu]
+	_jeda = [1, 3, 3, 0, 0][mutu]
+	_ringan = mutu == 2
+	_kamera.cull_mask = LAPIS_RINGAN | LAPIS_KENDARAAN if _ringan else 0xFFFFF & ~(LAPIS_HALUS | ModeVR.LAPIS_TANGAN | Awan.LAPIS)
+	_vp.msaa_3d = Viewport.MSAA_2X if _ringan else Viewport.MSAA_4X
 	var q: Vector2 = [0.75, 0.5, 0.4, 0.4, 0.4][mutu] * layar
 	_vp.size = Vector2i(maxi(320, int(q.x)), maxi(180, int(q.y)))
-	_jarak_gambar = [420.0, 220.0, 130.0, 130.0, 130.0][mutu]
+	_jarak_gambar = [420.0, 220.0, 34.0, 34.0, 34.0][mutu]
 
 
 func _sama(a: Dictionary, b: Dictionary) -> bool:

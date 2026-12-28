@@ -149,6 +149,8 @@ func _tampilan(n: int) -> void:
 		var b := []
 		for l in range(4):
 			b.append(_multi(Tokoh.jaring(i, l), l))
+			if l < 3:
+				b[l].layers |= CerminKaca.LAPIS_RINGAN
 			for sf in range(b[l].multimesh.mesh.get_surface_count()):
 				(b[l].multimesh.mesh.surface_get_material(sf) as ShaderMaterial).set_shader_parameter("derau", peta.derau)
 		_mm.append(b)

@@ -221,6 +221,8 @@ func _buat_tanah() -> void:
 	RenderingServer.global_shader_parameter_set("st_jalur", ImageTexture.create_from_image(jalur_cpu))
 	derau = _derau()
 	_mat["padat"].set_shader_parameter("derau", derau)
+	_mat["padat"].set_shader_parameter("kota_dasar", load("res://assets/kota/T_Kota_Dasar.webp"))
+	_mat["padat"].set_shader_parameter("kota_rinci", load("res://assets/kota/T_Kota_Rinci.webp"))
 	for q in ["gedung", "gedung_bayang"]:
 		KotaDekat.isi_bahan(_mat[q], derau)
 	m.set_shader_parameter("derau", derau)

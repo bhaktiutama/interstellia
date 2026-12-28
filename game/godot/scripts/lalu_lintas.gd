@@ -563,6 +563,8 @@ func _tampilan() -> void:
 		_mm[t * 3] = [_multi(k["p1"], bh), _multi(k["k1"], kc)]
 		_mm[t * 3 + 1] = [_multi(k["p2"], bh)]
 		_mm[t * 3 + 2] = [_multi(peta.perabot._mesh[nm][-1], sil)]
+		for n: MultiMeshInstance3D in _mm[t * 3] + _mm[t * 3 + 1]:
+			n.layers |= CerminKaca.LAPIS_RINGAN
 		var by := _multi(k["p2"], bh)
 		by.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		_mm["b%d" % t] = [by]

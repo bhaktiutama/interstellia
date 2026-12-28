@@ -68,6 +68,7 @@ func _simpul(m: Mesh, b: Material, induk: Node) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
 	n.mesh = m
 	n.material_override = b
+	n.layers |= CerminKaca.LAPIS_RINGAN
 	induk.add_child(n)
 	return n
 

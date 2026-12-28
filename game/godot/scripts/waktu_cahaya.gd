@@ -48,10 +48,15 @@ func _ready() -> void:
 	env.ssao_radius = 1.4
 	env.ssao_intensity = 2.4
 	env.ssao_light_affect = 0.25                       # sudut dan kolong ikut sedikit gelap di bawah cahaya langsung
-	env.glow_enabled = true
-	env.glow_intensity = 0.5
-	env.glow_bloom = 0.03
-	env.glow_hdr_threshold = 1.1
+	env.glow_enabled = true                             # hanya yang lebih terang dari putih layar yang mekar: lampu, neon, garis sumbu, pantulan kilap
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.0
+	env.glow_hdr_scale = 1.6
+	env.glow_hdr_luminance_cap = 10.0
+	for i in range(7):
+		env.set_glow_level(i, [0.0, 0.7, 0.8, 0.6, 0.45, 0.30, 0.0][i])
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -85,6 +90,7 @@ func perbarui(h: float, p: Vector3, dt: float, tutup := 0.0, ov := 0.0) -> void:
 	kb = kb.lerp(Vector3(0.08 + 0.5 * day, 0.085 + 0.52 * day, 0.1 + 0.53 * day), 0.7 * ov)
 	var kabut := Color(kb.x, kb.y, kb.z).srgb_to_linear()
 	var pagi := _ss(4.8, 6.0, x) * (1.0 - _ss(7.2, 9.5, x)) * (1.0 - ov)
+	_lampu_dekat(p)
 	_udara(pagi, day, senja, ov, dt)
 	var g := warna * kuat
 	var seberang := (g * (1.0 - 0.35 * tutup) + amb + Vector3(1.0, 0.7, 0.36) * cap * 0.35) * Vector3(0.310, 0.350, 0.139)
@@ -176,8 +182,11 @@ func _udara(pagi: float, day: float, senja: float, ov: float, dt: float) -> void
 		cl.add_child(_pasca)
 	var m: ShaderMaterial = _lembap.material_override
 	var br := (0.0 if mutu > 2 else 1.0) * (0.7 + 0.9 * senja) * (1.0 - 0.6 * ov) * (1.0 if day > 0.02 or senja > 0.05 else 0.0)
-	var lp := (0.026 * hujan + 0.012 * pagi + 0.002 * ov + 0.0012) if mutu < 2 and malam > 0.05 else 0.0
-	_lembap.visible = not luar and (pagi > 0.02 or br > 0.0 or lp > 0.0)
+	var lp := (0.10 * hujan + 0.05 * pagi + 0.02 * ov + 0.030) if mutu < 4 and malam > 0.05 else 0.0
+	var ht := hutan * minf(day + 0.6 * senja, 1.0) * (1.0 - ov) if mutu < 4 else 0.0
+	_lembap.visible = not luar and (pagi > 0.02 or br > 0.0 or (lp > 0.0 and _banyak_lampu > 0) or ht > 0.01)
+	m.set_shader_parameter("hutan", ht)
+	m.set_shader_parameter("langkah", 24 if mutu < 2 else 12)
 	m.set_shader_parameter("pagi", pagi)
 	m.set_shader_parameter("berkas", br)
 	m.set_shader_parameter("halus", 1.0 if ModeVR.siap() else 0.0)
@@ -205,6 +214,49 @@ func _udara(pagi: float, day: float, senja: float, ov: float, dt: float) -> void
 		_pasca.material.set_shader_parameter(["angkat", "kuat", "jenuh", "kontras", "bayang", "terang"][i], _kini_rona[i])
 	if ModeVR.hidup:
 		_rona_headset()
+
+
+## Kepala lampu jalan dari peta, dipilah per petak 80 m, untuk pendar di udara (udara.gdshader).
+const PETAK_LAMPU := 80.0
+const JAUH_LAMPU := 170.0
+var _petak_lampu := {}
+var _acu_lampu := Vector3(1e9, 0, 0)
+var _banyak_lampu := 0
+
+
+func pasang_lampu(data: PackedFloat32Array, pusat: Vector3) -> void:
+	for i in range(0, data.size(), 16):
+		var q := Transform3D(Basis(Vector3(data[i], data[i + 4], data[i + 8]), Vector3(data[i + 1], data[i + 5], data[i + 9]), Vector3(data[i + 2], data[i + 6], data[i + 10])), Vector3(data[i + 3], data[i + 7], data[i + 11])) * pusat
+		var k := Vector3i((q / PETAK_LAMPU).floor())
+		if not _petak_lampu.has(k):
+			_petak_lampu[k] = PackedVector3Array()
+		_petak_lampu[k].append(q)
+
+
+## Enam belas lampu terdekat, dipilih lagi tiap pemain bergerak 4 m; kuatnya memudar di tepi jangkauan supaya tidak muncul tiba-tiba.
+func _lampu_dekat(p: Vector3) -> void:
+	if _lembap == null or malam < 0.05 or _petak_lampu.is_empty() or p.distance_to(_acu_lampu) < 4.0:
+		return
+	_acu_lampu = p
+	var l := []
+	var c := Vector3i((p / PETAK_LAMPU).floor())
+	for x in range(-2, 3):
+		for y in range(-2, 3):
+			for z in range(-2, 3):
+				for q: Vector3 in _petak_lampu.get(c + Vector3i(x, y, z), PackedVector3Array()):
+					var d := q.distance_to(p)
+					if d < JAUH_LAMPU:
+						l.append([d, q])
+	l.sort_custom(func(a, b): return a[0] < b[0])
+	_banyak_lampu = mini(l.size(), 16)
+	var tepi: float = minf(JAUH_LAMPU, l[16][0]) if l.size() > 16 else JAUH_LAMPU
+	var u := PackedVector4Array()
+	u.resize(16)
+	for i in range(_banyak_lampu):
+		var q: Vector3 = l[i][1]
+		u[i] = Vector4(q.x, q.y, q.z, 1.0 - _ss(0.6 * tepi, tepi, l[i][0]))
+	_lembap.material_override.set_shader_parameter("letak_lampu", u)
+	_lembap.material_override.set_shader_parameter("banyak_lampu", _banyak_lampu)
 
 
 ## Di headset tidak ada layar 2D di atas gambar mata, jadi rona warna dipasang lewat penyesuaian lingkungan.
