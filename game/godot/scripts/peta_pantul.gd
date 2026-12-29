@@ -9,6 +9,7 @@ const UKURAN := Vector2i(3142, 1150)
 
 var _vp: SubViewport
 var _tex: ImageTexture
+var _tajuk: ImageTexture
 
 
 func _lapis(jumlah: int) -> MultiMesh:
@@ -22,14 +23,14 @@ func _lapis(jumlah: int) -> MultiMesh:
 	return mm
 
 
-func _tambah(mm: MultiMesh, bulat: float) -> void:
+func _tambah(mm: MultiMesh, bulat: float, vp: SubViewport) -> void:
 	var x := MultiMeshInstance2D.new()
 	x.multimesh = mm
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/peta_pantul.gdshader")
 	m.set_shader_parameter("bulat", bulat)
 	x.material = m
-	_vp.add_child(x)
+	vp.add_child(x)
 
 
 ## `pohon` = data pohon (20 angka per pohon), `peta._set` = kumpulan bangunan.
@@ -50,11 +51,22 @@ func pasang(peta: Peta, pohon: PackedFloat32Array) -> void:
 		var w := Color(pohon[i + 12], pohon[i + 13], pohon[i + 14]) if pohon[i + 15] > 0.2 else Color(0.10, 0.16, 0.035)
 		var r := pohon[i + 18] * s * 0.85
 		isi.append([Transform2D(Vector2(r, 0), Vector2(0, r), Vector2(k.x * 0.5, (k.y - ZA0) * 0.5)), Color(w.r * 0.6, w.g * 0.6, w.b * 0.6, clampf(pohon[i + 17] * s * 3.0, 3.0, 60.0) / 255.0)])
+	isi.sort_custom(func(a, b): return a[1].a < b[1].a)
 	var mp := _lapis(isi.size())
 	for i in range(isi.size()):
 		mp.set_instance_transform_2d(i, isi[i][0])
 		mp.set_instance_custom_data(i, isi[i][1])
-	_tambah(mp, 1.0)
+	_tambah(mp, 1.0, _vp)
+	# Peta tajuk saja, 4 m per titik, berjenjang kabur: jalan basah memantulkan pohon sebagai sapuan lembut (basah.gdshaderinc), bukan bercak bertepi tajam.
+	var vt := SubViewport.new()
+	vt.size = UKURAN / 2
+	vt.size_2d_override = UKURAN
+	vt.size_2d_override_stretch = true
+	vt.disable_3d = true
+	vt.transparent_bg = true
+	vt.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_tambah(mp, 2.0, vt)
+	add_child(vt)
 	var gd := []
 	for nm in ["gedung_flat", "gedung_hip", "gedung_gable", "gedung_gablez", "gedung_gambrel"]:
 		var d: PackedFloat32Array = peta._set[nm]["data"]
@@ -75,11 +87,13 @@ func pasang(peta: Peta, pohon: PackedFloat32Array) -> void:
 	for i in range(gd.size()):
 		mm.set_instance_transform_2d(i, gd[i][1])
 		mm.set_instance_custom_data(i, gd[i][2])
-	_tambah(mm, 0.0)
+	_tambah(mm, 0.0, _vp)
 	add_child(_vp)
 	for i in range(3):
 		await RenderingServer.frame_post_draw
 	var g := _vp.get_texture().get_image()
+	var gt := vt.get_texture().get_image()
+	vt.queue_free()
 	_vp.queue_free()
 	_vp = null
 	if g == null or g.is_empty():
@@ -87,3 +101,8 @@ func pasang(peta: Peta, pohon: PackedFloat32Array) -> void:
 	g.convert(Image.FORMAT_RGBA8)
 	_tex = ImageTexture.create_from_image(g)
 	RenderingServer.global_shader_parameter_set("st_pantul", _tex)
+	if gt != null and not gt.is_empty():
+		gt.convert(Image.FORMAT_RGBA8)
+		gt.generate_mipmaps()
+		_tajuk = ImageTexture.create_from_image(gt)
+		RenderingServer.global_shader_parameter_set("st_tajuk", _tajuk)

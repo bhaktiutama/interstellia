@@ -8,7 +8,6 @@ uniform sampler2DArray kota_rinci : filter_linear_mipmap_anisotropic, repeat_ena
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 uniform float alun = 0.0;            // 1 = pelataran alun-alun: papan granit
 uniform vec2 pusat = vec2(0.0);      // pusat kolam di kerangka UV
-#define PANTUL_LUNAK
 #include "pantulan_jalan.gdshaderinc"
 global uniform float st_basah;
 #include "basah.gdshaderinc"

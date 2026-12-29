@@ -16,7 +16,6 @@ global uniform sampler2D st_rindang : filter_linear_mipmap, repeat_enable;      
 global uniform float st_siklus;            // siklus tanam 96 jam, 0..1
 uniform sampler2D ladang : filter_nearest, repeat_disable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
-#define PANTUL_LUNAK
 #include "pantulan_jalan.gdshaderinc"
 #include "basah.gdshaderinc"
 uniform vec4 relung = vec4(-10.0, -9.0, 0.0, 0.0);   // lahan pemain (s0, s1, za0, za1): tanah olahan tanpa serasah
