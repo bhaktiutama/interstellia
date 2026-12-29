@@ -10,6 +10,7 @@ const SEL := 40.0
 const PITA := 26.0                                        # pita tinggi untuk tingkat detail
 const JANGKAU := 72.0
 static var jangkau := 72.0                                # menurut mutu (setelan.gd): bingkai jendela setipis satu piksel lebih baik dilukis daripada dibangun
+static var jarak_toko := 44.0                              # toko lebih dekat dari ini berisi benda sungguhan, menurut mutu; di luarnya gambar berkedalaman
 static var lod0 := 46.0                                   # batas model rinci ke model sederhana, menurut mutu
 const NAMA := ["bata_a", "bata_b", "bata_c", "batu_a", "batu_b", "apt", "kantor", "pita", "tirai", "sirip", "toko_a", "toko_b", "toko_c", "lobi", "lis_a", "lis_b"]
 const BUKAAN := {"bata_a": Vector3(0.575, 0.64, 2.56), "bata_b": Vector3(0.575, 0.64, 2.56), "bata_c": Vector3(0.575, 0.64, 2.56), "batu_a": Vector3(0.624, 0.576, 3.024), "batu_b": Vector3(0.624, 0.576, 3.024),
@@ -38,6 +39,8 @@ var _kunci := Mutex.new()
 var _mesh := {}                                           # nama -> [LOD0, LOD1]
 var _bahan := {}
 var _hadap := Vector3(1e9, 0, 0)
+var _toko := {}                                           # sel -> Array[Dictionary] toko yang boleh berisi sungguhan (toko_isi.gd)
+var isi: TokoIsi
 var _hadap_n := -1
 
 
@@ -241,6 +244,10 @@ func _muat_modul() -> void:
 		sm.set_shader_parameter("jenis", 0 if BUKAAN.has(nm) else 1 if nm.begins_with("toko") or nm == "lobi" else 2 if nm.begins_with("lis") or nm == "pitabatu" else 3 if nm == "balkon" else 4)
 		_bahan[nm] = sm
 	g.free()
+	isi = TokoIsi.new()
+	isi.name = "TokoIsi"
+	add_child(isi)
+	isi.siap(_mesh, _bahan)
 
 
 # ---------- aturan tata letak, sama dengan tata() di fasad.gdshaderinc ----------
@@ -292,6 +299,7 @@ func _tertutup(s: float, za: float, no: int) -> float:
 # ---------- penyusunan satu sel (di utas pekerja) ----------
 func _hitung(sel: Vector2i) -> void:
 	var out := {}                                             # [nama, pita] -> PackedFloat32Array
+	var daftar_toko: Array[Dictionary] = []
 	var kb := PackedByteArray()
 	kb.resize(16)
 	var tulis := func(nm: String, x: Gd, sisi: Array, u: float, y: float, a: Vector2, w: float, bi: int, fi: int, lb: int, z := 0.0, c := Color(-1, 0, 0)) -> void:
@@ -374,9 +382,17 @@ func _hitung(sel: Vector2i) -> void:
 						var p: Vector3 = luar * (q[2] - 0.5) + kanan * e[1] * (w * 0.5 + 0.4)
 						if i == e[0] and _tertutup(x.s + p.x, x.za + p.z, no) - x.naik < 1.0:
 							sudut |= e[2]
-					tulis.call(nm, x, q, u, 0.0, Vector2(lt, ds), w, si, sudut, lm)
+					var nyata := {}
+					if x.g == 12 or x.g == 2:
+						nyata = TokoIsi.periksa(self, x, no, q, u, lt, ds, w, si, nm)
+					tulis.call(nm, x, q, u, 0.0, Vector2(lt, ds), w, si, sudut | (0 if nyata.is_empty() else 4), lm)
+					if not nyata.is_empty():
+						var semua: PackedFloat32Array = out[[nm, int(floor(x.naik / PITA)), q[3] if absf(x.tr.basis.z.z) > 0.999 else 4]]
+						nyata["data"] = semua.slice(semua.size() - 20)
+						daftar_toko.append(nyata)
 	_kunci.lock()
 	_jadi[sel] = out
+	_toko[sel] = daftar_toko
 	_kunci.unlock()
 
 
@@ -450,6 +466,7 @@ func perbarui(p: Vector3, tunggu := false) -> void:
 			for n: MultiMeshInstance3D in _aktif[q].get_children():
 				var hd: Vector2 = n.get_meta("hadap")
 				n.visible = [k.y, -k.y, s, -s, 0.0][int(hd.x)] + lg > hd.y
+		isi.perbarui(p, _aktif.keys(), _toko, jarak_toko)
 	var a := int(floor(s / SEL))
 	var b := int(floor(k.y / SEL))
 	for i in range(-4, 5):

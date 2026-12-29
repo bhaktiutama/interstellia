@@ -222,6 +222,21 @@ func _ready() -> void:
 			await _bedah(main)
 		if a.has("--gpu-bedah"):                   # bersama --gpu-profile: waktu GPU tanpa benda bershader itu, satu per satu (ringkasan /tmp/ring.py)
 			await _gpu_bedah()
+		if a.has("--cari"):                        # --cari p_planter: letak benda peta itu yang terdekat dari kamera
+			var bd: PackedFloat32Array = main.peta._set[String(ambil.call("--cari", ""))]["data"]
+			var dk := []
+			for i in range(0, bd.size(), 16):
+				var o := Vector3(bd[i + 3], bd[i + 7], bd[i + 11])
+				dk.append([o.distance_to(main.player.global_position), Stasiun.koord(o)])
+			dk.sort_custom(func(u, v) -> bool: return u[0] < v[0])
+			print("CARI ", k, " ", dk.slice(0, 6))
+		if a.has("--toko"):                        # daftar toko berisi sungguhan di sekitar kamera: jenis, modul, s, za, arah menghadapnya, jarak
+			for sel in main.peta.kota._aktif:
+				for t in main.peta.kota._toko.get(sel, []):
+					var kt := Stasiun.koord(t["o"])
+					var kn := Stasiun.koord(t["o"] + t["tr"].basis.z.normalized())
+					var ps := Vector2(Stasiun.bungkus(kn.x - kt.x), kn.y - kt.y)
+					print("TOKO %s %d %s s %.1f za %.1f arah %.0f jarak %.0f buka %.2f" % [k, t["jenis"], t["modul"], Stasiun.bungkus(kt.x), kt.y, rad_to_deg(atan2(-ps.x, -ps.y)), t["o"].distance_to(get_viewport().get_camera_3d().global_position), t["buka"]])
 		if a.has("--tunjuk"):                      # --tunjuk 320:190 = benda apa saja yang dilewati sinar dari titik layar itu
 			_tunjuk(String(ambil.call("--tunjuk", "0:0")))
 		print(k, " panggilan gambar ", r.get_rendering_info(r.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " segitiga ", r.get_rendering_info(r.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " vram MB ", r.get_rendering_info(r.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)

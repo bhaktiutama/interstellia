@@ -39,4 +39,4 @@ Biaya tiap poin yang bisa dipisah dari tahap gambarnya: kabut siang turun sekita
 
 ## Yang masih kurang
 
-Di Ultra dan Tinggi batang pohon hutan terlalu hitam karena bayangan sudut (SSAO); ini sudah begitu sebelum enam poin dan tidak terjadi di Sedang. Wajah orang, isi toko dari samping, ladang di kejauhan, dan dahan pinus yang masih menggumpal di jarak menengah. Papan arah belum bertuliskan nama tempat, sama seperti versi web. FPS nyata di GTX 1060 belum terukur.
+Di Ultra dan Tinggi batang pohon hutan terlalu hitam karena bayangan sudut (SSAO); ini sudah begitu sebelum enam poin dan tidak terjadi di Sedang. Wajah orang dan isi toko sudah dikerjakan sesudahnya (toko-wajah-jalan-basah.md); yang tersisa: ladang di kejauhan dan dahan pinus yang masih menggumpal di jarak menengah. Papan arah belum bertuliskan nama tempat, sama seperti versi web. FPS nyata di GTX 1060 belum terukur.

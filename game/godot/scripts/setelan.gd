@@ -88,6 +88,7 @@ static func terapkan(main) -> void:
 	vp.fsr_sharpness = 1.1                              # 0 paling tajam; bawaan 0,2 membuat garis gelap di tepi daun, rumput, dan genteng
 	var m := clampi(int(isi["mutu"]), 0, 4)             # tanpa MSAA kusen 4 cm di jarak 35 m jadi titik-titik hitam; lukisannya di shader lebih bersih dan separuh segitiganya
 	KotaDekat.jangkau = [72.0, 72.0, 34.0, 28.0, 22.0][m]
+	KotaDekat.jarak_toko = [44.0, 36.0, 26.0, 18.0, 0.0][m]
 	KotaDekat.lod0 = [46.0, 46.0, 22.0, 16.0, 12.0][m]
 	RumahDekat.faktor = [1.0, 0.8, 0.3, 0.25, 0.2][m]
 	RenderingServer.global_shader_parameter_set("st_hemat", [0, 0, 1, 2, 2][m])

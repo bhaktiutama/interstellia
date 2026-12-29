@@ -208,7 +208,9 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 			hs = vec3(float(nr) * f.bay * 0.5, f.fh * 0.5, hunian ? 4.0 : 6.0); pr = vec2(xr / hs.x - 1.0, f.q.y / hs.y - 1.0); rn_ = n * 31 + ri * 7 + f.fi * 131 + (wn - (n * 31 + f.bi * 7 + f.fi * 131));
 			rg = hunian ? int(acak(rn_, 63) * 8.0) : 8 + int(acak(rn_, 63) * 4.0);
 		}
-		vec3 dl = -vl; bool balik = acak(rn_, 64) < 0.5; if (balik) { pr.x = -pr.x; dl.x = -dl.x; }
+		vec3 dl = -vl; bool balik = acak(rn_, 64) < 0.5; if (f.toko && (g == 12 || g == 2)) balik = muka_toko(g, n, f.si) == 10 && acak(n * 7 + f.si, 22) < 0.5;      // etalase di sisi kaca lebar, sama dengan isi sungguhannya
+		if (balik) { pr.x = -pr.x; dl.x = -dl.x; }
+#ifndef KACA_TOKO
 		vec3 is_ = isi_ruang(clamp(pr, vec2(-0.999), vec2(0.999)), dl / hs * vec3(1.0, 1.0, 1.0), rg, clamp(log2(f.fw * 230.0 / hs.x) + 0.3, 0.0, 9.0));
 		// lampu ruangan: siang sebagian, malam menurut peluang tiap gaya
 		float pl = clamp((g == 1 ? 0.35 : g == 0 || g == 11 ? 0.4 : hunian ? 0.48 : 0.4) * (0.4 + 1.2 * acak(n, 15)), 0.0, 0.9);
@@ -224,6 +226,9 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 			if (hunian && ker < 0.5 && jn < 0.86) { float xg = abs(f.q.x) / f.bk.x; tutup = ss(0.50, 0.53, xg + 0.03 * sin(f.q.y * 2.0)); kain *= 0.78 + 0.30 * sin(f.q.x * 62.0) * (1.0 - ss(0.01, 0.05, f.fw)); }
 			dalam_ = mix(dalam_, kain * (cahaya * 0.52 * (0.7 + 0.3 * tb) + wl * hid * mix(0.03, 0.36, st_malam)), mix(tutup, 0.33, jh));
 		}
+#else
+		vec3 dalam_ = vec3(0.0); logam = b.kaca * (1.0 - F) * 0.79;      // bagian cahaya dari dalam toko yang menembus kaca
+#endif
 		float debu = 0.012 + 0.02 * dr2 * kot;                              // debu tipis di kaca
 		emi += b.kaca * (dalam_ * tn * (1.0 - F) * 0.82 + env * F * mix(vec3(1.0), tn, g == 1 ? 0.8 : 0.15) + debu * cahaya) * mix(0.75, 1.0, f.ao);
 		kasar += b.kaca * 0.045; alb += b.kaca * vec3(0.004); dn *= 1.0 - b.kaca; spek = mix(spek, 0.5, b.kaca);
