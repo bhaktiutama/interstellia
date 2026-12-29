@@ -13,6 +13,6 @@ void vertex() {
 void fragment() {
 	if (v_lok.x > ceruk.x && v_lok.x < ceruk.y && v_lok.z > -ceruk.z) discard;
 	vec3 siang = (st_garis * 0.55 + st_ambien) * 0.6; float terang = mix(0.36, 1.0, st_malam) * mix(1.0, buka, st_malam);
-	vec3 c = texture(lembar, UV).rgb * (v_lampu * (vec3(1.0, 0.86, 0.66) * terang + siang * 0.10) + v_siang * siang * 0.42);
+	vec3 c = texture(lembar, UV).rgb * (v_lampu * (vec3(1.0, 0.86, 0.66) * terang + siang * 0.10) + v_siang * siang * 0.75);
 	ALBEDO = c; FOG = vec4(st_kabut, kabut_di(length(v_dunia - CAMERA_POSITION_WORLD)));
 }
