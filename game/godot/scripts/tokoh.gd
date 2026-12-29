@@ -76,6 +76,8 @@ static func bahan(i: int, rambut: bool) -> ShaderMaterial:
 	else:
 		b.set_shader_parameter("warna", load(F + "T_%s_warna.webp" % q["nama"]))
 		b.set_shader_parameter("rinci", load(F + "T_%s_normal.webp" % q["nama"]))
+		b.set_shader_parameter("muka_warna", load(F + "T_%s_mukawarna.webp" % q["nama"]))
+		b.set_shader_parameter("muka_rinci", load(F + "T_%s_mukanormal.webp" % q["nama"]))
 		b.set_shader_parameter("palet", _palet)
 	_bahan[kunci] = b
 	return b

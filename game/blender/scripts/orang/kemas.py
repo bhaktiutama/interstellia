@@ -19,7 +19,7 @@ for n in DAFTAR:
                 t = np.ascontiguousarray(x).tobytes(); f.write(t); o += len(t)
             q[k].append(e)
     J['tokoh'].append(q)
-    for t, s in (('warna', 90), ('normal', 94)):
+    for t, s in (('warna', 90), ('normal', 94), ('mukawarna', 92), ('mukanormal', 92)):
         g = np.array(Image.open(f'{a}/T_{n}_{t}.png'))
         if t == 'warna':                                    # topeng: 0 = tidak diwarnai (kulit juga), 0,5 atas, 1 bawah
             k = g[..., 3]; k[np.abs(k.astype(int) - 64) < 4] = 0; k[k < 26] = 26           # alfa 0 membuat webp membuang warnanya

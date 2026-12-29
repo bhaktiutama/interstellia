@@ -25,7 +25,7 @@ def sebar(V, F, N, n, bibit=1):
     return P[ambil], Q[ambil] / np.linalg.norm(Q[ambil], axis=1, keepdims=True)
 
 
-def kartu(P, N, arah, panjang, lebar, ruas, tebal, badan, badan_n, berat=0.3, ikal=0.0, bibit=2, kepala=None, anak=1):
+def kartu(P, N, arah, panjang, lebar, ruas, tebal, badan, badan_n, berat=0.3, ikal=0.0, bibit=2, kepala=None, anak=1, rekat=0.0):
     """P akar, N normal, arah(p, n, t) -> arah tumbuh, panjang per akar. Kembali v, n, uv (petak 4 jenis), f, t (0 akar..1 ujung)."""
     r = np.random.default_rng(bibit); M = len(P); T = cKDTree(badan); p = P + N * 0.001; jal = [p]; d = arah(p, N, 0.0); g = np.array([0, -1.0, 0]); ln = N.copy(); nr = [N]; fz = r.random((M, 3)) * 6.28
     lyr = tebal * (0.35 + 0.65 * r.random(M))[:, None]
@@ -35,7 +35,7 @@ def kartu(P, N, arah, panjang, lebar, ruas, tebal, badan, badan_n, berat=0.3, ik
             d = d + ikal * np.stack([np.sin(fz[:, 0] + k * 1.9), np.sin(fz[:, 1] + k * 2.3), np.sin(fz[:, 2] + k * 2.1)], 1)
         d /= np.linalg.norm(d, axis=1, keepdims=True); q = p + d * s
         _, i = T.query(q, k=3); sd = np.einsum('ijk,ijk->ij', q[:, None] - badan[i], badan_n[i]).max(1); bn = badan_n[i[:, 0]]; mau = lyr[:, 0] * min(1.0, k * 0.8)
-        q = q + bn * np.maximum(mau - sd, 0)[:, None]; dekat = np.clip(1 - (sd - mau) / 0.04, 0, 1)[:, None]
+        q = q + bn * np.where(sd < mau, mau - sd, -(sd - mau) * rekat * np.clip(1 - (sd - mau) / 0.05, 0, 1))[:, None]; dekat = np.clip(1 - (sd - mau) / 0.04, 0, 1)[:, None]
         ln = ln * 0.4 + bn * 0.6 * dekat + ln * 0.6 * (1 - dekat); ln /= np.linalg.norm(ln, axis=1, keepdims=True); p = q
         if k_ % anak == 0:
             jal.append(p); nr.append(ln)
@@ -47,17 +47,14 @@ def kartu(P, N, arah, panjang, lebar, ruas, tebal, badan, badan_n, berat=0.3, ik
     return V.reshape(-1, 3), n.reshape(-1, 3), uv.reshape(-1, 2), f, np.tile(tt, M)
 
 
-def gambar_helai(keluar, W=512, H=512):
-    """Tekstur empat jenis kartu: RGB = terang helai, A = tembus."""
+def gambar_helai(keluar, W=1024, H=1024):
+    """Tekstur empat jenis kartu, dari rapat ke jarang: RGB = terang helai, A = tembus. Pangkal dan ujung tiap helai tidak rata, jadi garis rambut tidak terpotong lurus."""
     from PIL import Image
-    r = np.random.default_rng(5); a = np.zeros((H, W)); l = np.zeros((H, W)) + 0.5; z = np.zeros((H, W)) - 1; y = np.arange(H) / H
+    r = np.random.default_rng(5); a = np.zeros((H, W)); l = np.zeros((H, W)) + 0.5; z = np.zeros((H, W)) - 1; y = np.arange(H) / H; X = np.arange(W)[None]
     for j in range(4):
-        x0 = j * W / 4; n = [58, 44, 34, 24][j]
+        x0 = j * W / 4; n = [120, 92, 64, 34][j]; gp = np.sort(r.random(7))                   # helai berkumpul dalam untai kecil
         for i in range(n):
-            c = x0 + W / 8 + (r.random() - 0.5) * W / 4 * 0.86; geser = (r.random() - 0.5) * 22 * y ** 2 + 4 * np.sin(y * (3 + 5 * r.random()) + 6 * r.random()) * y; uj = 0.72 + 0.28 * r.random(); lb = 1.6 + 1.8 * r.random(); t = 0.35 + 0.65 * r.random(); k = r.random()
-            X = np.arange(W)[None]; q = np.abs(X - (c + geser)[:, None]) / (lb * np.clip((uj - y) / 0.25, 0, 1) + 1e-6)[:, None]; m = (q < 1) & (y < uj)[:, None] & (X >= x0 + 1) & (X < x0 + W / 4 - 1) & (k > z)
-            l[m] = (t * (1 - 0.35 * q ** 2))[m]; a[m] = 1; z[m] = k
-        pj = (np.arange(W) >= x0) & (np.arange(W) < x0 + W / 4)
-    # warna diisi ke tepi kosong supaya mip tidak gelap
-    i = nd.distance_transform_edt(a == 0, return_distances=False, return_indices=True); l = l[i[0], i[1]]; ha = nd.gaussian_filter(a, 0.6)
+            g = gp[r.integers(7)]; c = x0 + W / 8 + (0.55 * (r.random() - 0.5) + 0.45 * (g - 0.5)) * W / 4 * 0.88; geser = (r.random() - 0.5) * 40 * y ** 2 + 7 * np.sin(y * (2 + 4 * r.random()) + 6 * g) * y + (g - 0.5) * 26 * y ** 1.5; uj = 0.66 + 0.33 * r.random(); aw = 0.16 * r.random() ** 1.5; lb = 1.3 + 1.5 * r.random(); t = 0.42 + 0.50 * r.random() + 0.10 * (g - 0.5); k = r.random()
+            q = np.abs(X - (c + geser)[:, None]) / (lb * np.clip((uj - y) / 0.30, 0, 1) * np.clip((y - aw) / 0.03 + 0.4, 0, 1) + 1e-6)[:, None]; m = (q < 1) & ((y < uj) & (y >= aw))[:, None] & (X >= x0 + 2) & (X < x0 + W / 4 - 2) & (k > z); l[m] = (t * (1 - 0.35 * q ** 2))[m]; a[m] = 1; z[m] = k
+    i = nd.distance_transform_edt(a == 0, return_distances=False, return_indices=True); l = l[i[0], i[1]]; ha = nd.gaussian_filter(a, 0.6)                          # warna diisi ke tepi kosong supaya mip tidak gelap
     Image.fromarray((np.dstack([l, l, l, np.clip(ha * 1.15, 0, 1)]) * 255).astype('uint8'), 'RGBA').save(keluar)

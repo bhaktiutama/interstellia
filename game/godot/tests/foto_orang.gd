@@ -1,6 +1,7 @@
 extends Node3D
 ## Foto studio tokoh: godot res://tests/foto_orang.tscn -- --out <folder> --titik nama:tokoh+tokoh:klip:fase:tingkat:x:y:z:arah:angguk,... [--jam 21]
 ## Tokoh berjajar tiap 0,9 m sepanjang +x; tokoh "semua" = seluruh daftar.
+## --wajah raka+dewi|semua [--sudut 0,40] [--klip 2] [--jauh 1.3] = potret kepala tiap tokoh dari tiap sudut: w-NAMA-SUDUT.png
 
 
 func _ready() -> void:
@@ -32,6 +33,40 @@ func _ready() -> void:
 	kam.near = 0.05
 	add_child(kam)
 	var info := Tokoh.muat()
+	if a.has("--wajah"):
+		var pil := String(ambil.call("--wajah", "semua"))
+		var jauh := float(ambil.call("--jauh", "1.3"))
+		kam.fov = float(ambil.call("--fov", "17"))
+		for i in range(info["tokoh"].size()):
+			var nm: String = info["tokoh"][i]["nama"]
+			if pil != "semua" and not nm in pil.split("+"):
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.mesh = Tokoh.jaring(i, int(ambil.call("--tingkat", "0")))
+			for sf in range(mm.mesh.get_surface_count()):
+				(mm.mesh.surface_get_material(sf) as ShaderMaterial).set_shader_parameter("derau", peta.derau)
+			mm.instance_count = 1
+			mm.set_instance_transform(0, Transform3D.IDENTITY)
+			mm.set_instance_custom_data(0, Color(int(ambil.call("--klip", "2")) + 16 * (i * 37 % 256), 0.0, 0.0, 0.0))
+			var n := MultiMeshInstance3D.new()
+			n.multimesh = mm
+			n.transform = dasar
+			add_child(n)
+			var y := float(info["tokoh"][i].get("mata", float(info["tokoh"][i]["tinggi"]) * 0.935)) - 0.03
+			for sd in String(ambil.call("--sudut", "0,40")).split(","):
+				var b := Basis(Vector3.UP, deg_to_rad(float(sd)))
+				var pos := Vector3(0, y, 0.05) + b * Vector3(0, 0.03, jauh)
+				kam.transform = dasar * Transform3D(Basis.looking_at(Vector3(0, y, 0.05) - pos, Vector3.UP), pos)
+				kam.make_current()
+				cahaya.perbarui(jam, kam.global_position, 0.0)
+				for f in range(10):
+					await get_tree().process_frame
+				get_viewport().get_texture().get_image().save_png(String(ambil.call("--out", "/tmp")).path_join("w-%s-%s.png" % [nm, sd]))
+			n.free()
+		get_tree().quit()
+		return
 	for k in String(ambil.call("--titik", "")).split(","):
 		var q := k.split(":")
 		var simpul: Array = []

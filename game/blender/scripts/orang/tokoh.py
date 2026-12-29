@@ -5,6 +5,7 @@ import numpy as np
 from busana import *
 from alat import *
 import rambut as R
+import muka as MK
 from PIL import Image
 
 _, VT, F0, FT0, G0 = dasar(); BD = G0 == 'body'; FB, FTB = F0[BD], FT0[BD]; W22 = bobot22(); UT = 1024
@@ -218,10 +219,11 @@ class Tokoh:
             s.kep['batas'] = s.K['rambut']['batas']
 
     def rambut(s, B):
-        K = s.kep; j = B['jenis']; s.helai = None
+        K = s.kep; j = B['jenis']; s.helai = None; bl = MK.bulu_mata(s)
         if j in ('hijab', 'botak'):
-            return
-        ft = segi3(FB); kk = R.kulit_kepala(s.V, ft, s.N, K); mk = kk; P, N = R.sebar(s.V, kk, s.N, B.get('n', 900), 3); c = K['pusat']; q = P - c; az = np.arctan2(q[:, 0], q[:, 2]); tg = (P[:, 1] - K['mata']) / (K['puncak'] - K['mata']); r = np.random.default_rng(4); belah_ = B.get('belah', 0.03)
+            s.helai = None; s.bulu = bl; return
+        s.bulu = bl
+        ft = segi3(FB); kk = R.kulit_kepala(s.V, ft, s.N, K); mk = kk; P, N = R.sebar(s.V, kk, s.N, int(B.get('n', 900) * 1.7), 3); c = K['pusat']; q = P - c; az = np.arctan2(q[:, 0], q[:, 2]); tg = (P[:, 1] - K['mata']) / (K['puncak'] - K['mata']); r = np.random.default_rng(4); belah_ = B.get('belah', 0.03) + 0.006 * (r.random(len(P)) - 0.5)
         def datar(d, n):
             d = d - n * np.einsum('ij,ij->i', d, n)[:, None]; return d / (np.linalg.norm(d, axis=1, keepdims=True) + 1e-6)
         bk = c + [0, 0.045, -0.085]                          # pusar atau ikatan
@@ -231,10 +233,10 @@ class Tokoh:
                 ar = lambda p, n, t: datar(np.stack([np.sign(p[:, 0] - belah_) * 0.9 + 0 * p[:, 0], -0.25 + 0 * p[:, 0], np.interp(p[:, 2] - c[2], [-0.08, 0.02, 0.1], [-0.6, -0.4, 0.2])], 1), n) + n * (0.35 * (1 - t))
             else:
                 ar = lambda p, n, t: datar(np.stack([(p[:, 0]) * 3.0, -0.35 - 0 * p[:, 0], np.interp(p[:, 2] - c[2], [-0.09, -0.05, 0.1], [-0.5, 0.6, 0.9])], 1), n) + n * (0.55 * (1 - t) if j == 'pendek' else 1.2)
-            V_, n_, uv, f, t = R.kartu(P, N, ar, pj, 0.017, 3, 0.012 * B.get('tebal', 1.0), s.bv, s.bn, berat, B.get('ikal', 0.12 if j != 'keriting' else 0.9))
+            V_, n_, uv, f, t = R.kartu(P, N, ar, pj, 0.0135, 3, 0.012 * B.get('tebal', 1.0), s.bv, s.bn, berat, B.get('ikal', 0.12 if j != 'keriting' else 0.9), rekat=0.35 if j == 'sisir' else 0.0)
         else:
             if j in ('kuncir', 'sanggul'):
-                ik = c + np.array([0, (-0.005 if s.K.get('topi') else 0.035) if j == 'kuncir' else 0.0, -0.118]); pj = np.linalg.norm(P - ik, axis=1); pj = pj * (1.02 + 0.40 * (pj / 0.2) ** 2) + 0.006; ar = lambda p, n, t: datar(ik - p, n) * (1 - 0.0) + n * 0.10 * (1 - t); V_, n_, uv, f, t = R.kartu(P, N, ar, pj, 0.020, 6, 0.007, s.bv, s.bn, 0.0, 0.02, anak=6)
+                ik = c + np.array([0, (-0.005 if s.K.get('topi') else 0.035) if j == 'kuncir' else 0.0, -0.118]); pj = np.linalg.norm(P - ik, axis=1); pj = pj * (1.02 + 0.40 * (pj / 0.2) ** 2) + 0.006; ar = lambda p, n, t: datar(ik - p, n) * (1 - 0.0) + n * 0.10 * (1 - t); V_, n_, uv, f, t = R.kartu(P, N, ar, pj, 0.0165, 6, 0.006, s.bv, s.bn, 0.0, 0.02, anak=6, rekat=0.8)
                 u0 = (P - ik) / (np.linalg.norm(P - ik, axis=1, keepdims=True) + 1e-9); v = V_.reshape(len(P), -1, 3) - ik; lw = np.einsum('ijk,ik->ij', v, u0); v = v - np.minimum(lw, 0)[..., None] * u0[:, None]      # helai berhenti di ikatan, tidak mencuat melewatinya
                 jw = np.linalg.norm(v, axis=2, keepdims=True); v = np.where((lw[..., None] < 0.02) & (jw > 0.018), v * 0.018 / (jw + 1e-9), v); V_ = (v + ik).reshape(-1, 3)
                 M = B.get('n2', 130); a = r.random(M) * 6.28; rr = np.sqrt(r.random(M)) * 0.017; P2 = ik + np.stack([np.cos(a) * rr, np.sin(a) * rr, -0.004 * np.ones(M)], 1); N2 = np.stack([np.cos(a) * 0.6, np.sin(a) * 0.6, -0.7 * np.ones(M)], 1); N2 /= np.linalg.norm(N2, axis=1, keepdims=True)
@@ -250,13 +252,16 @@ class Tokoh:
                     q = p - c; sisir = datar(np.stack([kiri * 1.0, -0.9 + 0 * kiri, np.interp(q[:, 2], [-0.09, 0.0, 0.07, 0.11], [-0.35, -0.45, -0.75, -1.1])], 1), n) + n * 0.05 * max(0, 1 - 8 * t)
                     lr = np.hypot(q[:, 0], q[:, 2] + 0.02); jr = 0.074 + 0.024 * pin; tarik = np.clip((lr - jr) * 26, 0, 1.6); jt = np.stack([-q[:, 0] / (lr + 1e-6) * tarik, -1 + 0 * lr, -(q[:, 2] + 0.02) / (lr + 1e-6) * tarik - 1.0 * ss(-0.03, 0.06, q[:, 2])], 1)
                     k = ss(0.75, 0.30, n[:, 1])[:, None] * ss(K['mata'] + 0.085, K['mata'] + 0.03, p[:, 1])[:, None]; return sisir * (1 - k) + jt / np.linalg.norm(jt, axis=1, keepdims=True) * k
-                m = np.r_[s.wl[:13380] < 0.2, np.abs(s.lap_v[13380:, 0]) < 0.17]; bv, bn = s.lap_v[m], s.lap_n[m]; V_, n_, uv, f, t = R.kartu(P, N, ar, pj, 0.024, 9 if j == 'panjang' else 7, 0.014, bv, bn, 0.10, B.get('ikal', 0.035), anak=5)
+                m = np.r_[s.wl[:13380] < 0.2, np.abs(s.lap_v[13380:, 0]) < 0.17]; bv, bn = s.lap_v[m], s.lap_n[m]; V_, n_, uv, f, t = R.kartu(P, N, ar, pj, 0.0195, 9 if j == 'panjang' else 7, 0.013, bv, bn, 0.10, B.get('ikal', 0.035), anak=5, rekat=0.12)
+                kk = V_.reshape(len(P), -1, 3); x_, y_, z_ = np.abs(kk[..., 0]), kk[..., 1], kk[..., 2]          # kartu yang melintang di muka atau tertelan baju di dada dibuang utuh
+                buruk = ((x_ < 0.052) & (y_ < K['mata'] + 0.045) & (y_ > K['mata'] - 0.12) & (z_ > c[2] + 0.045)).any(1) | ((y_ < s.nk[1] - 0.005) & (z_ > s.nk[2] + 0.015)).any(1)
+                s.buang = buruk
         if s.K.get('topi'):                                  # helai di balik topi dibuang supaya tidak menembusnya
             z = V_[:, 2] - c[2]; tepi = K['mata'] + 0.045 - 0.012 * ss(0.05, -0.08, z) - 0.003
         else:
             tepi = None
         w = np.zeros((len(V_), 22)); bh = np.clip((s.nk[1] + 0.05 - V_[:, 1]) / 0.12, 0, 1); w[:, 5] = 1 - bh; w[:, 4] = bh * 0.4; w[:, 3] = bh * 0.6
-        s.helai = {'v': V_, 'n': n_, 'uv': uv, 'f': f, 't': t, 'w': w, 'tepi': tepi}
+        s.helai = {'v': V_, 'n': n_, 'uv': uv, 'f': f, 't': t, 'w': w, 'tepi': tepi, 'buang': getattr(s, 'buang', None)}
 
     # ---------- gabung, tekstur ----------
     def kulit(s):
@@ -272,7 +277,7 @@ class Tokoh:
             m = m & ~tut
             if m.sum() < 8:
                 continue
-            b, i = ambil(s.V, FB, VT, FTB, W22, m, 'kulit', n); b.uv = petak(b.uv, k); b.n0 = s.N[i]; b.jenis = n; b.v0 = b.v; b.f_dasar = b.f; b.n_dasar = len(b.v); b.ek = np.stack([s.la[i], s.wl[i], s.lh[i]], 1); out.append(b)
+            b, i = ambil(s.V, FB, VT, FTB, W22, m, 'kulit', n); b.uv = MK.warp(b.uv) if n == 'kepala' else petak(b.uv, k); b.n0 = s.N[i]; b.jenis = n; b.v0 = b.v; b.f_dasar = b.f; b.n_dasar = len(b.v); b.ek = np.stack([s.la[i], s.wl[i], s.lh[i]], 1); out.append(b)
         return out
 
 

@@ -1,5 +1,7 @@
 """Lukis atlas tokoh (warna + topeng warna busana, normal ruang benda + kasar) dan ekspor empat tingkat detail."""
+import hashlib, pickle
 from tokoh import *
+import muka as MK
 
 def garis(d, w):
     return np.exp(-(d / w) ** 2)
@@ -77,7 +79,7 @@ def lukis_kain(s, r, p, n, ek, uv, ujung):
             w *= ka(1 - 0.30 * garis(lh + 0.115, 0.003) * badan); rg -= 0.12
         if j == 'mantel':
             for x0 in (-0.055, 0.055):
-                kc = depan & (np.hypot(p[..., 0] - x0, ((p[..., 1] - s.pg) % 0.13) - 0.065) < 0.011); w, tn = tinta(kc.astype(float), '2b221c', w, tn)
+                kc = depan & (p[..., 1] < s.nk[1] - 0.10) & (np.hypot(p[..., 0] - x0, ((p[..., 1] - s.pg) % 0.13) - 0.065) < 0.011); w, tn = tinta(kc.astype(float), '2b221c', w, tn)
     if j == 'jas':
         yb = p[..., 1] - (s.pg + 0.13); t = yb / (s.nk[1] - 0.03 - s.pg - 0.13); lb = 0.066 * np.clip(t, 0, 1) ** 0.9; v = (np.abs(p[..., 0]) < lb) & (t > 0) & depan; w, tn = tinta(v.astype(float), B.get('dalam', 'e9e9ea'), w, tn); 
         if B.get('dasi'):
@@ -105,15 +107,20 @@ def lukis_kain(s, r, p, n, ek, uv, ujung):
 
 
 def bangun(nama, K, keluar):
-    t0 = time.time(); s = Tokoh(nama, K); s.siap_kepala()
-    if K.get('bawah'):
-        s.bawah(K['bawah'])
-    if K.get('rok'):
-        s.rok(K['rok'])
-    s.atas(K['atas'])
-    for r in s.bagian:
-        s.lapis_tepi(r)
-    s.sepatu(K['sepatu']); s.rambut(K['rambut'])
+    t0 = time.time(); kunci = hashlib.md5(repr({k: v for k, v in sorted(K.items()) if k in ('tubuh', 'atas', 'bawah', 'rok', 'sepatu', 'tas', 'kaus_kaki')}).encode()).hexdigest()[:10]; sim = f'/tmp/og/simpan/{nama}-{kunci}.pkl'
+    if os.path.exists(sim):                                  # kain dijatuhkan sekali saja; wajah dan rambut boleh dicoba berulang
+        s = pickle.load(open(sim, 'rb')); s.K = K
+    else:
+        s = Tokoh(nama, K); s.siap_kepala()
+        if K.get('bawah'):
+            s.bawah(K['bawah'])
+        if K.get('rok'):
+            s.rok(K['rok'])
+        s.atas(K['atas'])
+        for r in s.bagian:
+            s.lapis_tepi(r)
+        s.sepatu(K['sepatu']); os.makedirs(os.path.dirname(sim), exist_ok=True); pickle.dump(s, open(sim, 'wb'))
+    s.V = MK.bentuk_muka(s.V, {**MK.TENANG, **K.get('muka', {})}); s.N = normal(s.V, FB); s.bv = s.V[:13380]; s.bn = s.N[:13380]; s.lap_v = s.lap_v.copy(); s.lap_v[:13380] = s.bv; s.lap_n[:13380] = s.bn; s.pohon0 = cKDTree(s.bv); s.pohon = cKDTree(s.lap_v); s.siap_kepala(); s.rambut(K['rambut'])
     if K['rambut']['jenis'] == 'hijab':
         s.kerudung(K['rambut'])
     if K.get('topi'):
@@ -132,7 +139,8 @@ def bangun(nama, K, keluar):
     ofs = len(P0)
     VV = np.vstack([p[0] for p in P0] + [q['v'] for q in s.keras]); o = np.cumsum([0] + [len(p[0]) for p in P0] + [len(q['v']) for q in s.keras]); FF = np.vstack([p[1] + o[i] for i, p in enumerate(P0)] + [q['f'] + o[ofs + i] for i, q in enumerate(s.keras)])
     if s.helai:                                              # rambut ikut menaungi muka dan leher lewat kartu
-        VV2 = np.vstack([VV, s.helai['v']]); FF2 = np.vstack([FF, s.helai['f'][::3] + len(VV)])
+        fh = s.helai['f']; bu = s.helai.get('buang'); fh = fh if bu is None else fh[~bu[fh[:, 0] // (len(s.helai['v']) // len(bu))]]
+        VV2 = np.vstack([VV, s.helai['v']]); FF2 = np.vstack([FF, fh[::3] + len(VV)])
     else:
         VV2, FF2 = VV, FF
     NN = np.nan_to_num(np.vstack([p[5] for p in P0] + [q['n'] for q in s.keras])); NN[np.linalg.norm(NN, axis=1) < 0.5] = [0, 1, 0]; ao = sela(VV, NN, VV2, FF2); ao = 0.18 + 0.82 * np.clip(ao * 1.12, 0, 1)
@@ -140,11 +148,12 @@ def bangun(nama, K, keluar):
     H = UT; C = np.zeros((H, H, 3)); A = np.zeros((H, H)); NM = np.zeros((H, H, 3)); NM[..., 2] = 1; RG = np.full((H, H), 0.8); ada = np.zeros((H, H), bool); segitiga = lambda uv: uv
     def tempel(uv, f, at, fn):
         o_, isi_ = raster(uv, f, at.astype(np.float32), H, H); m = isi_ > 0; ys, xs = np.where(m); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; q = o_[y0:y1, x0:x1].astype(np.float64); mm = m[y0:y1, x0:x1]; nn = q[..., 3:6]; nn = nn / (np.linalg.norm(nn, axis=2, keepdims=True) + 1e-9); w, rg, tn = fn(q[..., :3], nn, q[..., 6:9], q[..., 10:12]); sl = q[..., 9:10]
-        if getattr(s, '_kr', None) is not None:              # kulit kepala di bawah rambut: cahaya terpantul antar helai, bukan lubang hitam
-            sl = np.maximum(sl, 0.75 * s._kr[..., None]); s._kr = None
         w = w * sl
         C[y0:y1, x0:x1][mm] = w[mm]; A[y0:y1, x0:x1][mm] = tn[mm] if isinstance(tn, np.ndarray) else tn; NM[y0:y1, x0:x1][mm] = nn[mm]; RG[y0:y1, x0:x1][mm] = rg[mm]; ada[y0:y1, x0:x1] |= mm
+    kep_i = next((i for i, b in enumerate(kul) if b.jenis == 'kepala'), None)
     for i, b in enumerate(kul):
+        if b.jenis == 'kepala':
+            continue
         a = ao[o[i]:o[i + 1]]; k = {'kepala': KEPALA, 'tangan': TGL if b.uv[:, 0].max() < 0.203 else TGR}.get(b.jenis); uvk = (b.uv - [k[2], k[3]]) / k[4] + [k[0], k[1]] if k else b.uv
         def fn(p, n, ek, uv, b=b):
             w, rg = lukis_kulit(s, p, n, ek, uv, b.jenis); return w, rg, 0.25
@@ -159,28 +168,29 @@ def bangun(nama, K, keluar):
         for t in r.trim:
             t.uv = t.uv.copy(); lo, hi = t.uv.min(0), t.uv.max(0); t.uv = (t.uv - lo) / (hi - lo + 1e-9) * [0.17, 0.020] + [0.425 + 0.19 * (baris % 3), 0.006 + 0.0235 * (baris // 3)]; baris += 1; nt = normal(t.v, t.f); sm = np.abs(t.v[:len(np.unique(t.f[:, 0]))]).sum(); a = np.full((len(t.v), 1), 0.75); at = np.hstack([t.v, nt, np.zeros((len(t.v), 3)), a, t.uv]); warna = 0.5 if r.jenis == 'atas' or r.B.get('ikut_atas') else 1.0
             tempel(t.uv, segi3(t.f), at, lambda p, n, ek, uv, r=r, t=t: (lambda q: (q[0], q[1], q[2] * warna))(lukis_kain(s, r, p + [0, 0, 0], n, ek - 1, uv, t.ujung))); P0.append([t.v, segi3(t.f), t.uv, t.w, None, nt]); ao = np.r_[ao[:o[-1]], ao[o[-1]:]]
-    # bola mata: lukisan datar dua kotak kecil
-    mata = []
-    for sd, k in (('mata_l', 0.93), ('mata_r', 0.965)):
-        E = s.kep[sd]; i0 = 14598 if sd == 'mata_l' else 14670; f = F0[(F0.min(1) >= i0) & (F0.max(1) < i0 + 72)] - i0; c = (E.max(0) + E.min(0)) / 2; rr = np.ptp(E[:, 1]) / 2; uv = (E - c)[:, :2] / rr * 0.0145 + [k, 0.0785]; mata.append([E, segi3(f), uv, np.tile(np.eye(22)[5], (len(E), 1)), None, (E - c) / rr]); P0.append(mata[-1])
-        yy, xx = np.mgrid[0:36, 0:36]; q = np.hypot(xx - 17.5, yy - 17.5) / 17.5 / 0.88; w = np.ones((36, 36, 3)) * hexa('d8cfc6') * (1 - 0.35 * ss(0.5, 1.0, q))[..., None]; ir = hexa(K.get('mata', '4a2f1c')); k2 = ss(0.52, 0.48, q); w = w * (1 - k2)[..., None] + (ir * (0.6 + 0.9 * ss(0.5, 0.2, q))[..., None]) * k2[..., None]; w *= (1 - ss(0.22, 0.18, q))[..., None]; w *= (1 - 0.35 * np.exp(-((yy - 6) / 7.0) ** 2))[..., None]
-        px, py = int(k * H) - 18, int((1 - 0.0785) * H) - 18; C[py:py + 36, px:px + 36] = w; RG[py:py + 36, px:px + 36] = 0.12; A[py:py + 36, px:px + 36] = 0.0; nx = (xx - 17.5) / 17.5 / 0.88; ny = -(yy - 17.5) / 17.5 / 0.88; nz = np.sqrt(np.clip(1 - nx ** 2 - ny ** 2, 0.02, 1)); NM[py:py + 36, px:px + 36] = np.stack([nx, ny, nz], 2) / np.sqrt(nx ** 2 + ny ** 2 + nz ** 2)[..., None]; ada[py:py + 36, px:px + 36] = True
+    # kepala: atlas sendiri (muka.py), jaring utuh di tingkat terdekat
+    kb = kul[kep_i]; mw, mk, mn, mr = MK.lukis(s, kb, ao[o[kep_i]:o[kep_i + 1]]); P0[kep_i][2] = kb.uv + [2, 0]
+    for q in MK.bola_mata(s):
+        q[2] = q[2] + [2, 0]; P0.append(q)
     i = nd.distance_transform_edt(~ada, return_distances=False, return_indices=True); C, A, NM, RG = C[i[0], i[1]], A[i[0], i[1]], NM[i[0], i[1]], RG[i[0], i[1]]
     os.makedirs(keluar, exist_ok=True); u8 = lambda a: (np.clip(a, 0, 1) * 255 + 0.5).astype('uint8')
     Image.fromarray(np.dstack([u8(np.clip(C, 0, 1) ** (1 / 2.2)), u8(A)]), 'RGBA').save(f'{keluar}/T_{nama}_warna.png'); Image.fromarray(np.dstack([u8(NM * 0.5 + 0.5), u8(RG)]), 'RGBA').save(f'{keluar}/T_{nama}_normal.png')
+    Image.fromarray(np.dstack([u8(np.clip(mw, 0, 1) ** (1 / 2.2)), u8(0.12 + 0.88 * mk)]), 'RGBA').save(f'{keluar}/T_{nama}_mukawarna.png'); Image.fromarray(np.dstack([u8(mn * 0.5 + 0.5), u8(mr)]), 'RGBA').save(f'{keluar}/T_{nama}_mukanormal.png')
     # ---------- tingkat detail ----------
     hs = s.naik; n0 = sum(len(q['v']) for q in s.keras); aok = ao[o[ofs]:o[ofs] + n0]; k = 0
-    V, F, U, W, KC, NRM = [], [], [], [], [], []
-    for p in P0:
+    V, F, U, W, KC, NRM = [], [], [], [], [], []; naik = np.array([0, hs, 0]); utuh = []; P1 = [p for p in P0 if p[2].max() < 1.5]; PK = [p for p in P0 if p[2].max() >= 1.5]; urut = P1 + PK; nk = sum(len(p[1]) for p in PK); nv1 = None
+    for p in P1:
         V.append(p[0]); F.append(p[1]); U.append(p[2]); W.append(p[3]); KC.append(np.zeros((len(p[0]), 4))); NRM.append(p[5])
     for q in s.keras:
         m = len(q['v']); c = q['c'].copy(); c[:, :3] = (np.clip(c[:, :3], 0, 1) * aok[k:k + m][:, None]) ** (1 / 2.2); k += m; V.append(q['v']); F.append(q['f']); U.append(np.tile([q.get('topeng', 0.0), -0.5], (m, 1))); W.append(q['w']); KC.append(c); NRM.append(q['n'])
-    of = np.cumsum([0] + [len(x) for x in V]); F = np.vstack([f + of[i] for i, f in enumerate(F)]); V, U, W, KC, NRM = map(np.vstack, (V, U, W, KC, NRM)); naik = np.array([0, hs, 0]); V = V + naik
-    lod = [{'v': V, 'n': NRM, 'uv': U, 'c': KC, 'w': W, 'f': F}]; padat = K.get('padat', (9000, 3000, 750, 170))
-    r = kurangi(V, F, padat[0], W, U, KC); lod = [r]
+    nb = len(F)
+    for p in PK:
+        V.append(p[0]); F.append(p[1]); U.append(p[2]); W.append(p[3]); KC.append(np.zeros((len(p[0]), 4))); NRM.append(p[5])
+    of = np.cumsum([0] + [len(x) for x in V]); badan = np.vstack([f + of[i] for i, f in enumerate(F[:nb])]); F = np.vstack([f + of[i] for i, f in enumerate(F)]); V, U, W, KC, NRM = map(np.vstack, (V, U, W, KC, NRM)); V = V + naik
+    padat = K.get('padat', (7600, 3600, 750, 170)); nv = of[nb]; r = kurangi(V[:nv], badan, padat[0], W[:nv], U[:nv], KC[:nv]); q = {'v': V[nv:], 'n': NRM[nv:], 'uv': U[nv:], 'c': KC[nv:], 'w': W[nv:], 'f': F[len(badan):] - nv + len(r['v'])}; lod = [{k: np.vstack([r[k], q[k]]) for k in r}]
     lod.append(kurangi(V, F, padat[1], W, U, KC))
     # tingkat jauh: kulit luar dari medan jarak, warna diambil dari atlas ke titik
-    X = [V]; XN = [NRM]; px = lambda a, u: a[np.clip(((1 - u[:, 1]) * H).astype(int), 0, H - 1), np.clip((u[:, 0] * H).astype(int), 0, H - 1)]; mv = U[:, 1] < 0; cv = np.where(mv[:, None], KC[:, :3], np.clip(px(C, U), 0, 1) ** (1 / 2.2)); tv = np.where(mv, U[:, 0], px(A, U)); rv = np.where(mv, KC[:, 3], px(RG, U)); XC, XT, XR, XW = [cv], [tv], [rv], [W]
+    X = [V]; XN = [NRM]; px = lambda a, u: a[np.clip(((1 - u[:, 1]) * H).astype(int), 0, H - 1), np.clip((u[:, 0] * H).astype(int), 0, H - 1)]; mv = U[:, 1] < 0; mu_ = U[:, 0] > 1.5; pm = lambda a: a[np.clip(((1 - U[:, 1]) * MK.S).astype(int), 0, MK.S - 1), np.clip(((U[:, 0] - 2) * MK.S).astype(int), 0, MK.S - 1)]; cv = np.where(mv[:, None], KC[:, :3], np.clip(np.where(mu_[:, None], pm(mw), px(C, U)), 0, 1) ** (1 / 2.2)); tv = np.where(mv, U[:, 0], np.where(mu_, 0.0, px(A, U))); rv = np.where(mv, KC[:, 3], np.where(mu_, pm(mr), px(RG, U))); XC, XT, XR, XW = [cv], [tv], [rv], [W]
     if s.helai:
         h = s.helai; m = len(h['v']); X.append(h['v'] + naik); XN.append(h['n']); XC.append(np.tile(np.clip(hexa(K['rambut']['warna']) * 0.75, 0, 1) ** (1 / 2.2), (m, 1))); XT.append(np.zeros(m)); XR.append(np.full(m, 0.6)); XW.append(h['w'])
     X, XN, XC, XT, XR, XW = np.vstack(X), np.vstack(XN), np.vstack(XC), np.concatenate(XT), np.concatenate(XR), np.vstack(XW); po = cKDTree(X)
@@ -192,9 +202,16 @@ def bangun(nama, K, keluar):
         per = _titik_kartu(h['f']); M = len(hv) // per; idx = np.arange(M)
         if h.get('tepi') is not None:                       # di balik topi: hanya kartu yang seluruhnya di bawah bibir topi yang tersisa
             idx = idx[(h['v'][:, 1] < h['tepi']).reshape(M, per).all(1)]
+        if h.get('buang') is not None:
+            idx = idx[~h['buang'][idx]]
         for ambil_, lb in ((1, 1.0), (3, 1.7), (9, 2.9)):
             pl = idx[::ambil_]; vi = (pl[:, None] * per + np.arange(per)).ravel(); vv = hv[vi].reshape(len(pl), -1, 2, 3); c = vv.mean(2, keepdims=True); vv = (c + (vv - c) * lb); m = per // 2; baris_ = np.arange(m) if ambil_ == 1 else np.unique(np.linspace(0, m - 1, 4 if ambil_ == 3 else 3).astype(int)); sel = lambda a, d: a[vi].reshape(len(pl), -1, 2, d)[:, baris_].reshape(-1, d)
             oo = np.arange(len(baris_) - 1) * 2; f = np.vstack([np.stack([oo, oo + 1, oo + 3], 1), np.stack([oo, oo + 3, oo + 2], 1)]); f = (f[None] + np.arange(len(pl))[:, None, None] * 2 * len(baris_)).reshape(-1, 3); cc = np.repeat(aoh[:, None], 4, 1); ramb.append({'v': vv[:, baris_].reshape(-1, 3), 'n': sel(h['n'], 3), 'uv': sel(h['uv'], 2), 'c': sel(cc, 4), 'w': sel(h['w'], 22), 'f': f})
+    bl = s.bulu; w1 = np.tile(np.eye(22)[5], (len(bl[0]), 1)); kb_ = {'v': bl[0] + naik, 'n': bl[1], 'uv': bl[2], 'c': np.tile(np.repeat(bl[4][:, None], 4, 1) * [0.0, 1, 1, 1], (1, 1)), 'w': w1, 'f': bl[3]}
+    if not ramb:
+        ramb = [kb_]
+    else:
+        ramb[0] = {k: np.vstack([ramb[0][k], kb_[k] + (len(ramb[0]['v']) if k == 'f' else 0)]) for k in kb_}
     s.V = s.V + naik; S = {k: (np.array(a) + naik, np.array(b) + naik) for k, (a, b, _) in s.S.items()}
     simpan(f'{keluar}/{nama}.npz', lod, ramb, S, K); print(nama, 'selesai', round(time.time() - t0, 1), [len(l['f']) for l in lod], [len(l['f']) for l in ramb]); return s
 
