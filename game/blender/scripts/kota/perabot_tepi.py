@@ -122,8 +122,15 @@ def bak_tanaman(r):
             m.bola(c, np.array(q) * 0.80, tuple(int(x * 0.42) for x in w), DAUN, 10, 7)
             daun_perdu(m, g, c, q, n, w, uk)
         else:
-            m.bola(c, np.array(q) * 0.98, w, DAUN, 8, 5)
+            m.bola(c, np.array(q) * 0.86, tuple(int(x * 0.50) for x in w), DAUN, 7, 4)       # dari jauh pun perdu, bukan bola hijau: inti gelap di balik daun lebar
+            daun_perdu(m, g, c, q, 44 if n > 400 else 26, w, uk * 2.7)
     WB = [(214, 78, 118), (240, 214, 96), (236, 232, 226), (150, 92, 184)]
+    if not r:
+        for i in range(12):
+            c, q, *_ = GP[i % 5]
+            a, t = g.uniform(0, TP), g.uniform(0.2, 1.2)
+            d = np.array([math.sin(t) * math.sin(a), math.cos(t), math.sin(t) * math.cos(a)])
+            m.bola(np.array(c) + d * np.array(q) * 1.08, 0.034, WB[i % 4], BUAH, 4, 2)
     if r:
         for i in range(74):
             c, q, *_ = GP[1 + i % 4] if i % 5 else GP[0]
