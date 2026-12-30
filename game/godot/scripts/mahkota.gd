@@ -81,22 +81,13 @@ func pasang(p: Peta) -> void:
 		for q in [-1.0, 1.0]:
 			letak.append(Stasiun.di(x[0], x[1], x[2]) * Transform3D(Basis(), Vector3(q * (x[3] * 0.5 - 0.55), 0.0, q * (0.55 - x[4] * 0.5))))
 	for l in range(2):
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = PerabotKota.mesh_custom((g.find_child("SM_suar_LOD%d" % l, true, false) as MeshInstance3D).mesh)
-		mm.instance_count = letak.size()
-		for i in range(letak.size()):
-			mm.set_instance_transform(i, letak[i])
-			mm.set_instance_color(i, Color.WHITE)
-		var n := MultiMeshInstance3D.new()
-		n.name = "Suar%d" % l
-		n.multimesh = mm
+		var data := PackedFloat32Array()
+		for t in letak:
+			data.append_array([t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x, t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y, t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z, 1.0, 1.0, 1.0, 1.0])
 		var b := suar.duplicate() as ShaderMaterial
 		b.set_shader_parameter("rentang", Vector2(60.0, 1e6) if l else Vector2(0.0, 60.0))
-		n.material_override = b
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(n)
+		var jaring := PerabotKota.mesh_custom((g.find_child("SM_suar_LOD%d" % l, true, false) as MeshInstance3D).mesh)
+		Sektor.pecah(self, "Suar%d" % l, jaring, data, 16, 1 if l else 13, 1 if l else 16, b, 0.0 if l else 62.0)
 	g.free()
 	print("mahkota: %d lampu puncak" % letak.size())
 

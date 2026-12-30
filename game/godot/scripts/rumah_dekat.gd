@@ -297,7 +297,7 @@ func _tandai(no: int, dekat: bool) -> void:
 	var x := rumah[no]
 	var c := x.warna
 	c.a = x.n / 1024.0 + (1.0 if dekat else 0.0)
-	(peta._set[kumpulan[x.bentuk]]["jauh"] as MultiMeshInstance3D).multimesh.set_instance_color(x.i, c)
+	(peta._set[kumpulan[x.bentuk]]["jauh"] as Sektor).warna(x.i, c)
 
 
 func perbarui(p: Vector3, semua := false) -> void:

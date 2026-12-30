@@ -64,6 +64,10 @@ func muat() -> void:
 	kota.name = "KotaDekat"
 	add_child(kota)
 	kota.pasang(self)
+	var penutup := Penutup.new()
+	penutup.name = "Penutup"
+	add_child(penutup)
+	penutup.pasang(kota)
 	rumah = RumahDekat.new()
 	rumah.name = "RumahDekat"
 	add_child(rumah)
@@ -566,11 +570,10 @@ func _buat_set() -> void:
 		var jarak := float(d["jarak"])
 		_set[nm] = {"mesh": mesh, "data": data, "sel": sel, "jarak": jarak, "lebar": lebar, "tri": int(d["tri"])}
 		if jarak <= 0.0:
-			var n := _multi(mesh, data, lebar)
-			n.name = nm
-			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			induk.add_child(n)
-			_set[nm]["jauh"] = n
+			var tri := int(d["tri"]) * data.size() / lebar
+			# i58 = 15.074 tiang lampu setinggi 6 m: lewat 420 m tebalnya kurang dari sepertiga piksel dan hanya berkelip
+			var k := Vector2i(13, 16) if nm == "i58" else Vector2i(8, 5) if tri > 80000 else Vector2i(6, 4) if tri > 30000 else Vector2i(1, 1)
+			_set[nm]["jauh"] = Sektor.pecah(induk, nm, mesh, data, lebar, k.x, k.y, null, 420.0 if nm == "i58" else 0.0)
 
 
 # ---------- kaca Skyway dan end cap ----------

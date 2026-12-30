@@ -16,8 +16,8 @@ func pasang(p: Peta, lapak: Array) -> void:
 	var b := SphereMesh.new()
 	b.radius = 0.055
 	b.height = 0.13
-	b.radial_segments = 10
-	b.rings = 6
+	b.radial_segments = 7
+	b.rings = 3
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = b
