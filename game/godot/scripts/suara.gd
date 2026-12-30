@@ -135,7 +135,7 @@ func perbarui(dt: float) -> void:
 	var luar: bool = main.luar.aktif or main.pelabuhan.aktif()
 	var dalam: float = 0.0 if luar else 1.0
 	var teduh := 1.0 if pl.kendaraan and not (pl.kendaraan is Motor and not pl.kendaraan is Mobil) else 0.0
-	var di_rumah: float = 0.18 if main.rumah.kini else 1.0
+	var di_rumah: float = 0.18 if (main.rumah.kini or not main.belanja.kini.is_empty()) else 1.0
 	var aula := TerminalDalam.dalam(k)
 	if aula:                                              # aula terminal: hujan teredam, gema panjang
 		teduh = 1.0
@@ -148,7 +148,7 @@ func perbarui(dt: float) -> void:
 	var kota := minf(1.0, 1.15 * padat) * tinggi
 	var alam := 1.0 if k.y > 2550.0 and not (k.y > 6400.0 and k.y < 6900.0) else 0.25
 	var buka := 1.0 if k.y > 2550.0 else 0.15
-	if not aula and main.rumah.kini == null and main.pelabuhan.mode != "kapsul":
+	if not aula and main.rumah.kini == null and main.belanja.kini.is_empty() and main.pelabuhan.mode != "kapsul":
 		gm = [0.03 + 0.11 * kota, 0.5 + 0.3 * kota, 0.6]     # pantulan ngarai gedung
 	_gema.wet = move_toward(_gema.wet, gm[0], dt * 0.25)
 	_gema.room_size = move_toward(_gema.room_size, gm[1], dt * 0.6)
@@ -161,7 +161,7 @@ func perbarui(dt: float) -> void:
 	_atur("dengung", dalam * (0.05 if k.y < 150.0 or k.y > 7850.0 or (k.y > 6400.0 and k.y < 6900.0) else 0.0), dt)
 	var rk: float = main.hujan.k * dalam * tinggi
 	# hujan: rintik lalu lapisan deras di luar, ketukan tumpul di atap rumah, ketukan rapat di pelat mobil dan aula, desis di permukaan air
-	var ruang: float = 0.0 if main.rumah.kini == null else 1.0
+	var ruang: float = 0.0 if main.rumah.kini == null and main.belanja.kini.is_empty() else 1.0
 	var terbuka := (1.0 - teduh) * di_rumah
 	_atur("hujan", rk * 0.42 * terbuka, dt)
 	_atur("hujan_deras", rk * rk * 0.34 * terbuka, dt)
@@ -213,7 +213,7 @@ func _langkah(pl) -> void:
 		return
 	_tapak = pl.langkah_kaki
 	var k := Stasiun.koord(pl.global_position)
-	var jn: String = "kayu" if main.rumah.kini else ("air" if basah else {"keras": "keras", "rumput": "rumput", "tanah": "tanah", "air": "keras"}[main.peta.jenis_tanah(k.x, k.y)])
+	var jn: String = "kayu" if main.rumah.kini or not main.belanja.kini.is_empty() else ("air" if basah else {"keras": "keras", "rumput": "rumput", "tanah": "tanah", "air": "keras"}[main.peta.jenis_tanah(k.x, k.y)])
 	if k.z > 100.0:
 		jn = "ubin"
 	var lari: bool = pl.ayun["lari"] > 0.5 or mendarat

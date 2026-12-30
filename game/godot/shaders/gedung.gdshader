@@ -45,7 +45,7 @@ void fragment() {
 		float lantai = industri(g) ? 0.0 : g == 3 ? (H >= 2.82 ? floor((H - 2.82) / 2.9 + 0.001) + 1.0 : 0.0) : g == 9 ? (muka && f.y < H ? 1.0 : 0.0) : floor((H - puncak(g) - t.ds) / t.fh + 0.001); float yy = f.y - t.ds; int lb = -1; vec2 uv; vec2 uk; vec2 sk = vec2(1.0);
 		if (g == 14) { lb = 14 + int(acak(n, 7) * 2.0); uk = MD_UK[lb]; uv = vec2(f.u / uk.x, f.y / H); f.q = vec2(0.0); f.bi = 0; f.fi = 0; }
 		else if (f.y < t.ds) {
-			float lt = lebar_toko(g, W, v_g.z); float x = f.u + W * 0.5; int si = int(floor(x / lt)); f.xt = x - (float(si) + 0.5) * lt; si += sz ? (N.z > 0.0 ? 0 : 16) : (v_nl.x > 0.0 ? 32 : 48);
+			float lt = lebar_toko(g, W, v_g.z); float x = f.u + W * 0.5; int si = int(floor(x / lt)); f.xt = x - (float(si) + 0.5) * lt; int nd = int(round(v_uk.x / lebar_toko(g, v_uk.x, v_g.z))); bool pj = (g == 12 || g == 2) && !sz; if (pj && si == 0) si = v_nl.x > 0.0 ? nd - 1 : 16 + nd - 1; else if (pj && si == int(round(W / lt)) - 1) si = v_nl.x > 0.0 ? 16 : 0; else si += sz ? (N.z > 0.0 ? 0 : 16) : (v_nl.x > 0.0 ? 32 : 48);
 			f.toko = true; f.si = si; f.lt = lt; f.fh = t.ds; f.bi = si; f.fi = 0; lb = muka_toko(g, n, si); uk = MD_UK[lb]; float yr = t.ds < uk.y ? f.y * uk.y / t.ds : min(f.y, uk.y - 0.02);
 			f.q = vec2(f.xt, f.y); f.papan_uv = vec2(f.xt, yr - 3.5); uv = vec2((lb == 10 && acak(n * 7 + si, 22) < 0.5 ? -1.0 : 1.0) * f.xt / lt + 0.5, yr / uk.y); f.bk = vec3(0.4, -9.0, 9.0); sk = vec2(uk.x / lt, 1.0);
 		} else if (yy < lantai * t.fh) {

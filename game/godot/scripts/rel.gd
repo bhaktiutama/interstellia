@@ -1135,7 +1135,7 @@ func langkah(dt: float) -> void:
 			ingin = 0.5 * clampf(atan2(j.acc * j.arah, G), -0.2094, 0.2094)
 	miring += (ingin - miring) * minf(1.0, dt * 1.5)
 	pemain.camera.global_transform = kamera()
-	pemain.camera.fov = lerpf(pemain.camera.fov, 70.0, 0.1)
+	pemain.camera.fov = lerpf(pemain.camera.fov, Setelan.sudut(), 0.1)
 
 
 func _melayang(dt: float) -> void:
@@ -1185,7 +1185,7 @@ func kamera() -> Transform3D:
 
 
 func fov() -> float:
-	return 70.0
+	return Setelan.sudut()
 
 
 func berat() -> float:

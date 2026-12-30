@@ -34,6 +34,9 @@ var kunci := false              # layar peta atau menu terbuka: gerak dan tengok
 var orang: Orang = null          # pejalan kaki yang tidak boleh ditembus
 var mobil: Node = null          # mobil parkir yang bisa dikemudikan (mobil.gd)
 var aksi: AksiStasiun = null    # trem, bus, bangku, lift, dek, plakat
+var rahasia: Rahasia = null
+var lompat_kali := 1.0
+var belanja: Belanja = null      # toko yang bisa dimasuki
 var rumah: RumahPemain = null   # rumah pemain: gerak di dalam dan aksi E
 var _gp_lalu := Vector3.ZERO    # letak badan di dua denyut fisika terakhir, untuk kamera yang mulus di antaranya
 var _gp_kini := Vector3.ZERO
@@ -58,7 +61,7 @@ func _ready() -> void:
 	_bentuk = col
 	camera = Camera3D.new()
 	camera.position.y = 1.7
-	camera.fov = 70.0
+	camera.fov = Setelan.sudut()
 	camera.near = 0.1
 	camera.far = 9500.0
 	camera.cull_mask = 0xFFFFF & ~CerminKaca.LAPIS_RINGAN
@@ -115,6 +118,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	match k.physical_keycode:
 		KEY_E:
 			if rumah and rumah.lakukan():
+				return
+			if belanja and belanja.lakukan():
+				return
+			if rahasia and rahasia.lakukan():
 				return
 			if aksi and aksi.lakukan():
 				return
@@ -175,7 +182,7 @@ func selesai_kendara(s: float, za: float, arah_baru: float, lihat: float) -> voi
 	_bentuk.position.y = 0.875
 	pindah(s, za, rad_to_deg(arah_baru), rad_to_deg(lihat))
 	camera.transform = Transform3D(Basis(Vector3.RIGHT, _pitch), Vector3(0, 1.7, 0))
-	camera.fov = 70.0
+	camera.fov = Setelan.sudut()
 
 
 func ikut_kendara(s: float, za: float, h: float, arah_baru: float) -> void:
@@ -258,6 +265,15 @@ func _jalan(delta: float) -> void:
 			_tadi_pijak = true
 			_tegakkan()
 			return
+	if belanja and (berpijak or not belanja.kini.is_empty()):
+		var jalan := WALK if Input.is_physical_key_pressed(KEY_SHIFT) or not belanja.kini.is_empty() else RUN
+		if not belanja.kini.is_empty():
+			jalan = WALK if Input.is_physical_key_pressed(KEY_SHIFT) else 2.4
+		if belanja.langkah(delta, global_basis * arah_tombol() * jalan):
+			_tadi_pijak = true
+			_tegakkan()
+			_kepala(delta)
+			return
 	if berpijak:
 		var dir := arah_tombol()
 		var kec := WALK if Input.is_physical_key_pressed(KEY_SHIFT) else RUN
@@ -270,7 +286,7 @@ func _jalan(delta: float) -> void:
 		velocity = datar + up * minf(v_atas, 0.0)
 		if (Input.is_physical_key_pressed(KEY_SPACE) and not kunci) or lompat_uji:
 			lompat_uji = false
-			velocity += up * JUMP
+			velocity += up * JUMP * lompat_kali
 			berpijak = false
 	velocity += Stasiun.percepatan(global_position, velocity if not berpijak else Vector3.ZERO) * delta
 	move_and_slide()

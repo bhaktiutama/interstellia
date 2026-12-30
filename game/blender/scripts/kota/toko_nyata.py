@@ -28,8 +28,11 @@ def sel(i, y0=0, n=1):
 
 
 class Ruang:
-    def __init__(s, bibit):
+    def __init__(s, bibit, D=D, sudut=False):
         s.P, s.U, s.C, s.N = [], [], [], []
+        s.D, s.sudut = D, sudut                                 # sudut = toko di pojok gedung: sisi x = -2,1 juga berkaca
+        s.blk, s.ke_blk = [], False                             # segi yang hanya tampak dari dalam toko (punggung meja, konter), digambar kalau pemain masuk
+        s.barang = []                                           # yang bisa diambil: [jenis, x0, x1, y0, y1, z0, z1]
         s.r = np.random.default_rng(bibit)
         s.lampu = []
         s.k = None
@@ -59,7 +62,7 @@ class Ruang:
                     a, b = a / nu, b / nv
                     q.append((p[0] * (1 - a) + p[1] * a) * (1 - b) + (p[3] * (1 - a) + p[2] * a) * b)
                     t.append((uv[0] * (1 - a) + uv[1] * a) * (1 - b) + (uv[3] * (1 - a) + uv[2] * a) * b)
-                s.P.append(q)
+                s.blk.append(s.ke_blk); s.P.append(q)
                 s.U.append([((x0 + g + (x1 - x0 - 2 * g) * u) / 16, (y0 + g + (y1 - y0 - 2 * g) * v) / 16) for u, v in t])
                 s.C.append(c3(c))
                 s.N.append(nyala)
@@ -82,6 +85,10 @@ class Ruang:
         zf, zb = (z1, z0) if r else (z0, z1)
         if "f" in sisi:
             s.segi([(x0, y0, zf), (x1, y0, zf), (x1, y1, zf), (x0, y1, zf)], muka or tx, (255, 255, 255) if muka else c, nyala, bagi=bagi)
+        if "f" in sisi and not r and z1 < s.D - 0.12 and y0 < 2.2 and (x1 - x0 > 0.03 or z1 - z0 < 0.2):
+            s.ke_blk = True                                     # punggung benda yang berdiri bebas
+            s.segi([(x1, y0, zb), (x0, y0, zb), (x0, y1, zb), (x1, y1, zb)], tx, c, nyala, bagi=bagi)
+            s.ke_blk = False
         if "k" in sisi:
             s.segi([(x0, y0, zb), (x0, y0, zf), (x0, y1, zf), (x0, y1, zb)], tx, c, nyala, bagi=bagi)
         if "b" in sisi:
@@ -112,17 +119,18 @@ class Ruang:
     def kulit(s, dinding, lantai="kayu", cl=(255, 255, 255), plafon="panel", bawah=None):
         L, R = -W / 2 + 0.01, W / 2 - 0.01
         q = 0.16
-        s.ubin([(L, 0.012, q), (R, 0.012, q), (R, 0.012, D), (L, 0.012, D)], KAYU if lantai == "kayu" else UBIN, 1.0 if lantai == "kayu" else 0.84, cl)
-        s.ubin([(L, 0, D - 0.01), (R, 0, D - 0.01), (R, H, D - 0.01), (L, H, D - 0.01)], PLESTER, 2.0, dinding)
-        s.ubin([(L, 0, 0.11), (L, 0, D), (L, H, D), (L, H, 0.11)], PLESTER, 2.0, dinding)
-        s.ubin([(R, 0, D), (R, 0, 0.11), (R, H, 0.11), (R, H, D)], PLESTER, 2.0, dinding)
-        s.ubin([(L, H - 0.01, D), (R, H - 0.01, D), (R, H - 0.01, q), (L, H - 0.01, q)], PLAFON if plafon == "panel" else KAYU if plafon == "kayu" else PLESTER, 0.6 if plafon == "panel" else 1.0, (255, 255, 255) if plafon != "gelap" else (70, 66, 62))
-        s.kotak(L, R, 0.012, 0.13, D - 0.03, D - 0.01, (236, 232, 222), sisi="ft", bagi=0.6)
+        s.ubin([(L, 0.012, q), (R, 0.012, q), (R, 0.012, s.D), (L, 0.012, s.D)], KAYU if lantai == "kayu" else UBIN, 1.0 if lantai == "kayu" else 0.84, cl)
+        s.ubin([(L, 0, s.D - 0.01), (R, 0, s.D - 0.01), (R, H, s.D - 0.01), (L, H, s.D - 0.01)], PLESTER, 2.0, dinding)
+        if not s.sudut:
+            s.ubin([(L, 0, 0.11), (L, 0, s.D), (L, H, s.D), (L, H, 0.11)], PLESTER, 2.0, dinding)
+        s.ubin([(R, 0, s.D), (R, 0, 0.11), (R, H, 0.11), (R, H, s.D)], PLESTER, 2.0, dinding)
+        s.ubin([(L, H - 0.01, s.D), (R, H - 0.01, s.D), (R, H - 0.01, q), (L, H - 0.01, q)], PLAFON if plafon == "panel" else KAYU if plafon == "kayu" else PLESTER, 0.6 if plafon == "panel" else 1.0, (255, 255, 255) if plafon != "gelap" else (70, 66, 62))
+        s.kotak(L, R, 0.012, 0.13, s.D - 0.03, s.D - 0.01, (236, 232, 222), sisi="ft", bagi=0.6)
         if bawah:                                               # panel kayu setinggi pinggang
-            s.kotak(L, R, 0.13, 1.05, D - 0.035, D - 0.01, bawah, KAYU, sisi="ft", bagi=0.5)
-        for x, sg in ((L, 1), (R, -1)):
+            s.kotak(L, R, 0.13, 1.05, s.D - 0.035, s.D - 0.01, bawah, KAYU, sisi="ft", bagi=0.5)
+        for x, sg in ((R, -1),) if s.sudut else ((L, 1), (R, -1)):
             for y0, y1, t in ((0.012, 0.13, 0.02),) + (((0.13, 1.05, 0.02),) if bawah else ()):
-                p = [(x + sg * t, y0, q), (x + sg * t, y0, D), (x + sg * t, y1, D), (x + sg * t, y1, q)]
+                p = [(x + sg * t, y0, q), (x + sg * t, y0, s.D), (x + sg * t, y1, s.D), (x + sg * t, y1, q)]
                 s.segi(p if sg > 0 else [p[1], p[0], p[3], p[2]], KAYU if y1 > 1 else PUTIH, bawah if y1 > 1 else (236, 232, 222), bagi=0.5)
 
     def panel_lampu(s, xs=(-1.05, 1.05), zs=(1.5, 3.3, 5.0), watt=46, c=(255, 246, 232)):
@@ -147,13 +155,17 @@ class Ruang:
     def rangka(s, sisi, a, L=4.4, o=0.0):
         """Kerangka rak sepanjang L: kiri/kanan sepanjang z mulai a (kanan dihitung dari ujung jauh supaya tulisan tidak terbalik), belakang sepanjang x; o = jarak punggung rak dari dinding."""
         s.k = {"kiri": (np.array([-W / 2 + 0.03 + o, 0, a]), np.array([0, 0, 1.0]), np.array([1.0, 0, 0])), "kanan": (np.array([W / 2 - 0.03 - o, 0, a + L]), np.array([0, 0, -1.0]), np.array([-1.0, 0, 0])),
-               "belakang": (np.array([a, 0, D - 0.04 - o]), np.array([1.0, 0, 0]), np.array([0, 0, -1.0]))}[sisi]
+               "belakang": (np.array([a, 0, s.D - 0.04 - o]), np.array([1.0, 0, 0]), np.array([0, 0, -1.0]))}[sisi]
 
-    def rak(s, L, y0, y1, dalam, isi, c=(150, 108, 70), tx=KAYU, tingkat=5, ruas=1.0, harga=True, punggung=True):
+    def rak(s, L, y0, y1, dalam, isi, c=(150, 108, 70), tx=KAYU, tingkat=5, ruas=1.0, harga=True, punggung=True, bebas=False):
         r = s.r
         t = 0.022
         if punggung:
             s.segi([(0, y0, 0.012), (L, y0, 0.012), (L, y1, 0.012), (0, y1, 0.012)], tx, np.array(c) * 0.82, bagi=0.5)
+        if bebas:                                               # rak di tengah ruangan: punggungnya terlihat dari dalam
+            s.ke_blk = True
+            s.segi([(L, y0, -0.004), (0, y0, -0.004), (0, y1, -0.004), (L, y1, -0.004)], tx, np.array(c) * 0.9, bagi=0.5)
+            s.ke_blk = False
         n = max(1, int(round(L / ruas)))
         for i in range(n + 1):
             x = L * i / n
@@ -172,9 +184,25 @@ class Ruang:
                 s.isi_rak(L * i / n + 0.025, L * (i + 1) / n - 0.025, y + t, tg - t - 0.035 - (0.10 if k == 0 and y0 < 0.05 else 0), dalam, isi[int(r.integers(len(isi)))] if isinstance(isi, (list, tuple)) else isi)
         s.kotak(0, L, y1 - t, y1, 0, dalam, c, tx, sisi="ftu", bagi=0.5)
 
+    def catat(s, jenis, x0, x1, y0, y1, z0, z1):
+        """Daftarkan barang yang bisa diambil pemain; kotaknya di kerangka toko."""
+        q = np.array([(x0, y0, z0), (x1, y1, z1)], float)
+        if s.k is not None:
+            o, e, f = s.k
+            q = o + q[:, :1] * e + q[:, 1:2] * np.array([0, 1.0, 0]) + q[:, 2:] * f
+        a, b = q.min(0), q.max(0)
+        for e in s.barang:                                      # yang berdempetan digabung
+            if e[0] == jenis and jenis in ("roti", "kue", "baju", "kopi") and all(a[i] < e[2 + 2 * i] + 0.06 and b[i] > e[1 + 2 * i] - 0.06 for i in range(3)) and max(b[0], e[2]) - min(a[0], e[1]) < 0.6 and max(b[2], e[6]) - min(a[2], e[5]) < 0.6:
+                for i in range(3):
+                    e[1 + 2 * i], e[2 + 2 * i] = round(float(min(a[i], e[1 + 2 * i])), 2), round(float(max(b[i], e[2 + 2 * i])), 2)
+                return
+        s.barang.append([jenis] + [round(float(v), 2) for v in (a[0], b[0], a[1], b[1], a[2], b[2])])
+
     def isi_rak(s, x0, x1, y, h, dalam, isi):
         r = s.r
         x = x0
+        if isi != "campur":
+            s.catat(isi, x0, x1, y, y + min(h, 0.32), 0.05, dalam)
         while x < x1 - 0.03:
             if isi == "buku":
                 if r.random() < 0.05:
@@ -259,6 +287,7 @@ class Ruang:
 
     def roti(s, x, y, z, r0, i=0):
         t = r0 * s.r.uniform(0.75, 1.0)
+        s.catat("roti", x - r0, x + r0, y, y + 0.12, z - r0, z + r0)
         s.bubut(x, z, [(r0 * 0.82, y), (r0, y + t * 0.35), (r0 * 0.80, y + t * 0.78), (r0 * 0.30, y + t), (0.001, y + t * 1.02)], (255, 250, 240), 8, tx=(12 + i, 10, 13 + i, 11))
 
     def konter(s, x0, x1, z0, z1, h=0.98, c=(120, 84, 56), atas=(214, 208, 196), tx=KAYU):
@@ -271,6 +300,7 @@ class Ruang:
         s.kotak(x0 - 0.03, x1 + 0.03, h - 0.04, h, z0 - 0.04, z1 + 0.02, atas, PLESTER, sisi="fkbt", bagi=0.4)
 
     def kasir(s, x, y, z):
+        s.catat("kasir", x - 0.2, x + 0.35, y, y + 0.42, z - 0.05, z + 0.32)
         s.kotak(x - 0.17, x + 0.17, y, y + 0.09, z - 0.02, z + 0.30, (40, 42, 46), sisi="fkbt")
         s.kotak(x - 0.02, x + 0.02, y + 0.09, y + 0.20, z + 0.12, z + 0.15, (60, 62, 66), sisi="fkb")
         s.kotak(x - 0.15, x + 0.15, y + 0.18, y + 0.40, z + 0.10, z + 0.13, (28, 30, 34), sisi="fkbt")
@@ -298,6 +328,7 @@ class Ruang:
             s.kotak(x - 0.17, x + 0.17, y, y + 0.055, z + hadap * 0.18 - 0.008, z + hadap * 0.18 + 0.008, c, KAYU, sisi="fkbt")
 
     def cangkir(s, x, y, z, c=(244, 242, 236)):
+        s.catat("kopi", x - 0.08, x + 0.08, y, y + 0.12, z - 0.08, z + 0.08)
         s.bubut(x, z, [(0.07, y), (0.075, y + 0.008), (0.03, y + 0.010)], c, 8)
         s.bubut(x, z, [(0.026, y + 0.01), (0.038, y + 0.065), (0.034, y + 0.066), (0.001, y + 0.055)], c, 8, warna=[c, c, (62, 38, 24)])
 
@@ -326,6 +357,7 @@ class Ruang:
     def peti_buah(s, x, z, y, c, w=0.40, d=0.42, r0=0.038):
         s.kotak(x, x + w, y - 0.13, y + 0.02, z, z + d, (190, 150, 102), KAYU, sisi="fkb")
         nx, nz = int((w - 0.03) / (2 * r0)), int((d - 0.03) / (2 * r0))
+        s.catat(["apel", "jeruk", "pir", "lemon", "anggur", "jeruk"][BUAH.index(c)], x, x + w, y - 0.05, y + 0.12, z, z + d)
         for i in range(nx):
             for j in range(nz):
                 s.buah(x + 0.02 + r0 + i * 2 * r0 + s.r.uniform(-0.006, 0.006), y - 0.03 + 0.10 * j / max(nz, 1) + s.r.uniform(0, 0.014), z + 0.02 + r0 + j * 2 * r0, r0, c)
@@ -333,6 +365,7 @@ class Ruang:
     def baju_gantung(s, x, y, z, i, arah=1.0, p=0.72):
         """Baju di gantungan, tampak dari sisi sempitnya: dua lembar kain bergelombang."""
         w = 0.21
+        s.catat("baju", x - w, x + w, y - p, y, z - 0.03, z + 0.03)
         for sg in (-1, 1):
             q = [(x - w, y - 0.05, z + sg * 0.012), (x + w, y - 0.05, z + sg * 0.012)]
             b = [(x - w * 1.12, y - p, z + sg * 0.022), (x + w * 1.12, y - p, z + sg * 0.022)]
@@ -354,12 +387,32 @@ class Ruang:
             s.bubut(x + a * 0.205, z - 0.01, P([(0.035, 0.80), (0.042, 1.10), (0.055, 1.40), (0.02, 1.46)]), n=6, tx=sel(i, 9))
 
     # ---- keluaran ----
+    def halang(s, P):
+        """Petak 10 cm yang terisi benda setinggi 0,25 sampai 1,7 m, untuk langkah pemain di dalam toko."""
+        nz = int(round(s.D * 10))
+        G = np.zeros((nz, 42), np.uint8)
+        t = np.linspace(0, 1, 12)
+        a, b = np.meshgrid(t, t)
+        q = (P[:, 0][:, None] * (1 - a.ravel()[:, None]) + P[:, 1][:, None] * a.ravel()[:, None]) * (1 - b.ravel()[:, None]) + (P[:, 3][:, None] * (1 - a.ravel()[:, None]) + P[:, 2][:, None] * a.ravel()[:, None]) * b.ravel()[:, None]
+        q = q.reshape(-1, 3)
+        q = q[(q[:, 1] > 0.25) & (q[:, 1] < 1.70) & (q[:, 2] > 0.95 if not s.sudut else q[:, 2] > 0.2)]
+        ix, iz = np.floor((q[:, 0] + W / 2) * 10).astype(int), np.floor(q[:, 2] * 10).astype(int)
+        m = (ix >= 0) & (ix < 42) & (iz >= 0) & (iz < nz)
+        G[iz[m], ix[m]] = 1
+        return G
+
     def jadi(s, siang=True):
         P = np.array(s.P)
         U = np.array(s.U)
         C = np.repeat(np.array(s.C)[:, None], 4, 1)
         N = np.array(s.N)
         n = len(P)
+        k = np.array(s.blk, bool)                               # urutan: isi toko, etalase, lalu punggung benda yang hanya digambar saat pemain di dalam
+        u = np.arange(n)
+        u = [u[(u < s.pajang) & ~k], u[(u >= s.pajang) & ~k], u[k]]
+        bagian = [len(q) * 6 for q in u]
+        u = np.concatenate(u)
+        P, U, C, N = P[u], U[u], C[u], N[u]
         luas = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 3] - P[:, 0]), axis=1)
         cahaya = []
         for tahap in (0, 1):
@@ -392,7 +445,9 @@ class Ruang:
             w.node_tree.nodes["Background"].inputs[0].default_value = (0.90, 0.95, 1.0, 1)
             w.node_tree.nodes["Background"].inputs[1].default_value = 1.0 if tahap else 0.0
             # kulit luar rapat supaya langit hanya masuk lewat kaca
-            for x0, x1, y0, y1, z0, z1 in ((-3, 3, -0.3, 0.0, 0, 7), (-3, 3, H, H + 0.3, -0.1, 7), (-3, -W / 2, 0, H, 0, 7), (W / 2, 3, 0, H, 0, 7), (-3, 3, 0, H, D, 7), (-3, 3, 3.0, H + 0.4, -0.2, 0.05), (-3, 3, 0, 0.5, 0.0, 0.08)):
+            kiri = ((-2.3, -W / 2 - 0.05, 3.0, H + 0.4, -0.1, 7), (-2.18, -W / 2 - 0.05, 0, 0.5, 0, 7)) if s.sudut else ((-3, -W / 2, 0, H, 0, 7),)
+            lx = -W / 2 if s.sudut else -3
+            for x0, x1, y0, y1, z0, z1 in ((lx, 3, -0.3, 0.0, 0, 7), (lx, 3, H, H + 0.3, -0.1, 7)) + kiri + ((W / 2, 3, 0, H, 0, 7), (lx, 3, 0, H, s.D, 7), (-3, 3, 3.0, H + 0.4, -0.2, 0.05), (-3, 3, 0, 0.5, 0.0, 0.08)):
                 q = bpy.data.meshes.new("k")
                 q.from_pydata([(x, z, y) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], [], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)])
                 sc.collection.objects.link(bpy.data.objects.new("k", q))
@@ -436,7 +491,7 @@ class Ruang:
         _, i, inv = np.unique(k, axis=0, return_index=True, return_inverse=True)
         t = np.arange(4 * n).reshape(-1, 4)
         t = np.stack([t[:, [0, 2, 1]], t[:, [0, 3, 2]]], 1).reshape(-1, 3)
-        return dict(v=pos.reshape(-1, 3)[i], uv=U.reshape(-1, 2)[i], a=f(A).reshape(-1, 3)[i], b=f(B).reshape(-1, 3)[i], f=inv.ravel()[t], pajang=s.pajang * 6)
+        return dict(v=pos.reshape(-1, 3)[i], uv=U.reshape(-1, 2)[i], a=f(A).reshape(-1, 3)[i], b=f(B).reshape(-1, 3)[i], f=inv.ravel()[t], pajang=bagian[0], belakang=bagian[0] + bagian[1], halang=s.halang(P[: (bagian[0] // 6)]), barang=json.dumps(s.barang), D=s.D, sudut=s.sudut)
 
 
 PALET = [(196, 44, 38), (28, 74, 128), (238, 178, 44), (34, 104, 66), (244, 238, 224), (92, 48, 30), (222, 104, 40), (112, 60, 122), (66, 150, 170), (250, 246, 238), (24, 26, 32), (206, 214, 120), (236, 150, 160), (250, 250, 250)]
@@ -468,12 +523,12 @@ def toko(k):
         s.k = None
         s.konter(-0.35, R - 0.03, 5.45, 5.95, 0.92, (112, 76, 50))
         s.gambar("belakang", -1.95, 1.30, 1.35, 1.25, MENU, (100, 70, 44))
-        for x, z in ((-1.35, 1.65), (0.15, 1.75), (-1.35, 3.25), (1.45, 1.75)):
+        for x, z in ((-1.35, 1.65), (0.05, 1.75), (-1.35, 3.25), (1.55, 2.55)):
             s.meja_bundar(x, z)
             s.kursi(x, z + 0.55, 1), s.kursi(x, z - 0.55, -1)
             s.cangkir(x + 0.12, 0.745, z - 0.08), s.cangkir(x - 0.12, 0.745, z + 0.10)
             s.bubut(x, z, [(0.03, 0.745), (0.035, 0.84), (0.02, 0.86)], (214, 220, 216), 8)
-        for x in (0.15, 0.80, 1.45):
+        for x in (0.15, 0.80):
             s.bubut(x, 3.62, [(0.19, 0.012), (0.18, 0.03), (0.022, 0.04), (0.022, 0.70)], (150, 152, 156), 10)
             s.bubut(x, 3.62, [(0.17, 0.70), (0.18, 0.73), (0.16, 0.78), (0.001, 0.785)], (126, 40, 32), 12)
         s.gambar("kiri", 1.7, 1.35, 0.8, 0.8, (0, 10, 2, 12)), s.gambar("kiri", 3.6, 1.35, 0.8, 0.8, (2, 10, 4, 12)), s.gambar("kanan", 2.3, 1.35, 0.9, 0.9, (6, 10, 8, 12))
@@ -491,6 +546,8 @@ def toko(k):
             for x in np.arange(-1.42, 0.95, 0.155):
                 for z in (3.42, 3.60):
                     c = [(214, 150, 84), (176, 106, 54), (246, 226, 206), (118, 62, 38), (236, 170, 170)][int((x + 2) / 0.62) % 5]
+                    if y < 1.3:
+                        s.catat("kue", x - 0.07, x + 0.07, y, y + 0.14, z - 0.08, z + 0.08)
                     if y < 1.3 and r.random() < 0.94:
                         s.bubut(x, z, [(0.050, y + 0.013), (0.062, y + 0.045), (0.040, y + 0.085), (0.001, y + 0.095)], np.clip(np.array(c) * r.uniform(0.9, 1.1), 0, 255), 8)
         for x in (-1.53, 1.0):
@@ -525,11 +582,11 @@ def toko(k):
         s.rak(W - 1.1, 0.0, 2.35, 0.40, isi, cr, tx, 6, 1.0)
         s.k = None
         if k == "pangan":
-            for x, i in ((-1.02, 0), (-0.60, 1), (-0.18, 2), (0.24, 3), (0.66, 4)):
+            for x, i in ((-1.02, 0), (-0.60, 1), (-0.18, 2), (0.24, 3)):
                 s.peti_buah(x, 1.72, 0.74, BUAH[i]), s.peti_buah(x, 1.26, 0.58, BUAH[(i + 2) % 6])
-            s.kotak(-1.04, 1.08, 0.012, 0.60, 1.74, 2.12, (150, 112, 74), KAYU, sisi="fkb", bagi=0.5), s.kotak(-1.04, 1.08, 0.012, 0.44, 1.28, 1.74, (150, 112, 74), KAYU, sisi="fkb", bagi=0.5)
+            s.kotak(-1.04, 0.66, 0.012, 0.60, 1.74, 2.12, (150, 112, 74), KAYU, sisi="fkb", bagi=0.5), s.kotak(-1.04, 0.66, 0.012, 0.44, 1.28, 1.74, (150, 112, 74), KAYU, sisi="fkb", bagi=0.5)
             s.k = (np.array([-0.45, 0, 3.05]), np.array([0, 0, 1.0]) * 0 + np.array([1.0, 0, 0]), np.array([0, 0, -1.0]))
-            s.rak(1.1, 0.0, 1.35, 0.34, isi, cr, tx, 4, 1.1)
+            s.rak(1.1, 0.0, 1.35, 0.34, isi, cr, tx, 4, 1.1, bebas=True)
             s.k = None
             for x in (-1.0, 0.5):                                                                       # papan gantung petunjuk lorong
                 s.kotak(x - 0.35, x + 0.35, 2.55, 2.78, 3.0, 3.02, (34, 104, 66), sisi="fkbu")
@@ -537,7 +594,7 @@ def toko(k):
         else:
             for z in (2.2, 3.5):
                 s.k = (np.array([-0.55, 0, z]), np.array([1.0, 0, 0]), np.array([0, 0, -1.0]))
-                s.rak(1.1, 0.0, 1.40, 0.36, isi, cr, tx, 4, 1.1)
+                s.rak(1.1, 0.0, 1.40, 0.36, isi, cr, tx, 4, 1.1, bebas=True)
             s.k = None
         s.konter(-1.45, 0.15, 4.45, 4.95, 1.0, (96, 108, 104) if k != "perkakas" else (120, 84, 56), tx=PUTIH if k != "perkakas" else KAYU)
         s.kasir(-0.35, 1.0, 4.58)
@@ -547,6 +604,7 @@ def toko(k):
             s.kotak(-0.09, 0.09, 2.50, 2.94, D - 0.115, D - 0.10, (250, 252, 250), sisi="f", nyala=1.6), s.kotak(-0.22, 0.22, 2.63, 2.81, D - 0.116, D - 0.10, (250, 252, 250), sisi="f", nyala=1.6)
         if k == "perkakas":
             s.rangka("kiri", 1.15)
+            s.catat("alat", 0.1, 4.3, 2.28, 2.80, 0.0, 0.1)
             for i in range(16):                                                                         # alat tergantung di papan berlubang
                 x = 0.15 + i * 0.27
                 s.kotak(x, x + 0.03, 2.32, 2.72, 0.02, 0.05, (176, 128, 84) if i % 2 else (190, 40, 34), KAYU if i % 2 else PUTIH, sisi="fkbtu")
@@ -572,6 +630,7 @@ def toko(k):
                     for u in range(n):
                         s.kotak(x + r.uniform(0, 0.008), x + 0.165, 0.78 + u * 0.026, 0.805 + u * 0.026, z + d, z + d + 0.23, PALET[(q * 3) % 14], sisi="fkb")
                     y = 0.7805 + n * 0.026
+                    s.catat("buku", x, x + 0.165, 0.78, y + 0.03, z + d, z + d + 0.23)
                     s.segi([(x, y, z + d), (x + 0.165, y, z + d), (x + 0.165, y, z + d + 0.23), (x, y, z + d + 0.23)], sel(q, 8))
         s.konter(-1.2, 0.3, 4.35, 4.85, 1.0, (110, 72, 48))
         s.kasir(-0.1, 1.0, 4.45)
@@ -602,6 +661,7 @@ def toko(k):
             s.k = None
         s.boneka(-0.62, 2.0, 2, 4), s.boneka(0.66, 2.05, 8, 0)
         s.meja(0, 3.15, 1.15, 0.72, 0.80, (196, 150, 104))
+        s.catat("lipat", -0.45, 0.52, 0.80, 1.0, 2.9, 3.3)
         for x in (-0.42, -0.10, 0.22):
             for u in range(int(r.integers(3, 6))):
                 s.kotak(x, x + 0.27, 0.80 + u * 0.034, 0.831 + u * 0.034, 2.95, 3.28, tx=sel(int(r.integers(16)), 9), sisi="fkbt")
@@ -619,7 +679,7 @@ def toko(k):
         s.sorot(0, 4.9, 34)
         wb = [(226, 60, 70), (244, 190, 60), (240, 236, 230), (206, 110, 170), (240, 130, 60), (150, 100, 190)]
         for tk, z in enumerate((1.45, 2.05, 2.65, 3.25)):
-            for sx in (-1, 1):
+            for sx in (-1, 1) if tk else (-1,):                  # jalur masuk dari pintu kanan tetap kosong
                 for x in np.arange(0.62, W / 2 - 0.12, 0.40):
                     x = sx * x
                     b = 0.18 * tk * 0.9
@@ -628,6 +688,7 @@ def toko(k):
                     t = r.uniform(0.24, 0.34)
                     s.bubut(x, z, [(0.095, b + 0.012), (0.13, b + t), (0.12, b + t)], [(168, 174, 176), (176, 96, 64), (70, 76, 74)][int(r.integers(3))], 10)
                     c = wb[int(r.integers(6))]
+                    s.catat("bunga", x - 0.18, x + 0.18, b, b + t + 0.45, z - 0.2, z + 0.2)
                     for _ in range(15):
                         a, q = r.uniform(0, 6.28), r.uniform(0.0, 0.17)
                         px, pz, y = x + math.cos(a) * q, z + math.sin(a) * q, b + t + r.uniform(0.12, 0.40)
@@ -671,8 +732,8 @@ def toko(k):
         s.kulit((210, 226, 232), "ubin")
         s.panel_lampu(watt=50)
         for sx, sisi in ((-1, "kiri"), (1, "kanan")):
-            s.rangka(sisi, 1.15, 4.32)
-            for i in range(6):
+            s.rangka(sisi, 1.15 if sx < 0 else 1.87, 4.32 if sx < 0 else 3.60)
+            for i in range(6 if sx < 0 else 5):
                 for y in (0.06, 1.02):
                     a = i * 0.72
                     s.kotak(a, a + 0.69, y, y + 0.92, 0, 0.62, (232, 234, 234), sisi="fkbt", bagi=0.5)
@@ -707,16 +768,17 @@ def toko(k):
         s.rak(W - 0.4, 0.5, 2.5, 0.34, ["dus", "buku", "campur"], (166, 124, 82), tingkat=5, harga=False)
         s.k = None
         for sx in (-1, 1):                                                                              # lemari kaca rendah berisi perhiasan
-            a = sx * 1.52
-            s.kotak(a - 0.36, a + 0.36, 0.012, 0.80, 1.25, 3.25, (124, 86, 58), KAYU, sisi="fkb", bagi=0.5)
-            s.kotak(a - 0.34, a + 0.34, 0.80, 0.81, 1.27, 3.23, (44, 40, 60), sel(4, 9), sisi="t")
-            for z in np.arange(1.36, 3.2, 0.135):
+            a, z0 = sx * 1.52, 1.25 if sx < 0 else 2.06
+            s.kotak(a - 0.36, a + 0.36, 0.012, 0.80, z0, 3.25, (124, 86, 58), KAYU, sisi="fkb", bagi=0.5)
+            s.kotak(a - 0.34, a + 0.34, 0.80, 0.81, z0 + 0.02, 3.23, (44, 40, 60), sel(4, 9), sisi="t")
+            s.catat("cincin", a - 0.3, a + 0.3, 0.80, 0.95, z0, 3.2)
+            for z in np.arange(z0 + 0.11, 3.2, 0.135):
                 for d in (-0.22, -0.08, 0.06, 0.20):
                     s.kotak(a + d - 0.035, a + d + 0.035, 0.81, 0.835, z, z + 0.06, (236, 232, 224), sisi="fkbt")
                     s.bubut(a + d, z + 0.03, [(0.022, 0.836), (0.018, 0.85), (0.001, 0.852)], (228, 186, 84) if r.random() < 0.55 else (214, 220, 226), 6)
-            for q in ((-0.36, 1.25), (0.35, 1.25), (-0.36, 3.24), (0.35, 3.24)):
+            for q in ((-0.36, z0), (0.35, z0), (-0.36, 3.24), (0.35, 3.24)):
                 s.kotak(a + q[0], a + q[0] + 0.012, 0.80, 1.05, q[1], q[1] + 0.012, (190, 164, 104), sisi="fkbt")
-            s.kotak(a - 0.36, a + 0.362, 1.05, 1.062, 1.25, 1.265, (190, 164, 104), sisi="fkbt"), s.kotak(a - 0.36, a - 0.348, 1.05, 1.062, 1.25, 3.25, (190, 164, 104), sisi="kbt"), s.kotak(a + 0.35, a + 0.362, 1.05, 1.062, 1.25, 3.25, (190, 164, 104), sisi="kbt")
+            s.kotak(a - 0.36, a + 0.362, 1.05, 1.062, z0, z0 + 0.015, (190, 164, 104), sisi="fkbt"), s.kotak(a - 0.36, a - 0.348, 1.05, 1.062, z0, 3.25, (190, 164, 104), sisi="kbt"), s.kotak(a + 0.35, a + 0.362, 1.05, 1.062, z0, 3.25, (190, 164, 104), sisi="kbt")
         s.gambar("kiri", 1.6, 1.4, 1.0, 1.0, (2, 10, 4, 12)), s.gambar("kanan", 1.6, 1.4, 1.0, 1.0, (0, 10, 2, 12))
         s.tanaman(0.0, 2.2, 1.3, (206, 200, 190))
     return s
@@ -802,26 +864,45 @@ def etalase(s, k):
                 s.bubut(x, z, [(0.030, 0.602 + h), (0.034, 0.615 + h), (0.026, 0.63 + h), (0.001, 0.632 + h)], (228, 186, 84) if r.random() < 0.6 else (214, 220, 226), 10)
 
 
+def semua_toko(no):
+    """0..10 toko sedalam 6 m, 11..21 toko pendek, 22..32 toko sudut (toko_ragam.py)."""
+    n = len(TOKO)
+    if no >= n:
+        import toko_ragam
+        s = (toko_ragam.pendek if no < 2 * n else toko_ragam.sudut)(TOKO[no % n])
+        s.pajang = len(s.P)
+        return s
+    s = toko(TOKO[no])
+    b = list(s.barang)
+    etalase(s, TOKO[no])
+    s.barang = b
+    return s
+
+
 def simpan(folder, pilih):
-    """Toko.bin (gzip): per toko titik (float32 x 3), uv (float32 x 2), cahaya lampu dan siang (uint8 x 4, disimpan sebagai akar(x / 4)), lalu indeks int32; "pajang" = indeks pertama milik etalase."""
+    """Toko.bin (gzip): per toko titik (float32 x 3), uv (float32 x 2), cahaya lampu dan siang (uint8 x 4, disimpan sebagai akar(x / 4)), lalu indeks int32.
+    "pajang" = indeks pertama milik etalase, "belakang" = indeks pertama milik segi yang hanya digambar saat pemain di dalam, "halang" = petak 10 cm yang tidak bisa diinjak."""
+    import base64
     import gzip
     for no in pilih:
-        s = toko(TOKO[no])
-        etalase(s, TOKO[no])
+        s = semua_toko(no)
         q = s.jadi()
         np.savez_compressed(f"/tmp/toko_{no}.npz", **q)
-        print(TOKO[no], "titik", len(q["v"]), "segitiga", len(q["f"]), flush=True)
+        print(no, TOKO[no % len(TOKO)], "titik", len(q["v"]), "segitiga", len(q["f"]), "belakang", len(q["f"]) - int(q["belakang"]) // 3, "barang", len(s.barang), flush=True)
     J, o, isi = [], 0, []
-    for no in range(len(TOKO)):
-        q = np.load(f"/tmp/toko_{no}.npz")
-        J.append({"nama": TOKO[no], "o": o, "v": len(q["v"]), "i": int(q["f"].size), "pajang": int(q["pajang"])})
+    import toko_ragam
+    for no in range(3 * len(TOKO) + len(toko_ragam.RUPA)):                                              # sesudah 33 ruangan: barang yang bisa diambil
+        brg = no - 3 * len(TOKO)
+        q = toko_ragam.ringan(toko_ragam.rupa(toko_ragam.RUPA[brg])) if brg >= 0 else np.load(f"/tmp/toko_{no}.npz")
+        J.append({"nama": toko_ragam.RUPA[brg] if brg >= 0 else TOKO[no % len(TOKO)], "o": o, "v": len(q["v"]), "i": int(q["f"].size), "pajang": int(q["pajang"]), "belakang": int(q["belakang"]), "D": float(q["D"]), "sudut": bool(q["sudut"]),
+                  "halang": base64.b64encode(q["halang"].tobytes()).decode(), "barang": json.loads(str(q["barang"]))})
         for x in ((np.round(q["v"] * 4096) / 4096).astype("<f4"), (np.round(q["uv"] * 16384) / 16384).astype("<f4"), np.pad(q["a"], ((0, 0), (0, 1)), constant_values=255), np.pad(q["b"], ((0, 0), (0, 1)), constant_values=255), q["f"].astype("<i4")):
             b = np.ascontiguousarray(x).tobytes()
             isi.append(b)
             o += len(b)
     with open(os.path.join(folder, "Toko.bin"), "wb") as f:
         f.write(gzip.compress(b"".join(isi), 9, mtime=0))
-    json.dump({"besar": o, "toko": J}, open(os.path.join(folder, "Toko.json"), "w"))
+    json.dump({"besar": o, "toko": J}, open(os.path.join(folder, "Toko.json"), "w"), separators=(",", ":"))
     print("byte", o, os.path.getsize(os.path.join(folder, "Toko.bin")))
 
 
@@ -924,6 +1005,7 @@ def blend(berkas):
 
 
 if __name__ == "__main__":
+    sys.modules["toko_nyata"] = sys.modules["__main__"]
     if sys.argv[1] == "blend":
         blend(sys.argv[2])
     elif sys.argv[1] == "ruang":
@@ -932,4 +1014,4 @@ if __name__ == "__main__":
         for no in [int(q) for q in sys.argv[3].split(",")]:
             foto(no, f"{sys.argv[2]}/d{no:02d}.png", None if len(sys.argv) < 5 else [float(x) for x in sys.argv[4].split(",")], 560)
     else:
-        simpan(sys.argv[1], [] if sys.argv[2:] == ["kemas"] else [int(q) for q in sys.argv[2].split(",")] if len(sys.argv) > 2 else range(len(TOKO)))
+        simpan(sys.argv[1], [] if sys.argv[2:] == ["kemas"] else [int(q) for q in sys.argv[2].split(",")] if len(sys.argv) > 2 else range(3 * len(TOKO)))

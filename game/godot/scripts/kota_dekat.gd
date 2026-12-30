@@ -145,6 +145,19 @@ func _pasang_trotoar() -> void:
 	var p: Node = load(FOLDER + "Perabot.glb").instantiate()
 	for q in [["saluran", sal], ["tutup_got", got]]:
 		for l in range(2):
+			if l == 0:                                    # yang rinci satu simpul tiap benda, jadi hanya 1 atau 2 terdekat yang digambar
+				var ms := PerabotKota.mesh_custom((p.find_child("SM_%s_LOD0" % q[0], true, false) as MeshInstance3D).mesh)
+				var md := PerabotKota.bahan(peta.derau, 0.0)
+				md.set_shader_parameter("rentang", Vector2(0, 20))
+				for x in q[1]:
+					var s := MeshInstance3D.new()
+					s.mesh = ms
+					s.material_override = md
+					s.transform = x
+					s.visibility_range_end = 26.0
+					s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					add_child(s)
+				continue
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_colors = true
@@ -156,7 +169,7 @@ func _pasang_trotoar() -> void:
 			var n := MultiMeshInstance3D.new()
 			n.multimesh = mm
 			var m := PerabotKota.bahan(peta.derau, 0.0)
-			m.set_shader_parameter("rentang", Vector2(0, 20) if l == 0 else Vector2(20, 90))
+			m.set_shader_parameter("rentang", Vector2(20, 90))
 			n.material_override = m
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(n)
@@ -296,6 +309,21 @@ func _tertutup(s: float, za: float, no: int) -> float:
 	return h
 
 
+static func jumlah_toko(x: Gd, lebar: float) -> int:
+	return maxi(1, roundi(lebar / (3.2 + 1.8 * fposmod(7.31 * x.p1, 1.0) if x.g == 12 else 4.4)))
+
+
+## Nomor toko yang menentukan papan nama, warna, bentuk muka, dan isinya. Muka samping di pojok gedung ikut toko muka depannya: satu toko sudut, satu nama. Sama dengan shaders/gedung.gdshader.
+static func nomor_toko(x: Gd, arah: int, i: int) -> int:
+	if arah >= 2:
+		var n0 := jumlah_toko(x, x.w)
+		if i == 0:
+			return n0 - 1 if arah == 2 else 16 + n0 - 1
+		if i == jumlah_toko(x, x.d) - 1:
+			return 16 if arah == 2 else 0
+	return i + arah * 16
+
+
 # ---------- penyusunan satu sel (di utas pekerja) ----------
 func _hitung(sel: Vector2i) -> void:
 	var out := {}                                             # [nama, pita] -> PackedFloat32Array
@@ -315,6 +343,8 @@ func _hitung(sel: Vector2i) -> void:
 	for no: int in _sel[sel]:
 		var x := gedung[no]
 		var atas := x.naik > 1.0
+		var denah := TokoIsi.denah(self, x, no) if (x.g == 12 or x.g == 2) and not atas else {}
+		var data_toko := {}
 		# muka: [arah kanan, arah keluar, jarak bidang, nomor arah, lebar, nomor muka versi web, geser nomor toko]
 		for q in [[Vector3.RIGHT, Vector3.BACK, x.d * 0.5, 0, x.w, 2, 0], [Vector3.LEFT, Vector3.FORWARD, x.d * 0.5, 1, x.w, 1, 16], [Vector3.FORWARD, Vector3.RIGHT, x.w * 0.5, 2, x.d, 4, 32], [Vector3.BACK, Vector3.LEFT, x.w * 0.5, 3, x.d, 3, 48]]:
 			var w: float = q[4]
@@ -361,9 +391,8 @@ func _hitung(sel: Vector2i) -> void:
 			if (x.g == 12 or x.g == 13) and x.t - 1.2 > ya:
 				tulis.call("pitabatu", x, q, 0.0, x.t - 1.2, Vector2(w, 0.25), w, 3, 0, 31)
 			if ds > 0.0:
-				var lt := 3.2 + 1.8 * fposmod(7.31 * x.p1, 1.0) if x.g == 12 else 4.4 if x.g == 2 else 2.6
-				var ns := maxi(1, roundi(w / lt))
-				lt = w / ns
+				var ns := jumlah_toko(x, w) if x.g == 12 or x.g == 2 else maxi(1, roundi(w / 2.6))
+				var lt := w / ns
 				for i in range(ns):
 					var u := -w * 0.5 + (i + 0.5) * lt
 					if minf(tutup.call(u - lt * 0.45), tutup.call(u + lt * 0.45)) > ds * 0.6:
@@ -372,24 +401,26 @@ func _hitung(sel: Vector2i) -> void:
 					var nm := "lobi"
 					var lm := 13
 					if x.g == 12 or x.g == 2:
-						lm = 10 + int(acak(x.n * 7 + si, 21) * 3.0)
-						nm = NAMA[lm]
-						if lm == 10 and acak(x.n * 7 + si, 22) < 0.5:
-							nm = "toko_ab"
-							lm = 31
+						si = nomor_toko(x, q[3], i)
+						nm = TokoIsi.modul(x, si)
+						lm = 31 if nm == "toko_ab" else NAMA.find(nm)
 					var sudut := 0                                     # ujung muka toko di sudut gedung disambung serong
 					for e in [[0, -1.0, 1], [ns - 1, 1.0, 2]]:
 						var p: Vector3 = luar * (q[2] - 0.5) + kanan * e[1] * (w * 0.5 + 0.4)
 						if i == e[0] and _tertutup(x.s + p.x, x.za + p.z, no) - x.naik < 1.0:
 							sudut |= e[2]
-					var nyata := {}
-					if x.g == 12 or x.g == 2:
-						nyata = TokoIsi.periksa(self, x, no, q, u, lt, ds, w, si, nm)
-					tulis.call(nm, x, q, u, 0.0, Vector2(lt, ds), w, si, sudut | (0 if nyata.is_empty() else 4), lm)
-					if not nyata.is_empty():
+					var kt := Vector2i(q[3], i)
+					tulis.call(nm, x, q, u, 0.0, Vector2(lt, ds), w, si, sudut | (4 if denah.has(kt) else 0), lm)
+					if denah.has(kt):
 						var semua: PackedFloat32Array = out[[nm, int(floor(x.naik / PITA)), q[3] if absf(x.tr.basis.z.z) > 0.999 else 4]]
-						nyata["data"] = semua.slice(semua.size() - 20)
-						daftar_toko.append(nyata)
+						data_toko[kt] = semua.slice(semua.size() - 20)
+		for kt: Vector2i in denah:
+			if denah[kt]["jenis"] == "ikut":
+				continue
+			var r := TokoIsi.ruang(x, kt, denah[kt], denah)
+			for k in r["kaca"]:
+				k["data"] = data_toko.get(Vector2i(k["arah"], k["no"]), PackedFloat32Array())
+			daftar_toko.append(r)
 	_kunci.lock()
 	_jadi[sel] = out
 	_toko[sel] = daftar_toko
@@ -436,10 +467,10 @@ func _tampilkan(sel: Vector2i) -> void:
 
 ## Kotak gedung jauh menyusut 42 cm (dan lis kotaknya hilang) selama modulnya tampil.
 func _tandai(sel: Vector2i, dekat: bool) -> void:
-	var mm: MultiMesh = peta._set["gedung_flat"]["jauh"].multimesh
+	var jauh: Sektor = peta._set["gedung_flat"]["jauh"]
 	for no: int in _sel[sel]:
 		var x := gedung[no]
-		mm.set_instance_color(x.i, Color(x.warna.r, x.warna.g, x.warna.b, x.n / 1024.0 + (1.0 if dekat else 0.0)))
+		jauh.warna(x.i, Color(x.warna.r, x.warna.g, x.warna.b, x.n / 1024.0 + (1.0 if dekat else 0.0)))
 
 
 static func _jarak(q: Vector2i, s: float, za: float) -> float:

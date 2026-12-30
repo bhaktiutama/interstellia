@@ -43,7 +43,7 @@ func langkah(dt: float) -> void:
 	pemain.global_position = Stasiun.pos(k.x, k.y, maxf(k.z - 1.7, 0.0))
 	pemain._tegakkan()
 	pemain.camera.global_transform = kamera()
-	pemain.camera.fov = lerpf(pemain.camera.fov, 70.0, 0.1)
+	pemain.camera.fov = lerpf(pemain.camera.fov, Setelan.sudut(), 0.1)
 
 
 ## Arah pandang di lantai stasiun (0 = +za, 90 derajat = +s).
@@ -66,7 +66,7 @@ func kamera() -> Transform3D:
 
 
 func fov() -> float:
-	return 70.0
+	return Setelan.sudut()
 
 
 func tengok(dx: float, dy: float) -> void:

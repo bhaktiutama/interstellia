@@ -201,7 +201,7 @@ func kamera() -> Transform3D:
 
 
 func fov() -> float:
-	return 70.0
+	return Setelan.sudut()
 
 
 func berat() -> float:

@@ -485,7 +485,7 @@ func kamera() -> Transform3D:
 
 
 func fov() -> float:
-	return 70.0 + 6.0 * pow(clampf((absf(v) - 8.0) / 30.0, 0.0, 1.0), 2.0)
+	return Setelan.sudut() + 6.0 * pow(clampf((absf(v) - 8.0) / 30.0, 0.0, 1.0), 2.0)
 
 
 ## Untuk uji otomatis dan foto: ambil mobil parkir terdekat dari pemain lalu mulai mengemudi di (s, za).

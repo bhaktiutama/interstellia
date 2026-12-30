@@ -658,7 +658,7 @@ func langkah(dt: float) -> void:
 	pemain.global_position = t.origin
 	pemain.velocity = Vector3.ZERO
 	pemain.camera.global_transform = t
-	pemain.camera.fov = 70.0
+	pemain.camera.fov = Setelan.sudut()
 
 
 func _langkah_kapsul(dt: float) -> void:
@@ -910,7 +910,7 @@ func kamera() -> Transform3D:
 
 
 func fov() -> float:
-	return 70.0
+	return Setelan.sudut()
 
 
 func berat() -> float:

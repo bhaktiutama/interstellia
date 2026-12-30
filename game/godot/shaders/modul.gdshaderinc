@@ -9,6 +9,7 @@ uniform int jenis = 0;                       // 0 jendela, 1 muka toko, 2 lis at
 uniform vec2 acuan = vec2(3.0, 3.2);
 uniform vec3 bukaan = vec3(0.5, 0.6, 2.5);
 uniform vec3 titik_toko = vec3(0.0); uniform float jarak_toko = 0.0;      // toko dalam jarak ini berisi sungguhan (toko_isi.gd); kacanya digambar kaca_toko.gdshader
+uniform vec4 pintu = vec4(0.0); uniform vec4 daun_pintu = vec4(9.0, 9.0, 1.0, 0.0);      // toko yang pintunya terbuka (letak dan sudut), dan tepi daun pintu modul ini serta sisi engselnya
 varying vec3 v_dunia; varying vec3 v_ref; varying vec3 v_n; varying vec2 v_q; varying float v_ao; varying float v_bk; varying float v_buka;
 varying flat int v_k; varying flat ivec4 v_i; varying flat vec4 v_a; varying flat vec4 v_c; varying flat vec3 v_dd; varying flat float v_naik;
 varying flat vec3 v_T; varying flat vec3 v_U; varying flat vec3 v_Z;
@@ -37,6 +38,10 @@ void vertex() {
 	else if (jenis == 9) { p.x *= a.x; p.y -= abs(p.z) * c.x - 0.0; }
 	else if (jenis == 12) p *= vec3(a.x, b.y, a.y);
 	else if (jenis != 10) p.xy *= a;
+	if (jenis == 1 && pintu.w != 0.0 && VERTEX.x > daun_pintu.x - 0.002 && VERTEX.x < daun_pintu.y + 0.002 && VERTEX.y > 0.03 && VERTEX.y < 2.33 && VERTEX.z < -0.02 && VERTEX.z > -0.96 && distance(MODEL_MATRIX[3].xyz, pintu.xyz) < 0.3) {      // daun pintu berayun ke dalam
+		vec2 en = vec2((daun_pintu.z > 0.0 ? daun_pintu.x : daun_pintu.y) * a.x / acuan.x, daun_pintu.x > 0.7 && daun_pintu.y < 1.75 || daun_pintu.y < -0.7 ? -0.945 : -0.125); float sd2 = pintu.w * daun_pintu.z; vec2 r = p.xz - en; p.xz = en + vec2(r.x * cos(sd2) + r.y * sin(sd2), -r.x * sin(sd2) + r.y * cos(sd2));
+		v_n.xz = vec2(v_n.x * cos(sd2) + v_n.z * sin(sd2), -v_n.x * sin(sd2) + v_n.z * cos(sd2));
+	}
 #ifndef KACA_TOKO
 	if (jenis == 1 && (v_k == 3 || (VERTEX.z < -0.955 && NORMAL.z > 0.9)) && (v_i.w & 4) != 0 && distance(MODEL_MATRIX[3].xyz, titik_toko) < jarak_toko) p = vec3(0.0);
 #endif
@@ -44,6 +49,16 @@ void vertex() {
 	VERTEX = p; v_q = p.xy; v_dunia = (MODEL_MATRIX * vec4(p, 1.0)).xyz; v_naik = max(R_ST - length(MODEL_MATRIX[3].xy) - c.y, 0.0);
 }
 
+#ifdef MUKA_DALAM
+uniform float buka = 1.0;
+void fragment() {                                               // sisi dalam muka toko, dilihat pembeli: cahaya lampu toko, bukan cahaya jalan
+	if (v_k == 3) discard;
+	int n = int(v_c.z + 0.5); vec3 tk = warna_toko(acak(n * 7 + v_i.z, 42)); vec3 c = v_k == 2 ? tk * 0.8 + 0.03 : v_k == 5 || v_k == 9 ? tk + 0.02 : v_k == 4 || v_k == 10 ? vec3(0.10) : vec3(0.62, 0.58, 0.50);
+	vec3 L = normalize(vec3(0.25, 0.80, -0.55)); float d = 0.45 + 0.55 * abs(dot(normalize(v_n), L)); vec3 dr = texture(derau, v_q * 0.6).rgb;
+	vec3 siang = (st_garis * 0.55 + st_ambien) * 0.6; float terang = mix(0.36, 1.0, st_malam) * mix(1.0, buka, st_malam);
+	ALBEDO = c * (0.88 + 0.24 * dr.g) * d * (vec3(1.0, 0.86, 0.66) * terang * 0.62 + siang * 0.22) * (0.75 + 0.25 * v_ao);
+}
+#else
 void fragment() {
 	int g = v_i.x; int n = int(v_c.z + 0.5); float jarak = length(v_dunia - CAMERA_POSITION_WORLD);
 	Fas f; f.g = g; f.n = n; f.dd = v_dd; f.W = v_a.z; f.H = v_a.w; f.bay = v_a.x; f.fh = v_a.y; f.bi = v_i.z; f.fi = v_i.w;
@@ -84,3 +99,4 @@ void fragment() {
 }
 
 #include "cahaya_kota.gdshaderinc"
+#endif

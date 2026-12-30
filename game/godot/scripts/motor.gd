@@ -579,4 +579,4 @@ func kamera() -> Transform3D:
 
 
 func fov() -> float:
-	return 70.0 + 9.0 * pow(clampf((absf(v) - 6.0) / 22.0, 0.0, 1.0), 2.0)
+	return Setelan.sudut() + 9.0 * pow(clampf((absf(v) - 6.0) / 22.0, 0.0, 1.0), 2.0)

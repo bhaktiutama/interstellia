@@ -38,6 +38,8 @@ const UPGRADES := [
 	{"name": "Tangki air +400", "cost": 4},
 ]
 var upgrade_index := 0
+var benih_rahasia := 0       # letak acak benda di luar peta, tetap sepanjang satu simpanan
+var tas := {}                 # barang dari toko: id (belanja.gd BARANG) -> jumlah
 
 
 func _process(delta: float) -> void:
@@ -115,7 +117,7 @@ func to_dict() -> Dictionary:
 	return {
 		"station_hours": station_hours, "seeds": seeds, "harvested": harvested,
 		"water_tank": water_tank, "expeditions": expeditions, "materials": materials,
-		"tank_cap": tank_cap, "storage_cap": storage_cap, "has_robot": has_robot, "upgrade_index": upgrade_index,
+		"tank_cap": tank_cap, "storage_cap": storage_cap, "has_robot": has_robot, "upgrade_index": upgrade_index, "tas": tas, "benih_rahasia": benih_rahasia,
 	}
 
 
@@ -130,6 +132,8 @@ func from_dict(d: Dictionary) -> void:
 	storage_cap = int(d.get("storage_cap", storage_cap))
 	has_robot = bool(d.get("has_robot", has_robot))
 	upgrade_index = int(d.get("upgrade_index", upgrade_index))
+	benih_rahasia = int(d.get("benih_rahasia", benih_rahasia))
+	tas = d.get("tas", {}) if d.get("tas", {}) is Dictionary else {}
 
 
 func save_game(plots: Array, rumah: RumahPemain = null, lain := {}) -> void:

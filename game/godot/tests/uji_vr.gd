@@ -1,6 +1,6 @@
 extends Node
 ## Uji mode headset dengan headset tiruan (Monado, lihat docs/app/vr.md): gambar kedua mata, rig, tombol, menu, dan kenyamanan.
-## Argumen: --out folder (simpan gambar mata), --jam N, --titik kunci,kunci (hanya memotret tempat itu).
+## Argumen: --out folder (simpan gambar mata), --jam N, --titik kunci,kunci (hanya memotret tempat itu; kunci atau nama:x:z:arah:angguk, angguk ke atas positif).
 
 var main
 var gagal := 0
@@ -62,6 +62,30 @@ func potret(nama: String) -> void:
 	bayangan(false)
 
 
+## Berjalan masuk lewat pintu toko terdekat memakai stik headset, lalu menatap ke dalam.
+func _masuk_toko() -> void:
+	var bl: Belanja = main.belanja
+	var pl = main.player
+	var T: Dictionary = {}
+	for q in main.peta.kota.isi.terpasang():
+		if q["kaca"][0]["sisi"] == 0 and (T.is_empty() or q["o"].distance_to(pl.global_position) < T["o"].distance_to(pl.global_position)):
+			T = q
+	var k: Dictionary = T["kaca"][0]
+	var g: Vector3 = T["tr"] * Vector3((k["pintu"][0] + k["pintu"][1]) * 0.5, 0.0, 0.95 / Belanja._skala(T).y)
+	var up := Stasiun.atas(g)
+	var ar: Vector3 = -(T["tr"] as Transform3D).basis.z.normalized()
+	var ks := Stasiun.koord(g)
+	pl.pindah(ks.x, ks.y, rad_to_deg(atan2(ar.dot(Vector3(up.y, -up.x, 0.0)), ar.z)))
+	kepala.basis = Basis.IDENTITY
+	await masuk({}, 5)
+	for i in range(40):
+		await masuk({"gerak": Vector2(0, 1)}, 3)
+		if not bl.kini.is_empty() and Belanja.lokal(T, pl.global_position).y * Belanja._skala(T).y > 1.0:
+			break
+	cek("stik: masuk toko lewat pintu", not bl.kini.is_empty(), "jenis %d" % T["jenis"])
+	await masuk({}, 10)
+
+
 func _ready() -> void:
 	ModeVR.tiruan = {"kepala": kepala, "kosong": true}
 	Setelan.muat()
@@ -91,6 +115,21 @@ func _ready() -> void:
 	await masuk({}, 4)
 	if arg("--titik") != "":
 		for q in arg("--titik").split(","):
+			var u := String(q).split(":")
+			if u.size() > 1:
+				main.player.pindah(float(u[1]), float(u[2]), float(u[3]))
+				main.peta.perbarui(main.player.global_position, true)
+				kepala.basis = Basis(Vector3.RIGHT, deg_to_rad(float(u[4])))
+				await masuk({}, 20)
+				if u[0] == "toko":
+					await _masuk_toko()
+				for nm in arg("--tanpa").split(",", false):       # sembunyikan satu kelompok, untuk mencari penyebab macet
+					var sim: Array = {"dalam": [main.belanja._dalam], "isi": [main.peta.kota.isi], "kota": [main.peta.kota], "peta": [main.peta], "tumbuhan": [main.tumbuhan], "orang": [main.orang]}[nm]
+					for n in sim:
+						if n:
+							n.visible = false
+				await potret(u[0])
+				continue
 			main.ke_tempat(q)
 			var tg := []
 			for sg: float in [-1.0, 1.0]:

@@ -778,9 +778,11 @@ func _buat_setelan() -> Control:
 		s.value_changed.connect(func(x: float): ubah.call(k, x))
 		return s
 	S["mutu"] = int(S["mutu"])
+	S["sudut"] = int(S["sudut"])
 	baris.call("Kualitas gambar", pilih.call([0, 1, 2, 3, 4], Setelan.MUTU, "mutu"))
 	for k in [["Skala gambar menyesuaikan", "skala_dinamis"], ["Turun otomatis bila berat", "otomatis"], ["Layar penuh", "layar_penuh"], ["Keterangan di layar", "hud"]]:
 		baris.call(k[0], pilih.call([true, false], ["Ya", "Tidak"], k[1]))
+	baris.call("Sudut pandang", pilih.call([55, 60, 65, 70, 80, 90], ["55°", "60°", "65°", "70°", "80°", "90°"], "sudut"))
 	baris.call("Garis tepi halus (TAA)", pilih.call([true, false], ["Ya", "Tidak"], "taa"))
 	baris.call("Rona warna", pilih.call(["auto", "netral", "hangat", "film", "bw", "mati"], ["Otomatis", "Netral", "Hangat", "Film", "Hitam putih", "Mati"], "rona"))
 	baris.call("Burung", pilih.call([true, false], ["Ada", "Tidak ada"], "burung"))

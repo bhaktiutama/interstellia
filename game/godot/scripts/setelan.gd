@@ -6,7 +6,7 @@ const MUTU := ["Ultra", "Tinggi", "Sedang", "Rendah", "Hemat"]
 ## Skala gambar, ukuran bayangan, SSAO, cahaya mekar, MSAA, kepadatan mobil, jarak rumput dan pohon (pengali).
 const PRESET := [[1.0, 4096, true, true, 2, 1.0, 1.0], [1.0, 4096, true, true, 1, 1.0, 1.0], [0.85, 2048, false, true, 0, 0.6, 0.85], [0.75, 2048, false, true, 0, 0.35, 0.7], [0.6, 1024, false, false, 0, 0.25, 0.55]]
 
-static var isi := {"versi_gambar": 0, "youtube": "", "mutu": 1, "otomatis": true, "skala_dinamis": true, "suara": 0.9, "musik": 0.5, "langkah": 1.0, "bahasa": "id", "kepala": 1.0, "tikus": 1.0, "balik_terbang": false, "hud": true, "pejalan": 1.0, "burung": true, "daun": "campur", "rona": "auto", "taa": false, "layar_penuh": false,
+static var isi := {"versi_gambar": 0, "youtube": "", "mutu": 1, "sudut": 70, "otomatis": true, "skala_dinamis": true, "suara": 0.9, "musik": 0.5, "langkah": 1.0, "bahasa": "id", "kepala": 1.0, "tikus": 1.0, "balik_terbang": false, "hud": true, "pejalan": 1.0, "burung": true, "daun": "campur", "rona": "auto", "taa": false, "layar_penuh": false,
 	"mutu_vr": 3, "vr_belok": 30, "vr_vinyet": 1, "vr_resolusi": 1.0, "vr_tajam": "otomatis", "vr_tinggi": 0.0, "vr_jalan": 0}
 static var skala := 1.0                                   # skala dinamis saat ini
 static var _t_turun := 0.0
@@ -74,6 +74,11 @@ static func simpan() -> void:
 		f.store_string(JSON.stringify(d, "\t"))
 
 
+## Sudut pandang tegak (derajat) saat jalan kaki dan berkendara, dipilih pemain. 70 = sekitar 102 mendatar di layar 16:9. Di headset lensanya yang menentukan.
+static func sudut() -> float:
+	return clampf(float(isi["sudut"]), 50.0, 95.0)
+
+
 static func baris() -> Array:
 	return PRESET[int(isi["mutu"])]
 
@@ -88,7 +93,7 @@ static func terapkan(main) -> void:
 	vp.fsr_sharpness = 1.1                              # 0 paling tajam; bawaan 0,2 membuat garis gelap di tepi daun, rumput, dan genteng
 	var m := clampi(int(isi["mutu"]), 0, 4)             # tanpa MSAA kusen 4 cm di jarak 35 m jadi titik-titik hitam; lukisannya di shader lebih bersih dan separuh segitiganya
 	KotaDekat.jangkau = [72.0, 72.0, 34.0, 28.0, 22.0][m]
-	KotaDekat.jarak_toko = [44.0, 36.0, 26.0, 18.0, 0.0][m]
+	KotaDekat.jarak_toko = [44.0, 36.0, 26.0, 18.0, 9.0][m]
 	KotaDekat.lod0 = [46.0, 46.0, 22.0, 16.0, 12.0][m]
 	RumahDekat.faktor = [1.0, 0.8, 0.3, 0.25, 0.2][m]
 	RenderingServer.global_shader_parameter_set("st_hemat", [0, 0, 1, 2, 2][m])
@@ -102,6 +107,8 @@ static func terapkan(main) -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW][int(isi["mutu"])])
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if int(isi["mutu"]) < 3 else Viewport.SCREEN_SPACE_AA_FXAA
 	vp.use_taa = bool(isi["taa"]) and q[0] >= 1.0
+	if main.vr == null and main.player and main.player.kendaraan == null:
+		main.player.camera.fov = sudut()
 	main.cahaya.mode_rona = String(isi["rona"])
 	main.cahaya.mutu = int(isi["mutu"])
 	main.awan.atur(int(isi["mutu"]))

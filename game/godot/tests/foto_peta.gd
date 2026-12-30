@@ -3,6 +3,8 @@ extends Node
 ##   godot --path game/godot --resolution 1280x720 res://tests/foto_peta.tscn -- --out <folder> --titik cooper,nyc --jam 10
 
 
+var _no_masuk := 0
+
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	var ambil := func(k: String, d: String) -> String:
@@ -15,6 +17,8 @@ func _ready() -> void:
 	Setelan.isi["otomatis"] = false                      # mutu dikunci: tanpa ini mesin foto yang lambat menurunkan mutu dan skala gambar sendiri
 	Setelan.isi["skala_dinamis"] = false
 	Setelan.isi["mutu"] = int(ambil.call("--mutu", "1"))
+	if OS.get_cmdline_user_args().has("--benih"):           # letak benda acak yang tetap, untuk foto
+		GameState.benih_rahasia = int(OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--benih") + 1])
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	print("muat ", Time.get_ticks_msec() - t0, " ms")
@@ -178,6 +182,24 @@ func _ready() -> void:
 			main.mobil.gas_uji = 0.6 if main.mobil.v > 1.0 else 0.0
 			main.mobil.toleh = deg_to_rad(float(ambil.call("--toleh", "0")))
 			main.mobil.lihat = deg_to_rad(float(ambil.call("--lihat", "-5")))
+		if a.has("--masuk"):                   # --masuk 22:0.6:1.2:180:-8 = di dalam toko terpasang terdekat berjenis itu: x, z model, arah terhadap ruangan, angguk
+			var qa := String(ambil.call("--masuk", "0")).split(";")      # satu per titik, dipisah titik koma
+			var qm := qa[mini(_no_masuk, qa.size() - 1)].split(":")
+			_no_masuk += 1
+			var bl: Belanja = main.belanja
+			var pilih: Dictionary = {}
+			for T in main.peta.kota.isi.terpasang():
+				if T["jenis"] == int(qm[0]) and (pilih.is_empty() or T["o"].distance_to(main.player.global_position) < pilih["o"].distance_to(main.player.global_position)):
+					pilih = T
+			if not pilih.is_empty():
+				bl.taruh(pilih, Vector2(float(qm[1]), float(qm[2])))
+				var bs: Basis = pilih["tr"].basis
+				var ar2 := -bs.z.normalized() * cos(deg_to_rad(float(qm[3]))) + bs.x.normalized() * sin(deg_to_rad(float(qm[3])))
+				print("MASUK ", pilih["jenis"], " ", pilih["kaca"].map(func(q): return q["modul"]), " d ", bs.z.length(), " lokal ", Belanja.lokal(pilih, main.player.global_position), " balik ", bs.determinant() < 0.0, " kata ", main.peta.kota.isi.data(pilih["jenis"])["nama"])
+				var up2 := Stasiun.atas(main.player.global_position)
+				main.player.arah = atan2(ar2.dot(Vector3(up2.y, -up2.x, 0.0)), ar2.z)
+				main.player._tegakkan()
+				main.player.angguk(deg_to_rad(float(qm[4]) if qm.size() > 4 else -6.0))
 		if a.has("--parkir"):                  # motor terparkir di depan kamera, --jarak meter
 			var pm = main.player
 			var arah0: float = pm.arah
@@ -207,6 +229,7 @@ func _ready() -> void:
 				main.layar.buka(hal)
 			k += "-" + hal
 		main.serangga._ada = 1.0
+		Penutup.aktif = not a.has("--tanpa-penutup")
 		if a.has("--basah"):                       # --basah 0.95 = jalan sesudah hujan
 			main.hujan.basah = float(ambil.call("--basah", "0.95"))
 		RenderingServer.render_loop_enabled = false        # bingkai pemanasan tidak digambar: di prosesor tanpa GPU tiap gambar makan belasan detik
@@ -214,6 +237,9 @@ func _ready() -> void:
 			await get_tree().process_frame
 		main.cahaya.perbarui(GameState.jam(), main.player.global_position, 0.0, main.awan.tutup, main.awan.pekat)      # mata sudah terbiasa dan kabut hutan sudah penuh, seperti sesudah beberapa detik di tempat itu
 		RenderingServer.render_loop_enabled = true
+		if a.has("--ambil"):                       # ambil barang yang sedang dilihat di toko dan pegang di depan mata
+			print("AMBIL ", main.belanja.aksi(), " ", main.belanja.lakukan())
+			main.belanja._t_tangan = 0.4
 		for i in range(int(ambil.call("--gambar", "2"))):
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(out.path_join("gd-%s%s.png" % [k, "" if jam < 18.0 else "-malam"]))
@@ -236,7 +262,11 @@ func _ready() -> void:
 					var kt := Stasiun.koord(t["o"])
 					var kn := Stasiun.koord(t["o"] + t["tr"].basis.z.normalized())
 					var ps := Vector2(Stasiun.bungkus(kn.x - kt.x), kn.y - kt.y)
-					print("TOKO %s %d %s s %.1f za %.1f arah %.0f jarak %.0f buka %.2f" % [k, t["jenis"], t["modul"], Stasiun.bungkus(kt.x), kt.y, rad_to_deg(atan2(-ps.x, -ps.y)), t["o"].distance_to(get_viewport().get_camera_3d().global_position), t["buka"]])
+					print("TOKO %s %d %s s %.1f za %.1f arah %.0f jarak %.0f buka %.2f" % [k, t["jenis"], "/".join(t["kaca"].map(func(q): return q["modul"])), Stasiun.bungkus(kt.x), kt.y, rad_to_deg(atan2(-ps.x, -ps.y)), t["o"].distance_to(get_viewport().get_camera_3d().global_position), t["buka"]])
+		if a.has("--kupas"):
+			await _kupas(k, String(ambil.call("--kupas", "")).split(","))
+		if a.has("--rincian"):
+			_rincian()
 		if a.has("--tunjuk"):                      # --tunjuk 320:190 = benda apa saja yang dilewati sinar dari titik layar itu
 			_tunjuk(String(ambil.call("--tunjuk", "0:0")))
 		print(k, " panggilan gambar ", r.get_rendering_info(r.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " segitiga ", r.get_rendering_info(r.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " vram MB ", r.get_rendering_info(r.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)
@@ -326,3 +356,80 @@ func _bedah(main: Node) -> void:
 		n.position = pos
 		if d.x - q.x > 20000 or d.y - q.y > 20000 or d.z - q.z > 15:
 			print("BEDAH %-34s terlihat %6.2f jt  bayangan %6.2f jt  %4d gambar" % [str(main.get_path_to(n)).left(34), (d.x - q.x) / 1e6, (d.y - q.y) / 1e6, d.z - q.z])
+
+
+## Segitiga menurut asal benda: yang kotaknya masuk pandangan, dan yang kotaknya di luar atau di luar jangkauan tidak dihitung.
+func _rincian() -> void:
+	var kam := get_viewport().get_camera_3d()
+	var bid := kam.get_frustum()
+	var jml := {}
+	for n: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if not g.is_visible_in_tree():
+			continue
+		var bb := g.global_transform * g.get_aabb()
+		var luar := false
+		for b: Plane in bid:
+			var q := bb.get_support(-b.normal)
+			if b.distance_to(q) > 0.0:
+				luar = true
+		var jr := kam.global_position.distance_to(bb.get_center())
+		if luar or jr < g.visibility_range_begin or (g.visibility_range_end > 0.0 and jr > g.visibility_range_end):
+			continue
+		var m: Mesh = null
+		var c := 1
+		if g is MeshInstance3D:
+			m = g.mesh
+		elif g is MultiMeshInstance3D and g.multimesh:
+			m = g.multimesh.mesh
+			c = g.multimesh.visible_instance_count if g.multimesh.visible_instance_count >= 0 else g.multimesh.instance_count
+		if m == null or c == 0:
+			continue
+		var tri := 0
+		if m is ArrayMesh:
+			for i in range(m.get_surface_count()):
+				var l: int = m.surface_get_array_index_len(i)
+				tri += (l if l > 0 else m.surface_get_array_len(i)) / 3
+		else:
+			tri = m.get_faces().size() / 3
+		var pt := String(g.get_path()).split("/")
+		var nm := "/".join(pt.slice(4, 7)).left(46) + (" BAYANG" if g.cast_shadow == 3 else "")
+		var e: Array = jml.get(nm, [0, 0, 0])
+		jml[nm] = [e[0] + tri * c, e[1] + 1, e[2] + c]
+	var ks := jml.keys()
+	ks.sort_custom(func(x, y) -> bool: return jml[x][0] > jml[y][0])
+	for k in ks.slice(0, 45):
+		print("RINCI %-52s segitiga %8d gambar %4d contoh %7d" % [k, jml[k][0], jml[k][1], jml[k][2]])
+
+
+## Harga tiap kelompok benda di pandangan ini: kelompoknya disembunyikan sebentar, lalu waktu gambar (--gpu-profile) dibandingkan dengan sebelum dan sesudahnya.
+func _kupas(titik: String, _pilih: PackedStringArray) -> void:
+	var main: Node = get_tree().root.find_child("Peta", true, false).get_parent()
+	var klp := {"orang": [main.orang], "perabot": [main.peta.perabot], "kota": [main.peta.kota], "toko": [main.peta.kota.isi], "pohon": [main.tumbuhan.pohon], "rumput": [], "jauh": [main.peta.get_node("Jauh")], "dasar": [main.peta.get_node("Dasar")], "mobil": [], "bayangan": []}
+	for n in main.tumbuhan.get_children():
+		if n != main.tumbuhan.pohon:
+			klp["rumput"].append(n)
+	for c in main.get_children():
+		if c is LaluLintas:
+			klp["mobil"].append(c)
+	var ukur := func(nama: String) -> void:
+		for i in range(4):
+			await RenderingServer.frame_post_draw
+		print("%s|%s panggilan" % [titik, nama])
+	await ukur.call("asli")
+	for k in klp:
+		var tadi := []
+		if k == "bayangan":
+			main.cahaya.matahari.shadow_enabled = false
+		for n in klp[k]:
+			if n is Node3D and n.visible:
+				tadi.append(n)
+				n.visible = false
+		await ukur.call(k)
+		for n in tadi:
+			n.visible = true
+		if k == "bayangan":
+			main.cahaya.matahari.shadow_enabled = true
+		if k in ["perabot", "pohon"]:
+			await ukur.call("asli")
+	await ukur.call("asli")

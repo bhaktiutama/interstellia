@@ -25,6 +25,8 @@ var player  # CharacterBody3D dengan player.gd
 var motor: Motor
 var mobil: Mobil
 var rumah: RumahPemain
+var belanja: Belanja
+var rahasia: Rahasia
 var awan: Awan
 var trem: Trem
 var lalu: LaluLintas
@@ -165,6 +167,17 @@ func _susun_langit() -> void:
 	rumah.pesan.connect(_say)
 	rumah.minta_link.connect(func(): layar.buka("youtube"))
 	player.rumah = rumah
+	belanja = Belanja.new()
+	belanja.name = "Belanja"
+	add_child(belanja)
+	belanja.pasang(peta, player)
+	belanja.pesan.connect(_say)
+	rahasia = Rahasia.new()
+	rahasia.name = "Rahasia"
+	add_child(rahasia)
+	rahasia.hijau = tumbuhan._hijau
+	rahasia.pasang(peta, player)
+	rahasia.pesan.connect(_say)
 
 
 func _susun_angkutan() -> void:
@@ -355,6 +368,7 @@ func ke_tempat(kunci: String) -> void:
 			if mobil.dikendarai:
 				mobil.turun(true)
 			rumah._keluar()
+			belanja.keluar()
 			aksi.lepas()
 			player.pindah(q["s"], q["za"], q["hd"], q["pt"])
 			peta._antre.clear()
@@ -370,6 +384,7 @@ func ke_titik(s: float, za: float) -> void:
 	if mobil.dikendarai:
 		mobil.turun(true)
 	rumah._keluar()
+	belanja.keluar()
 	aksi.lepas()
 	player.pindah(s, clampf(za, 2.0, 7998.0), rad_to_deg(player.arah), 0.0)
 	peta._antre.clear()
@@ -615,11 +630,13 @@ func simpan() -> void:
 	if player.kendaraan == null and rumah.kini == null and not hub.di_dek:
 		var k := Stasiun.koord(player.global_position)
 		d["pos"] = [k.x, k.y, rad_to_deg(player.arah)]
+	d["temuan"] = rahasia.data_simpan()
 	GameState.save_game(plots, rumah, d)
 
 
 func muat() -> void:
 	var d := GameState.load_game(plots, rumah)
+	rahasia.pulihkan(d.get("temuan", {}))
 	if d.has("cuaca"):
 		awan.mode = d["cuaca"]
 		awan.keadaan = d["keadaan"]
@@ -705,11 +722,18 @@ func _process(delta: float) -> void:
 	tumbuhan.perbarui(p)
 	rumah.sudut_putar = cahaya._sudut
 	rumah.perbarui(delta)
+	belanja.perbarui(delta)
+	rahasia.malam = cahaya.malam
+	rahasia.perbarui(delta)
 	cermin.perbarui(player.camera if player.camera.current else null, vr == null and not di_menu and rumah.kini == null and not motor.dikendarai and not mobil.dikendarai and not foto.aktif, delta)
 	if di_menu:
 		return
 	var t = player.target()
 	var ar := rumah.aksi()
+	if ar.is_empty():
+		ar = belanja.aksi()
+	if ar.is_empty():
+		ar = rahasia.aksi()
 	if ar.is_empty():
 		ar = aksi.aksi()
 	if ar.is_empty() and t and t.has_method("prompt"):
