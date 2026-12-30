@@ -81,9 +81,23 @@ static func mesh_custom(m: Mesh) -> ArrayMesh:
 	for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_INDEX, Mesh.ARRAY_TEX_UV]:
 		r[k] = a[k]
 	r[Mesh.ARRAY_CUSTOM0] = b
+	if a[Mesh.ARRAY_TEX_UV] != null and a[Mesh.ARRAY_INDEX] != null:
+		r[Mesh.ARRAY_TEX_UV] = _tanpa_ao_buta(a)
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r, [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	return am
+
+
+## Bidang lebar yang semua sudutnya tertanam di benda lain (papan gantung di dalam bingkainya) mendapat keterbukaan panggang 0 dan tampil hitam pekat.
+static func _tanpa_ao_buta(a: Array) -> PackedVector2Array:
+	var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for i in range(0, ix.size(), 3):
+		if u[ix[i]].x < 0.06 and u[ix[i + 1]].x < 0.06 and u[ix[i + 2]].x < 0.06 and (v[ix[i + 1]] - v[ix[i]]).cross(v[ix[i + 2]] - v[ix[i]]).length_squared() > 0.09:
+			for t in range(3):
+				u[ix[i + t]] = Vector2(0.8, 0.7)
+	return u
 
 
 static func bahan(derau: Texture2D, rona := 1.0) -> ShaderMaterial:
