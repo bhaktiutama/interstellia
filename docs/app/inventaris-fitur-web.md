@@ -35,7 +35,7 @@ Tiap berkas berisi tabel fitur, rumus yang bisa disalin, data peta, dan cakupan 
 | `shared/` | Semua modul .js; `buildV3` di kestrel.js dan jalur WebGL mentah di vr.js dibaca cepat |
 | `detail.html` ketiga experience, `prototipe.html`, `ui.css` | Tidak dibaca (halaman penjelasan, bukan dunia 3D) |
 
-Status tiap baris ada di `cocok-cooper.md` (687 jadi, 8 dengan cara lain, 1 sebagian, sisanya hanya berlaku di peramban). Yang ditambahkan di luar versi web ada di
+Status tiap baris ada di `cocok-cooper.md` (688 jadi, 8 dengan cara lain, sisanya hanya berlaku di peramban). Yang ditambahkan di luar versi web ada di
 `tambahan-di-luar-web.md`. Gargantua dan Millar belum dibuat di Godot.
 
 ## Perbandingan dengan cabang main, 25 Desember 2026

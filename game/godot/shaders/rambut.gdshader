@@ -21,7 +21,7 @@ void fragment() {
 global uniform sampler2D st_awan : filter_linear, repeat_enable;
 float kilap(vec3 T, vec3 H, float e) { float th = dot(T, H); return smoothstep(-1.0, 0.0, th) * pow(max(1.0 - th * th, 0.0), e); }
 void light() {
-	vec3 L = LIGHT; vec3 cw = LIGHT_COLOR / 3.14159; float at = ATTENUATION; float d = dot(NORMAL, LIGHT);
+	vec3 L = LIGHT; vec3 cw = LIGHT_COLOR / 3.14159; float at = LIGHT_IS_DIRECTIONAL ? ATTENUATION : min(ATTENUATION, 0.8); float d = dot(NORMAL, LIGHT);      // kepala persis di bawah bohlam tidak menyala putih
 	if (LIGHT_IS_DIRECTIONAL) { L = normalize((VIEW_MATRIX * vec4(atas_di(v_dunia), 0.0)).xyz); d = dot(NORMAL, L); cw = st_garis * (1.0 - 0.92 * textureLod(st_awan, vec2(atan(v_dunia.y, v_dunia.x) * R_ST / KEL, 0.5 - v_dunia.z / 8000.0), 0.0).r) * 0.62; }
 	DIFFUSE_LIGHT += cw * (0.22 + 0.78 * clamp((d + 0.35) / 1.35, 0.0, 1.0)) * mix(0.35, 1.0, at);
 	vec3 H = normalize(L + VIEW); vec3 T = dot(v_tg, VIEW_MATRIX[1].xyz) > 0.0 ? -v_tg : v_tg; float m = smoothstep(-0.15, 0.5, d) * at * min(v_c.r * 1.4, 1.0);

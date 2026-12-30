@@ -442,8 +442,21 @@ func _tanpa_gerak(m: ArrayMesh) -> ArrayMesh:
 	var buang := PackedByteArray()
 	buang.resize(v.size())
 	var ada := false
+	var w: PackedColorArray = a[Mesh.ARRAY_COLOR] if a[Mesh.ARRAY_COLOR] != null else PackedColorArray()
 	for i in range(v.size()):
-		if v[i].x < 850.0 or v[i].z > -1400.0:                     # semuanya di za < 2.600 dekat s = 0
+		if v[i].x < 850.0:
+			continue
+		if v[i].x > 990.0 and w.size() > 0 and w[i].r + w[i].g + w[i].b < 0.01:      # bidang cahaya peron versi web (aditif, hitam di siang hari): di sini lampu sungguhan (lampu_lapak.gd)
+			var kp := Stasiun.koord(v[i])
+			var sp := Stasiun.bungkus(kp.x)
+			if sp > 1.3 and sp < 6.3 and kp.z > 0.355 and kp.z < 0.372:
+				for h in Trem.HALTE:
+					if absf(kp.y - h[0]) < 8.2:
+						buang[i] = 4
+						ada = true
+			if buang[i] > 0:
+				continue
+		if v[i].z > -1400.0:                                       # sisanya di za < 2.600 dekat s = 0
 			continue
 		var k := Stasiun.koord(v[i])
 		var s := Stasiun.bungkus(k.x)

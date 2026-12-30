@@ -14,9 +14,9 @@ Peringatan: "jadi" berarti kodenya ada, bukan bahwa setiap baris sudah dilihat d
 
 | Keadaan | Jumlah baris |
 |---|---|
-| jadi | 687 |
+| jadi | 688 |
 | cara lain | 8 |
-| sebagian | 1 |
+| sebagian | 0 |
 | belum | 0 |
 | khusus web | 37 |
 

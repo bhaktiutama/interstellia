@@ -23,3 +23,8 @@ yang dipindah atau dibuang karenanya.
 | Suara langkah buatan sendiri, 10 ragam jalan dan 10 ragam lari untuk enam permukaan | di mana saja | Setelan "Langkah kaki" |
 | Panjang langkah tumbuh bersama laju (lari 3,0 langkah per detik, dulu 3,8) | jalan kaki | `_kepala` di `player.gd` |
 | Mutu awal dipilih menurut kartu grafis, naik sendiri bila longgar | Setelan | "Turun otomatis bila berat" |
+| Semua toko bisa dimasuki dan barangnya bisa diambil (gratis) | kota | `toko-bisa-dimasuki.md` |
+| Sudut pandang bisa dipilih, 55 sampai 90 derajat tegak (bawaan 70) | Setelan | "Sudut pandang" |
+| Lampu di bibir kolam air mancur dan di bawah atap halte trem menerangi lantainya | New York, 8 halte trem | `lampu_lapak.gd` |
+| Pengunjung alun-alun ditambah sampai 56 orang (dulu 34) | alun-alun kota | `n` di `alun_orang.gd` |
+| Beberapa hal kecil yang tidak ditulis di sini | di mana saja | berkas berawalan SPOILER |

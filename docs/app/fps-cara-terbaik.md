@@ -45,7 +45,7 @@ Diukur dengan penggambar perangkat lunak di mesin tanpa kartu grafis (`foto_peta
 | New York melihat ke atas | -2% | 4,30 juta menjadi 3,85 juta |
 | Jalan rumah dan toko (32:866) | -2% | 2,09 juta menjadi 1,53 juta |
 | Alun-alun (24:900) | -7% | 2,56 juta menjadi 2,17 juta |
-| Depan deretan toko (229:600) | -12% | 5,04 juta menjadi 4,41 juta |
+| Depan deretan toko (229:600) | -12 sampai -27% (dua kali ukur) | 5,04 juta menjadi 4,02 juta |
 | Hutan | -14% | 4,43 juta menjadi 4,06 juta |
 
 Yang terlihat dari ukuran:

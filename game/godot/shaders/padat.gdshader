@@ -18,7 +18,7 @@ void fragment() {
 	ROUGHNESS = UV.x; METALLIC = UV.y;
 	vec3 nd = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float jarak = length(v_dunia - CAMERA_POSITION_WORLD);
-	EMISSION = v_w.rgb * v_w.a * (1.0 + mix(16.0, 1.2, smoothstep(60.0, 500.0, jarak)) * st_malam);      // lensa lampu lebih terang dari layar putih, jadi bersinar (bloom); yang di seberang cukup titik terang
+	EMISSION = v_w.rgb * v_w.a * (1.0 + mix(max(v_w.r, max(v_w.g, v_w.b)) - min(v_w.r, min(v_w.g, v_w.b)) < 0.03 ? 3.0 : 16.0, 1.2, smoothstep(60.0, 500.0, jarak)) * st_malam);      // lensa lampu lebih terang dari layar putih, jadi bersinar (bloom); yang di seberang cukup titik terang; panel putih yang lebar (atap halte) lebih redup
 	// benda polos dari peta: beton bila kelabu dan kasar, cat bila berwarna, masing-masing dengan warna, kekasaran, dan relief dari tekstur kota
 	float dk = 1.0 - smoothstep(20.0, 90.0, jarak); if (dk > 0.0) {
 		vec3 up = atas_di(v_dunia); vec3 T = vec3(up.y, -up.x, 0.0); vec3 q = vec3(atan(v_dunia.y, v_dunia.x) * R_ST, R_ST - length(v_dunia.xy), v_dunia.z); vec3 m = vec3(abs(dot(nd, T)), abs(dot(nd, up)), abs(nd.z));

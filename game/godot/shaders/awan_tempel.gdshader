@@ -16,8 +16,8 @@ vec4 ambil(vec2 uv, float sisi) {              // rata 9 cuplikan bertenda: meng
 }
 
 void fragment() {
-	float z = texture(kedalaman, SCREEN_UV).r; vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0); p.xyz /= p.w;
-	vec3 d = (INV_VIEW_MATRIX * vec4(p.xyz, 0.0)).xyz; float D = z <= 0.0 ? 1e6 : length(d); d = normalize(d);
+	float z = texture(kedalaman, SCREEN_UV).r; vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0); vec4 pd = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, 0.5, 1.0);
+	vec3 d = normalize((INV_VIEW_MATRIX * vec4(pd.xyz / pd.w, 0.0)).xyz); float D = min(length(p.xyz) / max(abs(p.w), 1e-7), 1e6);
 	vec4 s = potongan_awan(CAMERA_POSITION_WORLD, d); vec3 k = transpose(arah) * d; vec2 uv = vec2(k.x, k.y) / max(-k.z, 1e-3) / bidang; vec4 a = vec4(0.0);
 	if (-k.z > 0.0 && max(abs(uv.x), abs(uv.y)) < 1.0) {
 		uv = vec2(uv.x * 0.5 + 0.5, 0.5 - uv.y * 0.5);

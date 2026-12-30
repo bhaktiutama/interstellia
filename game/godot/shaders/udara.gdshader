@@ -16,23 +16,25 @@ uniform float hutan = 0.0;         // berkas di sela tajuk Hutan Lebat
 uniform float halus = 0.0;         // 1 = tanpa TAA (headset): awan di sepanjang berkas diambil tiga kali per langkah supaya tidak bergaris
 uniform vec3 sinar = vec3(0.0);    // warna sinar Matahari x terang
 
+// Letak di peta awan; batasnya membuat hitungan yang tak hingga (langit di headset) tidak pernah sampai ke pembacaan tekstur.
+vec2 di_awan(vec3 q) { return clamp(vec2(atan(q.y, q.x) * R_ST / KEL, 0.5 - q.z / 8000.0), vec2(-1.0), vec2(2.0)); }
+
 void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
 
 void fragment() {
 	float z = texture(kedalaman, SCREEN_UV).r;
-	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0); p.xyz /= p.w;
-	vec3 a = CAMERA_POSITION_WORLD; vec3 d = (INV_VIEW_MATRIX * vec4(p.xyz, 0.0)).xyz; float D = length(d); d /= max(D, 1e-4);
+	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0); vec4 pd = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, 0.5, 1.0);      // arah dari titik dekat: langit bisa berjarak tak hingga
+	vec3 a = CAMERA_POSITION_WORLD; vec3 d = normalize((INV_VIEW_MATRIX * vec4(pd.xyz / pd.w, 0.0)).xyz); float D = min(length(p.xyz) / max(abs(p.w), 1e-7), 1e5);
 	float ig = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	vec3 tambah = vec3(0.0); float tutup = 0.0;
 	if (berkas > 0.0) {
 		float L = min(D, 8500.0); float lod = langkah < 20 ? 2.0 : 1.0; float gelap = 0.0; float hz = 0.0; float br = 0.0;
 		for (int i = 0; i < langkah; i++) {
 			float x = (float(i) + mix(0.25 + 0.5 * ig, ig, halus)) / float(langkah); float t = L * x * x; float dt = 2.0 * L * x / float(langkah); vec3 q = a + d * t; float r = length(q.xy);
-			if (r > R_ST || abs(q.z) > 4000.0) continue;
-			float aw = textureLod(st_awan, vec2(atan(q.y, q.x) * R_ST / KEL, 0.5 - q.z / 8000.0), lod).r;
-			if (halus > 0.5) for (int k = -1; k < 2; k += 2) { vec3 q2 = q + d * dt * 0.33 * float(k); aw += textureLod(st_awan, vec2(atan(q2.y, q2.x) * R_ST / KEL, 0.5 - q2.z / 8000.0), 1.0).r; }
-			if (halus > 0.5) aw /= 3.0;
-			 float lit = 1.0 - clamp(aw * 1.6, 0.0, 1.0) * smoothstep(560.0, 760.0, r);
+			if (r > R_ST || abs(q.z) > 4000.0) break;                 // tabungnya cembung: sekali keluar tidak masuk lagi
+			float aw = textureLod(st_awan, di_awan(q), lod).r;
+			if (halus > 0.5) { vec3 g = d * dt * 0.33; aw = (aw + textureLod(st_awan, di_awan(q - g), 1.0).r + textureLod(st_awan, di_awan(q + g), 1.0).r) / 3.0; }
+			float lit = 1.0 - clamp(aw * 1.6, 0.0, 1.0) * smoothstep(560.0, 760.0, r);
 			float ft = st_kabut_k * t; gelap += 2.0 * st_kabut_k * ft * exp(-ft * ft) * dt * (1.0 - lit);
 			float c2 = dot(q.xy / max(r, 1.0), -d.xy); hz += max(lit - 0.45, 0.0) * (0.5 + 0.375 / pow(1.25 - min(c2, 1.0), 1.5)) * dt * (1.0 - smoothstep(4000.0, 8000.0, t)) * smoothstep(20.0, 200.0, r);
 			float tt = (4000.0 - q.z) / max(st_surya.z, 0.05); br += (1.0 - smoothstep(900.0, 1000.0, length(q.xy + st_surya.xy / max(length(st_surya), 1e-3) * tt))) * dt;

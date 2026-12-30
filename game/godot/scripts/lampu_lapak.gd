@@ -1,6 +1,6 @@
 class_name LampuLapak
 extends Node3D
-## Cahaya malam pasar dan alun-alun: bohlam gantung di tiap lapak, kabel untaian lampu alun-alun, dan 14 lampu yang berpindah ke tempat terdekat.
+## Cahaya malam pasar dan alun-alun: bohlam gantung di tiap lapak, kabel untaian lampu alun-alun, atap halte trem, dan 14 lampu yang berpindah ke tempat terdekat.
 
 const TINGGI := 2.12
 const JUMLAH := 14
@@ -10,6 +10,7 @@ var _mm: MultiMeshInstance3D
 var _bahan: StandardMaterial3D
 var _t := 0.0
 var _n_lapak := 0
+var _halte := {}                                          # nomor tempat -> true: lampu rendah berjangkau sedang (halte trem, bibir kolam)
 
 
 func pasang(p: Peta, lapak: Array) -> void:
@@ -38,6 +39,14 @@ func pasang(p: Peta, lapak: Array) -> void:
 	_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mm)
 	_untaian(p)
+	for h in Trem.HALTE:                                  # lampu atap halte trem menerangi peronnya
+		for z in [-3.2, 3.2]:
+			_lapak.append(Stasiun.di(3.6, h[0] + z, 2.05).origin)
+			_halte[_lapak.size() - 1] = true
+	for a in range(4):                                     # lampu bibir kolam air mancur New York
+		var q: Vector2 = KotaDekat.KOLAM + Vector2.from_angle(a * PI * 0.5 + 0.7) * 5.6
+		_lapak.append(Stasiun.di(q.x, q.y, 0.9).origin)
+		_halte[_lapak.size() - 1] = true
 	for i in range(JUMLAH):
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.76, 0.48)
@@ -53,7 +62,7 @@ func perbarui(dt: float, kamera: Vector3, malam: float, mutu: int) -> void:
 	_t -= dt
 	_bahan.emission_energy_multiplier = 7.0 * malam
 	for l in _lampu:
-		l.light_energy = (3.2 if l.omni_range < 9.0 else 6.5) * malam
+		l.light_energy = (2.4 if l.omni_range < 8.0 else 2.6 if l.omni_range < 11.0 else 6.5) * malam
 	if _t > 0.0:
 		return
 	_t = 0.4
@@ -69,7 +78,7 @@ func perbarui(dt: float, kamera: Vector3, malam: float, mutu: int) -> void:
 		_lampu[i].visible = ya
 		if ya:
 			_lampu[i].global_position = _lapak[dekat[i][1]]
-			_lampu[i].omni_range = 7.5 if dekat[i][1] < _n_lapak else 14.0      # tiang untaian alun-alun menerangi lebih lebar
+			_lampu[i].omni_range = 7.5 if dekat[i][1] < _n_lapak else 10.0 if _halte.has(dekat[i][1]) else 14.0      # tiang untaian alun-alun menerangi lebih lebar
 
 
 ## Kabel antar bohlam untaian (bohlam dan tiangnya dari peta versi web); tiap tiang juga jadi tempat lampu.

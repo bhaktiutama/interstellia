@@ -12,6 +12,7 @@ uniform float nyala_siang = 0.06;
 uniform float aus_cat = 1.0;                 // 0 = cat dalam ruangan, tanpa karat
 uniform vec3 langit2 = vec3(0.0);            // cahaya plafon untuk benda di dalam gedung besar; ambien luar ikut meredup
 uniform bool nyala_tetap = false;            // lampu dalam ruangan sama terang siang dan malam
+uniform float tenda = 0.0;                  // lapak: cahaya yang menembus kain tenda dan dipantulkan trotoar ke dagangan di bawahnya
 uniform vec2 rentang = vec2(0.0, 1e6);      // jarak tempat tingkat detail ini tampil
 uniform bool ikut = true;                    // true = diukur dari pemain, false = dari titik pemilihan terakhir (perabot_kota.gd)
 uniform vec2 acu = vec2(0.0);
@@ -83,7 +84,7 @@ void fragment() {
 	if (jalan.w > 0.5 && jalan.y > 0.0 && v_lok.y > jalan.z * 0.56 && v_lok.y < jalan.z * 0.86 && abs(v_lok.x) > jalan.y * 0.45) { if (v_lok.z > jalan.x - 0.35) emi += vec3(1.0, 0.95, 0.86) * (0.35 + 7.0 * st_malam); else if (v_lok.z < 0.30 - jalan.x) emi += vec3(1.0, 0.03, 0.015) * (0.10 + 1.3 * st_malam + 3.0 * v_rem); }
 	if (dn != vec2(0.0)) { vec3 t1 = normalize(cross(n, vec3(0.0, 0.0, 1.0) + n.yzx * 0.3)); vec3 t2 = cross(n, t1); n = normalize(n + (t1 * dn.x + t2 * dn.y) * (1.0 - smoothstep(6.0, 25.0, jarak))); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); }
 	ALBEDO = col; ROUGHNESS = kasar; METALLIC = logam; SPECULAR = spek; EMISSION = emi + pantul; v_buka = bk;
-	float dlm = step(0.001, langit2.r); IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * ao * 0.85 * (1.0 - 0.6 * dlm) + langit2 * (0.42 + 0.58 * dot(n, atas_di(v_dunia))) * ao, 1.0); RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * ao * (k == 6 || k == 10 || k == 9 ? 0.0 : 1.0), 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
+	float dlm = step(0.001, langit2.r); IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * ao * 0.85 * (1.0 - 0.6 * dlm) + langit2 * (0.42 + 0.58 * dot(n, atas_di(v_dunia))) * ao + st_garis * vec3(1.0, 0.93, 0.80) * tenda * (0.62 + 0.38 * dot(n, atas_di(v_dunia))) * (0.35 + 0.65 * ao) * (1.0 - smoothstep(2.0, 2.3, v_lok.y)), 1.0); RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * ao * (k == 6 || k == 10 || k == 9 ? 0.0 : 1.0), 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
 }
 
 #include "cahaya_kota.gdshaderinc"

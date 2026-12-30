@@ -70,7 +70,7 @@ func _susun(x: Dictionary, no: int) -> Array:
 	rn.seed = 7211 + no * 131
 	var c: Vector2 = x["c"]
 	var h: Vector2 = x["h"]
-	var n := clampi(int(h.x * h.y * 4.0 / 45.0), 8, 34)
+	var n := clampi(int(h.x * h.y * 4.0 / 28.0), 10, 56)
 	var r := []
 	var bangku := []
 	var d: PackedFloat32Array = _peta._set["p_bench"]["data"]

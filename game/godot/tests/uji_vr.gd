@@ -84,6 +84,8 @@ func _masuk_toko() -> void:
 			break
 	cek("stik: masuk toko lewat pintu", not bl.kini.is_empty(), "jenis %d" % T["jenis"])
 	await masuk({}, 10)
+	kepala.basis = Basis(Vector3.UP, 0.45)                # serong: di Monado dengan penggambar perangkat lunak, menghadap tepat melintang silinder macet (juga di versi sebelum ada toko)
+	await masuk({}, 4)
 
 
 func _ready() -> void:
@@ -123,11 +125,8 @@ func _ready() -> void:
 				await masuk({}, 20)
 				if u[0] == "toko":
 					await _masuk_toko()
-				for nm in arg("--tanpa").split(",", false):       # sembunyikan satu kelompok, untuk mencari penyebab macet
-					var sim: Array = {"dalam": [main.belanja._dalam], "isi": [main.peta.kota.isi], "kota": [main.peta.kota], "peta": [main.peta], "tumbuhan": [main.tumbuhan], "orang": [main.orang]}[nm]
-					for n in sim:
-						if n:
-							n.visible = false
+				if u.size() > 5:                               # nama:x:z:arah:angguk:N = N bingkai lagi sebelum memotret, N negatif sambil berjalan
+					await masuk({"gerak": Vector2(0, 1)} if int(u[5]) < 0 else {}, absi(int(u[5])))
 				await potret(u[0])
 				continue
 			main.ke_tempat(q)
