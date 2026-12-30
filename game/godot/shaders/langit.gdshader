@@ -22,20 +22,23 @@ float n3(vec3 x) {
 }
 float tau_di(float r) { if (jupiter) return 0.0; float a = textureLod(cincin, vec2((r - 66.9) / 74.1, 0.5), 0.0).a; return r < 66.9 || r > 141.0 ? 0.0 : a * a * 2.5; }
 
-vec3 bintang(vec3 d, float n, float ambang, float besar) {  // satu bintang per sel di muka kubus
+// Satu bintang per sel di muka kubus. lp = lebar satu piksel (rad): bintang lebih kecil dari satu piksel dulu jatuh di sela piksel dan padam-nyala tiap kali
+// kepala menoleh. Sekarang selalu menutup sekurangnya satu piksel, dan terangnya dibagi menurut luasnya, jadi tetap menyala di mutu dan resolusi berapa pun.
+vec3 bintang(vec3 d, float n, float ambang, float besar, float acak_letak, float lp) {
 	vec3 a = abs(d); vec3 q = a.x > a.y && a.x > a.z ? vec3(d.yz / a.x, d.x > 0.0 ? 0.0 : 1.0) : (a.y > a.z ? vec3(d.zx / a.y, d.y > 0.0 ? 2.0 : 3.0) : vec3(d.xy / a.z, d.z > 0.0 ? 4.0 : 5.0));
 	vec2 g = floor(q.xy * n); vec3 h = h3(vec3(g, q.z + n)); if (h.x > ambang) return vec3(0.0);
-	vec2 f = fract(q.xy * n) - 0.5 - (h.yz - 0.5) * 0.7; vec3 k = h3(vec3(g, q.z + 7.7 + n)); float r = length(f) / n; float m = 0.10 + 0.9 * k.x * k.x * k.x * k.x;
-	return mix(vec3(1.0, 0.78, 0.58), vec3(0.68, 0.80, 1.0), smoothstep(0.15, 0.75, k.y)) * m * exp(-r * r / (besar * besar));
+	vec2 f = fract(q.xy * n) - 0.5 - (h.yz - 0.5) * acak_letak; vec3 k = h3(vec3(g, q.z + 7.7 + n)); float r = length(f) / n; float w = max(besar, lp * 0.80); float m = 0.10 + 0.9 * k.x * k.x * k.x * k.x;
+	return mix(vec3(1.0, 0.78, 0.58), vec3(0.68, 0.80, 1.0), smoothstep(0.15, 0.75, k.y)) * m * exp(-r * r / (w * w)) * pow(besar / w, 1.2);
 }
 
 void sky() {
 	float c = cos(st_putar); float s = sin(st_putar); vec3 d = vec3(EYEDIR.x * c - EYEDIR.y * s, EYEDIR.x * s + EYEDIR.y * c, EYEDIR.z);
-	vec3 col = (bintang(d, 26.0, 0.42, 0.00072) * 3.2 + bintang(d, 61.0, 0.40, 0.00056) * 1.1 + bintang(d, 140.0, 0.36, 0.00046) * 0.42);
+	float lp = clamp(max(length(dFdx(EYEDIR)), length(dFdy(EYEDIR))), 0.0002, 0.004);
+	vec3 col = bintang(d, 26.0, 0.42, 0.00072, 0.7, lp) * 3.6 + bintang(d, 61.0, 0.40, 0.00056, 0.7, lp) * 1.5 + bintang(d, 140.0, 0.36, 0.00046, 0.45, lp) * 0.62;
 	vec3 gl = normalize(vec3(0.35, 0.78, -0.52)); float pt = dot(d, gl);           // pita galaksi
 	if (abs(pt) < 0.42) { float w = n3(d * 4.0) * 0.55 + n3(d * 11.0) * 0.3 + n3(d * 27.0) * 0.15; float debu = smoothstep(0.42, 0.66, n3(d * 7.0 + 3.0) * 0.6 + n3(d * 21.0) * 0.4) * exp(-pt * pt * 90.0); col += mix(vec3(0.030, 0.034, 0.046), vec3(0.060, 0.050, 0.040), exp(-pt * pt * 40.0)) * exp(-pt * pt * 26.0) * 0.55 * smoothstep(0.12, 0.85, w) * (1.0 - 0.75 * debu); }
 	for (int i = 0; i < 8; i++) {                                                 // bulan
-		vec3 b = bulan[i].xyz; float ct = dot(d, b); if (ct < 0.99) continue; float r = length(d - b * ct); float R = bulan[i].w; float px = 0.0007;
+		vec3 b = bulan[i].xyz; float ct = dot(d, b); if (ct < 0.99) continue; float r = length(d - b * ct); float R = bulan[i].w; float px = max(0.0007, lp * 0.8);
 		if (R > px * 1.5) { if (r < R + px) { vec3 e = (d - b * ct) / R; vec3 n = normalize(e - b * sqrt(max(0.0, 1.0 - dot(e, e)))); col = mix(col, bulan_w[i].rgb * bulan_w[i].w * (max(dot(n, SURYA), 0.0) * 0.85 + 0.01) * (0.8 + 0.4 * n3(n * 9.0 + float(i) * 5.0)), smoothstep(R + px, R, r)); } }
 		else col += bulan_w[i].rgb * bulan_w[i].w * exp(-r * r / (px * px)) * 0.9;
 	}
