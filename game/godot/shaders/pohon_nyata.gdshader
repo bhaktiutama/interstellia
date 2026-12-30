@@ -23,6 +23,7 @@ uniform vec3 hijau_muda = vec3(0.105, 0.158, 0.040);
 uniform vec4 dalam = vec4(0.0);                          // warna musim helai di dalam tajuk dan kuatnya
 uniform vec4 sifat = vec4(0.105, 0.30, 1.0, 1.0);        // terang rata-rata gambar helai, renggang tajuk, tembus cahaya, 1 daun lebar / 0 jarum
 uniform vec2 titik_helai = vec2(45.0, 25.0);             // lebar satu helai di gambar kartu ranting dan kartu dahan (titik gambar)
+uniform float garis = 0.0;                               // 1 = pohon yang hanya menjatuhkan bayangan: memanjang searah sumbu, karena cahayanya garis 8 km, bukan titik
 uniform float mekar = 0.0;                               // 1 = pohon berbunga
 instance uniform vec4 pohon = vec4(0.0);                 // tingkat 0: akar pohon dan skalanya
 instance uniform vec4 musim4 = vec4(0.0);
@@ -54,6 +55,10 @@ void vertex() {
 	if (v_ac.z <= 0.0 || v_ac.w <= 0.0) w.xyz = pv;
 	{ vec3 q = (pv - akar) / sk; float h = dot(q, up); vec2 m = vec2(dot(q, T), q.z);      // letak ranting di tajuk: tinggi, ragam dahan, jauh dari batang
 		v_letak = vec4(clamp(h / tinggi, 0.0, 1.0), 0.5 + 0.28 * sin(m.x * 1.7 + h * 1.1 + akar.x) + 0.22 * sin(m.y * 2.3 - h * 0.7 + akar.z * 1.3), clamp(length(m) / (tinggi * 0.22), 0.0, 1.0), fract(sin(dot(akar.xz, vec2(12.9898, 78.233))) * 43758.5453)); }
+	if (garis > 0.5) {                                        // penumbra garis cahaya: setengah lebar 0,75 x tinggi penghalang searah sumbu, tetap tajam ke arah keliling
+		float h = max(dot(w.xyz - akar, up), 0.0); float ac = fract(v_ao.y * 57.31 + v_ac.x * 3.7) + fract(v_ao.y * 91.7 + v_ac.y * 5.3) - 1.0;
+		w.z += 0.75 * h * ac * v_jenis;
+	}
 	v_dunia = w.xyz;
 	VERTEX = (inverse(MODEL_MATRIX) * w).xyz;
 }

@@ -159,6 +159,7 @@ func _muat(j: String) -> Dictionary:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/pohon_nyata.gdshader")
 		m.set_shader_parameter("tingkat", mini(t, 2))
+		m.set_shader_parameter("garis", 1.0 if t == 3 else 0.0)
 		m.set_shader_parameter("daun", load(F + j + "_warna.webp"))
 		m.set_shader_parameter("daun_r", load(F + j + "_rinci.webp"))
 		m.set_shader_parameter("kulit", load(F + "T_Kulit_Warna.webp"))
@@ -221,20 +222,7 @@ func _pasang_jauh(n: int) -> void:
 		b[o + 17] = _data[o + 17] * s / m["H"]
 		b[o + 18] = _data[o + 18] * s / m["W"]
 		b[o + 19] = 1.0 if m["nama"] == "bunga" else 0.0
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.use_custom_data = true
-	mm.mesh = st.commit()
-	mm.instance_count = n
-	mm.buffer = b
-	var x := MultiMeshInstance3D.new()
-	x.multimesh = mm
-	x.material_override = _jauh
-	x.name = "PohonJauh"
-	x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	x.custom_aabb = AABB(Vector3(-1100, -1100, -4100), Vector3(2200, 2200, 8200))
-	add_child(x)
+	Sektor.pecah(self, "PohonJauh", st.commit(), b, 20, 8, 6, _jauh, 0.0, 26.0)
 
 
 ## Bayangan tajuk semua pohon di peta seluruh stasiun, dilukis sekali saat mulai. Bayangan sungguhan hanya sampai 46 m;

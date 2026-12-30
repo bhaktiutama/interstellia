@@ -369,7 +369,7 @@ Yang belum difoto ulang di mutu Sedang: isi rumah dan apartemen, layar peta dan 
 | 72 | Cuaca | jadi |  |
 | 73 | Bayangan awan di tanah | jadi |  |
 | 74 | Bayangan cincin end cap | jadi |  |
-| 75 | Bayangan sunline | sebagian | garis sumbu dianggap satu arah cahaya di sekitar pemain |
+| 75 | Bayangan sunline | jadi | bayangan pohon memanjang dan kabur searah sumbu, tetap tajam di arah melingkar, karena cahayanya garis 8 km; gedung dan orang masih bayangan satu arah dengan tepi lembut |
 | 76 | Siklus hari dan laju waktu | jadi |  |
 | 77 | Warna cahaya, kabut, lampu jendela | jadi |  |
 | 78 | Kabut pagi lapisan tanah | jadi |  |
