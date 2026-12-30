@@ -236,10 +236,11 @@ class Tokoh:
             V_, n_, uv, f, t = R.kartu(P, N, ar, pj, 0.0135, 3, 0.012 * B.get('tebal', 1.0), s.bv, s.bn, berat, B.get('ikal', 0.12 if j != 'keriting' else 0.9), rekat=0.35 if j == 'sisir' else 0.0)
         else:
             if j in ('kuncir', 'sanggul'):
-                ik = c + np.array([0, (-0.005 if s.K.get('topi') else 0.035) if j == 'kuncir' else 0.0, -0.118]); pj = np.linalg.norm(P - ik, axis=1); pj = pj * (1.02 + 0.40 * (pj / 0.2) ** 2) + 0.006; ar = lambda p, n, t: datar(ik - p, n) * (1 - 0.0) + n * 0.10 * (1 - t); V_, n_, uv, f, t = R.kartu(P, N, ar, pj, 0.0165, 6, 0.006, s.bv, s.bn, 0.0, 0.02, anak=6, rekat=0.8)
+                ik = c + np.array([0, (-0.005 if s.K.get('topi') else 0.035) if j == 'kuncir' else 0.0, -0.118]); dk = (np.abs(P[:, 0]) < 0.03) & (np.abs(P[:, 1] - ik[1]) < 0.022); ik[2] = (P[dk, 2].min() if dk.any() else ik[2]) - 0.005      # ikatan menempel di belakang kepala tokoh ini, bukan di jarak tetap
+                pj = np.linalg.norm(P - ik, axis=1); pj = pj * (1.02 + 0.40 * (pj / 0.2) ** 2) + 0.006; ar = lambda p, n, t: datar(ik - p, n) * (1 - 0.0) + n * 0.10 * (1 - t); V_, n_, uv, f, t = R.kartu(P, N, ar, pj, 0.0165, 6, 0.006, s.bv, s.bn, 0.0, 0.02, anak=6, rekat=0.8)
                 u0 = (P - ik) / (np.linalg.norm(P - ik, axis=1, keepdims=True) + 1e-9); v = V_.reshape(len(P), -1, 3) - ik; lw = np.einsum('ijk,ik->ij', v, u0); v = v - np.minimum(lw, 0)[..., None] * u0[:, None]      # helai berhenti di ikatan, tidak mencuat melewatinya
                 jw = np.linalg.norm(v, axis=2, keepdims=True); v = np.where((lw[..., None] < 0.02) & (jw > 0.018), v * 0.018 / (jw + 1e-9), v); V_ = (v + ik).reshape(-1, 3)
-                M = B.get('n2', 130); a = r.random(M) * 6.28; rr = np.sqrt(r.random(M)) * 0.017; P2 = ik + np.stack([np.cos(a) * rr, np.sin(a) * rr, -0.004 * np.ones(M)], 1); N2 = np.stack([np.cos(a) * 0.6, np.sin(a) * 0.6, -0.7 * np.ones(M)], 1); N2 /= np.linalg.norm(N2, axis=1, keepdims=True)
+                M = B.get('n2', 130); a = r.random(M) * 6.28; rr = np.sqrt(r.random(M)) * 0.017; P2 = ik + np.stack([np.cos(a) * rr, np.sin(a) * rr, 0.014 * np.ones(M)], 1); N2 = np.stack([np.cos(a) * 0.6, np.sin(a) * 0.6, -0.7 * np.ones(M)], 1); N2 /= np.linalg.norm(N2, axis=1, keepdims=True)
                 if j == 'kuncir':
                     ar2 = lambda p, n, t: np.stack([np.cos(a) * 0.25 * (1 - 1.5 * t), np.sin(a) * 0.2 + 0.25 * (1 - 2.2 * t) - t, -0.9 * (1 - t) + 0.15 * t + 0 * a], 1); X = R.kartu(P2, N2, ar2, B.get('panjang', 0.24) * (0.8 + 0.3 * r.random(M)), 0.022, 6, 0.02, s.bv, s.bn, 0.7, 0.10, 9)
                 else:
