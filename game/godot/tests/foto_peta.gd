@@ -510,12 +510,12 @@ func _banding(folder: String) -> void:
 
 
 var _ke_nora := 0
-var _tokoh: Nora
+var _tokoh
 func _nora(main: Node, daftar: PackedStringArray) -> void:
 	var q := daftar[mini(_ke_nora, daftar.size() - 1)].split(",")
 	_ke_nora += 1
 	if _tokoh == null:
-		_tokoh = Nora.new(main.peta.derau)
+		_tokoh = load("res://scripts/nora.gd").new(main.peta.derau)
 		main.add_child(_tokoh)
 		_tokoh.set_process(false)
 	var kam: Camera3D = main.player.camera
