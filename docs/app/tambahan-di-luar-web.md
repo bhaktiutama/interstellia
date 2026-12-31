@@ -29,6 +29,7 @@ yang dipindah atau dibuang karenanya.
 | Pengunjung alun-alun ditambah sampai 56 orang (dulu 34) | alun-alun kota | `n` di `alun_orang.gd` |
 | Putaran bertani: tidur, uang, antar panen, beli benih, penunjuk langkah | Rumah Cooper, ladang, toko GROCER tepi New York | `putaran-harian.md`; penunjuk di Setelan |
 | Usaha antar panen: lahan sewa, kotak, pikap, buku usaha | tepi ladang jagung sebelah halaman | `putaran-harian.md`; papan LOT 1 sampai 4 |
+| Papan beli, penerima, dan tumpukan kotak di dua pasar; papan nama Harvest Mill di satu gudang | New York Market, Nile Park Farmers Market, gudang utilitas di s 42,6 za 6.673 | `titik_jual.gd`, `putaran-harian.md` |
 | Ranjang, nakas, dan karpet di dalam Rumah Cooper | Rumah Cooper | `_pasang_ranjang` di `hari_tani.gd` |
 | Penjaga, rak benih, serta peti jagung dan papan tulis di trotoar | satu toko GROCER | `_isi_toko` di `hari_tani.gd` |
 | Lapak di etalase toko sudut dan toko pendek punya punggung bila dilihat dari dalam, buahnya lebih bulat | semua toko sudut | `belakang_e` di `toko_isi.gd` |

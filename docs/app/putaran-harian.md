@@ -27,7 +27,17 @@ Permintaan 31 Desember 2026: "mengirim jagungnya terlalu sedikit keranjang, haru
 
 - **Kotak:** 48 tongkol. Kotak kosong pulang sendiri begitu isinya terjual. 8 kredit satu, 42 kredit enam. Panen berhenti kalau semua kotak penuh; sisanya tetap di ladang.
 - **Lahan sewa:** empat persegi di ladang jagung yang sudah ada di peta, sepanjang tepi halaman (60, 240, 600, 1.200 kredit). Satu tanaman = satu tongkol, jarak tanam 0,76 x 0,25 m seperti ladangnya. Irigasi termasuk sewa. Panen setelah tiga pagi, busuk setelah 12 pagi.
-- **Harga:** toko 4 kredit per tongkol, paling banyak 2 kotak per hari. Benih 10 kredit per 12 tanaman, jadi modal benih sekitar seperlima harga jual.
+- **Pembeli:** tiap tempat punya alasannya sendiri. Batasnya per tanaman per hari, dan buka lagi pukul 07.00.
+
+| Pembeli | Letak, jarak dari ladang | Jagung per tongkol | Menerima per hari |
+| --- | --- | --- | --- |
+| toko GROCER | tepi New York, 6,4 km | 4 kredit | 2 kotak |
+| New York Market | alun-alun pasar di belakang jalan trem, 6,2 km | 3 kredit | 8 kotak |
+| Nile Park Farmers Market | Nile Park, 4,4 km | 3 kredit | 8 kotak |
+| Harvest Mill | gudang utilitas di jalan trem, 0,6 km | 2 kredit | berapa pun |
+
+- **Penunjuk memilih pembeli:** hasil penjualan dikurangi 22 kredit per km. Sebelum lahan pertama disewa, penunjuk selalu ke toko supaya jalannya satu.
+- **Harga:** benih 10 kredit per 12 tanaman, jadi modal benih sekitar seperlima harga jual.
 - **Dasar harga lahan dan pikap:** masing-masing kira-kira hasil satu sampai dua putaran sebelumnya, supaya tahap baru terbuka tiap satu sampai dua panen.
 
 ## Angka lain
@@ -48,9 +58,10 @@ Permintaan 31 Desember 2026: "mengirim jagungnya terlalu sedikit keranjang, haru
 
 - `scripts/usaha.gd` (angka), `scripts/lahan.gd` (lahan sewa), `scripts/muatan.gd` (kotak di kendaraan, pikap milik), `scripts/tumpukan_peti.gd` (gambar tumpukan), `antarmuka.gd` `_buat_usaha()` (buku usaha). Uji: `tests/uji_usaha.tscn`.
 - Lahan sewa hanya persegi di shader tanaman dan tanah (`tanaman.gdshaderinc` `lahan_r`, `lahan_d`); jagungnya jagung ladang yang sama, jadi beban gambarnya tidak bertambah.
+- `scripts/titik_jual.gd`: papan, tumpukan kotak hari ini, dan penerima di dua pasar dan pabrik. Pabriknya gudang yang sudah ada (s 42,6, za 6.673); yang ditambah hanya papan nama di atas pintu gulungnya.
 - `scripts/hari_tani.gd` (ranjang, toko, penunjuk), `scripts/plot.gd` (tumbuh per pagi), `scripts/game_state.gd` (jam, uang, simpanan).
 - Toko tujuan dicari dari data kota: toko pojok bernama GROCER yang ruangannya memang bahan pangan. Papan nama dan isinya tidak diubah.
-- Blender: `game/blender/scripts/ladang/ranjang.py`, `rak_benih.py`, `papan_beli.py`, `tulisan_tani.py`. Bunyi: `game/blender/scripts/suara/tani.py`.
+- Blender: `game/blender/scripts/ladang/ranjang.py`, `rak_benih.py`, `papan_beli.py`, `papan_lot.py`, `papan_pabrik.py`, `tulisan_tani.py`, `tulisan_beli.py`. Bunyi: `game/blender/scripts/suara/tani.py`.
 - Uji: `tests/uji_tani.tscn` memainkan satu putaran penuh dengan pemain yang berjalan, menekan E, naik motor 6 km, dan masuk lewat pintu toko. Foto: `tests/foto_tani.tscn`.
 
 ## Yang belum

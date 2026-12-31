@@ -528,10 +528,8 @@ func lakukan() -> bool:
 			elif String(a[0]).begins_with("turun_"):
 				Usaha.pindah(g.muat[k], g.stok, 1 << 20)
 				pesan.emit("Kotak diturunkan di samping ladang.")
-				pesan.emit("Kotak diturunkan di samping ladang.")
 			if not String(a[0]).begins_with("jual_"):
 				_bunyi("peti_angkat")
-
 	return true
 
 
