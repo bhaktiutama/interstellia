@@ -50,7 +50,9 @@ func pasang(p: Peta, l: LaluLintas, pl) -> void:
 		_tulis.append(g)
 
 
-static func lama(s: float) -> String:
+static func lama(s: float, papan := false) -> String:
+	if papan:                                              # di kotak halte selalu Inggris
+		return "due" if s < 20.0 else "%d sec" % (roundi(s / 10.0) * 10) if s < 90.0 else "%d min" % roundi(s / 60.0)
 	return Bahasa.t("segera") if s < 20.0 else Bahasa.t("%d detik") % (roundi(s / 10.0) * 10) if s < 90.0 else Bahasa.t("%d menit") % roundi(s / 60.0)
 
 
@@ -107,7 +109,7 @@ func perbarui(dt: float) -> void:
 	for g in _tulis:
 		g[0].text = Nama.t(str(h[1]))
 		for i in range(2):
-			g[i + 1].text = "%s  %s" % [Bahasa.t(LaluLintas.JALUR_BUS[a[i][0]][2]), lama(a[i][1])] if i < a.size() else ""
+			g[i + 1].text = "%s  %s" % [LaluLintas.JALUR_BUS[a[i][0]][2], lama(a[i][1], true)] if i < a.size() else ""
 			g[i + 1].modulate = WARNA[a[i][0] % 3] if i < a.size() else Color.WHITE
 	if bd < 8.0 and a.size() > 0:
-		hud = Bahasa.t("Halte %s") % Nama.t(h[1]) + ": " + ", ".join(a.map(func(q): return "%s %s" % [Bahasa.t(LaluLintas.JALUR_BUS[q[0]][2]), lama(q[1])]))
+		hud = Bahasa.t("Halte %s") % Nama.t(h[1]) + ": " + ", ".join(a.map(func(q): return "%s %s" % [LaluLintas.JALUR_BUS[q[0]][2], lama(q[1])]))

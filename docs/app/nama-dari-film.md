@@ -9,9 +9,9 @@ Nama yang tampil diganti di satu tempat: `game/godot/scripts/nama.gd`, kolom kan
 | Nama di game | Asal | Tempat muncul |
 | --- | --- | --- |
 | Copper Corn Station | plesetan Cooper Station | layar muat, menu, judul peta, sambutan, tur, papan skor baseball |
-| Radio Copper, Kulit luar Copper | plesetan Cooper Station | saluran TV 3, tur |
-| Rumah Cooper | keluarga Cooper | tombol 1 dan R, peta, daftar tempat, tur, paspor, label kaca kereta, penunjuk tidur |
-| Museum Cooper, Museum Cooper Farm | keluarga Cooper | halte trem, nama distrik, plakat (teks E dan tulisan perunggu) |
+| Radio Copper, Copper's outer hull | plesetan Cooper Station | saluran TV 3, tur |
+| Cooper House (kode: Rumah Cooper) | keluarga Cooper | tombol 1 dan R, peta, daftar tempat, tur, paspor, label kaca kereta, penunjuk tidur |
+| Cooper Museum, Cooper Farm Museum | keluarga Cooper | halte trem, nama distrik, plakat (teks E dan tulisan perunggu) |
 | Millar | plesetan Miller | pilihan ekspedisi di pesawat dan pesannya |
 | Gargantua | nama lubang hitam di film; tokoh novel Rabelais (1534) | belum tampil di game Godot, hanya di dokumen dan versi web |
 

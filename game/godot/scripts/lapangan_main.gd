@@ -298,7 +298,7 @@ func _pasang_papan() -> void:
 	n.visible = false
 	var tulis := func(x: float, y: float, teks: String, t: float, w: Color, tengah := true) -> Label3D:
 		var l := Label3D.new()
-		l.text = Nama.t(teks)
+		l.text = Nama.t(teks).to_upper()
 		l.font_size = 72
 		l.pixel_size = t * Y.length() / 72.0
 		l.outline_size = 0
@@ -311,9 +311,9 @@ func _pasang_papan() -> void:
 		add_child(l)
 		return l
 	var putih := Color(0.92, 0.93, 0.88)
-	tulis.call(0.5, 0.17, "COPPER CORN STATION", 0.17, putih)
-	tulis.call(0.045, 0.50, "TAMU", 0.13, putih, false)
-	tulis.call(0.045, 0.70, "RUMAH", 0.13, putih, false)
+	tulis.call(0.5, 0.17, "Copper Corn Station", 0.17, putih)
+	tulis.call(0.045, 0.50, "GUEST", 0.13, putih, false)
+	tulis.call(0.045, 0.70, "HOME", 0.13, putih, false)
 	tulis.call(0.93, 0.33, "R", 0.13, Color(1.0, 0.8, 0.3))
 	for i in range(9):
 		tulis.call(0.30 + i * 0.062, 0.33, str(i + 1), 0.12, Color(0.65, 0.72, 0.66))
@@ -335,7 +335,7 @@ func _tulis_skor() -> void:
 			_papan[t][i].text = "" if skor[t][i] < 0 else str(skor[t][i])
 			n += maxi(skor[t][i], 0)
 		_papan[t][9].text = str(n)
-	_papan[2].text = "STRIKE %d     OUT %d     BABAK %d" % [strike, mati_, babak + 1]
+	_papan[2].text = "STRIKE %d     OUT %d     INNING %d" % [strike, mati_, babak + 1]
 
 
 func _pukul() -> void:

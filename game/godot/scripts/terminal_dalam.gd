@@ -363,10 +363,10 @@ func _papan() -> void:
 	for x in [36.0, 18.0, -18.0, -36.0]:                    # nomor konter, terbaca dari sisi ruang tunggu
 		for i in [2.0, 0.0, -2.0]:
 			no += 1
-			var l := _tulis(x + i, 2.825, 14.0 + 0.402, "LAPOR  %02d" % no, 0.20, Color(0.93, 0.97, 0.97), HORIZONTAL_ALIGNMENT_CENTER, PI)
+			var l := _tulis(x + i, 2.825, 14.0 + 0.402, "CHECK-IN  %02d" % no, 0.20, Color(0.93, 0.97, 0.97), HORIZONTAL_ALIGNMENT_CENTER, PI)
 			l.visibility_range_end = 70.0
 	var z := 4.205
-	_tulis(-5.05, 8.12, z, "KEBERANGKATAN · DEPARTURES", 0.34, Color(0.95, 0.72, 0.26))
+	_tulis(-5.05, 8.12, z, "DEPARTURES", 0.34, Color(0.95, 0.72, 0.26))
 	jam_lbl = _tulis(5.05, 8.12, z, "", 0.34, Color(0.62, 0.68, 0.72), HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in range(5):
 		var y := 7.45 - i * 0.56
@@ -387,4 +387,4 @@ func perbarui(dt: float, baris: Array, dekat: bool) -> void:
 		for q in range(4):
 			papan[i][q].text = Nama.t(str(baris[i][q]))
 		var s: String = baris[i][3]
-		papan[i][3].modulate = Color(0.49, 0.88, 0.49) if s.begins_with("NAIK") or s.begins_with("SIAP") else Color(0.95, 0.76, 0.3) if s.begins_with("BERANGKAT") or s.begins_with("TIBA") or s.begins_with("TERBANG") else Color(0.60, 0.64, 0.68)
+		papan[i][3].modulate = Color(0.49, 0.88, 0.49) if s.begins_with("BOARDING") or s.begins_with("READY") else Color(0.95, 0.76, 0.3) if s.begins_with("DEPARTING") or s.begins_with("ARRIVES") or s.begins_with("IN FLIGHT") else Color(0.60, 0.64, 0.68)

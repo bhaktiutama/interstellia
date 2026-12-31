@@ -125,27 +125,42 @@ def stiker():
         "07": (T("07", 330, lebar=.82, stensil=True), .46),
         "lambang": (lambang(), .50),
         "lambang_g": (lambang(warna=GELAP), .46),
-        "rescue": (jajar(panah(120, 74, KUNING), dua("RESCUE", "PENYELAMATAN", 44, GELAP)), .36),
-        "injak": (dua("NO STEP", "JANGAN INJAK", 34, GELAP), .165),
-        "masuk": (jajar(segitiga_bahaya(120, (214, 60, 36)), tumpuk([T("DANGER", 40, MERAH), T("ENGINE INTAKE", 26, MERAH), T("BAHAYA ISAP MESIN", 22, MERAH)], 6)), .34),
-        "kipas": (jajar(segitiga_bahaya(120), tumpuk([T("LIFT FAN", 40, GELAP), T("KEEP CLEAR 3 M", 26, GELAP), T("JAGA JARAK 3 M", 26, GELAP)], 6)), .34),
+        "rescue": (jajar(panah(120, 74, KUNING), dua("RESCUE", "CUT HERE", 44, GELAP)), .36),
+        "injak": (dua("NO STEP", "KEEP OFF", 34, GELAP), .165),
+        "masuk": (jajar(segitiga_bahaya(120, (214, 60, 36)), tumpuk([T("DANGER", 40, MERAH), T("ENGINE INTAKE", 26, MERAH), T("STAND CLEAR", 22, MERAH)], 6)), .34),
+        "kipas": (jajar(segitiga_bahaya(120), tumpuk([T("LIFT FAN", 40, GELAP), T("KEEP CLEAR 3 M", 26, GELAP), T("ROTATING BLADES", 26, GELAP)], 6)), .34),
         "strip": (garis_bahaya(620, 44), .62),
-        "panas": (jajar(segitiga_bahaya(100), tumpuk([T("HOT SURFACE", 28, GELAP), T("PERMUKAAN PANAS", 24, GELAP)], 6)), .30),
-        "lox": (pelat([("LOX", 40), ("ISI / FILL 1.1 MPa", 13)]), .17),
-        "ch4": (pelat([("CH4", 40), ("ISI / FILL 0.9 MPa", 13)]), .17),
-        "listrik": (pelat([("28 V DC", 26), ("DAYA LUAR", 15)]), .14),
-        "hyd": (pelat([("HYD 21 MPa", 20), ("CEK SEBELUM TERBANG", 11)]), .16),
+        "panas": (jajar(segitiga_bahaya(100), tumpuk([T("HOT SURFACE", 28, GELAP), T("DO NOT TOUCH", 24, GELAP)], 6)), .30),
+        "lox": (pelat([("LOX", 40), ("FILL 1.1 MPa", 13)]), .17),
+        "ch4": (pelat([("CH4", 40), ("FILL 0.9 MPa", 13)]), .17),
+        "listrik": (pelat([("28 V DC", 26), ("EXT POWER", 15)]), .14),
+        "hyd": (pelat([("HYD 21 MPa", 20), ("CHECK BEFORE FLIGHT", 11)]), .16),
         "angkat": (jajar(panah(60, 44, GELAP).rotate(-90, expand=True), T("LIFT", 28)), .12),
-        "seri": (tumpuk([T("KS-07S  S/N 0007", 24, font=F_MONO), T("RAKITAN COPPER YARD 3", 18, font=F_MONO), T("MASSA KOSONG 6 400 kg", 18, font=F_MONO)], 5), .24),
-        "palka": (T("AVIONIK 2", 24, font=F_MONO), .13),
-        "palka2": (T("BUKA 1/4 PUTAR", 20, font=F_MONO), .15),
+        "seri": (tumpuk([T("KS-07S  S/N 0007", 24, font=F_MONO), T("BUILT COPPER YARD 3", 18, font=F_MONO), T("EMPTY MASS 6 400 kg", 18, font=F_MONO)], 5), .24),
+        "palka": (T("AVIONICS 2", 24, font=F_MONO), .13),
+        "palka2": (T("1/4 TURN TO OPEN", 20, font=F_MONO), .15),
         "putih07": (T("07S", 120, PUTIH, lebar=.88, stensil=True), .30),
     }
     return S
 
 
+# ukuran tiap stiker di atlas (px), dibekukan: petak UV di KS07S_v2.glb mengikuti ukuran ini, jadi tulisan boleh berubah tanpa membangun ulang kapal
+UKURAN = {'nomor': (801, 191), 'nama': (441, 58), 'wordmark': (794, 75), 'wordmark_p': (794, 75), '07': (414, 325), 'lambang': (520, 520), 'lambang_g': (520, 520), 'rescue': (434, 90), 'injak': (207, 73), 'masuk': (441, 120), 'kipas': (437, 123), 'strip': (620, 44), 'panas': (450, 100), 'lox': (216, 98), 'ch4': (216, 98), 'listrik': (179, 86), 'hyd': (194, 75), 'angkat': (146, 60), 'seri': (316, 93), 'palka': (181, 31), 'palka2': (235, 28), 'putih07': (262, 124)}
+
+
+def pas(g, uk):
+    """Muatkan gambar ke petak tetap, rata tengah, tanpa mengubah bentuk hurufnya."""
+    if g.size == uk:
+        return g
+    k = min(uk[0] / g.width, uk[1] / g.height)
+    q = g.resize((max(1, int(g.width * k)), max(1, int(g.height * k))), Image.LANCZOS)
+    im = Image.new("RGBA", uk, (*GELAP, 0) if g.getpixel((0, 0))[3] == 0 else g.getpixel((0, 0)))
+    im.paste(q, ((uk[0] - q.width) // 2, (uk[1] - q.height) // 2))
+    return im
+
+
 def atlas(path, sisi=(2048, 1024)):
-    S = stiker()
+    S = {k: (pas(g, UKURAN[k]), w) for k, (g, w) in stiker().items()}
     urut = sorted(S, key=lambda k: -S[k][0].height)
     im = Image.new("RGBA", sisi, (*GELAP, 0))
     x = y = 6
@@ -215,19 +230,19 @@ def layar(path):
     d.text((cx + 60, cy - 192), "PAD 3  1.42 km", font=f(19), fill=KN)
     d.text((ox + 16, 12), "NAV", font=f(28), fill=BR)
     d.text((ox + 496, 12), "RNG 2 km", font=f(22), fill=AB, anchor="ra")
-    d.text((ox + 16, 470), "ANGIN 210 / 14", font=f(22), fill=HJ)
+    d.text((ox + 16, 470), "WIND 210 / 14", font=f(22), fill=HJ)
     d.text((ox + 496, 470), "ETA 02:41", font=f(22), fill=HJ, anchor="ra")
     # kanan: sistem
     ox = 1024
-    d.text((ox + 16, 12), "SISTEM", font=f(28), fill=BR)
-    for i, (n, v, c) in enumerate((("MESIN 1", .72, HJ), ("MESIN 2", .70, HJ), ("KIPAS L", .41, HJ), ("KIPAS R", .43, HJ), ("LOX", .64, BR), ("CH4", .58, BR), ("BATERAI", .88, HJ), ("SUHU KULIT", .81, KN))):
+    d.text((ox + 16, 12), "SYSTEMS", font=f(28), fill=BR)
+    for i, (n, v, c) in enumerate((("ENGINE 1", .72, HJ), ("ENGINE 2", .70, HJ), ("FAN L", .41, HJ), ("FAN R", .43, HJ), ("LOX", .64, BR), ("CH4", .58, BR), ("BATTERY", .88, HJ), ("SKIN TEMP", .81, KN))):
         y = 66 + i * 46
         d.text((ox + 16, y), n, font=f(22), fill=AB)
         d.rectangle([ox + 196, y + 4, ox + 416, y + 22], outline=(50, 66, 68), width=2)
         d.rectangle([ox + 199, y + 7, ox + 199 + 214 * v, y + 19], fill=c)
         d.text((ox + 496, y), f"{round(v * 100)}", font=f(22), fill=c, anchor="ra")
     d.rectangle([ox + 16, 446, ox + 496, 496], outline=KN, width=3)
-    d.text((ox + 256, 471), "KAKI TURUN  3 / 3", font=f(24), fill=KN, anchor="mm")
+    d.text((ox + 256, 471), "GEAR DOWN  3 / 3", font=f(24), fill=KN, anchor="mm")
     im.resize((2048, 512), Image.LANCZOS).save(path)          # pangkat dua, supaya mipmap dan kompresi VRAM jalan
 
 

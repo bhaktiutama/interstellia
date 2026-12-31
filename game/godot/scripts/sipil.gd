@@ -94,7 +94,7 @@ func _tulis(s: float, za: float, h: float, maju: float, yaw: float, teks: String
 func _sekolah(s: float, za: float, w: float, distrik: String) -> void:
 	sekolah.append([s, za, distrik])
 	_taruh("serambi", s, za - 8.0, 0.0, PI)
-	_tulis(s, za - 8.0, 4.05, 2.17, PI, ("Sekolah " + distrik).to_upper(), 0.34, Color(0.93, 0.90, 0.80))
+	_tulis(s, za - 8.0, 4.05, 2.17, PI, (Nama.t(distrik) + " School").to_upper(), 0.34, Color(0.93, 0.90, 0.80))
 	for sg: float in [-1.0, 1.0]:
 		_taruh("rak", s + sg * (w * 0.5 - 4.5), za - 8.75, 0.0, PI)
 		_taruh("tribun", s + sg * 11.0, za + 11.7, 0.0)
@@ -122,16 +122,16 @@ func _sekolah(s: float, za: float, w: float, distrik: String) -> void:
 
 func _rumah_sakit(s: float, za: float, w: float, distrik: String) -> void:
 	rumah_sakit.append([s, za, distrik])
-	var nama := ("Rumah Sakit " + distrik).to_upper()
+	var nama := (Nama.t(distrik) + " Hospital").to_upper()
 	_taruh("kanopi_rs", s, za - 11.0, 0.0, PI)
 	_tulis(s, za - 11.0, 5.0, 6.32, PI, nama, 0.52, Color(0.10, 0.25, 0.75))
 	_tulis(s, za - 11.0, 23.05, 0.14, PI, nama, 1.05, Color(0.06, 0.20, 0.62))
 	var sy := s + w * 0.5 - 8.0                             # gawat darurat di sayap +s, menghadap halaman belakang
 	_taruh("kanopi_rs", sy, za + 23.0, 0.0, 0.0)
-	_tulis(sy, za + 23.0, 5.0, 6.32, 0.0, "GAWAT DARURAT", 0.52, Color(0.85, 0.05, 0.03))
+	_tulis(sy, za + 23.0, 5.0, 6.32, 0.0, "EMERGENCY", 0.52, Color(0.85, 0.05, 0.03))
 	_taruh("totem", s - 11.0, za - 20.5, 0.0, PI)
 	_tulis(s - 11.0, za - 20.5, 3.75, 0.19, PI, "H", 0.95, Color(0.95, 0.97, 1.0))
-	_tulis(s - 11.0, za - 20.5, 2.55, 0.19, PI, "RUMAH SAKIT", 0.17, Color(0.03, 0.10, 0.40))
-	_tulis(s - 11.0, za - 20.5, 2.15, 0.19, PI, distrik.to_upper(), 0.15, Color(0.05, 0.06, 0.08))
-	_tulis(s - 11.0, za - 20.5, 1.45, 0.19, PI, "Gawat darurat: halaman belakang", 0.10, Color(0.6, 0.04, 0.03))
+	_tulis(s - 11.0, za - 20.5, 2.55, 0.19, PI, "HOSPITAL", 0.17, Color(0.03, 0.10, 0.40))
+	_tulis(s - 11.0, za - 20.5, 2.15, 0.19, PI, Nama.t(distrik).to_upper(), 0.15, Color(0.05, 0.06, 0.08))
+	_tulis(s - 11.0, za - 20.5, 1.45, 0.19, PI, "Emergency: rear yard", 0.10, Color(0.6, 0.04, 0.03))
 	_taruh("helipad", s + 10.0, za, 24.0, 0.0)

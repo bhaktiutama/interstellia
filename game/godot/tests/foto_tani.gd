@@ -29,6 +29,11 @@ func _ready() -> void:
 		main.tani.tidur = -1.0
 		main.rumah.gelap_luar = false
 		main.rumah._layar_tidur.color.a = 0.0
+		var sk: Node = main.motor._badan.get_node_or_null("Samping")
+		if sk and h != "motor":
+			sk.free()
+			main.motor.turun(true)
+			main.player.camera.make_current()
 		main.player.set_physics_process(false)
 		await call("_" + h)
 		main.peta.perbarui(main.player.global_position, true)
@@ -97,6 +102,7 @@ func _motor() -> void:
 	c.fov = 45.0
 	c.near = 0.1
 	c.far = 9000.0
+	c.cull_mask = 0xFFFFF & ~CerminKaca.LAPIS_RINGAN
 	main.motor._badan.add_child(c)
 	c.transform = Transform3D(Basis.looking_at(Vector3(-2.3, -0.75, 1.9)), Vector3(2.4, 1.55, -2.3))
 	c.make_current()

@@ -9,7 +9,7 @@ signal minta_link                                          # saluran YouTube men
 
 const F := "res://assets/rumah_pemain/"
 const RESEP := [["nasi goreng", 25.0], ["mi rebus", 20.0], ["roti panggang", 15.0], ["teh hangat", 10.0]]
-const SALURAN := ["Kabar Stasiun", "Kamera luar", "Radio Copper", "YouTube"]
+const SALURAN := ["Station News", "Outside Camera", "Radio Copper", "YouTube"]
 const RADIUS := 0.3
 
 class Rumah:
@@ -730,19 +730,19 @@ func _gambar_tv() -> void:
 		1:
 			c.draw_rect(Rect2(0, 0, W, 432), Color("0d1b2a"))
 			c.draw_rect(Rect2(0, 0, W, 60), Color("c8102e"))
-			c.draw_string(f, Vector2(24, 43), "Kabar Stasiun", HORIZONTAL_ALIGNMENT_LEFT, -1, 36)
+			c.draw_string(f, Vector2(24, 43), "Station News", HORIZONTAL_ALIGNMENT_LEFT, -1, 36)
 			var j := fposmod(GameState.station_hours, 24.0)
 			c.draw_string(f, Vector2(W - 134, 43), "%02d.%02d" % [int(j), int(fposmod(j, 1.0) * 60.0)], HORIZONTAL_ALIGNMENT_RIGHT, 110, 36)
-			var cuaca := "Cerah"
+			var cuaca := "Clear"
 			var aw := get_tree().get_first_node_in_group("awan")
 			if aw:
-				cuaca = aw.teks()
-			var isi := ["Cuaca: " + cuaca, "Bus kota dan kereta ring beroperasi normal", "Hasil panen koperasi dibuka mulai pukul 06.00"]
+				cuaca = Bahasa.dunia(aw.teks())
+			var isi := ["Weather: " + cuaca, "City buses and the ring train run on schedule", "The co-op opens for harvest sales at 6:00"]
 			for i in range(3):
 				c.draw_circle(Vector2(34, 116 + i * 56), 5, Color("f2c14e"))
 				c.draw_string(f, Vector2(54, 126 + i * 56), isi[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("d7e3ee"))
 			c.draw_rect(Rect2(0, 354, W, 78), Color("13263a"))
-			var berita := "Panen jagung di distrik pertanian sesuai jadwal   +   Air mancur Coriolis ramai dikunjungi akhir pekan   +   Tim bisbol stasiun berlatih di lapangan kota   +   "
+			var berita := "Corn harvest in the farm districts is on schedule   +   Weekend crowds at the Coriolis Fountain   +   Station baseball team trains at the city field   +   "
 			var lb := f.get_string_size(berita, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 			var o := fposmod(_t * 120.0, lb)
 			for i in range(3):
@@ -750,12 +750,12 @@ func _gambar_tv() -> void:
 			c.draw_rect(Rect2(0, 354, 18, 78), Color("f2c14e"))
 		2:
 			c.draw_texture_rect(_vp_luar.get_texture(), Rect2(0, 0, W, 432), false)
-			c.draw_string(f, Vector2(24, 40), "KAMERA LUAR   LANGSUNG", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 1, 1, 0.8))
+			c.draw_string(f, Vector2(24, 40), "OUTSIDE CAMERA   LIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 1, 1, 0.8))
 			c.draw_circle(Vector2(W - 36, 32), 8, Color(0.9, 0.1, 0.1, 0.5 + 0.5 * sin(_t * 4.0)))
 		3:
 			c.draw_rect(Rect2(0, 0, W, 432), Color("120d1c"))
 			c.draw_string(f, Vector2(24, 54), Nama.t("Radio Copper"), HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("e8dcff"))
-			c.draw_string(f, Vector2(24, 96), "Lagu tema stasiun", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("a99cc4"))
+			c.draw_string(f, Vector2(24, 96), "Station theme music", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("a99cc4"))
 			for i in range(24):
 				var v := 0.25 + 0.75 * absf(sin(_t * (1.3 + i * 0.37) + i * 1.7) * sin(_t * 0.7 + i))
 				c.draw_rect(Rect2(30 + i * 30, 390 - v * 240, 21, v * 240), Color.from_hsv((260 + i * 4) / 360.0, 0.6, 0.75 + v * 0.25))
@@ -763,7 +763,7 @@ func _gambar_tv() -> void:
 			c.draw_rect(Rect2(0, 0, W, 432), Color("0b0b0d"))
 			c.draw_rect(Rect2(324, 156, 120, 84), Color("e8463c"))
 			c.draw_colored_polygon(PackedVector2Array([Vector2(369, 177), Vector2(408, 198), Vector2(369, 219)]), Color.WHITE)
-			c.draw_string(f, Vector2(0, 300), "Tempel link YouTube" if youtube.video == "" else "Memuat video" if youtube.nyala() else "Video dibuka di peramban PC", HORIZONTAL_ALIGNMENT_CENTER, W, 30, Color("c9ccd2"))
+			c.draw_string(f, Vector2(0, 300), "Paste a YouTube link" if youtube.video == "" else "Loading video" if youtube.nyala() else "Video opened in the PC browser", HORIZONTAL_ALIGNMENT_CENTER, W, 30, Color("c9ccd2"))
 		_:
 			c.draw_rect(Rect2(0, 0, W, 432), Color("050607"))
 

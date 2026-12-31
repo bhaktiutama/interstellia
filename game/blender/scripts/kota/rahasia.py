@@ -132,7 +132,7 @@ def telepon():
         kotak(o, kaca, sx * 0.44, sy * 0.44, 1.38, 0.82, 0.006, 1.66, 0, a)
     for x, y, r in ((0, -0.515, 0), (0.515, 0, 1), (-0.515, 0, 3)):
         kotak(o, nyala, x * 0.995, y * 0.995, 2.36, 0.78, 0.01, 0.13, 0.002, Matrix.Rotation(r * math.pi / 2, 4, "Z"))
-        tulisan(o, biru, "TELEPON", (x * 1.012, y * 1.012, 2.36), 0.105, Matrix.Rotation(r * math.pi / 2, 4, "Z") @ TEGAK)
+        tulisan(o, biru, "TELEPHONE", (x * 1.012, y * 1.012, 2.36), 0.105, Matrix.Rotation(r * math.pi / 2, 4, "Z") @ TEGAK)
     kotak(o, putih, 0, 0.40, 1.32, 0.56, 0.03, 0.80, 0.008)
     kotak(o, hitam, -0.02, 0.33, 1.32, 0.27, 0.13, 0.40, 0.03)
     kotak(o, baja, 0.02, 0.262, 1.34, 0.15, 0.012, 0.18, 0.004)
@@ -315,7 +315,7 @@ def mesin():
     o = kosong("mesin")
     merah, hitam, baja, layar, nyala = bahan("cat_merah_tua", (206, 52, 48), 0.35, lapis=0.5), bahan("bakelit", (40, 40, 44), 0.25, lapis=0.5), bahan("baja", (176, 180, 184), 0.28, 0.9), bahan("kaca_bilik", (200, 226, 232), 0.05, 0.0, 0, 0.18), bahan("papan_nyala", (255, 236, 196), 0.4, 0, 2.2)
     kotak(o, merah, 0, 0.0, 0.95, 0.96, 0.72, 1.86, 0.03), kotak(o, hitam, 0, 0, 0.03, 0.88, 0.64, 0.06, 0.01)
-    kotak(o, nyala, 0, -0.365, 1.74, 0.84, 0.012, 0.15, 0.004), tulisan(o, merah, "KEJUTAN DINGIN", (0, -0.374, 1.74), 0.088, TEGAK)
+    kotak(o, nyala, 0, -0.365, 1.74, 0.84, 0.012, 0.15, 0.004), tulisan(o, merah, "COLD SURPRISE", (0, -0.374, 1.74), 0.088, TEGAK)
     kotak(o, hitam, -0.14, -0.355, 1.10, 0.56, 0.02, 1.04, 0.006)
     r = np.random.default_rng(3)
     for i in range(4):

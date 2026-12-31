@@ -341,7 +341,7 @@ func _papan(l: Jalur, q: Dictionary, t: Transform3D) -> void:
 			_tulis(t * Transform3D(Basis(Vector3.UP, PI) * b, Vector3(4.6, 16.07, e * 43.54)), q["nama"], 0.40, putih)
 		_plat(t * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(9.62, 3.12, 30.0)), Vector2(3.0, 0.5))
 		_tulis(t * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(9.68, 3.14, 30.0)), q["nama"], 0.32, putih, 300.0)
-		_tulis(t * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(10.681, 1.10, 27.8)), "PILIH TUJUAN\n\nE", 0.055, Color(0.45, 0.9, 1.0), 25.0)
+		_tulis(t * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(10.681, 1.10, 27.8)), "SELECT\nDESTINATION\n\nE", 0.055, Color(0.45, 0.9, 1.0), 25.0)
 	else:
 		for e in [-6.0, 6.0]:
 			for b in [Basis(), Basis(Vector3.UP, PI)]:
@@ -350,7 +350,7 @@ func _papan(l: Jalur, q: Dictionary, t: Transform3D) -> void:
 		var b2 := Basis(Vector3.UP, PI)
 		_plat(t * Transform3D(b2, Vector3(0, 3.12, -11.92)), Vector2(3.0, 0.5))
 		_tulis(t * Transform3D(b2, Vector3(0, 3.14, -11.98)), q["nama"], 0.32, putih, 300.0)
-		_tulis(t * Transform3D(b2, Vector3(1.6, 1.10, -12.981)), "PILIH TUJUAN\n\nE", 0.055, Color(0.45, 0.9, 1.0), 25.0)
+		_tulis(t * Transform3D(b2, Vector3(1.6, 1.10, -12.981)), "SELECT\nDESTINATION\n\nE", 0.055, Color(0.45, 0.9, 1.0), 25.0)
 	pj.free()
 	for v in ([-15.0, 15.0] if l.id == "sx" else [-6.0, 6.0]):    # layar keberangkatan gantung, dua muka
 		for e in [0.0, PI]:
@@ -705,6 +705,10 @@ func pilihan(l: Jalur, i: int) -> Array:
 	return r.map(func(x): return x[1])
 
 
+static func _durasi_papan(d: float) -> String:              # di layar peron, selalu Inggris
+	return "%d sec" % roundi(d) if d < 90.0 else "%.1f min" % (d / 60.0)
+
+
 static func _durasi(d: float) -> String:
 	return "%d detik" % roundi(d) if d < 90.0 else ("%.1f menit" % (d / 60.0)).replace(".", ",")
 
@@ -779,7 +783,7 @@ func _tata(dt := 0.0) -> void:
 					ke_ = l.st[1 - i]["nama"]
 				for w in q["layar"]:
 					w[0].text = Nama.t(ke_)
-					w[1].text = "Pintu terbuka" if di_sini and l.pintu > 0.5 else ("Berangkat" if di_sini else ("Tiba %s" % _durasi(e) if e >= 0.0 else "Dalam perjalanan"))
+					w[1].text = "Doors open" if di_sini and l.pintu > 0.5 else ("Departing" if di_sini else ("Arrives in %s" % _durasi_papan(e) if e >= 0.0 else "En route"))
 		l.bahan_pandu.set_shader_parameter("letak", l.z if l.id == "sx" else l.z * 985.0)
 		l.bahan_pandu.set_shader_parameter("laju", l.u)
 		l.bahan_pandu.set_shader_parameter("waktu", _t_waktu)

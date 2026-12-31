@@ -64,7 +64,7 @@ func aksi() -> Array:
 		return ["trem", "Naik trem (berikutnya: %s)" % trem.berikut()]
 	var b := _bus_dekat(k)
 	if b:
-		return ["bus", "Naik bus Lingkar %s" % LaluLintas.JALUR_BUS[b.jalur][2]]
+		return ["bus", "Naik bus %s" % LaluLintas.JALUR_BUS[b.jalur][2]]
 	for q in PLAKAT:
 		if _jarak(q[0], q[1]) < q[2]:
 			return ["plakat", q[3]]

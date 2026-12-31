@@ -223,7 +223,7 @@ func _atur_bawaan() -> void:
 			_bawa.global_transform = pemain.global_transform * Transform3D(Basis(Vector3.RIGHT, 0.06), Vector3(0.012 * k * sin(PI * a), 1.02 + 0.014 * k * cos(TAU * a), -0.60))
 		"motor":
 			var r: Vector3 = main.motor._titik["lampu_rem"]
-			_bawa.global_transform = main.motor._badan.global_transform * Transform3D(Basis(), Vector3(0, r.y + 0.10, r.z + 0.16))
+			_bawa.global_transform = main.motor._badan.global_transform * Transform3D(Basis(), Vector3(0, r.y + 0.10, minf(r.z + 0.16, -0.80)))
 		"mobil":
 			_bawa.global_transform = main.mobil._isi.global_transform * Transform3D(Basis(Vector3.UP, 0.05), Vector3(-main.mobil._mata.x, main.mobil._mata.y - 0.62, main.mobil._mata.z + 0.12))
 

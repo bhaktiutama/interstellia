@@ -31,4 +31,6 @@ yang dipindah atau dibuang karenanya.
 | Ranjang, nakas, dan karpet di dalam Rumah Cooper | Rumah Cooper | `_pasang_ranjang` di `hari_tani.gd` |
 | Penjaga, rak benih, serta peti jagung dan papan tulis di trotoar | satu toko GROCER | `_isi_toko` di `hari_tani.gd` |
 | Lapak di etalase toko sudut dan toko pendek punya punggung bila dilihat dari dalam, buahnya lebih bulat | semua toko sudut | `belakang_e` di `toko_isi.gd` |
+| Semua papan nama, label, dan nama tempat berbahasa Inggris | di mana saja | `tulisan-inggris.md` |
+| Badan dan helm pengendara motor, terlihat dari kamera luar | motor | `LAPIS_BADAN` di `motor.gd` |
 | Beberapa hal kecil yang tidak ditulis di sini | di mana saja | berkas berawalan SPOILER |

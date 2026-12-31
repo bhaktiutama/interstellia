@@ -79,16 +79,16 @@ for i in range(9):                                           # baris ladang
 tongkol(im, 256, 338, 268, 46, -9)
 d = ImageDraw.Draw(im)
 R(44, 58, 468, 176, (52, 92, 64), None, 0, 6)
-teks(d, 256, 100, "JAGUNG", C, 74, (246, 236, 206), 0.03)
-teks(d, 256, 150, "MANIS KUNING", I, 23, (232, 196, 104), 0.16)
-teks(d, 256, 540, "12 BENIH PILIHAN", I, 27, (52, 72, 52), 0.05)
-teks(d, 256, 580, "panen setelah tiga pagi", C, 28, (128, 70, 34))
+teks(d, 256, 100, "CORN", C, 74, (246, 236, 206), 0.03)
+teks(d, 256, 150, "GOLDEN SWEET", I, 23, (232, 196, 104), 0.16)
+teks(d, 256, 540, "12 SELECT SEEDS", I, 27, (52, 72, 52), 0.05)
+teks(d, 256, 580, "ready after three mornings", C, 28, (128, 70, 34))
 d.line([(120 * K, 612 * K), (392 * K, 612 * K)], fill=(52, 92, 64), width=2 * K)
-teks(d, 256, 642, "KOPERASI TANI", I, 22, (52, 92, 64), 0.14)
+teks(d, 256, 642, "FARMERS CO-OP", I, 22, (52, 92, 64), 0.14)
 # ---------- kepala rak ----------
 R(0, 760, 1024, 1010, (58, 96, 66))
 R(14, 776, 1010, 994, None, (232, 206, 140), 4, 8)
-teks(d, 512, 886, "BENIH JAGUNG", C, 116, (246, 234, 200), 0.05)
+teks(d, 512, 886, "CORN SEEDS", C, 116, (246, 234, 200), 0.05)
 a = np.asarray(im.convert("RGB").resize((1024, 1024), Image.LANCZOS)).astype(np.float32)
 # serat dan noda kertas
 n = np.asarray(Image.fromarray((rng.random((256, 256)) * 255).astype(np.uint8)).resize((1024, 1024), Image.BICUBIC)).astype(np.float32) / 255
@@ -96,9 +96,9 @@ a *= (0.955 + 0.06 * n + 0.02 * rng.random((1024, 1024)))[..., None]
 # ---------- papan kapur ----------
 kp = Image.new("L", (504 * K, 736 * K), 0)
 q = ImageDraw.Draw(kp)
-teks(q, 252, 92, "KAMI BELI", I, 50, 235, 0.06)
-teks(q, 252, 186, "JAGUNG", C, 104, 255, 0.02)
-teks(q, 252, 268, "segar dari ladang", C, 42, 225)
+teks(q, 252, 92, "WE BUY", I, 50, 235, 0.06)
+teks(q, 252, 186, "CORN", C, 104, 255, 0.02)
+teks(q, 252, 268, "fresh from the field", C, 42, 225)
 q.line([(70 * K, 322 * K), (434 * K, 316 * K)], fill=230, width=5 * K)
 for s, x in ((-1, 252 - 8), (1, 252 + 8)):                   # gambar tongkol bergaris kapur
     t = np.linspace(0, 1, 30)
@@ -108,8 +108,8 @@ for i in range(7):
     for j in range(3):
         x, y = 252 + (j - 1) * 25, 380 + i * 17
         q.arc([(x - 9) * K, (y - 7) * K, (x + 9) * K, (y + 7) * K], 20, 200, fill=205, width=4 * K)
-teks(q, 252, 590, "BENIH", I, 58, 245, 0.08)
-teks(q, 252, 656, "tanya di kasir", C, 42, 225)
+teks(q, 252, 590, "SEEDS", I, 58, 245, 0.08)
+teks(q, 252, 656, "ask at the counter", C, 42, 225)
 kp = np.asarray(kp.resize((504, 736), Image.LANCZOS)).astype(np.float32) / 255
 b = np.asarray(Image.fromarray((rng.random((368, 252)) * 255).astype(np.uint8)).resize((504, 736), Image.BICUBIC)).astype(np.float32) / 255
 kp = np.clip(kp * (0.42 + 1.0 * b) , 0, 1)                    # kapur putus-putus

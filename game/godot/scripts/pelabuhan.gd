@@ -669,7 +669,7 @@ func _langkah_kapsul(dt: float) -> void:
 	kv = minf(70.0, minf(sqrt(8.0 * (tempuh + 0.5)), sqrt(8.0 * sisa))) * cepat
 	kz += karah * minf(kv * dt, sisa)
 	kapsul.transform = Transform3D(_bas * (Basis.IDENTITY if karah < 0 else Basis(Vector3.UP, PI)), Vector3(0, 0, kz))
-	_teks_kapsul.text = "%s\n%d m/s · %d m" % ["DERMAGA" if karah < 0 else "HUB", int(kv), int(sisa)]
+	_teks_kapsul.text = "%s\n%d m/s · %d m" % ["DOCK" if karah < 0 else "HUB", int(kv), int(sisa)]
 	if sisa <= 0.01:
 		if karah < 0:
 			ke_dermaga()
@@ -1003,7 +1003,7 @@ func _lukis() -> void:
 	g.draw_rect(Rect2(512, 0, 256, 256), Color(0.06, 0.035, 0.012))
 	var tl := func(x: float, y: float, s: String, u: int, w_: Color) -> void: g.draw_string(f, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, u, w_)
 	# kiri: data sandar
-	var br := [["JARAK", _m(d["jarak"])], ["LAJU", "%.1f m/s" % d["v"]], ["DEKAT", "%.1f" % d["dekat"]], ["GESER", "%.1f" % d["geser"]]]
+	var br := [["RANGE", _m(d["jarak"])], ["SPEED", "%.1f m/s" % d["v"]], ["CLOSING", "%.1f" % d["dekat"]], ["DRIFT", "%.1f" % d["geser"]]]
 	for i in range(4):
 		tl.call(16, 46 + i * 44, br[i][0], 20, Color(0.25, 0.55, 0.48))
 		tl.call(108, 46 + i * 44, br[i][1], 28, hj)
@@ -1034,17 +1034,17 @@ func _lukis() -> void:
 			g.draw_arc(o, 8, 0, TAU, 24, Color(0.91, 0.93, 0.95), 2.5, true)
 			for e in [[Vector2(-17, 0), Vector2(-8, 0)], [Vector2(8, 0), Vector2(17, 0)], [Vector2(0, -16), Vector2(0, -8)]]:
 				g.draw_line(o + e[0], o + e[1], Color(0.91, 0.93, 0.95), 2.5)
-	tl.call(266, 26, "SANDARAN 1 · " + _m(d["jarak"]), 18, hj)
+	tl.call(266, 26, "BERTH 1 · " + _m(d["jarak"]), 18, hj)
 	# kanan: keadaan
 	var jauh: bool = mode == "terbang" and d["jarak"] < JAUH_SANDAR and d["v"] >= LAJU_SANDAR
-	var md: String = "REM" if rem else ("G SANDAR" if ok else ("KURANGI LAJU" if jauh else {"terbang": "TERBANG", "sandar": "SANDAR", "lepas": "LEPAS", "auto": "SANDAR...", "masuk": "SIAP"}.get(mode, "")))
+	var md: String = "BRAKE" if rem else ("G TO DOCK" if ok else ("SLOW DOWN" if jauh else {"terbang": "IN FLIGHT", "sandar": "DOCKED", "lepas": "UNDOCKING", "auto": "DOCKING...", "masuk": "READY"}.get(mode, "")))
 	tl.call(528, 52, md, 30, kn if rem or jauh else hj)
-	tl.call(528, 100, "STASIUN  " + _m(p.length()), 21, hj)
+	tl.call(528, 100, "STATION  " + _m(p.length()), 21, hj)
 	for i in range(2):
-		tl.call(528, 142 + i * 38, ["MESIN", "RCS"][i], 19, kn)
+		tl.call(528, 142 + i * 38, ["MAIN", "RCS"][i], 19, kn)
 		g.draw_rect(Rect2(600, 128 + i * 38, 150, 14), Color(0.20, 0.13, 0.05))
 		g.draw_rect(Rect2(600, 128 + i * 38, 150.0 * clampf([thr, rcs][i], 0.0, 1.0), 14), kn)
-	tl.call(528, 232, "KAKI NAIK", 18, hj)
+	tl.call(528, 232, "GEAR UP", 18, hj)
 
 
 func _bunyi(n: String) -> void:
@@ -1056,6 +1056,6 @@ func _bunyi(n: String) -> void:
 func papan() -> Array:
 	var j := jadwal(_T)
 	var mm := func(s: float) -> String: return "%d:%02d" % [int(s) / 60, int(s) % 60]
-	var st: String = {"sandar": "NAIK · " + mm.call(j[1]), "berangkat": "BERANGKAT", "tiba": "TIBA · " + mm.call(j[1]), "pergi": "DI JALAN"}[j[0]]
+	var st: String = {"sandar": "BOARDING · " + mm.call(j[1]), "berangkat": "DEPARTING", "tiba": "ARRIVES · " + mm.call(j[1]), "pergi": "EN ROUTE"}[j[0]]
 	var u := susunan()
-	return [[NAMA_KAPAL[u[0]][0], "Orbit %s (bebas)" % main.cahaya.angkasa.nama, "B1", "SIAP · GERBANG B1" if mode in ["", "kapsul", "pilih"] else ("NAIK" if mode in ["masuk", "sandar"] else "TERBANG")], [NAMA_KAPAL[u[1]][0], "Terjadwal · " + main.cahaya.angkasa.BULAN[0][0], "B2", st], ["CG-3", "Kargo · " + main.cahaya.angkasa.BULAN[1][0], "B3", "BONGKAR MUAT"], ["TG-1", "Kapal tunda · patroli", "-", "BERTUGAS"], [NAMA_KAPAL[u[2]][0], "Wahana cadangan · parkir", "B4", "SIAGA"]]
+	return [[NAMA_KAPAL[u[0]][0], "%s orbit (free flight)" % main.cahaya.angkasa.nama, "B1", "READY · GATE B1" if mode in ["", "kapsul", "pilih"] else ("BOARDING" if mode in ["masuk", "sandar"] else "IN FLIGHT")], [NAMA_KAPAL[u[1]][0], "Scheduled · " + main.cahaya.angkasa.BULAN[0][0], "B2", st], ["CG-3", "Cargo · " + main.cahaya.angkasa.BULAN[1][0], "B3", "LOADING"], ["TG-1", "Tug · patrol", "-", "ON DUTY"], [NAMA_KAPAL[u[2]][0], "Reserve craft · parked", "B4", "STANDBY"]]

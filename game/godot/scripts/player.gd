@@ -65,7 +65,7 @@ func _ready() -> void:
 	camera.fov = Setelan.sudut()
 	camera.near = 0.1
 	camera.far = 9500.0
-	camera.cull_mask = 0xFFFFF & ~CerminKaca.LAPIS_RINGAN
+	camera.cull_mask = 0xFFFFF & ~(CerminKaca.LAPIS_RINGAN | Motor.LAPIS_BADAN)
 	add_child(camera)
 	ray = RayCast3D.new()
 	ray.target_position = Vector3(0, 0, -REACH)

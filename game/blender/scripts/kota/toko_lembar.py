@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 S, K = 2048, 128
 R = np.random.default_rng(5)
 HURUF = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"]
-KATA = "BERAS GULA GARAM TEH KOPI SUSU MADU ROTI PASTA SAUS KECAP SUP OAT KAKAO SABUN SAMPO TISU KEJU JAGUNG KACANG TOMAT IKAN SAYUR BISKUIT WAFER SERBUK MINYAK CUKA LADA KARI MI NASI".split()
+KATA = "RICE SUGAR SALT TEA COFFEE MILK HONEY BREAD PASTA SAUCE SOY SOUP OATS COCOA SOAP SHAMPOO TISSUE CHEESE CORN PEANUT TOMATO FISH VEGGIE BISCUIT WAFER POWDER OIL VINEGAR PEPPER CURRY NOODLE GRANOLA".split()
 PASANGAN = [((196, 44, 38), (250, 236, 206)), ((28, 74, 128), (244, 240, 228)), ((238, 178, 44), (92, 38, 22)), ((34, 104, 66), (246, 238, 208)), ((244, 238, 224), (176, 40, 44)), ((92, 48, 30), (240, 206, 140)), ((222, 104, 40), (255, 246, 226)),
             ((112, 60, 122), (246, 230, 236)), ((66, 150, 170), (250, 250, 244)), ((250, 246, 238), (32, 80, 140)), ((24, 26, 32), (222, 184, 96)), ((206, 214, 120), (44, 78, 40)), ((236, 150, 160), (110, 26, 48)), ((250, 250, 250), (42, 130, 90))]
 A = Image.new("RGB", (S, S), (255, 255, 255))
@@ -101,7 +101,7 @@ def punggung(i):
         for y in ((8, 11), (20, 21), (104, 105), (116, 119)) if R.random() < 0.6 else ((14, 30),):
             g.rectangle([x + 3, y[0], x + 28, y[1]], fill=t)
         s = Image.new("L", (72, 16), 0)
-        tulis(ImageDraw.Draw(s), 36, 8, " ".join(R.choice(["Taman", "Laut", "Peta", "Bintang", "Hujan", "Kota", "Malam", "Angin", "Roda", "Surat"], 2)), 68, 12, 255, 1)
+        tulis(ImageDraw.Draw(s), 36, 8, " ".join(R.choice(["Garden", "Sea", "Map", "Star", "Rain", "City", "Night", "Wind", "Wheel", "Letter"], 2)), 68, 12, 255, 1)
         im.paste(t, (x + 8, 28), s.rotate(-90, expand=True))
     return usang(im, 6)
 
@@ -118,7 +118,7 @@ def sampul(i):
             g.polygon([(q * 30 - 10, 128), (q * 30 + 14, 60 + int(R.integers(0, 30))), (q * 30 + 40, 128)], fill=tuple(int(v * R.uniform(0.5, 1)) for v in t))
     else:
         g.rectangle([18, 60, 110, 110], outline=t, width=4)
-    tulis(g, 64, 24, ["LAUT", "BINTANG", "KEBUN", "JEJAK", "RUMAH", "ANGIN", "PETA", "MUSIM"][i % 8], 104, 24, t, 1)
+    tulis(g, 64, 24, ["SEA", "STARS", "GARDEN", "TRACES", "HOME", "WIND", "ATLAS", "SEASONS"][i % 8], 104, 24, t, 1)
     return usang(im, 4)
 
 
@@ -143,16 +143,16 @@ def poster(i):
         y = 90 + q * 26
         g.polygon([(0, 256), (0, y + R.integers(-20, 20)), (80, y - R.integers(0, 36)), (170, y + R.integers(-10, 30)), (256, y - R.integers(0, 24)), (256, 256)], fill=c)
     g.ellipse([150, 30, 210, 90], fill=(246, 230, 180))
-    tulis(g, 128, 232, ["PANEN RAYA", "LINTAS BINTANG", "PASAR PAGI", "MUSIM SEMI"][i], 210, 24, (250, 244, 230), 0)
+    tulis(g, 128, 232, ["HARVEST FAIR", "STAR CROSSING", "MORNING MARKET", "SPRINGTIME"][i], 210, 24, (250, 244, 230), 0)
     return usang(im, 4)
 
 
 def menu():
     im = Image.new("RGB", (256, 256), (30, 36, 34))
     g = ImageDraw.Draw(im)
-    tulis(g, 128, 24, "MENU HARI INI", 200, 22, (240, 234, 214), 1)
+    tulis(g, 128, 24, "TODAY'S MENU", 200, 22, (240, 234, 214), 1)
     g.line([20, 44, 236, 44], fill=(200, 170, 90), width=2)
-    for i, t in enumerate(["Kopi hitam", "Kopi susu", "Teh hangat", "Cokelat", "Roti bakar", "Sup jagung", "Pai apel", "Kue madu"]):
+    for i, t in enumerate(["Black coffee", "Flat white", "Hot tea", "Cocoa", "Toast", "Corn soup", "Apple pie", "Honey cake"]):
         f = ImageFont.truetype(HURUF[1], 15)
         g.text((22, 54 + i * 24), t, (226, 222, 206), font=f)
         g.text((204, 54 + i * 24), str(3 + i * 2 % 7), (230, 196, 110), font=f)

@@ -9,7 +9,7 @@ const CAT := ["e8e8e6", "1d1f22", "8c9196", "9a1c1c", "1f3a66", "c9c3b5", "2f5a3
 const JENIS := ["sedan", "hatch", "suv", "van", "pikap", "sedan"]          # indeks 5 = taksi, 6 = bus
 const PELUANG := [0.34, 0.22, 0.18, 0.08, 0.08, 0.10]
 const SETENGAH := [2.2, 2.0, 2.3, 2.5, 2.65, 2.2, 6.0]
-const JALUR_BUS := [[500.0, "c8312a", "Merah"], [1250.0, "2a5fc4", "Biru"], [1750.0, "2f9a4a", "Hijau"]]
+const JALUR_BUS := [[500.0, "c8312a", "Red Line"], [1250.0, "2a5fc4", "Blue Line"], [1750.0, "2f9a4a", "Green Line"]]
 const SKY_S := Stasiun.KEL * 0.5
 const DEKAT := 13.0
 const SEDANG := 75.0
@@ -599,7 +599,7 @@ func _tampilan() -> void:
 		x.pasang("bus", peta.derau, [-0.5, 4.75], 0.62, 1.281, [Vector3(1.06, 0.48, 3.3), Vector3(-1.06, 0.48, 3.3), Vector3(1.06, 0.48, -2.6), Vector3(-1.06, 0.48, -2.6)], 60.0)
 		var w := Color(JALUR_BUS[B.jalur][1]).srgb_to_linear()
 		x.bahan.set_shader_parameter("warna", Vector3(w.r, w.g, w.b))
-		var tl := "%d  Lingkar %s" % [B.jalur + 1, JALUR_BUS[B.jalur][2]]
+		var tl := "%d  %s" % [B.jalur + 1, JALUR_BUS[B.jalur][2]]
 		x.papan(tl, Transform3D(Basis(), Vector3(0, 2.55, 5.585)), 0.20)
 		x.papan(tl, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(1.165, 2.18, 3.5)), 0.13)
 		x.visible = false

@@ -1,4 +1,4 @@
-"""Lembar tulisan papan nama: 32 kata yang sama dengan versi web, 4 kolom x 16 baris (satu lembar hitam putih; warna di shader).
+"""Lembar tulisan papan nama: 32 kata Inggris, artinya sama dengan versi web, 2 kolom x 16 baris (satu lembar hitam putih; warna di shader).
 
 python -I tulisan_kota.py <folder>
 Kata genap memakai huruf berkait, ganjil huruf tanpa kait, seperti campuran papan nama jalan sungguhan. Semua huruf bebas pakai (lisensi SIL OFL).
@@ -8,7 +8,7 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
-KATA = "TOKO,ROTI,KOPI,DELI,BAKERY,APOTEK,BOOKS,24 JAM,CAFE,MARKET,WARUNG,FLORIST,BARBER,OPTIK,LAUNDRY,PIZZA,NOODLES,SUSHI,MIE,BENGKEL,TAILOR,HARDWARE,BANK,POS,SALON,GROCER,DINER,TEA,BAKSO,SEPATU,JEWELRY,MUSIK".split(",")
+KATA = "STORE,BREAD,COFFEE,DELI,BAKERY,PHARMACY,BOOKS,OPEN 24H,CAFE,MARKET,BISTRO,FLORIST,BARBER,OPTICIAN,LAUNDRY,PIZZA,NOODLES,SUSHI,RAMEN,GARAGE,TAILOR,HARDWARE,BANK,POST,SALON,GROCER,DINER,TEA,GRILL,SHOES,JEWELRY,MUSIC".split(",")
 W, H = 1024, 128
 HURUF = [("/usr/share/fonts/truetype/crosextra/Caladea-Bold.ttf", 0.05), ("/usr/share/fonts/opentype/inter/InterDisplay-ExtraBold.otf", 0.02), ("/usr/share/fonts/truetype/crosextra/Caladea-Bold.ttf", 0.16),
          ("/usr/share/fonts/opentype/inter/InterDisplay-SemiBold.otf", 0.14)]

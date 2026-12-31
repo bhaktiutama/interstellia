@@ -56,6 +56,8 @@ var _t_tabrak := -10.0
 var _waktu := 0.0
 var _putar_d := 0.0
 var _putar_b := 0.0
+const LAPIS_BADAN := 1 << 6                                # badan dan helm pengendara: tidak digambar oleh mata pemain sendiri
+
 var _badan: Node3D
 var _depan: Node3D
 var _mesh := {}                                           # nama -> Array[MeshInstance3D]
@@ -125,6 +127,21 @@ func pasang(p: Peta, pl) -> void:
 			pr.add_child(b)
 			_mesh[nm].append(b)
 	g.free()
+	var pg: Node3D = load(F + "Pengendara.glb").instantiate()      # badan dan helm: pemain melihat dari dalamnya, jadi hanya untuk kamera lain
+	for n: MeshInstance3D in pg.find_children("SM_*", "MeshInstance3D", true, false):
+		var l := int(String(n.name).get_slice("_LOD", 1))
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh_custom(n.mesh)
+		mi.layers = LAPIS_BADAN
+		mi.material_override = _bahan("orang_badan", n.position)
+		mi.visibility_range_begin = [0.0, 6.0][l]
+		mi.visibility_range_end = [6.0, 420.0][l]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # bayangannya dari orang_bayang
+		mi.set_meta("orang", true)
+		_badan.add_child(mi)
+		mi.position = n.position
+		_mesh.get_or_add("orang_badan", []).append(mi)
+	pg.free()
 	_lampu = SpotLight3D.new()
 	_lampu.spot_range = 75.0
 	_lampu.spot_angle = 36.0
@@ -178,7 +195,7 @@ func _bahan(nm: String, pusat: Vector3) -> ShaderMaterial:
 		m.set_shader_parameter("derau", peta.derau)
 		m.set_shader_parameter("jam_muka", load(F + "T_Jam.webp"))
 		m.set_shader_parameter("gigi_atlas", load(F + "T_Gigi.png"))
-		if nm in ["tangan", "lengan_atas", "lengan_bawah"]:
+		if nm in ["tangan", "lengan_atas", "lengan_bawah", "orang_badan"]:
 			m.set_shader_parameter("lumpur", 0.0)
 	_mat[nm] = m
 	return m
