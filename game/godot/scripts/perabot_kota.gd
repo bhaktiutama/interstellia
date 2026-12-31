@@ -116,6 +116,9 @@ func muat(derau: Texture2D, induk: Node3D) -> void:
 		for nm: String in Kawasan.BENDA_CY:
 			var q: Array = Kawasan.BENDA_CY[nm]
 			GANTI[nm] = ["KawasanCyber", nm, [q[0]], q[2], q[3]]
+		for nm: String in Kawasan.BENDA_MD:
+			var q: Array = Kawasan.BENDA_MD[nm]
+			GANTI[nm] = ["KawasanModern", nm, [q[0]], q[2], q[3]]
 	for nm in GANTI:
 		var f: String = GANTI[nm][0]
 		if not g.has(f):
@@ -149,6 +152,11 @@ func muat(derau: Texture2D, induk: Node3D) -> void:
 				b.set_shader_parameter("nyala_siang", 0.45)
 				b.set_shader_parameter("layar_jenis", 1 if nm == "cy_s_lebar" else 2 if nm == "cy_s_pita" else 0)
 				b.set_shader_parameter("iklan", load(FOLDER + "T_Iklan.webp"))
+		if Kawasan.BENDA_MD.has(nm):
+			for b in [_bahan[nm], _bahan_jauh[nm]]:
+				b.set_shader_parameter("nyala_siang", 0.35)
+				b.set_shader_parameter("aus_cat", 0.0)
+				b.set_shader_parameter("daya_malam", 0.85 if nm.begins_with("md_g_") or nm.begins_with("md_n_") else 1.9)
 		if nm == "p_bulb":
 			_bahan[nm].set_shader_parameter("titik", 0.075)
 			_bahan_jauh[nm].set_shader_parameter("titik", 0.075)

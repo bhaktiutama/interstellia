@@ -62,6 +62,7 @@ var sekitar := PackedFloat32Array()                       # s, za, vs, vz orang 
 # gambar
 var tamu: Array = []                                       # orang dari luar daftar (pertandingan baseball): [s, za, hd, pose, laju, fase, tokoh, benih, naik]
 var tamu_alun: Array = []                                  # pengunjung alun-alun terdekat (alun_orang.gd), bentuk isinya sama
+var tamu_kawasan: Array = []                               # orang di dua kawasan New York (kawasan_orang.gd); isian ke-10 = membawa payung terbuka
 var tamu_toko: Array = []                                  # penjaga toko tujuan antar (hari_tani.gd)
 var tamu_kini: Array = []                                  # salinan yang dibaca utas kerja; hanya diganti saat utas diam
 var _mm: Array = []
@@ -663,7 +664,8 @@ func _susun(p: Vector2, jam: float, t: float) -> void:
 			continue
 		var tk: int = q[6] % n
 		var ps: int = q[3]
-		var kl := 0 if ps == 0 else (3 if ps == 2 else (2 if ps == 3 else 1))
+		var pay: bool = q.size() > 9 and q[9] > 0.5
+		var kl := (5 if ps == 0 else 6) if pay else 0 if ps == 0 else (3 if ps == 2 else (2 if ps == 3 else 1))
 		var rate: float = q[4] / 1.25 if ps == 0 else 0.12
 		var f: float = q[5] if ps == 0 else fmod(q[5] + t * rate, 1.0)
 		var m := Stasiun.di(q[0], q[1], peta.tinggi(q[0], q[1]) + q[8], q[2])
@@ -672,6 +674,11 @@ func _susun(p: Vector2, jam: float, t: float) -> void:
 		buf[tk * 4 + (0 if d < JARAK[0] else (1 if d < JARAK[1] else (2 if d < JARAK[2] else 3)))].append_array(x)
 		if d < 38.0:
 			by[tk].append_array(x)
+		if pay:
+			x[12] = 1.0
+			x[13] = 0.0
+			x[14] = float((int(q[7]) * 7) % 8)
+			py.append_array(x)
 		tampil += 1
 	hasil = {"buf": buf, "bayang": by, "payung": py, "sekitar": sk, "tampil": tampil}
 

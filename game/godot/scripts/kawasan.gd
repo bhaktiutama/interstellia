@@ -7,7 +7,6 @@ extends Node3D
 ## dan kabel sesuai kadar itu. Jalan, letak bangunan, tinggi, toko, dan halte tidak berubah. kadar() sama dengan shaders/kawasan.gdshaderinc.
 
 const PUSAT := [Vector2(-121.0, 375.0), Vector2(362.0, 375.0)]      # (s, za)
-const MODERN_SIAP := false                                 # kawasan modern future belum selesai
 const PENUH := 84.0
 const HABIS := 161.0
 const G_KOTA := [0, 1, 2, 8, 11, 12, 13, 14]
@@ -23,6 +22,13 @@ const BENDA_CY := {"cy_b_hotel": [44.0, 620.0, 0.0, false], "cy_b_mi": [40.0, 42
 	"cy_lampu": [26.0, 420.0, 0.0, true], "cy_mesin_a": [16.0, 130.0, 0.0, true], "cy_mesin_bb": [16.0, 130.0, 0.0, true], "cy_lapak": [20.0, 170.0, 0.0, true], "cy_trafo": [18.0, 130.0, 0.0, true], "cy_sampah": [14.0, 90.0, 0.0, true],
 	"cy_kabel": [34.0, 210.0, 0.0, false], "cy_lentera": [30.0, 320.0, 0.0, false], "cy_jembatan": [44.0, 620.0, 0.0, true], "cy_pipa": [30.0, 260.0, 0.0, false], "cy_antena": [40.0, 520.0, 0.0, false], "cy_tandon": [40.0, 420.0, 0.0, false],
 	"cy_terminal": [18.0, 140.0, 0.0, true], "cy_kanopi": [24.0, 170.0, 0.0, true]}
+## Papan dan benda kawasan modern future, meshnya di KawasanModern.glb.
+const BENDA_MD := {"md_n_utara": [30.0, 420.0, 0.0, false], "md_n_pakis": [30.0, 420.0, 0.0, false], "md_n_air": [30.0, 420.0, 0.0, false], "md_n_kebun": [30.0, 420.0, 0.0, false], "md_n_layang": [30.0, 420.0, 0.0, false],
+	"md_n_bersama": [30.0, 420.0, 0.0, false], "md_n_tenun": [30.0, 420.0, 0.0, false], "md_n_pagi": [30.0, 420.0, 0.0, false],
+	"md_g_daun": [24.0, 260.0, 0.0, false], "md_g_kopi": [24.0, 260.0, 0.0, false], "md_g_buku": [24.0, 260.0, 0.0, false], "md_g_ombak": [24.0, 260.0, 0.0, false],
+	"md_lampu": [26.0, 420.0, 0.0, true], "md_bangku": [18.0, 150.0, 0.0, true], "md_pohon": [30.0, 320.0, 0.0, true], "md_pengisi": [16.0, 120.0, 0.0, true], "md_totem": [16.0, 160.0, 0.0, true], "md_kios": [22.0, 200.0, 0.0, true],
+	"md_kanopi": [24.0, 170.0, 0.0, true], "md_jembatan": [40.0, 620.0, 0.0, true], "md_turbin": [40.0, 700.0, 0.0, false], "md_surya": [40.0, 520.0, 0.0, false], "md_kaca": [40.0, 600.0, 0.0, false], "md_taman": [40.0, 600.0, 0.0, true]}
+const NAMA_MD := [["md_n_utara", 5.4], ["md_n_pakis", 4.4], ["md_n_air", 5.0], ["md_n_kebun", 4.8], ["md_n_layang", 4.8], ["md_n_bersama", 5.4], ["md_n_tenun", 5.0], ["md_n_pagi", 5.2]]
 ## Cahaya tiap papan untuk peta cahaya neon: [warna, daya, tinggi titik cahaya, jarak dari dinding].
 const CAHAYA := {"cy_b_hotel": [Color(1.0, 0.36, 0.10), 9.0, 2.5, 1.0], "cy_b_mi": [Color(1.0, 0.24, 0.10), 7.0, 1.5, 1.0], "cy_b_karaoke": [Color(0.42, 1.0, 0.14), 7.0, 2.0, 0.9], "cy_b_24": [Color(0.14, 0.72, 1.0), 6.0, 1.0, 1.2],
 	"cy_b_ngengat": [Color(0.62, 0.22, 1.0), 8.0, 2.5, 0.9], "cy_b_baterai": [Color(0.46, 1.0, 0.10), 6.0, 1.5, 0.8], "cy_b_kapsul": [Color(0.55, 0.78, 1.0), 9.0, 2.0, 0.9], "cy_b_gadai": [Color(1.0, 0.55, 0.10), 6.0, 1.5, 0.9],
@@ -30,7 +36,12 @@ const CAHAYA := {"cy_b_hotel": [Color(1.0, 0.36, 0.10), 9.0, 2.5, 1.0], "cy_b_mi
 	"cy_m_sekring": [Color(1.0, 0.52, 0.08), 8.0, 0.5, 0.8], "cy_m_data": [Color(0.40, 1.0, 0.14), 8.0, 0.5, 0.8], "cy_m_mandi": [Color(0.12, 0.90, 0.85), 10.0, 0.5, 0.8], "cy_m_kamar": [Color(1.0, 0.14, 0.42), 8.0, 0.5, 0.8],
 	"cy_s_tegak": [Color(0.55, 0.42, 0.60), 13.0, 2.0, 1.2], "cy_s_lebar": [Color(0.35, 0.52, 0.60), 18.0, 1.0, 1.2], "cy_s_pita": [Color(1.0, 0.60, 0.20), 5.0, 0.3, 0.8],
 	"cy_mesin_a": [Color(1.0, 0.72, 0.48), 2.6, 1.1, 0.7], "cy_mesin_bb": [Color(0.38, 0.78, 1.0), 2.6, 1.1, 0.7], "cy_lapak": [Color(1.0, 0.36, 0.12), 5.0, 1.8, 0.4], "cy_lentera": [Color(1.0, 0.32, 0.08), 7.0, -0.6, 0.0],
-	"cy_jembatan": [Color(0.12, 0.70, 1.0), 5.0, -0.3, 0.0], "cy_kanopi": [Color(1.0, 0.20, 0.45), 2.6, -0.2, 1.0], "cy_terminal": [Color(0.6, 0.5, 0.5), 1.4, 1.5, 0.0]}
+	"cy_jembatan": [Color(0.12, 0.70, 1.0), 5.0, -0.3, 0.0], "cy_kanopi": [Color(1.0, 0.20, 0.45), 2.6, -0.2, 1.0], "cy_terminal": [Color(0.6, 0.5, 0.5), 1.4, 1.5, 0.0],
+	"md_n_utara": [Color(1.0, 0.80, 0.56), 4.0, 0.2, 0.7], "md_n_pakis": [Color(1.0, 0.80, 0.56), 4.0, 0.2, 0.7], "md_n_air": [Color(0.70, 0.88, 1.0), 4.0, 0.2, 0.7], "md_n_kebun": [Color(1.0, 0.80, 0.56), 4.0, 0.2, 0.7],
+	"md_n_layang": [Color(1.0, 0.80, 0.56), 4.0, 0.2, 0.7], "md_n_bersama": [Color(1.0, 0.80, 0.56), 4.0, 0.2, 0.7], "md_n_tenun": [Color(0.70, 0.88, 1.0), 4.0, 0.2, 0.7], "md_n_pagi": [Color(1.0, 0.80, 0.56), 4.0, 0.2, 0.7],
+	"md_g_daun": [Color(0.75, 1.0, 0.62), 2.0, 0.4, 0.9], "md_g_kopi": [Color(1.0, 0.76, 0.48), 2.0, 0.4, 0.9], "md_g_buku": [Color(0.85, 0.92, 1.0), 2.0, 0.4, 0.9], "md_g_ombak": [Color(0.35, 0.85, 0.90), 2.0, 0.4, 0.9],
+	"md_bangku": [Color(1.0, 0.78, 0.50), 2.2, 0.4, 0.4], "md_pohon": [Color(1.0, 0.82, 0.60), 9.0, 3.6, 0.0], "md_kios": [Color(1.0, 0.76, 0.48), 5.0, 1.8, 0.6], "md_jembatan": [Color(1.0, 0.80, 0.56), 6.0, -0.5, 0.0],
+	"md_kanopi": [Color(1.0, 0.80, 0.56), 2.0, -0.2, 1.0], "md_pengisi": [Color(0.40, 0.95, 0.85), 0.8, 1.2, 0.1], "md_totem": [Color(0.75, 0.92, 1.0), 1.0, 1.4, 0.0]}
 const PAPAN_BILAH := [["cy_b_hotel", 9.7], ["cy_b_mi", 6.6], ["cy_b_karaoke", 7.5], ["cy_b_24", 2.8], ["cy_b_ngengat", 9.4], ["cy_b_baterai", 5.5], ["cy_b_kapsul", 6.5], ["cy_b_gadai", 5.1]]
 const PAPAN_MUKA := [["cy_m_volt", 5.8], ["cy_m_suku", 6.2], ["cy_m_pasang", 5.0], ["cy_m_jahit", 5.4], ["cy_m_sekring", 6.0], ["cy_m_data", 4.4], ["cy_m_mandi", 4.0], ["cy_m_kamar", 6.0]]
 
@@ -42,6 +53,7 @@ var cahaya: Array = []                                    # titik cahaya neon: [
 var _isi := {}                                            # nama set -> {id sel: PackedFloat32Array}
 var _kol := PackedFloat32Array()
 var drone: Array = []
+var _papan_di := {}                                       # nama papan -> letak yang sudah dipakai
 
 
 ## Kadar kawasan j (0 cyberpunk, 1 modern future) di (s, za).
@@ -58,6 +70,7 @@ static func kadar(j: int, s: float, za: float) -> float:
 
 # ---------- gaya tiap bangunan ----------
 const CAT_CY := [Color(0.150, 0.146, 0.140), Color(0.085, 0.092, 0.100), Color(0.190, 0.178, 0.160), Color(0.060, 0.082, 0.086), Color(0.130, 0.078, 0.054), Color(0.105, 0.098, 0.118), Color(0.215, 0.200, 0.172), Color(0.072, 0.074, 0.078)]
+const CAT_MD := [Color(0.62, 0.61, 0.58), Color(0.56, 0.53, 0.47), Color(0.50, 0.51, 0.51), Color(0.66, 0.66, 0.64), Color(0.44, 0.31, 0.22), Color(0.40, 0.44, 0.37), Color(0.60, 0.55, 0.46), Color(0.34, 0.36, 0.38)]
 
 
 ## Dipanggil sesudah kota.pasang(): tentukan gaya dan warna, lalu susun semua papan dan perabot.
@@ -84,10 +97,14 @@ func pasang(p: Peta) -> void:
 		if c <= 0.0 and m <= 0.0:
 			continue
 		var u := KotaDekat.acak(b.n + 7, 90)
-		x.kw = 1 if u < c else 2 if u < m and MODERN_SIAP else 0
+		x.kw = 1 if u < c else 2 if u < m else 0
 		if x.kw == 1:
 			var w: Color = CAT_CY[int(KotaDekat.acak(b.n, 91) * CAT_CY.size())]
 			x.warna = w * (1.6 + 0.5 * KotaDekat.acak(b.n, 92)) if x.g != 14 else w
+		elif x.kw == 2:
+			x.warna = CAT_MD[int(KotaDekat.acak(b.n, 91) * CAT_MD.size())] * (0.88 + 0.2 * KotaDekat.acak(b.n, 92))
+		elif m > 0.0:                                         # bangunan lama di peralihan modern: dibersihkan dan dicat lebih terang
+			x.warna = x.warna.lerp(Color(0.52, 0.49, 0.43), m * (0.30 + 0.35 * KotaDekat.acak(b.n, 93)))
 		elif c > 0.0:                                         # bangunan lama di peralihan: jelaga dan cat yang makin gelap
 			var k := c * (0.45 + 0.35 * KotaDekat.acak(b.n, 93))
 			var abu := x.warna.r * 0.35 + x.warna.g * 0.45 + x.warna.b * 0.20
@@ -99,11 +116,14 @@ func pasang(p: Peta) -> void:
 	for id in kota._sel:
 		kota._tandai(id, false)
 	_susun_cyber()
+	_susun_modern()
+	_perabot_lama()
 	_daftarkan()
 	RenderingServer.global_shader_parameter_set("st_neon", load(F + "T_Neon.webp"))
 	_uap()
 	_ngengat()
 	_drone()
+	_kawanan()
 
 
 ## Tinggi atap yang menutup titik di tanah; < 1 berarti jalan atau halaman terbuka.
@@ -149,6 +169,39 @@ func _jalan(x: KotaDekat.Gd, no: int, q: int, u: float, y := 0.5) -> Array:
 	return [t, 0.0]
 
 
+## Pilih satu dari daftar papan supaya yang sama tidak berdekatan: mulai dari undian k, geser ke berikutnya selama kembarannya ada dalam jarak r meter.
+func _terlihat(x: KotaDekat.Gd, no: int, q: int, u: float, y: float) -> bool:
+	var lebar := x.w if q < 2 else x.d
+	for k: float in [-1.0, 1.0]:                             # kedua ujung papan harus menghadap jalan, tidak terpotong bangunan sebelah
+		if absf(u + k * y) > lebar * 0.5 or _jalan(x, no, q, u + k * y)[0] < 4.0:
+			return false
+	return true
+
+
+func _pilih(daftar: Array, k: float, x: KotaDekat.Gd, q: int, u: float, r: float, muat := 1e6) -> Array:
+	var p: Vector2 = Vector2(x.s, x.za) + SISI[q][0] * u + SISI[q][1] * ((x.d if q < 2 else x.w) * 0.5)
+	var mulai := int(k * daftar.size())
+	var terbaik := []
+	var jauh := -1.0
+	for i in range(daftar.size()):
+		var c: Array = daftar[(mulai + i) % daftar.size()]
+		if c[1] > muat:
+			continue
+		var d := 1e6
+		for o: Vector2 in _papan_di.get(c[0], []):
+			d = minf(d, o.distance_to(p))
+		if d > jauh:
+			jauh = d
+			terbaik = c
+		if d > r:
+			break
+	if not terbaik.is_empty():
+		if not _papan_di.has(terbaik[0]):
+			_papan_di[terbaik[0]] = []
+		_papan_di[terbaik[0]].append(p)
+	return terbaik
+
+
 func _susun_cyber() -> void:
 	var ac := func(n: int, k: int) -> float: return KotaDekat.acak(n, k)
 	for no in range(kota.gedung.size()):
@@ -180,7 +233,9 @@ func _susun_cyber() -> void:
 			for i in range(slot):
 				if ac.call(b * 9 + i, 101) > 0.62 * gk:
 					continue
-				var pl: Array = PAPAN_BILAH[int(ac.call(b * 9 + i, 102) * PAPAN_BILAH.size())]
+				var pl := _pilih(PAPAN_BILAH, ac.call(b * 9 + i, 102), x, q, -lebar * 0.5 + (i + 0.08) * lebar / slot, 60.0, x.t - 4.0)
+				if pl.is_empty():
+					continue
 				var y := ds + 0.5 + floorf(ac.call(b * 9 + i, 103) * 3.0) * 2.2
 				if y + pl[1] > x.t - 1.0:
 					y = ds + 0.5
@@ -192,8 +247,8 @@ func _susun_cyber() -> void:
 			# papan mendatar di atas deretan toko
 			var ada_papan := false
 			if lebar > 7.5 and ac.call(b, 105) < 0.75 * gk:
-				var pm: Array = PAPAN_MUKA[int(ac.call(b, 106) * PAPAN_MUKA.size())]
-				if pm[1] < lebar - 1.0 and x.t > ds + 3.0:
+				var pm := _pilih(PAPAN_MUKA, ac.call(b, 106), x, q, 0.0, 75.0, lebar - 1.0) if x.t > ds + 3.0 else []
+				if not pm.is_empty() and _terlihat(x, no, q, (ac.call(b, 107) - 0.5) * (lebar - pm[1] - 1.0), pm[1] * 0.5):
 					_di_dinding(pm[0], x, q, (ac.call(b, 107) - 0.5) * (lebar - pm[1] - 1.0), ds + 0.86, rata)
 					ada_papan = true
 			# layar iklan
@@ -258,7 +313,119 @@ func _susun_cyber() -> void:
 							cahaya.append([p.x, p.y, yj - 0.5, 0.0, 0.0, 0.12, 0.70, 1.0, 7.0])
 		if x.w > 7.0 and x.d > 7.0:
 			_atap_cyber(x, no, gk)
-	_perabot_lama()
+
+
+func _susun_modern() -> void:
+	var ac := func(n: int, k: int) -> float: return KotaDekat.acak(n, k)
+	for no in range(kota.gedung.size()):
+		var x := kota.gedung[no]
+		if x.naik > 1.0:
+			if x.kw == 2 and x.g != 14 and x.t + x.naik > 24.0:
+				_atap_modern(x, no, 1.0)
+			continue
+		if not x.g in [0, 1, 2, 11, 12, 13]:
+			continue
+		var kd := kadar(1, x.s, x.za)
+		if kd < 0.03:
+			continue
+		var lama := x.kw != 2
+		var gk := kd * (0.75 if lama else 1.0)
+		var lw := KotaDekat.lembar_kw(2, x.g, x.n) if not lama else 0
+		var rata: float = {25: 0.47, 28: 0.35}.get(lw, 0.0)
+		var ds: float = KotaDekat.tata(x.g, x.n, x.w, x.t, x.p1, false, x.kw)["ds"]
+		for q in range(4):
+			var lebar := x.w if q < 2 else x.d
+			var jl := _jalan(x, no, q, 0.0)
+			if jl[0] < 5.0 or lebar < 5.0:
+				continue
+			var b := x.n * 4 + q
+			var dekat_jalan: float = jl[0]
+			# satu nama per muka, di pita rata di atas lobi atau toko
+			if lebar > 6.5 and x.t > ds + 3.0 and ac.call(b, 161) < 0.75 * gk:
+				var pm := _pilih(NAMA_MD, ac.call(b, 162), x, q, 0.0, 75.0, lebar - 0.8)
+				if not pm.is_empty() and _terlihat(x, no, q, (ac.call(b, 163) - 0.5) * (lebar - pm[1] - 0.8), pm[1] * 0.5):
+					_di_dinding(pm[0], x, q, (ac.call(b, 163) - 0.5) * (lebar - pm[1] - 0.8), maxf(ds + 0.16, 3.85), rata)
+			# lambang bulat menggantung di atas trotoar
+			for i in range(int(lebar / 8.0)):
+				if ac.call(b * 9 + i, 164) < 0.45 * gk:
+					_di_dinding(["md_g_daun", "md_g_kopi", "md_g_buku", "md_g_ombak"][int(ac.call(b * 9 + i, 165) * 4.0)], x, q, -lebar * 0.5 + (i + 0.9) * lebar / int(lebar / 8.0) - 0.4, maxf(ds + 0.25, 3.95), rata)
+			# trotoar: bak tanaman dengan bangku di kaki dinding lobi; pohon surya, pengisi daya, dan penunjuk arah di sisi jalan
+			var u := -lebar * 0.5 + 2.2
+			var t := 0
+			while u < lebar * 0.5 - 2.0:
+				var h: float = ac.call(b * 13 + t, 166)
+				t += 1
+				if h < 0.62 * gk and not x.g in [12, 2]:
+					var pw: Vector2 = Vector2(x.s, x.za) + SISI[q][0] * u + SISI[q][1] * ((x.d if q < 2 else x.w) * 0.5 + 0.62)
+					var pm2 := _pemilik(pw.x, pw.y, 1.0)
+					if pm2 == null or not pm2.g in [2, 12]:
+						_di_dinding("md_bangku", x, q, u, 0.0, 0.52 + rata)
+						_kolisi_dinding(x, q, u, 0.72 + rata, Vector2(1.4, 0.70), 0.55)
+				u += 5.2 + 3.0 * ac.call(b * 13 + t, 167)
+			if dekat_jalan > 8.0 and lebar > 8.0:
+				u = -lebar * 0.5 + 3.0 + 3.0 * ac.call(b, 168)
+				t = 0
+				while u < lebar * 0.5 - 2.0:
+					var h: float = ac.call(b * 19 + t, 169)
+					t += 1
+					if h < 0.34 * gk:
+						if _bebas(x, no, q, u, 2.3, 2.3):
+							_di_dinding("md_pohon", x, q, u, 0.0, 2.3, Vector3.ONE * 0.84)
+							_kolisi_dinding(x, q, u, 2.3, Vector2(0.38, 0.38), 3.0)
+					elif h < 0.60 * gk:
+						_di_dinding("md_pengisi", x, q, u, 0.0, 2.35)
+						_kolisi_dinding(x, q, u, 2.35, Vector2(0.26, 0.16), 1.6)
+					elif h < 0.74 * gk:
+						_di_dinding("md_totem", x, q, u, 0.0, 2.15)
+						_kolisi_dinding(x, q, u, 2.15, Vector2(0.38, 0.14), 2.6)
+					u += 7.0 + 4.0 * ac.call(b * 19 + t, 170)
+			# jembatan taman melintang jalan
+			if q in [0, 2] and lebar > 8.0:
+				var um: float = (ac.call(b, 171) - 0.5) * (lebar - 6.0)
+				var ln := _jalan(x, no, q, um)
+				var L: float = ln[0]
+				var atas: float = minf(ln[1], x.t)
+				if L > 7.0 and L < 21.0 and atas > 16.0 and ac.call(b, 172) < 0.42 * gk:
+					var yj := 9.6 + 3.6 * floorf(3.0 * ac.call(b, 173))
+					if yj + 2.5 < atas:
+						var p: Vector2 = Vector2(x.s, x.za) + SISI[q][0] * um + SISI[q][1] * ((x.d if q < 2 else x.w) * 0.5 + L * 0.5)
+						_taruh("md_jembatan", p.x, p.y, yj, SISI[q][2] + PI * 0.5, Vector3((L + 0.3) / 10.0, 1.0, 1.0))
+						cahaya.append([p.x, p.y, yj - 1.0, 0.0, 0.0, 1.0, 0.80, 0.56, 5.0])
+		if x.w > 7.0 and x.d > 7.0:
+			_atap_modern(x, no, gk)
+
+
+## Benar bila tidak ada bangunan dalam jarak r dari titik sejauh z di depan muka q, selain muka itu sendiri.
+func _bebas(x: KotaDekat.Gd, no: int, q: int, u: float, z: float, r: float) -> bool:
+	var p: Vector2 = Vector2(x.s, x.za) + SISI[q][0] * u + SISI[q][1] * ((x.d if q < 2 else x.w) * 0.5 + z)
+	for a in range(8):
+		var o := Vector2.from_angle(a * PI / 4.0) * r
+		if _atap(p.x + o.x, p.y + o.y, no) > 0.5:
+			return false
+	return true
+
+
+func _ada_menara(x: KotaDekat.Gd, no: int) -> bool:
+	for no2: int in kota._petak.get(Vector2i(int(floor(x.s / 32.0)), int(floor(x.za / 32.0))), []):
+		var y := kota.gedung[no2]
+		if no2 != no and y.naik + y.t > x.naik + x.t + 0.8 and absf(y.s - x.s) < (y.w + x.w) * 0.5 - 0.5 and absf(y.za - x.za) < (y.d + x.d) * 0.5 - 0.5:
+			return true
+	return false
+
+
+## Atap dipakai: kebun, rumah kaca, panel surya, turbin. Tiap atap dibagi petak 7 x 5 m.
+func _atap_modern(x: KotaDekat.Gd, no: int, gk: float) -> void:
+	if _ada_menara(x, no):
+		return
+	var h := x.naik + x.t
+	var ns := maxi(1, int((x.w - 1.5) / 7.2))
+	var nz := maxi(1, int((x.d - 1.5) / 5.0))
+	for i in range(mini(ns, 4)):
+		for j in range(mini(nz, 4)):
+			var u := KotaDekat.acak(x.n * 37 + i * 5 + j, 175) / maxf(gk, 0.05)
+			var nm: String = "md_taman" if u < 0.36 else "md_surya" if u < 0.66 else "md_kaca" if u < 0.76 else "md_turbin" if u < 0.84 else ""
+			if nm != "":
+				_taruh(nm, x.s + (i + 0.5 - ns * 0.5) * (x.w - 1.5) / ns, x.za + (j + 0.5 - nz * 0.5) * (x.d - 1.5) / nz, h, 0.0 if KotaDekat.acak(x.n + i, 176) < 0.5 else PI)
 
 
 ## Isi atap: tandon, menara antena, dan sesekali papan besar menghadap jalan.
@@ -303,7 +470,7 @@ func _perabot_lama() -> void:
 		for id in d["sel"]:
 			var r: Vector2i = d["sel"][id]
 			var ptg: PackedFloat32Array = d["data"].slice(r.x * 16, (r.x + r.y) * 16)
-			if Vector2(Stasiun.bungkus((id / 40 + 0.5) * Stasiun.ART - PUSAT[0].x), (id % 40 - 0.5) * 250.0 - PUSAT[0].y).length() < 420.0:
+			if minf(_jarak_pusat(0, id), _jarak_pusat(1, id)) < 420.0:
 				var isi := PackedFloat32Array()
 				for i in range(0, ptg.size(), 16):
 					if not _ganti(nm, ptg.slice(i, i + 16)):
@@ -314,6 +481,10 @@ func _perabot_lama() -> void:
 				data.append_array(ptg)
 		d["data"] = data
 		d["sel"] = sel
+
+
+func _jarak_pusat(j: int, id: int) -> float:
+	return Vector2(Stasiun.bungkus((id / 40 + 0.5) * Stasiun.ART - PUSAT[j].x), (id % 40 - 0.5) * 250.0 - PUSAT[j].y).length()
 
 
 ## Bangunan yang memiliki benda tempel di (s, za): kotaknya paling dekat.
@@ -339,7 +510,7 @@ func _ganti(nm: String, d: PackedFloat32Array) -> bool:
 	var s := Stasiun.bungkus(k.x)
 	var kd := kadar(0, s, k.y)
 	if kd <= 0.0:
-		return false
+		return _ganti_modern(nm, d, s, k)
 	var u := fposmod(sin(floorf(s) * 12.9898 + floorf(k.y) * 78.233) * 43758.5453, 1.0)
 	if nm == "i414":
 		if u >= kd:
@@ -364,6 +535,28 @@ func _ganti(nm: String, d: PackedFloat32Array) -> bool:
 	return x.kw == 1
 
 
+func _ganti_modern(nm: String, d: PackedFloat32Array, s: float, k: Vector3) -> bool:
+	var kd := kadar(1, s, k.y)
+	if kd <= 0.0:
+		return false
+	var u := fposmod(sin(floorf(s) * 12.9898 + floorf(k.y) * 78.233) * 43758.5453, 1.0)
+	if nm in ["i414", "p_kioskA", "p_kioskB"]:
+		if u >= kd:
+			return false
+		_salin("md_lampu" if nm == "i414" else "md_kios", s, k.y, d)
+		if nm != "i414":
+			cahaya.append([s, k.y, 2.0, 0.0, 0.0, 1.0, 0.76, 0.48, 5.0])
+		return true
+	var x := _pemilik(s, k.y, k.z)
+	if x == null or nm == "p_planter":
+		return false
+	if nm == "p_r22awning" and (x.kw == 2 or u < kd * 0.7):
+		_salin("md_kanopi", s, k.y, d)
+		cahaya.append([s, k.y, 3.0, 0.0, 0.0, 1.0, 0.80, 0.56, 2.0])
+		return true
+	return x.kw == 2
+
+
 func _salin(nm: String, s: float, za: float, d: PackedFloat32Array) -> void:
 	var id := Peta.id_sel(s, za)
 	if not _isi.has(nm):
@@ -380,7 +573,7 @@ func _daftarkan() -> void:
 		for id in _isi[nm]:
 			sel[id] = Vector2i(data.size() / 16, _isi[nm][id].size() / 16)
 			data.append_array(_isi[nm][id])
-		peta._set[nm] = {"mesh": null, "data": data, "sel": sel, "jarak": BENDA_CY[nm][1], "lebar": 16, "tri": 0}
+		peta._set[nm] = {"mesh": null, "data": data, "sel": sel, "jarak": (BENDA_CY if BENDA_CY.has(nm) else BENDA_MD)[nm][1], "lebar": 16, "tri": 0}
 	peta.tambah_kolisi(_kol)
 	_isi.clear()
 
@@ -465,27 +658,62 @@ func _ngengat() -> void:
 	n.global_transform = Transform3D(t.basis * Basis(Vector3.RIGHT, -0.9), t.origin)
 
 
-## Drone pengantar berputar mengitari blok di atas jalan, 20 sampai 34 m; hanya digerakkan bila pemain dekat.
+## Wahana pengantar berputar mengitari blok di atas jalan, 20 sampai 34 m; hanya digerakkan bila pemain dekat. Tiap kawasan punya bentuknya sendiri.
+const JALAN_MD_S := [307.5, 367.0, 424.0]                     # as jalan dalam kawasan modern future
+const JALAN_MD_ZA := [305.5, 367.5, 433.5]
+
+
 func _drone() -> void:
-	var g: Node = load(F + "KawasanCyber.glb").instantiate()
-	var bh := PerabotKota.bahan(peta.derau, 0.0)
-	bh.set_shader_parameter("nyala_siang", 1.6)
-	var mesh: Array[ArrayMesh] = []
-	for l in range(2):
-		mesh.append(PerabotKota.mesh_custom((g.find_child("SM_cy_drone_LOD%d" % l, true, false) as MeshInstance3D).mesh))
-	g.free()
-	for i in range(9):
-		var n := Node3D.new()
+	for kw in range(2):
+		var g: Node = load(F + ["KawasanCyber.glb", "KawasanModern.glb"][kw]).instantiate()
+		var bh := PerabotKota.bahan(peta.derau, 0.0)
+		bh.set_shader_parameter("nyala_siang", 1.6 if kw == 0 else 0.8)
+		bh.set_shader_parameter("aus_cat", 1.0 - kw)
+		var mesh: Array[ArrayMesh] = []
 		for l in range(2):
-			var x := MeshInstance3D.new()
-			x.mesh = mesh[l]
-			x.material_override = bh
-			x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			x.visibility_range_begin = 28.0 * l
-			x.visibility_range_end = 28.0 if l == 0 else 260.0
-			n.add_child(x)
-		add_child(n)
-		drone.append([n, i % 2, (i / 2) % 2, 20.0 + 14.0 * KotaDekat.acak(i, 151), KotaDekat.acak(i, 152) * 300.0, 7.0 + 4.0 * KotaDekat.acak(i, 153), 1.0 if i % 3 else -1.0])
+			mesh.append(PerabotKota.mesh_custom((g.find_child("SM_%s_drone_LOD%d" % [["cy", "md"][kw], l], true, false) as MeshInstance3D).mesh))
+		g.free()
+		for i in range([9, 7][kw]):
+			var n := Node3D.new()
+			for l in range(2):
+				var x := MeshInstance3D.new()
+				x.mesh = mesh[l]
+				x.material_override = bh
+				x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				x.visibility_range_begin = 28.0 * l
+				x.visibility_range_end = 28.0 if l == 0 else 260.0
+				n.add_child(x)
+			add_child(n)
+			drone.append([n, i % 2, (i / 2) % 2, 20.0 + 14.0 * KotaDekat.acak(i + kw * 50, 151), KotaDekat.acak(i + kw * 50, 152) * 300.0, 7.0 + 4.0 * KotaDekat.acak(i + kw * 50, 153), 1.0 if i % 3 else -1.0, kw])
+
+
+## Kawanan cahaya di atas persimpangan modern future: 120 lembar sayap putih yang beriring seperti kawanan burung. Semua geraknya di shader.
+func _kawanan() -> void:
+	var v := PackedVector3Array([Vector3(0, 0, 0.30), Vector3(0, 0, -0.22), Vector3(-0.42, 0.02, -0.20), Vector3(0.42, 0.02, -0.20)])
+	var ar := []
+	ar.resize(Mesh.ARRAY_MAX)
+	ar[Mesh.ARRAY_VERTEX] = v
+	ar[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 3, 1])
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = am
+	mm.instance_count = 120
+	for i in range(120):
+		mm.set_instance_transform(i, Transform3D())
+		mm.set_instance_custom_data(i, Color(KotaDekat.acak(i, 181), KotaDekat.acak(i, 182), KotaDekat.acak(i, 183), KotaDekat.acak(i, 184)))
+	mm.custom_aabb = AABB(Vector3(-16, -8, -16), Vector3(32, 16, 32))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/kawanan.gdshader")
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.visibility_range_end = 700.0
+	add_child(n)
+	n.global_transform = Stasiun.di(JALAN_MD_S[1], JALAN_MD_ZA[1], 21.0)
 
 
 func _process(_dt: float) -> void:
@@ -493,17 +721,21 @@ func _process(_dt: float) -> void:
 	if k == null or drone.is_empty():
 		return
 	var q := Stasiun.koord(k.global_position)
-	var dekat := k.global_position.length_squared() > 0.0 and absf(Stasiun.bungkus(q.x - PUSAT[0].x)) < 420.0 and absf(q.y - PUSAT[0].y) < 420.0
+	var dekat := [false, false]
+	for j in range(2):
+		dekat[j] = k.global_position.length_squared() > 0.0 and absf(Stasiun.bungkus(q.x - PUSAT[j].x)) < 420.0 and absf(q.y - PUSAT[j].y) < 420.0
 	var w := Time.get_ticks_msec() * 0.001
 	for d in drone:
 		var n: Node3D = d[0]
-		n.visible = dekat
-		if not dekat:
+		n.visible = dekat[d[7]]
+		if not dekat[d[7]]:
 			continue
-		var s0: float = JALAN_S[d[1]]
-		var s1: float = JALAN_S[d[1] + 1]
-		var z0: float = JALAN_ZA[d[2]]
-		var z1: float = JALAN_ZA[d[2] + 1]
+		var js: Array = JALAN_S if d[7] == 0 else JALAN_MD_S
+		var jz: Array = JALAN_ZA if d[7] == 0 else JALAN_MD_ZA
+		var s0: float = js[d[1]]
+		var s1: float = js[d[1] + 1]
+		var z0: float = jz[d[2]]
+		var z1: float = jz[d[2] + 1]
 		var kl := 2.0 * (s1 - s0 + z1 - z0)
 		var f := func(u: float) -> Vector2:
 			u = fposmod(u, kl)

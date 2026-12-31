@@ -38,6 +38,31 @@ Rancangan sendiri. Semua merek karangan.
 Neon tidak memakai lampu sungguhan. Cahayanya dipanggang ke satu gambar 400 x 400 m, lalu dibaca oleh jalan, dinding, perabot, dan pantulan genangan, jadi
 biayanya satu kali baca gambar berapa pun banyaknya papan.
 
+## Modern future
+
+Rancangan sendiri: keramik putih bersudut bulat, kayu laminasi, sel surya, tanaman, dan cahaya putih hangat yang tersembunyi. Semua nama karangan.
+
+| Bagian | Isi | Berkas |
+| --- | --- | --- |
+| Dinding | bingkai bersudut bulat, teras bertanaman, tirai kaca bersirip, sisik sel surya, dinding taman, rangka silang, bibir atap | `modul_kawasan.py`, lembar 23 sampai 29 |
+| Papan | 8 nama berhuruf timbul, 4 lambang bulat | `kawasan_modern.py`, `KawasanModern.glb` |
+| Perabot | tiang lampu lengkung, bak tanaman berbangku, pohon surya, pengisi daya, penunjuk arah, kios kopi, kanopi kaca, jembatan taman | `kawasan_modern.py` |
+| Atap | kebun, rumah kaca, deret panel surya, turbin tegak | `_atap_modern()` di `kawasan.gd` |
+| Yang bergerak | tujuh wahana pengantar, kawanan cahaya di atas persimpangan | `_drone()`, `_kawanan()` dan `kawanan.gdshader` |
+
+## Orang
+
+Pejalan versi web hanya melewati jalan trem dan jalan besar. `scripts/kawasan_orang.gd` menambah orang di dalam kedua kawasan, paling banyak 110 di sekitar pemain:
+
+- mengitari blok di trotoar, sebagian berdua
+- berdiri di mesin jual, lapak, kios, dan tiang informasi, atau duduk di bangku
+- cyberpunk ramai pukul 19 sampai 1, modern future ramai pukul 9 sampai 21
+- saat hujan sebagian pulang, sisanya berpayung
+
+## Lantai
+
+Bangunan di kedua kawasan membagi lantainya rata sampai atap (`tata()`), supaya tidak ada pita dinding kosong di puncak. Tinggi bangunannya tetap.
+
 ## Mengubah letak papan
 
 Letaknya dihitung dari nomor benih bangunan di `_susun_cyber()`. Sesudah mengubahnya, panggang ulang peta cahaya (uji_kawasan gagal bila lupa):

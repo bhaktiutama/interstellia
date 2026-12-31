@@ -13,12 +13,14 @@ uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 
 const vec2 UBIN[12] = {vec2(2.127, 2.032), vec2(2.2), vec2(3.0), vec2(1.0), vec2(2.0), vec2(3.048), vec2(1.5), vec2(2.4), vec2(3.6), vec2(3.6), vec2(3.6), vec2(1.2, 2.4)};
 // ukuran acuan modul: lebar, tinggi, dan bukaan (x0, x1, y0, y1); urutan DAFTAR di modul.py
-const vec2 MD_UK[23] = {vec2(2.95, 3.2), vec2(2.95, 3.2), vec2(2.95, 3.2), vec2(1.95, 3.6), vec2(1.95, 3.6), vec2(3.4, 3.25), vec2(3.0, 3.6), vec2(3.0, 3.6),
+const vec2 MD_UK[30] = {vec2(2.95, 3.2), vec2(2.95, 3.2), vec2(2.95, 3.2), vec2(1.95, 3.6), vec2(1.95, 3.6), vec2(3.4, 3.25), vec2(3.0, 3.6), vec2(3.0, 3.6),
 	vec2(1.8, 4.0), vec2(1.8, 4.0), vec2(4.2, 4.2), vec2(4.2, 4.2), vec2(4.2, 4.2), vec2(2.6, 4.6), vec2(0.6, 0.7), vec2(0.6, 0.7),
-	vec2(3.6, 3.4), vec2(3.6, 3.4), vec2(3.6, 3.4), vec2(3.6, 3.4), vec2(3.6, 3.4), vec2(3.0, 4.0), vec2(0.6, 0.7)};      // 16 ke atas: kawasan (modul_kawasan.py)
-const vec3 MD_BK[23] = {vec3(0.575, 0.64, 2.56), vec3(0.575, 0.64, 2.56), vec3(0.575, 0.64, 2.56), vec3(0.624, 0.576, 3.024), vec3(0.624, 0.576, 3.024), vec3(1.02, 0.91, 2.795),
+	vec2(3.6, 3.4), vec2(3.6, 3.4), vec2(3.6, 3.4), vec2(3.6, 3.4), vec2(3.6, 3.4), vec2(3.0, 4.0), vec2(0.6, 0.7),
+	vec2(4.2, 3.6), vec2(4.2, 3.6), vec2(3.0, 4.0), vec2(3.6, 3.6), vec2(4.2, 3.6), vec2(4.2, 3.6), vec2(0.6, 0.7)};      // 16 ke atas: kawasan (modul_kawasan.py)
+const vec3 MD_BK[30] = {vec3(0.575, 0.64, 2.56), vec3(0.575, 0.64, 2.56), vec3(0.575, 0.64, 2.56), vec3(0.624, 0.576, 3.024), vec3(0.624, 0.576, 3.024), vec3(1.02, 0.91, 2.795),
 	vec3(0.9, 1.08, 2.952), vec3(1.46, 1.08, 2.952), vec3(0.87, 0.95, 3.86), vec3(0.87, 0.55, 3.80), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0),
-	vec3(1.05, 1.05, 2.45), vec3(0.92, 1.12, 2.52), vec3(1.45, 0.35, 3.05), vec3(0.95, 0.22, 2.38), vec3(1.12, 0.55, 2.85), vec3(1.42, 0.92, 3.72), vec3(0.0)};
+	vec3(1.05, 1.05, 2.45), vec3(0.92, 1.12, 2.52), vec3(1.45, 0.35, 3.05), vec3(0.95, 0.22, 2.38), vec3(1.12, 0.55, 2.85), vec3(1.42, 0.92, 3.72), vec3(0.0),
+	vec3(1.52, 0.52, 2.92), vec3(1.95, 0.12, 3.05), vec3(1.46, 0.70, 3.86), vec3(0.72, 0.30, 3.20), vec3(1.90, 0.20, 3.35), vec3(2.06, 0.40, 3.46), vec3(0.0)};
 
 // Bilangan acak dari bilangan bulat; sama persis dengan KotaDekat.acak() di GDScript.
 float acak(int n, int k) {
@@ -35,9 +37,13 @@ struct Tata { float fh; float bay; vec4 jd; float ds; int lapis; float nyala; };
 int lembar_kw(int kw, int g, int n) {
 	float u = acak(n, 80);
 	if (kw == 1) return g == 1 ? 21 : g == 13 ? (u < 0.62 ? 20 : 17) : g == 12 ? (u < 0.40 ? 16 : u < 0.74 ? 19 : 17) : g == 2 ? (u < 0.6 ? 19 : 17) : g == 11 ? (u < 0.5 ? 20 : 16) : u < 0.55 ? 16 : 20;
-	return 6;
+	return g == 1 ? (u < 0.6 ? 25 : 28) : g == 13 ? (u < 0.5 ? 23 : 28) : g == 12 ? (u < 0.45 ? 24 : 23) : g == 2 ? 24 : g == 11 ? (u < 0.6 ? 23 : 26) : u < 0.40 ? 23 : u < 0.68 ? 26 : 28;
 }
 int petak_kw(int kw, int lb, int n, int bi, int fi) {
+	if (kw == 2) {
+		if (fi == 0) return lb == 25 || lb == 28 ? lb : 23; if (fi > 1 && acak(n * 17 + fi, 81) < 0.10) return 27; float hm = acak(n * 23 + (bi & 63) + (fi >> 1) * 41, 82);
+		return lb == 23 && hm < 0.20 ? 24 : lb == 24 && hm < 0.24 ? 23 : lb == 26 && hm < 0.12 ? 27 : lb;
+	}
 	if (kw != 1) return lb; if (fi == 0) return lb >= 20 ? lb : 16; if (fi > 1 && acak(n * 17 + fi, 81) < 0.085) return 18; float h = acak(n * 23 + (bi & 63), 82);
 	return lb == 16 ? (h < 0.22 ? 19 : h > 0.86 ? 17 : 16) : lb == 19 ? (h < 0.26 ? 16 : 19) : lb == 17 ? (h < 0.18 ? 16 : 17) : lb;
 }
@@ -71,7 +77,8 @@ Tata tata(int g, int n, float W, float H, float p1, float p2, bool atas, int kw)
 	}
 	if (kw > 0) {
 		t.lapis = lembar_kw(kw, g, n); t.nyala = 0.6;
-		if (t.lapis == 21) { t.fh = 3.6 + 0.8 * k2; t.bay = q == 0 ? 2.6 : q < 3 ? 3.0 : 3.4; } else { if (g != 8) t.fh = 3.2 + 0.5 * k2; t.bay = q == 0 ? 3.2 : q < 3 ? 3.6 : 4.0; }
+		if (t.lapis == 21 || t.lapis == 25) { t.fh = 3.6 + 0.8 * k2; t.bay = q == 0 ? 2.6 : q < 3 ? 3.0 : 3.4; } else if (kw == 2) { if (g != 8) t.fh = 3.4 + 0.4 * k2; t.bay = q == 0 ? 3.4 : q == 1 ? 3.8 : q == 2 ? 4.2 : 4.4; } else { if (g != 8) t.fh = 3.2 + 0.5 * k2; t.bay = q == 0 ? 3.2 : q < 3 ? 3.6 : 4.0; }
+		float sisa = H - (g == 12 || g == 13 ? 1.2 : 0.5) - t.ds; if (sisa > 2.3) t.fh = sisa / max(1.0, floor(sisa / t.fh + 0.5));      // lantai dibagi rata sampai atap
 		t.jd = jd_lembar(t.lapis);
 	}
 	float nB = max(1.0, round(W / t.bay)); t.bay = W / nB;
@@ -174,17 +181,18 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 	if (g == 3 || g == 9) dinding_rumah(n, f.dd, f.u, f.y, dux, duy, dr, dr2, r, wd, l);
 	else if (industri(g)) dinding_gudang(g, n, f.dd, f.u, f.y, f.H, f.ketinggian, dux, duy, dr, dr2, r, wd, l);
 	else {
-	if (f.kw == 1) { int lw = lembar_kw(1, g, n); l = lw == 20 || lw == 19 ? 8 : 9; } else l = g == 12 || g == 8 ? 0 : g == 13 ? 1 : g == 1 ? 3 : g == 2 ? (acak(n, 9) < 0.55 ? 0 : 2) : acak(n, 9) < 0.5 ? 7 : 2;
+	if (f.kw == 1) { int lw = lembar_kw(1, g, n); l = lw == 20 || lw == 19 ? 8 : 9; } else if (f.kw == 2) l = 10; else l = g == 12 || g == 8 ? 0 : g == 13 ? 1 : g == 1 ? 3 : g == 2 ? (acak(n, 9) < 0.55 ? 0 : 2) : acak(n, 9) < 0.5 ? 7 : 2;
 	vec2 ub = UBIN[l]; vec4 a = textureGrad(kota_dasar, vec3(uy / ub, float(l)), dux / ub, duy / ub); r = textureGrad(kota_rinci, vec3(uy / ub, float(l)), dux / ub, duy / ub);
 	vec3 ag = mix(vec3(1.0), a.rgb * 1.99, l == 0 ? 0.55 : l > 7 ? 1.0 : 0.8); wd = f.dd * ag; if (l == 0) wd = mix(wd, vec3(0.36, 0.335, 0.295) * (0.75 + 0.5 * acak(n, 10)) * ag, a.a * 0.85);
 	}
-	float kot = (0.55 + 0.75 * acak(n, 11)) * (f.kw == 1 ? 1.35 : 1.0);                                 // seberapa tua dan kotor gedung ini
+	float kot = (0.55 + 0.75 * acak(n, 11)) * (f.kw == 1 ? 1.35 : f.kw == 2 ? 0.16 : 1.0);                                 // seberapa tua dan kotor gedung ini
 	float bawah = f.toko ? 0.0 : ss(0.0, 0.3, f.bk.y - f.q.y) * (1.0 - ss(f.bk.x + 0.05, f.bk.x + 0.25, abs(f.q.x)));  // lelehan di bawah ambang jendela
 	float noda = clamp(ss(0.42, 0.78, lel) * (0.30 + 0.85 * bawah) + ss(f.H - 5.0, f.H, f.y) * ss(0.35, 0.75, lel) * 0.7, 0.0, 1.0) * kot * (g == 1 && f.kw == 0 ? 0.25 : 1.0);
 	float kaki = (1.0 - ss(0.0, 0.5 + 0.9 * dr.g, f.ketinggian)) * kot;
 	wd *= (0.90 + 0.22 * dr.r) * (1.0 - (g == 3 || g == 9 ? 0.13 : 0.42) * noda) * (1.0 - 0.45 * kaki);
 	wd = mix(wd, wd * vec3(0.72, 0.70, 0.68), 0.55 * ss(0.5, 0.85, dr.b) * kot);
 	vec2 rn = (r.rg * 2.0 - 1.0) * (l == 3 ? 0.5 : 1.0); float dinding = clamp(1.0 - b.kaca - b.kusen - b.trim - b.panel - b.logam - b.nama, 0.0, 1.0);
+	if (f.kw == 1) wd *= mix(1.55, 1.0, st_malam);                          // siang: mata menyesuaikan diri dengan ngarai jalan yang teduh
 	float rong = mix(1.0, r.a, 0.75);
 	alb = wd * rong * dinding; kasar = r.b * dinding; logam = 0.0; vec2 dn = rn * dinding; spek = 0.45; emi = vec3(0.0);
 	// lobi di kawasan cyberpunk: sebagian ditutup pintu gulung baja, sisanya berkaca gelap
@@ -202,11 +210,17 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 			float qa = acak(n, 85); wk = qa < 0.5 ? vec3(0.020, 0.021, 0.024) : qa < 0.8 ? vec3(0.062, 0.032, 0.020) : vec3(0.105, 0.110, 0.115); wt = f.dd * 0.62 + 0.012; float qb = acak(n, 86);
 			wp = qb < 0.24 ? vec3(0.17, 0.020, 0.014) : qb < 0.44 ? vec3(0.30, 0.145, 0.018) : qb < 0.64 ? vec3(0.014, 0.085, 0.090) : qb < 0.80 ? vec3(0.055, 0.020, 0.095) : vec3(0.33, 0.30, 0.25); if (g == 1) wp *= 0.45;
 		}
+		if (f.kw == 2) {                                         // keramik putih, kusen perunggu atau putih; panelnya kayu laminasi atau sel surya
+			float qa = acak(n, 85); wk = qa < 0.45 ? vec3(0.42, 0.42, 0.40) : qa < 0.8 ? vec3(0.075, 0.058, 0.040) : vec3(0.045, 0.050, 0.054); wt = vec3(0.60, 0.60, 0.57) * mix(vec3(1.0), f.dd / max(max(f.dd.r, f.dd.g), 0.05), 0.35);
+			bool sel = f.lb == 25 || f.lb == 26 || f.lb == 28; vec2 us = uy / vec2(0.158); vec2 fs_ = abs(fract(us) - 0.5); float gs = 1.0 - ss(0.25, 0.7, f.fw / 0.158);
+			vec4 ky = textureGrad(kota_dasar, vec3(uy.yx / vec2(1.2, 2.4) * vec2(1.0, 1.0), 11.0), dux.yx / vec2(1.2, 2.4), duy.yx / vec2(1.2, 2.4)); vec3 kw_ = qa < 0.6 ? vec3(0.30, 0.165, 0.075) : vec3(0.20, 0.105, 0.050);
+			wp = sel ? mix(vec3(0.010, 0.016, 0.036) * (0.8 + 0.5 * acak(int(floor(us.x)) * 7 + int(floor(us.y)) * 131, 3)), vec3(0.10, 0.11, 0.12), gs * ss(0.475, 0.49, max(fs_.x, fs_.y)) * 0.6) : kw_ * ky.rgb * 1.99;
+		}
 		if (f.toko) { vec3 tk = warna_toko(acak(n * 7 + f.si, 42)); float qk = acak(n * 7 + f.si, 43); wp = qk < 0.5 ? tk : qk < 0.75 ? vec3(0.10, 0.052, 0.026) : wk; wt = qk < 0.35 ? tk * 0.9 : acak(n, 13) < 0.6 ? warna_trim(g, n, f.dd) : wk; if (qk < 0.6) wk = qk < 0.3 ? vec3(0.040, 0.041, 0.043) : tk; }
 		float kl = ss(0.02, 0.10, da.a - 0.07 * kot);                       // cat mengelupas
 		vec3 wk2 = mix(vec3(0.17, 0.15, 0.125), wk * debu, kl) * da.rgb * 1.99;
 		alb += b.trim * wt * (0.86 + 0.24 * dr2) * (1.0 - 0.38 * noda) * (1.0 - 0.4 * kaki) + b.kusen * wk2 + b.panel * wp * debu * (1.0 - 0.3 * kaki) + b.logam * vec3(0.055, 0.056, 0.058) * debu;
-		kasar += b.trim * 0.80 + b.kusen * 0.42 + b.panel * (g == 1 ? 0.10 : 0.45) + b.logam * 0.42; logam += b.logam * 0.35;
+		kasar += b.trim * 0.80 + b.kusen * 0.42 + b.panel * (f.kw == 2 && !f.toko ? (f.lb == 25 || f.lb == 26 || f.lb == 28 ? 0.16 : 0.55) : g == 1 ? 0.10 : 0.45) + b.logam * 0.42; logam += b.logam * 0.35;
 		dn += (ra.rg * 2.0 - 1.0) * b.trim * 0.8;
 	}
 	// ---- garis cahaya di dinding kawasan ----
@@ -222,8 +236,10 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 		bool terang = dot(tk, vec3(0.33)) > 0.28; vec3 wh = terang ? vec3(0.03) : acak(n * 7 + f.si, 44) < 0.6 ? vec3(0.62, 0.50, 0.26) : vec3(0.68, 0.66, 0.60);
 		float kwt = f.kw == 1 ? 1.0 : step(acak(n * 7 + f.si, 88), kadar_kw(0, vec2(atan(f.p.y, f.p.x) * R_ST, f.p.z + 4000.0)));      // papan toko di kawasan cyberpunk: dasar gelap, huruf neon berwarna
 		if (kwt > 0.5) { tk = vec3(0.014, 0.014, 0.018); terang = false; wh = NEON_CY[int(acak(n * 7 + f.si, 89) * 7.99)]; }
+		float kwm = f.kw == 2 ? 1.0 : step(acak(n * 7 + f.si, 88), kadar_kw(1, vec2(atan(f.p.y, f.p.x) * R_ST, f.p.z + 4000.0)));      // kawasan modern: papan putih berhuruf gelap, cahaya lembut dari balik papan
+		if (kwm > 0.5) { tk = vec3(0.60, 0.59, 0.55); terang = true; wh = vec3(0.045, 0.050, 0.052); kwt = 0.0; }
 		alb += b.nama * mix(tk * (0.85 + 0.25 * dr2), wh, h); kasar += b.nama * mix(0.38, 0.3, h);
-		float neon = !terang && (kwt > 0.5 || acak(n * 7 + f.si, 45) < 0.5) ? 1.0 : 0.0; if (kwt > 0.5) emi += b.nama * h * wh * mix(0.5, 1.4, st_malam); emi += b.nama * st_malam * (neon * h * wh * (kwt > 0.5 ? 0.6 : 3.2) + (1.0 - neon) * (tk + wh * h) * 0.55 * exp(-pow(abs(f.papan_uv.x) / 1.8, 2.0)));
+		float neon = !terang && (kwt > 0.5 || acak(n * 7 + f.si, 45) < 0.5) ? 1.0 : 0.0; if (kwm > 0.5) tk *= vec3(1.0, 0.86, 0.66); if (kwt > 0.5) emi += b.nama * h * wh * mix(0.5, 1.4, st_malam); emi += b.nama * st_malam * (neon * h * wh * (kwt > 0.5 ? 0.6 : 3.2) + (1.0 - neon) * (tk * (kwm > 0.5 ? 1.0 - 0.94 * h : 1.0) + wh * h) * 0.55 * exp(-pow(abs(f.papan_uv.x) / 1.8, 2.0)));
 	}
 	// ---- kaca ----
 	if (b.kaca > 0.004) {
@@ -252,9 +268,10 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 #ifndef KACA_TOKO
 		vec3 is_ = isi_ruang(clamp(pr, vec2(-0.999), vec2(0.999)), dl / hs * vec3(1.0, 1.0, 1.0), rg, clamp(log2(f.fw * 230.0 / hs.x) + 0.3, 0.0, 9.0));
 		// lampu ruangan: siang sebagian, malam menurut peluang tiap gaya
-		float pl = clamp((f.kw == 1 ? 0.58 : g == 1 ? 0.35 : g == 0 || g == 11 ? 0.4 : hunian ? 0.48 : 0.4) * (0.4 + 1.2 * acak(n, 15)), 0.0, 0.9);
+		float pl = clamp((f.kw == 1 ? 0.58 : f.kw == 2 ? 0.64 : g == 1 ? 0.35 : g == 0 || g == 11 ? 0.4 : hunian ? 0.48 : 0.4) * (0.4 + 1.2 * acak(n, 15)), 0.0, 0.9);
 		float hid = f.toko ? (acak(wn, 65) < 0.6 ? 1.0 : 0.06) : mix(step(fract(acak(rn_, 65) + floor(TIME / 260.0 + acak(rn_, 68)) * 0.37), pl), pl, jh); vec3 wl = hunian || f.toko ? vec3(1.0, 0.74, 0.44) : acak(rn_, 66) < 0.35 ? vec3(0.80, 0.90, 1.0) : vec3(1.0, 0.86, 0.66);
 		if (f.kw == 1) { float qw = acak(rn_, 90); vec3 wc = qw < 0.42 ? vec3(1.0, 0.70, 0.40) : qw < 0.56 ? vec3(1.0, 0.42, 0.10) : qw < 0.68 ? vec3(0.16, 0.72, 1.0) : qw < 0.79 ? vec3(1.0, 0.16, 0.48) : qw < 0.88 ? vec3(0.42, 1.0, 0.24) : vec3(0.62, 0.72, 0.85); wl = mix(wc, vec3(1.0, 0.72, 0.46), f.toko ? 0.0 : jh * 0.6); }
+		if (f.kw == 2) wl = mix(wl, vec3(1.0, 0.80, 0.56), 0.75);
 		float terang = f.toko ? mix(0.27, 0.95, st_malam) * mix(1.0, hid, st_malam) : 0.0;
 		vec3 dalam_ = is_ * (cahaya * (f.toko ? 0.20 : 0.15) + (f.toko ? (f.kw == 1 && g != 12 && g != 2 ? wl * 0.36 : vec3(1.0, 0.88, 0.70)) * terang : wl * hid * mix(f.kw == 1 ? 0.26 : 0.10, f.kw == 1 ? 1.05 : 0.85, st_malam)));
 		// kerai, tirai gulung, dan gorden tepat di balik kaca

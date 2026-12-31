@@ -294,7 +294,8 @@ void fragment() {
 	}
 	if (!air) { float jh = smoothstep(200.0, 1500.0, jarak); col = mix(col, mix(vec3(dot(col, vec3(0.30, 0.59, 0.11))) * vec3(1.02, 1.0, 0.90), col, 0.62), jh); }   // warna memudar oleh udara dan butir tanah
 	float kwc = air || P.y > 600.0 ? 0.0 : kadar_kw(0, P); float bsh = max(st_basah, kwc * 0.80);      // jalan cyberpunk: aspal dan trotoar lebih gelap, kotor, dan selalu menyimpan genangan
-	if (kwc > 0.0) { float kt = smoothstep(0.40, 0.75, texture(derau, P / 5.3).g * 0.7 + texture(derau, P / 1.3).b * 0.3); col *= mix(vec3(1.0), vec3(0.50, 0.49, 0.50) * mix(1.0, 0.55, kt), kwc * (1.0 - 0.45 * aspal)); }
+	if (kwc > 0.0) { float kt = smoothstep(0.40, 0.75, texture(derau, P / 5.3).g * 0.7 + texture(derau, P / 1.3).b * 0.3); col *= mix(vec3(1.0), mix(vec3(0.50, 0.49, 0.50), vec3(0.86, 0.85, 0.85), 1.0 - st_malam) * mix(1.0, mix(0.72, 0.55, st_malam), kt), kwc * (1.0 - 0.45 * aspal)); }
+	float kwm = air || P.y > 600.0 || kwc > 0.0 ? 0.0 : kadar_kw(1, P); if (kwm > 0.0) { float la = dot(col, vec3(0.3, 0.5, 0.2)); col = mix(col, mix(vec3(la), col, 0.35) * vec3(1.06, 1.03, 0.97) * mix(1.22, 1.55, aspal), kwm * (1.0 - 0.0)); }      // jalan modern future: lebih bersih dan lebih terang
 	bool lembap = bsh > 0.02 && !air; float ge = 0.0;
 	if (lembap) {                                             // tanah basah dan genangan sesudah hujan (hujan.gd)
 		vec3 atas = atas_di(v_dunia); ge = max(genangan(v_sz.xy, st_basah), kwc > 0.0 ? 0.92 * smoothstep(0.1, 0.6, kwc) * genang_kw(derau, v_sz.xy) : 0.0) * step(0.55, kasar) * smoothstep(0.80, 0.95, dot(n, atas));

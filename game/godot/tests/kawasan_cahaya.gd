@@ -7,7 +7,7 @@ func _ready() -> void:
 	add_child(p)
 	p.muat()
 	var n := {}
-	for nm in Kawasan.BENDA_CY:
+	for nm in Kawasan.BENDA_CY.keys() + Kawasan.BENDA_MD.keys():
 		if p._set.has(nm):
 			n[nm] = p._set[nm]["data"].size() / 16
 	var kw := [0, 0, 0]

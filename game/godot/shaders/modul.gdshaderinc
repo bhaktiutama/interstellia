@@ -86,7 +86,7 @@ void fragment() {
 		else if (khusus < 3.5) { alb = vec3(0.35, 0.33, 0.28); emi = vec3(1.0, 0.72, 0.40) * (0.02 + 5.0 * st_malam); kasar = 0.2; }
 		else if (khusus < 4.5) { alb = vec3(0.022); kasar = 0.75; }
 		else if (khusus > 7.5) {                                   // jemuran dan tanaman di balkon kawasan
-			float kc = acak(n * 3 + f.bi * 11 + f.fi * 29 + int(floor(v_ref.x * 2.7 + 9.0)), 95); alb = v_ref.y < 1.0 ? mix(vec3(0.045, 0.10, 0.022), vec3(0.10, 0.17, 0.035), kc) : kc < 0.2 ? vec3(0.42, 0.40, 0.36) : kc < 0.4 ? vec3(0.05, 0.08, 0.16) : kc < 0.55 ? vec3(0.30, 0.05, 0.03) : kc < 0.7 ? vec3(0.34, 0.20, 0.04) : kc < 0.85 ? vec3(0.03, 0.03, 0.035) : vec3(0.05, 0.20, 0.19);
+			float kc = acak(n * 3 + f.bi * 11 + f.fi * 29 + int(floor(v_ref.x * 2.7 + 9.0)), 95); alb = v_kw == 2 ? mix(vec3(0.040, 0.095, 0.020), vec3(0.115, 0.190, 0.042), kc) * (acak(n * 5 + int(floor(v_ref.x * 1.3 + 9.0)), 97) < 0.12 ? vec3(2.4, 0.9, 2.2) : vec3(1.0)) : v_ref.y < 1.0 ? mix(vec3(0.045, 0.10, 0.022), vec3(0.10, 0.17, 0.035), kc) : kc < 0.2 ? vec3(0.42, 0.40, 0.36) : kc < 0.4 ? vec3(0.05, 0.08, 0.16) : kc < 0.55 ? vec3(0.30, 0.05, 0.03) : kc < 0.7 ? vec3(0.34, 0.20, 0.04) : kc < 0.85 ? vec3(0.03, 0.03, 0.035) : vec3(0.05, 0.20, 0.19);
 			alb *= 0.75 + 0.4 * d2; kasar = 0.92; nt = n0;
 		}
 		else if (khusus > 5.5) { vec4 m = texture(kota_dasar, vec3(uy / 0.9, 3.0)); float kt = smoothstep(0.03, 0.07, m.a - 0.05 * dr.b); if (khusus < 6.5) { alb = mix(vec3(0.15, 0.07, 0.035), vec3(0.62, 0.40, 0.045) * (0.8 + 0.3 * dr.r), kt); kasar = 0.5; logam = 0.0; } else { alb = mix(vec3(0.17, 0.085, 0.045), vec3(0.42, 0.43, 0.44) * (0.75 + 0.45 * d2), smoothstep(0.02, 0.05, m.a - 0.03 * dr.b)); kasar = 0.44 + 0.15 * dr.g; logam = 0.35; } nt = n0; }

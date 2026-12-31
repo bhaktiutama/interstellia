@@ -10,6 +10,7 @@ uniform sampler2DArray kota_rinci : filter_linear_mipmap_anisotropic, repeat_ena
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 uniform float rona = 1.0;
 uniform float nyala_siang = 0.06;
+uniform float daya_malam = 5.0;              // terang bahan nyala pada malam hari
 uniform float aus_cat = 1.0;                 // 0 = cat dalam ruangan, tanpa karat
 uniform vec3 langit2 = vec3(0.0);            // cahaya plafon untuk benda di dalam gedung besar; ambien luar ikut meredup
 uniform bool nyala_tetap = false;            // lampu dalam ruangan sama terang siang dan malam
@@ -83,7 +84,7 @@ void fragment() {
 			float F = 0.045 + 0.955 * pow(1.0 - c, 5.0); pantul = env * F; kasar = 0.38; col *= 0.94 + 0.08 * d1.g;
 			float debu = smoothstep(0.35, 0.8, d1.b) * 0.25 + 0.55 * (1.0 - smoothstep(0.25, 0.62, v_lok.y)) * (0.5 + 0.7 * d2.g); col = mix(col, vec3(0.20, 0.18, 0.15), debu * 0.55); pantul *= 1.0 - 0.75 * debu;
 		} else { pantul = env * v_w * 0.75; col *= 0.25; logam = 0.0; }
-	} else if (k == 7) { emi = v_w * (nyala_tetap ? nyala_siang : nyala_siang + 5.0 * st_malam); col *= 0.6; kasar = 0.35; }
+	} else if (k == 7) { emi = v_w * (nyala_tetap ? nyala_siang : nyala_siang + daya_malam * st_malam); col *= 0.6; kasar = 0.35; }
 	if (kedip > 0.5 && k == 7) {                                              // tiap pipa neon hidup dari trafonya sendiri: beberapa redup atau berkedip
 		float gr = floor(v_lok.y * 1.3) + floor(v_acak * 97.0); float h = fract(sin(gr * 12.9898) * 43758.5453); float t = fract(sin(floor(TIME * 13.0) * 3.77 + gr) * 24634.63);
 		emi *= h > 0.965 ? step(0.35, t) * step(0.3, fract(TIME * 0.13 + h * 31.0)) + 0.04 : h > 0.93 ? 0.10 : 1.0; emi *= mix(0.80, 0.26, st_malam); emi *= mix(vec3(1.0), v_w / max(max(v_w.r, max(v_w.g, v_w.b)), 0.01), 0.35); col = col * 0.5; kasar = 0.12;

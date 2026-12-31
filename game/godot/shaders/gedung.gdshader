@@ -43,7 +43,7 @@ void fragment() {
 		Tata t = tata(g, n, W, H, v_g.z, floor(v_g.w * 8.0) / 8.0, v_kt.y == 1, v_kw); f.kw = v_kw; f.fw = length(fwidth(v_dunia)) * 0.7;
 		f.bay = t.bay; f.fh = t.fh; f.bk = vec3((t.jd.y - t.jd.x) * 0.5 * t.bay, t.jd.z * t.fh, t.jd.w * t.fh); f.toko = false; f.si = 0; f.lt = 1.0; f.xt = 0.0; f.papan_uv = vec2(0.0);
 		float lantai = industri(g) ? 0.0 : g == 3 ? (H >= 2.82 ? floor((H - 2.82) / 2.9 + 0.001) + 1.0 : 0.0) : g == 9 ? (muka && f.y < H ? 1.0 : 0.0) : floor((H - puncak(g) - t.ds) / t.fh + 0.001); float yy = f.y - t.ds; int lb = -1; vec2 uv; vec2 uk; vec2 sk = vec2(1.0);
-		if (g == 14) { lb = v_kw == 1 ? 22 : 14 + int(acak(n, 7) * 2.0); uk = MD_UK[lb]; uv = vec2(f.u / uk.x, f.y / H); f.q = vec2(0.0); f.bi = 0; f.fi = 0; }
+		if (g == 14) { lb = v_kw == 1 ? 22 : v_kw == 2 ? 29 : 14 + int(acak(n, 7) * 2.0); uk = MD_UK[lb]; uv = vec2(f.u / uk.x, f.y / H); f.q = vec2(0.0); f.bi = 0; f.fi = 0; }
 		else if (f.y < t.ds) {
 			float lt = lebar_toko(g, W, v_g.z); float x = f.u + W * 0.5; int si = int(floor(x / lt)); f.xt = x - (float(si) + 0.5) * lt; int nd = int(round(v_uk.x / lebar_toko(g, v_uk.x, v_g.z))); bool pj = (g == 12 || g == 2) && !sz; if (pj && si == 0) si = v_nl.x > 0.0 ? nd - 1 : 16 + nd - 1; else if (pj && si == int(round(W / lt)) - 1) si = v_nl.x > 0.0 ? 16 : 0; else si += sz ? (N.z > 0.0 ? 0 : 16) : (v_nl.x > 0.0 ? 32 : 48);
 			f.toko = true; f.si = si; f.lt = lt; f.fh = t.ds; f.bi = si; f.fi = 0; lb = muka_toko(g, n, si); uk = MD_UK[lb]; float yr = t.ds < uk.y ? f.y * uk.y / t.ds : min(f.y, uk.y - 0.02);
@@ -103,12 +103,12 @@ void fragment() {
 			vec4 ka = texture(kota_dasar, vec3(v_lok.xz / 2.0, 4.0)); float d1 = texture(derau, v_lok.xz * 0.06 + sd).r; float d2 = texture(derau, v_lok.xz * 0.021 + sd).b;
 			vec3 krk = vec3(0.21, 0.205, 0.195) * ka.rgb * 1.99; vec3 aspal = vec3(0.045, 0.046, 0.050) * (0.8 + 0.5 * d1); vec3 putih = vec3(0.42, 0.42, 0.41) * (0.75 + 0.4 * d1);
 			col = (sd < 0.45 ? krk : sd < 0.75 ? aspal : putih) * (0.75 + 0.5 * d2); col *= 1.0 - 0.35 * ss(0.55, 0.75, d2);
-			float tp = min(v_uk.x * 0.5 - abs(v_lok.x), v_uk.z * 0.5 - abs(v_lok.z)); if (v_kw == 1) col = mix(col, aspal * 1.3, 0.75);
-			if (H < 22.0 && v_uk.x * v_uk.z > 150.0 && fract(sd * 7.31) < 0.14 && kota(g)) {      // atap hijau: hamparan sedum dalam bak, tepi kerikil (web g34, peluang 0,14)
+			float tp = min(v_uk.x * 0.5 - abs(v_lok.x), v_uk.z * 0.5 - abs(v_lok.z)); if (v_kw == 1) col = mix(col, aspal * 1.3, 0.75); else if (v_kw == 2) col = mix(col, vec3(0.44, 0.43, 0.40), 0.55);
+			if (v_kw == 2 ? v_uk.x * v_uk.z > 60.0 && fract(sd * 7.31) < 0.62 : H < 22.0 && v_uk.x * v_uk.z > 150.0 && fract(sd * 7.31) < 0.14 && kota(g)) {      // atap hijau: hamparan sedum dalam bak, tepi kerikil (web g34, peluang 0,14)
 				float d3 = texture(derau, v_lok.xz * 0.9 + sd).g; float d4 = texture(derau, v_lok.xz * 0.23 + sd).b; vec3 sed = mix(vec3(0.075, 0.13, 0.03), vec3(0.17, 0.20, 0.05), d3); sed = mix(sed, vec3(0.24, 0.10, 0.06), ss(0.55, 0.75, d4) * 0.7);
 				float gr = step(min(abs(fract(v_lok.x / 6.0) - 0.5) * 6.0, 9.0), 0.0); vec2 bk = abs(fract(v_lok.xz / 1.2) - 0.5); col = mix(sed * (0.6 + 0.8 * d3), vec3(0.20, 0.19, 0.17) * (0.7 + 0.6 * d3), step(tp, 1.1) + gr); col *= 1.0 - 0.25 * ss(0.485, 0.495, max(bk.x, bk.y)); kasar = 0.95;
 			}
-			col = mix(col, v_kw == 1 ? vec3(0.075, 0.074, 0.072) : vec3(0.34, 0.335, 0.31), step(tp, 0.45));
+			col = mix(col, v_kw == 1 ? vec3(0.075, 0.074, 0.072) : v_kw == 2 ? vec3(0.58, 0.57, 0.54) : vec3(0.34, 0.335, 0.31), step(tp, 0.45));
 		} else {
 			vec3 nr = normalize(v_nl / v_uk); bool az = abs(nr.z) > abs(nr.x); float naik_ = v_lok.y / max(length(nr.xz), 0.05);
 			vec2 ua = vec2(az ? v_lok.x : v_lok.z, naik_); vec3 dr = texture(derau, ua * 0.055 + float(v_kt.x) * 0.137).rgb; float dr2 = texture(derau, ua * 0.43).b;

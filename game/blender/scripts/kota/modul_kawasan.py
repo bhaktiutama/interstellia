@@ -307,7 +307,7 @@ def cy_lis(r):
 def lunak(m, L, r, n=5):
     """Titik tepi bukaan (x0, x1, y0, y1) bersudut bulat, berlawanan jarum jam dari kanan bawah."""
     a, b, c, d = L
-    n = n if m.rinci else 2
+    n = n if m.rinci else 3
     o = []
     for cx, cy, t0 in ((b - r, c + r, -math.pi / 2), (b - r, d - r, 0.0), (a + r, d - r, math.pi / 2), (a + r, c + r, math.pi)):
         o += [(cx + r * math.cos(t0 + t), cy + r * math.sin(t0 + t)) for t in np.linspace(0, math.pi / 2, n)]
@@ -355,12 +355,12 @@ def lorong(m, P, z0, z1, k, Q=None):
 def rumpun(m, x, y, z, w, n, tinggi, juntai=0.0, benih=1):
     """Rumpun daun: helai segi empat melengkung, sebagian menjuntai. Bagian KAIN diwarnai hijau di shader (y < 1 atau lembar taman)."""
     rng = np.random.default_rng(benih)
-    n = n if m.rinci else max(3, n // 4)
+    n = n if m.rinci else max(4, n // 3)
     for i in range(n):
         an = rng.uniform(0, 2 * math.pi)
         px = x + rng.uniform(-w / 2, w / 2)
         turun = rng.random() < juntai
-        l = tinggi * rng.uniform(0.6, 1.2) * (1.0 if m.rinci else 1.7)
+        l = tinggi * rng.uniform(0.6, 1.2) * (1.0 if m.rinci else 1.35)
         d = np.array([math.cos(an) * 0.45, -1.0 if turun else 1.0, abs(math.sin(an)) * 0.5 + (0.12 if turun else 0.0)])
         d /= np.linalg.norm(d)
         s_ = np.cross(d, [0, 0, 1.0])

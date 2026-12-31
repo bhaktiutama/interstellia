@@ -37,7 +37,7 @@ func _ready() -> void:
 					geser += 1
 	cek("letak dan ukuran bangunan sama dengan versi web", geser == 0, "%d angka berbeda" % geser)
 	# peralihan bertahap: bagian bergaya baru turun menurut kadar, tidak ada garis batas
-	for j in range(2 if Kawasan.MODERN_SIAP else 1):
+	for j in range(2):
 		var n := [0, 0, 0, 0]
 		var b := [0, 0, 0, 0]
 		for x in kt.gedung:
@@ -69,9 +69,9 @@ func _ready() -> void:
 	# papan dan bentangan di atas jalan tidak mengganggu mobil, bus, dan pejalan
 	var rendah := 0
 	var total := 0
-	var bawah := {"cy_kabel": -1.1, "cy_lentera": -1.35, "cy_jembatan": -0.5}
+	var bawah := {"cy_kabel": -1.1, "cy_lentera": -1.35, "cy_jembatan": -0.5, "md_jembatan": -1.0}
 	for nm in p._set:
-		if not (nm.begins_with("cy_b_") or nm.begins_with("cy_s_") or bawah.has(nm)):
+		if not (nm.begins_with("cy_b_") or nm.begins_with("cy_s_") or nm.begins_with("md_n_") or nm.begins_with("md_g_") or bawah.has(nm)):
 			continue
 		var d: PackedFloat32Array = p._set[nm]["data"]
 		for i in range(0, d.size(), 16):
@@ -82,7 +82,7 @@ func _ready() -> void:
 	cek("papan dan bentangan cukup tinggi", rendah == 0 and total > 200, "%d dari %d terlalu rendah" % [rendah, total])
 	# benda di kaki dinding tidak menutup toko yang bisa dimasuki
 	var tutup := 0
-	for nm in ["cy_mesin_a", "cy_mesin_bb", "cy_sampah", "cy_trafo"]:
+	for nm in ["cy_mesin_a", "cy_mesin_bb", "cy_sampah", "cy_trafo", "md_bangku"]:
 		var d: PackedFloat32Array = p._set[nm]["data"]
 		for i in range(0, d.size(), 16):
 			var k := Stasiun.koord(Vector3(d[i + 3], d[i + 7], d[i + 11]))
@@ -90,6 +90,25 @@ func _ready() -> void:
 			if x != null and x.g in [2, 12]:
 				tutup += 1
 	cek("benda di kaki dinding tidak di depan toko", tutup == 0, "%d" % tutup)
+	# orang kawasan: ramai pada jamnya, tidak ada yang berjalan di dalam bangunan
+	var og := Orang.new()
+	var ko := KawasanOrang.new()
+	ko.pasang(p, og)
+	for q in [[0, 22.0, 10.0], [1, 13.0, 23.9]]:
+		var tengah := Vector3(Kawasan.PUSAT[q[0]].x, Kawasan.PUSAT[q[0]].y, 1.7)
+		ko._t = 0.0
+		ko.perbarui(0.1, tengah, q[1], 0.0)
+		var ramai := og.tamu_kawasan.size()
+		var dalam := 0
+		for w in range(40):
+			ko.perbarui(0.5, tengah, q[1], 0.0)
+			for o in og.tamu_kawasan:
+				dalam += 1 if kw._atap(Stasiun.bungkus(o[0]), o[1], -1) > 0.5 else 0
+		ko._t = 0.0
+		ko.perbarui(0.1, tengah, q[2], 0.9)
+		cek("orang kawasan %d ramai pada jamnya" % (q[0] + 1), ramai > 45 and og.tamu_kawasan.size() < ramai, "%d, saat sepi dan hujan %d" % [ramai, og.tamu_kawasan.size()])
+		cek("tidak ada orang menembus bangunan di kawasan %d" % (q[0] + 1), dalam == 0, "%d" % dalam)
+	og.free()
 	# peta cahaya neon dipanggang dari letak papan yang sekarang
 	var md := JSON.stringify(kw.cahaya).md5_text()
 	cek("peta cahaya neon cocok dengan letak papan", FileAccess.get_file_as_string("res://assets/kota/neon.md5.txt").strip_edges() == md, "panggang ulang dengan game/ekspor/kawasan_neon.py")

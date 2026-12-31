@@ -39,4 +39,7 @@ yang dipindah atau dibuang karenanya.
 | Satu kawasan New York bergaya cyberpunk (sekitar s -121, za 375): dinding, papan neon, layar iklan, perabot jalan, uap, drone, hologram | dua blok di barat jalan trem | `kawasan-new-york.md`; letak jalan, bangunan, toko, dan halte sama |
 | Benda baru di kawasan itu yang bisa ditabrak: mesin jual, trafo, sampah, tiang informasi | trotoar kawasan cyberpunk | `_susun_cyber` di `kawasan.gd` |
 | Pantulan jalan basah pecah halus menurut butir aspal, dulu berpita lurus | semua jalan saat basah | `pantulan_lunak` di `basah.gdshaderinc` |
+| Satu kawasan New York bergaya modern future (sekitar s 362, za 375): dinding, atap hijau, tanaman, pohon surya, bangku, jembatan taman, wahana pengantar, kawanan cahaya | blok timur | `kawasan-new-york.md`; letak jalan, bangunan, toko, dan halte sama |
+| Orang di jalan kecil kedua kawasan, sampai 110 di sekitar pemain | dua kawasan New York | `kawasan_orang.gd` |
+| Butir hujan diterangi papan neon | kawasan cyberpunk | `hujan.gdshader` |
 | Beberapa hal kecil yang tidak ditulis di sini | di mana saja | berkas berawalan SPOILER |

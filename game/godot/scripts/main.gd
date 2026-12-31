@@ -53,6 +53,7 @@ var aksi: AksiStasiun
 var penumpang: PenumpangBus
 var lampu_lapak: LampuLapak
 var alun_orang := AlunOrang.new()
+var kawasan_orang := KawasanOrang.new()
 var serangga := Serangga.new()
 var _hijau := false
 var _hijau_t := 0.0
@@ -235,6 +236,7 @@ func _susun_angkutan() -> void:
 	add_child(penumpang)
 	penumpang.pasang(self)
 	alun_orang.pasang(peta, orang)
+	kawasan_orang.pasang(peta, orang)
 	lampu_lapak = LampuLapak.new()
 	lampu_lapak.name = "LampuLapak"
 	add_child(lampu_lapak)
@@ -728,6 +730,7 @@ func _process(delta: float) -> void:
 	armada.perbarui()
 	penumpang.perbarui(delta)
 	alun_orang.perbarui(delta, Stasiun.koord(player.global_position), GameState.jam(), hujan.k)
+	kawasan_orang.perbarui(delta, Stasiun.koord(player.global_position), GameState.jam(), hujan.k)
 	peta.mahkota.perbarui(cahaya.malam)
 	_hijau_t -= delta
 	var kp := Stasiun.koord(player.global_position)
