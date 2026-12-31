@@ -113,7 +113,7 @@ static func _hitung(set_: Dictionary, distrik: Array, berubah: Array[B], cat: Ar
 			ada_kota[Vector2i(int(floor(x.s / SEL)), int(floor(x.za / SEL)))] = true
 	# ---- tinggi baru menurut rata-rata lingkungan ----
 	for x in semua:
-		if x.g == 14 or x.g == 8:
+		if x.g == 14 or x.g == 8 or x.g == 0 and absf(x.t - 24.0) < 0.05 and absf(x.d - 22.0) < 0.05 and x.w > 40.0:      # sekolah dan rumah sakit (sipil.gd) tetap
 			continue
 		if x.g == 3:
 			var ada := false

@@ -22,7 +22,7 @@ Aturannya:
 
 Ini satu-satunya tempat di peta yang tingginya berbeda dari versi web. Untuk kembali ke versi web, hapus panggilan `Peralihan.terapkan` di `peta.gd`.
 
-Jumlahnya: 639 bangunan sedang dan 46 menara berganti tinggi (434 naik, 251 turun), 1.069 berganti cat, 210 benda dinding dilepas karena berada di atas atap baru.
+Jumlahnya: 638 bangunan sedang dan 46 menara berganti tinggi (434 naik, 250 turun), 1.069 berganti cat, 210 benda dinding dilepas karena berada di atas atap baru.
 Pasangan tetangga dengan beda tinggi mencolok turun dari 1.360 menjadi 1.166; sisanya sebagian besar di inti kota yang memang rapat dengan menara.
 
 Hasil hitungannya disimpan di `data/peralihan.bin` supaya memuat peta tidak lebih lama (158 ms, tanpa berkas itu 1,4 detik di mesin uji). Sesudah aturannya berubah:
