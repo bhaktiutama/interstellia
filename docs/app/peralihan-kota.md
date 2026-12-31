@@ -17,12 +17,13 @@ Aturannya:
 - Tinggi tujuan dihitung dari rata-rata bangunan dalam 118 m, dengan undian tetap per bangunan supaya tidak seragam.
 - Letak, lebar, jenis, dan toko di lantai dasar tidak berubah. Rumah juga tidak berubah tinggi, karena talang dan cerobongnya menempel pada ukuran itu.
 - Inti kota yang rapat, kedua kawasan bergaya khusus, dan tempat yang dikenal (menara ikon, apartemen pemain, rumah sakit, toko GROCER, pasar) tidak disentuh.
-- Benda atap ikut naik atau turun. Benda dinding yang berada di atas atap baru dilepas. Kotak tabrakan disesuaikan.
+- Tinggi berubah selantai penuh, jadi barisan jendela tetap utuh sampai atap.
+- Benda atap, termasuk atap hijau yang menyatu di geometri peta (`data/peralihan_dasar.bin`), ikut naik atau turun. Benda dinding yang berada di atas atap baru dilepas. Kotak tabrakan disesuaikan.
 
 Ini satu-satunya tempat di peta yang tingginya berbeda dari versi web. Untuk kembali ke versi web, hapus panggilan `Peralihan.terapkan` di `peta.gd`.
 
-Jumlahnya: 744 bangunan sedang dan 51 menara berganti tinggi (494 naik, 301 turun), 1.069 berganti cat, 166 benda dinding dilepas karena berada di atas atap baru.
-Pasangan tetangga dengan beda tinggi mencolok turun dari 1.360 menjadi 1.169; sisanya sebagian besar di inti kota yang memang rapat dengan menara.
+Jumlahnya: 639 bangunan sedang dan 46 menara berganti tinggi (434 naik, 251 turun), 1.069 berganti cat, 210 benda dinding dilepas karena berada di atas atap baru.
+Pasangan tetangga dengan beda tinggi mencolok turun dari 1.360 menjadi 1.166; sisanya sebagian besar di inti kota yang memang rapat dengan menara.
 
 Hasil hitungannya disimpan di `data/peralihan.bin` supaya memuat peta tidak lebih lama (158 ms, tanpa berkas itu 1,4 detik di mesin uji). Sesudah aturannya berubah:
 `godot --headless --path game/godot res://tests/peralihan_panggang.tscn`. Uji: `tests/uji_peralihan.tscn`.

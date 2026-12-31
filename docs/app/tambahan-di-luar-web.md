@@ -42,5 +42,5 @@ yang dipindah atau dibuang karenanya.
 | Satu kawasan New York bergaya modern future (sekitar s 362, za 375): dinding, atap hijau, tanaman, pohon surya, bangku, jembatan taman, wahana pengantar, kawanan cahaya | blok timur | `kawasan-new-york.md`; letak jalan, bangunan, toko, dan halte sama |
 | Orang di jalan kecil kedua kawasan, sampai 110 di sekitar pemain | dua kawasan New York | `kawasan_orang.gd` |
 | Butir hujan diterangi papan neon | kawasan cyberpunk | `hujan.gdshader` |
-| Tinggi dan warna 795 bangunan di batas rumah, toko, gedung, dan menara digeser supaya kotanya berubah berangsur | pinggiran New York | `peralihan.gd`, `peralihan-kota.md`; letak, lebar, jenis, dan toko tidak berubah |
+| Tinggi 685 bangunan dan warna 1.069 bangunan di batas rumah, toko, gedung, dan menara digeser supaya kotanya berubah berangsur | pinggiran New York | `peralihan.gd`, `peralihan-kota.md`; letak, lebar, jenis, dan toko tidak berubah |
 | Beberapa hal kecil yang tidak ditulis di sini | di mana saja | berkas berawalan SPOILER |

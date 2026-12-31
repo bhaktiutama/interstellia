@@ -343,7 +343,7 @@ void fragment() {
 	else
 #endif
 	RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) + (air ? st_garis * (6.0 * pow(gl, 900.0) + 0.25 * pow(gl, 40.0)) : vec3(0.0)), 1.0);
-	float jp = st_basah > 0.02 ? 160.0 - 40.0 * float(st_hemat) : 75.0; if (lembap && jarak < jp && kasar < 0.6 && (st_basah > 0.02 || ge > 0.10)) RADIANCE.rgb = mix(RADIANCE.rgb, pantulan_basah(v_dunia, normalize(CAMERA_POSITION_WORLD - v_dunia), normalize(mix(n, up, mix(0.80, 1.0, smoothstep(5.0, 30.0, jarak)))), kasar + 0.10 * smoothstep(20.0, 90.0, jarak)), max(st_basah, smoothstep(0.10, 0.75, ge) * ge) * (1.0 - smoothstep(jp * 0.68, jp, jarak)));
+	float jp = st_basah > 0.02 ? 160.0 - 40.0 * float(st_hemat) : 75.0; if (lembap && jarak < jp && kasar < 0.6 && (st_basah > 0.02 || ge > 0.10)) RADIANCE.rgb = mix(RADIANCE.rgb, mix(0.55, 1.0, smoothstep(0.0, 0.3, st_basah)) * pantulan_basah(v_dunia, normalize(CAMERA_POSITION_WORLD - v_dunia), normalize(mix(n, up, mix(0.80, 1.0, smoothstep(5.0, 30.0, jarak)))), kasar + 0.10 * smoothstep(20.0, 90.0, jarak)), max(st_basah, smoothstep(0.10, 0.75, ge) * ge) * (1.0 - smoothstep(jp * 0.68, jp, jarak)));
 	FOG = vec4(st_kabut, kabut_di(jarak));
 }
 

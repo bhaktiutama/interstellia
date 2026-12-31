@@ -13,7 +13,7 @@ float kadar_kw(int j, vec2 P) {
 	return 1.0 - smoothstep(j == 0 ? 84.0 : 78.0, j == 0 ? 161.0 : 192.0, r);
 }
 // Genangan tetap di jalan cyberpunk (tetesan penyejuk udara dan uap): lebar, bertepi landai, mengikuti cekungan besar.
-float genang_kw(sampler2D dr, vec2 P) { float c = textureLod(dr, P / 43.0 + 0.17, 1.0).g * 0.68 + textureLod(dr, P / 15.0, 1.0).g * 0.32; return smoothstep(0.590, 0.730, c); }
+float genang_kw(sampler2D dr, vec2 P) { float c = textureLod(dr, P / 43.0 + 0.17, 3.0).g * 0.70 + textureLod(dr, P / 15.0, 3.5).r * 0.30; c = 0.5 + (c - 0.5) * 1.10; return smoothstep(0.575, 0.735, c); }
 // Cahaya papan dan layar yang jatuh di titik P pada tinggi h; siang hanya sedikit terlihat di bawah bayangan gedung.
 vec3 neon_kw(vec2 P, float h) {
 	if (st_malam < 0.01 || h > 34.0 && st_malam < 0.2 || abs(P.y - 375.0) > KW_PETA) return vec3(0.0);      // siang: cahaya papan tidak terlihat, jadi tidak dihitung

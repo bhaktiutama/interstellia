@@ -134,7 +134,7 @@ func _v3(b: PackedByteArray) -> PackedVector3Array:
 func _mesh(n: String, mat: Material) -> ArrayMesh:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = _v3(blok(n + ".v"))
+	a[Mesh.ARRAY_VERTEX] = Peralihan.geser_dasar(n, _v3(blok(n + ".v")))
 	a[Mesh.ARRAY_NORMAL] = _v3(blok(n + ".n"))
 	a[Mesh.ARRAY_COLOR] = blok(n + ".w").to_color_array()
 	a[Mesh.ARRAY_TEX_UV] = blok(n + ".u").to_vector2_array()

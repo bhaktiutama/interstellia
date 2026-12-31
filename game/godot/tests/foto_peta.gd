@@ -510,6 +510,7 @@ func _banding(folder: String) -> void:
 
 
 var _ke_nora := 0
+var _kam_nora: Camera3D
 var _tokoh
 func _nora(main: Node, daftar: PackedStringArray) -> void:
 	var q := daftar[mini(_ke_nora, daftar.size() - 1)].split(",")
@@ -522,7 +523,7 @@ func _nora(main: Node, daftar: PackedStringArray) -> void:
 	var up := Stasiun.atas(main.player.global_position)
 	var maju := -kam.global_basis.z
 	maju = (maju - up * maju.dot(up)).normalized()
-	var kaki: Vector3 = kam.global_position - up * (up.dot(kam.global_position - main.player.global_position)) + maju * float(q[3])
+	var kaki: Vector3 = main.player.global_position + maju * float(q[3])
 	var hadap := (-maju).rotated(up, deg_to_rad(float(q[4])))
 	_tokoh.global_transform = Transform3D(Basis(up.cross(hadap).normalized(), up, hadap), kaki)
 	_tokoh.pakai(q[0])
@@ -532,10 +533,16 @@ func _nora(main: Node, daftar: PackedStringArray) -> void:
 	var dalam_ := String(OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--ruang") + 1]).split_floats(",") if OS.get_cmdline_user_args().has("--ruang") else PackedFloat64Array()
 	if dalam_.size() > 2:                          # --ruang r,g,b: di dalam ruangan dengan cahaya rata itu
 		_tokoh.ruang(Color(dalam_[0], dalam_[1], dalam_[2]), 0.0)
-	main.player.set_process(false)
-	kam.global_position = kaki - maju * float(q[3]) + up * (float(q[5]) + (0.06 if float(q[3]) < 1.5 else 0.25))
+	if _kam_nora == null:                         # kamera sendiri: kamera pemain digerakkan game tiap bingkai
+		_kam_nora = kam.duplicate(0)
+		main.add_child(_kam_nora)
+	for c in _kam_nora.get_children():
+		c.queue_free()
+	kam = _kam_nora
+	kam.global_position = kaki - maju * float(q[3]) + up * (float(q[5]) + (0.03 if float(q[3]) < 1.5 else 0.25))
 	kam.look_at(kaki + up * float(q[5]), up)
 	kam.fov = float(q[6])
 	kam.near = 0.05
+	kam.make_current()
 	_tokoh.tujuan_pandang = kam.global_position + kam.global_basis.x * (float(q[7]) if q.size() > 7 else 0.0)
 	_tokoh.langsung()

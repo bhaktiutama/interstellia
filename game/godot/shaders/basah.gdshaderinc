@@ -1,8 +1,8 @@
 // Jalan dan trotoar basah: genangan dan aspal lembap memantulkan gedung, pohon, etalase, dan lampu yang benar-benar ada di atasnya. Sinar pantulnya ditelusuri
 // di peta gedung yang sama dengan kaca toko (pantulan_jalan.gdshaderinc), jadi kota tidak digambar dua kali. Butuh stasiun, pantulan, derau, dan pantulan_jalan.
 // Hanya dihitung selama st_basah > 0; saat kering biayanya nol.
-// Genangan: sedikit, lebar, bertepi landai, di cekungan besar aspal; dulu kecil dan berserak sehingga tampak seperti pecahan kaca berwarna.
-float genangan(vec2 P, float basah) { float c = texture(derau, P / 47.0).g * 0.64 + texture(derau, P / 13.0 + 0.3).b * 0.32 + texture(derau, P / 2.9).r * 0.04; return smoothstep(0.550, 0.660, c) * smoothstep(0.45, 0.9, basah); }
+// Genangan: sedikit, lebar, bertepi landai, di cekungan besar aspal; dulu kecil dan berserak sehingga tampak seperti pecahan kaca berwarna. Tepinya diambil dari derau yang dihaluskan: air tidak bergerigi.
+float genangan(vec2 P, float basah) { float c = textureLod(derau, P / 47.0, 3.0).g * 0.68 + textureLod(derau, P / 13.0 + 0.3, 3.0).r * 0.32; c = 0.5 + (c - 0.5) * 1.12; return smoothstep(0.560, 0.640, c) * smoothstep(0.45, 0.9, basah); }
 vec2 cincin_hujan(vec2 P, float jarak) {
 	vec2 rk = vec2(0.0);
 	for (int i = 0; i < 2; i++) {

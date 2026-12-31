@@ -95,6 +95,6 @@ Benda dan orang tambahan di dalam kawasan: sekitar 20 sampai 140 panggilan gamba
 | Titik, hujan, mutu Sedang | Penggambaran benda padat, bahan lama | Bahan baru | Selisih |
 | --- | --- | --- | --- |
 | Kawasan modern future, siang | 1.903 ms | 1.741 ms | -9 persen |
-| Jalan kota biasa, malam | 2.529 ms | 2.171 ms | -14 persen |
+| Kawasan cyberpunk, malam | 2.529 ms | 2.171 ms | -14 persen |
 
 Diukur bergantian dalam adegan yang sama, 7 putaran. Milidetik di mesin uji tanpa kartu grafis tidak bisa dibaca sebagai FPS di GTX 1060.

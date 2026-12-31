@@ -177,6 +177,11 @@ static func _hitung(set_: Dictionary, distrik: Array, berubah: Array[B], cat: Ar
 			t = maxf(t, 5.0 + 3.6 if x.g == 13 or x.g == 0 or x.g == 1 else 8.8)
 			if x.g == 11:
 				t = x.t
+		if t != x.t and x.g != 8:                                # naik atau turun selantai penuh: barisan jendelanya tetap utuh sampai atap
+			var fh: float = KotaDekat.tata(x.g, int(x.n * 1024.0 + 0.5), minf(x.w, x.d), x.t, 0.5, x.naik > 1.0)["fh"]
+			t = x.t + roundf((t - x.t) / fh) * fh
+			if t < 8.0:
+				t += fh
 		if absf(t - x.t) > 0.8:
 			x.baru = t
 			berubah.append(x)
@@ -277,3 +282,57 @@ static func kolisi(d: PackedFloat32Array) -> PackedFloat32Array:
 				if q != null and absf(d[i + 4] - q[4]) < 3.5 and absf(d[i + 2] - q[2]) < 1.5 and absf(d[i + 3] - q[3]) < 1.5:
 					d[i + 4] += q[5] - q[4]
 	return d
+
+
+## Geometri peta yang menyatu (atap hijau, tangki, tiang di atap) di atas bangunan yang tingginya berubah: {nama jaring: [nomor titik, geseran]}.
+## Dihitung oleh tests/peralihan_panggang.tscn, karena memeriksa ratusan ribu titik terlalu lama untuk dilakukan tiap memuat peta.
+const DASAR := "res://data/peralihan_dasar.bin"
+static var _dasar := {}
+
+
+static func hitung_dasar(ambil: Callable, nama: Array) -> Dictionary:
+	var pk := {}
+	for q in ubahan:
+		for a in range(int(floor((q[0] - q[2]) / SEL)), int(floor((q[0] + q[2]) / SEL)) + 1):
+			for b in range(int(floor((q[1] - q[3]) / SEL)), int(floor((q[1] + q[3]) / SEL)) + 1):
+				var c := Vector2i(a, b)
+				if not pk.has(c):
+					pk[c] = []
+				pk[c].append(q)
+	var keluar := {}
+	var sela := 0
+	for nm: String in nama:
+		var v: PackedVector3Array = ambil.call(nm)
+		var ix := PackedInt32Array()
+		var dh := PackedFloat32Array()
+		for i in range(v.size()):
+			var r := Vector2(v[i].x, v[i].y).length()
+			if r > Stasiun.R - 7.0 or r < Stasiun.R - 190.0:
+				continue
+			var k := Stasiun.koord(v[i])
+			var s := Stasiun.bungkus(k.x)
+			for q in pk.get(Vector2i(int(floor(s / SEL)), int(floor(k.y / SEL))), []):
+				if absf(s - q[0]) > q[2] + 0.3 or absf(k.y - q[1]) > q[3] + 0.3:
+					continue
+				if k.z > q[4] - 0.6 and k.z < q[4] + 16.0:
+					ix.append(i)
+					dh.append(q[5] - q[4])
+					break
+				elif k.z > q[5] + 0.3 and k.z < q[4]:
+					sela += 1
+		if ix.size() > 0:
+			keluar[nm] = [ix, dh]
+	print("DASAR ", keluar.size(), " jaring, ", keluar.values().map(func(q): return q[0].size()), " titik; di dinding atas atap baru: ", sela)
+	return keluar
+
+
+static func geser_dasar(nm: String, v: PackedVector3Array) -> PackedVector3Array:
+	if _dasar.is_empty() and FileAccess.file_exists(DASAR):
+		_dasar = bytes_to_var(FileAccess.get_file_as_bytes(DASAR))
+	if not _dasar.has(nm):
+		return v
+	var ix: PackedInt32Array = _dasar[nm][0]
+	var dh: PackedFloat32Array = _dasar[nm][1]
+	for i in range(ix.size()):
+		v[ix[i]] += Stasiun.atas(v[ix[i]]) * dh[i]
+	return v

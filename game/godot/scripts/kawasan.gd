@@ -696,7 +696,7 @@ func _drone() -> void:
 			drone.append([n, i % 2, (i / 2) % 2, 20.0 + 14.0 * KotaDekat.acak(i + kw * 50, 151), KotaDekat.acak(i + kw * 50, 152) * 300.0, 7.0 + 4.0 * KotaDekat.acak(i + kw * 50, 153), 1.0 if i % 3 else -1.0, kw])
 
 
-## Kawanan cahaya di atas persimpangan modern future: 120 lembar sayap putih yang beriring seperti kawanan burung. Semua geraknya di shader.
+## Kawanan cahaya di atas persimpangan modern future: 120 titik lampu yang beriring seperti kawanan kunang-kunang, malam saja. Semua geraknya di shader.
 func _kawanan() -> void:
 	var v := PackedVector3Array([Vector3(-1, -1, 0), Vector3(1, -1, 0), Vector3(-1, 1, 0), Vector3(1, 1, 0)])
 	var ar := []
