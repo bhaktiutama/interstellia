@@ -218,6 +218,49 @@ func _ready() -> void:
 	cek("Y: pusatkan ulang dari kursi", m2.distance_to(pl.camera.global_position) < 0.05 and dp.dot(-pl.global_basis.z) > 0.99, "beda %.3f m" % m2.distance_to(pl.camera.global_position))
 	await masuk({"y": true}, 3)
 	await masuk({}, 2)
+	# satu hari bertani dengan kendali tangan: tidur di ranjang, lalu jual di toko
+	var tn: HariTani = main.tani
+	var tunjuk := func(ke: Vector3) -> Transform3D:             # tangan kanan menunjuk ke titik itu
+		var o_: Vector3 = vr.asal.global_transform * (kepala.origin + Vector3(0.2, -0.35, -0.25))
+		return Transform3D(Basis.looking_at(ke - o_, Stasiun.atas(o_)), o_)
+	var rm := Stasiun.di(300.0, 7300.0, main.peta.tinggi(300.0, 7300.0))
+	var rj := tn.tempat_ranjang()
+	var dr := rm * Vector3(-3.0, 0.25, -0.4)
+	var kd := Stasiun.koord(dr)
+	var kr := Stasiun.koord(rj)
+	pl.pindah(kd.x, kd.y, rad_to_deg(atan2(Stasiun.bungkus(kr.x - kd.x), kr.y - kd.y)))
+	pl.global_position = dr
+	main.peta.perbarui(pl.global_position, true)
+	await masuk({}, 4)
+	var hari := GameState.day()
+	await masuk({"sinar": tunjuk.call(rj)}, 3)
+	cek("menunjuk ranjang: ajakan tidur", not tn.aksi().is_empty() and tn.aksi()[0] == "tidur", str(tn.aksi()))
+	await masuk({"sinar": tunjuk.call(rj), "picu": 1.0}, 3)
+	await masuk({}, 2)
+	await get_tree().create_timer(8.0).timeout
+	cek("picu di ranjang: tidur sampai pagi", GameState.day() == hari + 1 and tn.tidur < 0.0 and absf(fposmod(GameState.station_hours, 24.0) - 7.0) < 1.0, "hari %d ke %d, %s" % [hari, GameState.day(), GameState.clock_text()])
+	cek("bangun berdiri di dalam rumah", pl.global_position.distance_to(rj) < 5.0 and pl.is_physics_processing(), "%.1f m dari ranjang" % pl.global_position.distance_to(rj))
+	pl.global_position = tn._di(Vector2(0.0, -2.0))
+	main.peta.perbarui(pl.global_position, true)
+	await masuk({}, 6)
+	for T in main.peta.kota.isi.terpasang():
+		if (T["o"] as Vector3).distance_to(tn.toko["o"]) < 0.5:
+			main.belanja.taruh(T, Vector2(1.2, 2.3))
+	GameState.muatan = 36
+	var uang0 := GameState.uang
+	var ks := tn._di(HariTani.KASIR, 1.25)
+	var up := Stasiun.atas(pl.global_position)
+	var dk: Vector3 = ks - pl.global_position
+	pl.arah = atan2(dk.dot(Vector3(up.y, -up.x, 0.0)), dk.z)
+	pl._tegakkan()
+	await masuk({}, 3)
+	await masuk({"sinar": tunjuk.call(ks)}, 4)
+	cek("menunjuk meja kasir: ajakan jual", not tn.aksi().is_empty() and tn.aksi()[0] == "jual", str(tn.aksi()))
+	await potret("kasir")
+	await masuk({"sinar": tunjuk.call(ks), "picu": 1.0}, 3)
+	await masuk({}, 3)
+	cek("picu di kasir: panen terjual", GameState.uang == uang0 + 108 and GameState.muatan == 0, "%d kredit" % GameState.uang)
+	main.belanja.keluar()
 	# mobil
 	var mb: Mobil = main.mobil
 	var d: PackedFloat32Array = main.peta._set["p_r22carP"]["data"]       # sedan parkir di tengah daftar

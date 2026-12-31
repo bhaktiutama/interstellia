@@ -1,0 +1,211 @@
+extends Node
+## Foto putaran bertani dengan keterangan layar: foto_tani.tscn -- --out DIR --mutu 2 --hal mulai,peti,bawa,toko,kasir,ranjang,pagi,peta,mobil [--jam 13]
+
+var main: Node
+var a: PackedStringArray
+
+
+func ambil(k: String, b: String) -> String:
+	var i := a.find(k)
+	return a[i + 1] if i >= 0 else b
+
+
+func _ready() -> void:
+	a = OS.get_cmdline_user_args()
+	Setelan.uji = true
+	Setelan.isi["mutu"] = int(ambil("--mutu", "2"))
+	Setelan.isi["otomatis"] = false
+	Setelan.isi["skala_dinamis"] = false
+	Setelan.isi["bahasa"] = ambil("--bahasa", "id")
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await get_tree().process_frame
+	GameState.speed = 0.0
+	GameState.benih_rahasia = 1
+	var jam0 := float(ambil("--jam", "13"))
+	for h in ambil("--hal", "mulai").split(","):
+		GameState.station_hours = 24.0 * 3 + jam0
+		main.layar.buka("")
+		main.tani.tidur = -1.0
+		main.rumah.gelap_luar = false
+		main.rumah._layar_tidur.color.a = 0.0
+		main.player.set_physics_process(false)
+		await call("_" + h)
+		main.peta.perbarui(main.player.global_position, true)
+		for i in range(int(ambil("--bingkai", "10"))):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/gd-%s.png" % [ambil("--out", "user://"), h])
+		print("foto ", h)
+	get_tree().quit()
+
+
+func _ke(s: float, za: float, arah: float, angguk: float) -> void:
+	main.player.pindah(s, za, arah, angguk)
+
+
+func _lihat(dari: Vector3, ke: Vector3) -> void:
+	var k := Stasiun.koord(dari)
+	var up := Stasiun.atas(dari)
+	var d := ke - (dari + up * 1.7)
+	main.player.arah = atan2(d.dot(Vector3(up.y, -up.x, 0.0)), d.z)
+	main.player.global_position = dari
+	main.player._tegakkan()
+	main.player.angguk(asin(d.normalized().dot(up)))
+	main.player.camera.transform = Transform3D(Basis(Vector3.RIGHT, asin(d.normalized().dot(up))), Vector3(0, 1.7, 0))
+
+
+func _petak(st: Array, tumbuh: Array, air: float) -> void:
+	for i in range(3):
+		main.plots[i].state = st[i]
+		main.plots[i].growth_h = tumbuh[i]
+		main.plots[i].water = air
+
+
+func _mulai() -> void:
+	_ke(231.3, 7280.2, 270.0, -12.0)
+
+
+func _siram() -> void:
+	_petak([1, 1, 2], [24, 48, 72], 0.0)
+	GameState.seeds = 0
+	_ke(227.2, 7281.0, 270.0, -22.0)
+
+
+func _peti() -> void:
+	_petak([0, 0, 0], [0, 0, 0], 0.0)
+	GameState.seeds = 0
+	GameState.harvested = 36
+	_lihat(Stasiun.pos(230.1, 7286.6, main.peta.tinggi(230.1, 7286.6)), main.tani.tempat_peti())
+
+
+func _bawa() -> void:
+	GameState.harvested = 0
+	GameState.muatan = 36
+	_ke(232.0, 7288.0, 180.0, -10.0)
+
+
+func _motor() -> void:
+	GameState.muatan = 36
+	_ke(6.0, 1300.0, 180.0, 0.0)
+	main.player.set_physics_process(true)
+	main.player.berpijak = true
+	main.motor.naik()
+	main.motor.v = 12.0
+	var c := Camera3D.new()                                 # dari samping belakang, untuk memeriksa letak peti
+	c.name = "Samping"
+	c.fov = 45.0
+	c.near = 0.1
+	c.far = 9000.0
+	main.motor._badan.add_child(c)
+	c.transform = Transform3D(Basis.looking_at(Vector3(-2.3, -0.75, 1.9)), Vector3(2.4, 1.55, -2.3))
+	c.make_current()
+
+
+func _mobil() -> void:
+	if main.motor.dikendarai:
+		main.motor._badan.get_node("Samping").free()
+		main.motor.turun(true)
+	main.player.camera.make_current()
+	GameState.muatan = 36
+	main.player.set_physics_process(true)
+	var pk = main.peta.perabot
+	var b_ := {}
+	var dekat := 1e9
+	for nm in pk.MOBIL:                                     # mobil parkir terdekat dari toko
+		for id in pk._isi[nm]:
+			for u in pk._isi[nm][id]:
+				for p in pk._isi[nm][id][u][1]:
+					var d := Vector2(p.x - 34.0, p.y - 855.0).length()
+					if d < dekat:
+						dekat = d
+						b_ = {"p": p}
+	if not b_.is_empty():
+		_ke(b_["p"].x, b_["p"].y, 0.0, 0.0)
+		var m: Dictionary = pk.mobil_dekat(b_["p"].x, b_["p"].y, 0.0)
+		print("parkir ", b_, " ", m.is_empty())
+		if not m.is_empty():
+			main.player.berpijak = true
+			main.mobil.masuk(m)
+			main.mobil.toleh = 0.62
+			main.mobil.lihat = -0.32
+	print("mobil ", main.mobil.dikendarai)
+
+
+func _toko() -> void:
+	if main.motor.dikendarai:
+		main.motor.turun(true)
+	GameState.muatan = 36
+	GameState.harvested = 0
+	main.player.set_physics_process(false)
+	var t = main.tani
+	_lihat(t._di(Vector2(-2.4, -6.5)), t._di(Vector2(0.2, 0.0), 1.7))
+
+
+## Toko yang sudah terpasang di sekitar pemain, supaya kaca dan sisi dalamnya ikut.
+func _masuk_toko() -> void:
+	var t = main.tani
+	main.player.global_position = t._di(Vector2(0.0, -2.0))
+	main.peta.perbarui(main.player.global_position, true)
+	for i in range(6):
+		await get_tree().process_frame
+	for T in main.peta.kota.isi.terpasang():
+		if (T["o"] as Vector3).distance_to(t.toko["o"]) < 0.5:
+			main.belanja.taruh(T, Vector2(0.2, 1.3))
+
+
+func _kasir() -> void:
+	var t = main.tani
+	GameState.terjual = maxi(GameState.terjual, 60)
+	await _masuk_toko()
+	_lihat(t._di(Vector2(1.2, 1.5), 0.012), t._di(Vector2(0.0, 3.1), 1.25))
+
+
+func _kasir2() -> void:
+	var t = main.tani
+	GameState.muatan = 0
+	GameState.uang = 108
+	await _masuk_toko()
+	_lihat(t._di(Vector2(1.2, 2.35), 0.012), t._di(Vector2(0.2, 3.1), 1.18))
+
+
+func _ranjang() -> void:
+	main.belanja.keluar()
+	GameState.muatan = 0
+	GameState.seeds = 0
+	_petak([1, 1, 1], [0, 0, 0], 1.0)
+	var o := Stasiun.di(300.0, 7300.0, main.peta.tinggi(300.0, 7300.0))
+	_lihat(o * Vector3(-3.3, 0.25, -0.5), main.tani.tempat_ranjang() - Stasiun.atas(o.origin) * 0.5)
+
+
+func _kamar() -> void:
+	_ranjang()
+	var o := Stasiun.di(300.0, 7300.0, main.peta.tinggi(300.0, 7300.0))
+	_lihat(o * Vector3(-0.8, 0.25, 1.6), o * Vector3(-5.2, 0.9, -2.0))
+
+
+func _pagi() -> void:
+	_ranjang()
+	GameState.station_hours = 24.0 * 3 + 21.5
+	main.player.set_physics_process(true)
+	main.tani.mulai_tidur()
+	for i in range(400):
+		await get_tree().process_frame
+		if main.tani._t_kartu > 1.2:
+			break
+
+
+func _rebah() -> void:
+	_ranjang()
+	main.player.set_physics_process(true)
+	main.tani.mulai_tidur()
+	for i in range(400):
+		await get_tree().process_frame
+		if main.tani.tidur > 0.95:
+			break
+
+
+func _peta() -> void:
+	GameState.muatan = 36
+	_ke(231.3, 7280.2, 270.0, 0.0)
+	main.layar.buka("peta")

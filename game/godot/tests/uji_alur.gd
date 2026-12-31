@@ -35,11 +35,12 @@ func _ready() -> void:
 	check("siram: air penuh, tangki berkurang", is_equal_approx(p.water, 1.0) and GameState.water_tank < t0)
 
 	# tumbuh sampai siap panen dengan disiram tiap 24 jam
-	for i in range(7):
-		p.simulate(24.0)
+	for i in range(3):
+		check("belum siap sebelum pagi ke-%d" % (i + 1), p.state == 1)
+		GameState.tidur()
 		if p.state == 1:
 			p.interact()
-	check("tumbuh: siap panen setelah 6 hari disiram", p.state == 2, "tahap %d" % p.stage())
+	check("tumbuh: siap panen setelah 3 pagi disiram", p.state == 2, "tahap %d" % p.stage())
 	p._refresh_visual()
 	check("tahap 4 tampil 12 tanaman", p._plants.size() == 12)
 
@@ -47,12 +48,12 @@ func _ready() -> void:
 	var h0 := GameState.harvested
 	var s1 := GameState.seeds
 	p.interact()
-	check("panen: 12 tongkol ke gudang, +2 benih", GameState.harvested == h0 + 12 and GameState.seeds == s1 + 2)
+	check("panen: 12 tongkol ke peti, benih tidak bertambah", GameState.harvested == h0 + 12 and GameState.seeds == s1)
 	check("panen: petak kosong lagi", p.state == 0)
 
 	# dibiarkan kering
 	q.interact()
-	q.simulate(120.0)
+	q.simulate(120.0, GameState.station_hours)
 	check("tanpa siram: mati kering", q.state == 3 and q.death_reason == "kering", q.death_reason)
 	q.interact()
 	check("petak mati bisa dibersihkan", q.state == 0)
@@ -61,7 +62,7 @@ func _ready() -> void:
 	r.interact()
 	r.auto_irrigation = true
 	GameState.water_tank = 1000.0
-	r.simulate(144.0 + 100.0)
+	r.simulate(72.0 + 120.0, GameState.station_hours)
 	check("tidak dipetik: busuk", r.state == 3 and r.death_reason == "busuk", r.death_reason)
 	r.interact()
 

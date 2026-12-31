@@ -90,7 +90,7 @@ func putar(sudut: float) -> void:
 ## Papan LED: tulisan di balik kaca.
 func papan(teks: String, t: Transform3D, tinggi: float, warna := Color(1.0, 0.62, 0.12)) -> Label3D:
 	var l := Label3D.new()
-	l.text = teks
+	l.text = Nama.t(teks)
 	l.font_size = 64
 	l.pixel_size = tinggi / 64.0
 	l.outline_size = 0

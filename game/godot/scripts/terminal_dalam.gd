@@ -344,7 +344,7 @@ func _plafon_jauh() -> void:
 
 func _tulis(x: float, y: float, z: float, teks: String, tinggi: float, w: Color, rata := HORIZONTAL_ALIGNMENT_LEFT, yaw := 0.0) -> Label3D:
 	var l := Label3D.new()
-	l.text = teks
+	l.text = Nama.t(teks)
 	l.font_size = 72
 	l.pixel_size = tinggi / 72.0
 	l.outline_size = 0
@@ -385,6 +385,6 @@ func perbarui(dt: float, baris: Array, dekat: bool) -> void:
 	jam_lbl.text = "%02d:%02d" % [int(j), int(fmod(j, 1.0) * 60.0)]
 	for i in range(mini(5, baris.size())):
 		for q in range(4):
-			papan[i][q].text = str(baris[i][q])
+			papan[i][q].text = Nama.t(str(baris[i][q]))
 		var s: String = baris[i][3]
 		papan[i][3].modulate = Color(0.49, 0.88, 0.49) if s.begins_with("NAIK") or s.begins_with("SIAP") else Color(0.95, 0.76, 0.3) if s.begins_with("BERANGKAT") or s.begins_with("TIBA") or s.begins_with("TERBANG") else Color(0.60, 0.64, 0.68)

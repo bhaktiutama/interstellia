@@ -78,7 +78,7 @@ func _lintasan(c: Vector2, hs: float, hz: float, r: float) -> void:
 
 func _tulis(s: float, za: float, h: float, maju: float, yaw: float, teks: String, tinggi: float, w: Color) -> void:
 	var l := Label3D.new()
-	l.text = teks
+	l.text = Nama.t(teks)
 	l.font = load("res://assets/huruf/InterDisplay-SemiBold.otf")
 	l.font_size = 96
 	l.pixel_size = tinggi / 70.0

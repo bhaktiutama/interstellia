@@ -62,6 +62,7 @@ var sekitar := PackedFloat32Array()                       # s, za, vs, vz orang 
 # gambar
 var tamu: Array = []                                       # orang dari luar daftar (pertandingan baseball): [s, za, hd, pose, laju, fase, tokoh, benih, naik]
 var tamu_alun: Array = []                                  # pengunjung alun-alun terdekat (alun_orang.gd), bentuk isinya sama
+var tamu_toko: Array = []                                  # penjaga toko tujuan antar (hari_tani.gd)
 var tamu_kini: Array = []                                  # salinan yang dibaca utas kerja; hanya diganti saat utas diam
 var _mm: Array = []
 var _bayang: Array = []

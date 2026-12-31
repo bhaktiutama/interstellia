@@ -33,6 +33,7 @@ class Ruang:
         s.D, s.sudut = D, sudut                                 # sudut = toko di pojok gedung: sisi x = -2,1 juga berkaca
         s.blk, s.ke_blk = [], False                             # segi yang hanya tampak dari dalam toko (punggung meja, konter), digambar kalau pemain masuk
         s.barang = []                                           # yang bisa diambil: [jenis, x0, x1, y0, y1, z0, z1]
+        s.halus, s.ke_halus = [], False                         # segi benda bulat: cahayanya diratakan di semua sudut yang bertemu
         s.r = np.random.default_rng(bibit)
         s.lampu = []
         s.k = None
@@ -62,7 +63,7 @@ class Ruang:
                     a, b = a / nu, b / nv
                     q.append((p[0] * (1 - a) + p[1] * a) * (1 - b) + (p[3] * (1 - a) + p[2] * a) * b)
                     t.append((uv[0] * (1 - a) + uv[1] * a) * (1 - b) + (uv[3] * (1 - a) + uv[2] * a) * b)
-                s.blk.append(s.ke_blk); s.P.append(q)
+                s.blk.append(s.ke_blk); s.halus.append(s.ke_halus); s.P.append(q)
                 s.U.append([((x0 + g + (x1 - x0 - 2 * g) * u) / 16, (y0 + g + (y1 - y0 - 2 * g) * v) / 16) for u, v in t])
                 s.C.append(c3(c))
                 s.N.append(nyala)
@@ -352,7 +353,9 @@ class Ruang:
             s.segi([b, m + sm, u, m - sm], PUTIH, np.clip(np.array([74, 120, 56]) * g, 0, 255))
 
     def buah(s, x, y, z, r0, c):
-        s.bubut(x, z, [(r0 * 0.5, y), (r0, y + r0 * 0.8), (r0 * 0.75, y + r0 * 1.55), (0.001, y + r0 * 1.8)], np.clip(np.array(c) * s.r.uniform(0.85, 1.12), 0, 255), 6)
+        s.ke_halus = True
+        s.bubut(x, z, [(r0 * 0.5, y), (r0 * 0.96, y + r0 * 0.55), (r0 * 0.97, y + r0 * 1.05), (r0 * 0.66, y + r0 * 1.62), (r0 * 0.22, y + r0 * 1.80), (0.001, y + r0 * 1.70)], np.clip(np.array(c) * s.r.uniform(0.85, 1.12), 0, 255), 9)
+        s.ke_halus = False
 
     def peti_buah(s, x, z, y, c, w=0.40, d=0.42, r0=0.038):
         s.kotak(x, x + w, y - 0.13, y + 0.02, z, z + d, (190, 150, 102), KAYU, sisi="fkb")
@@ -413,6 +416,7 @@ class Ruang:
         bagian = [len(q) * 6 for q in u]
         u = np.concatenate(u)
         P, U, C, N = P[u], U[u], C[u], N[u]
+        halus = np.array(s.halus, bool)[u]
         luas = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 3] - P[:, 0]), axis=1)
         cahaya = []
         for tahap in (0, 1):
@@ -472,7 +476,7 @@ class Ruang:
             me.color_attributes["panggang"].data.foreach_get("color", z)
             z = z.reshape(n, 4, 4)[..., :3].astype(float)
             nm = np.cross(P[:, 1] - P[:, 0], P[:, 3] - P[:, 0])
-            nm = np.repeat(np.round(nm / (np.linalg.norm(nm, axis=1, keepdims=True) + 1e-12), 1)[:, None], 4, 1).reshape(-1, 3)
+            nm = np.repeat(np.round(nm / (np.linalg.norm(nm, axis=1, keepdims=True) + 1e-12), 1)[:, None] * ~halus[:, None, None], 4, 1).reshape(-1, 3)
             _, kb = np.unique(np.concatenate([np.round(P.reshape(-1, 3), 3), nm], 1), axis=0, return_inverse=True)      # sudut yang bertemu di bidang yang sama berbagi cahaya, jadi dinding tidak berpetak
             kb = kb.ravel()
             z = (np.stack([np.bincount(kb, z[..., i].ravel()) for i in range(3)], 1) / np.bincount(kb)[:, None])[kb].reshape(n, 4, 3)
@@ -881,7 +885,7 @@ def semua_toko(no):
 
 def simpan(folder, pilih):
     """Toko.bin (gzip): per toko titik (float32 x 3), uv (float32 x 2), cahaya lampu dan siang (uint8 x 4, disimpan sebagai akar(x / 4)), lalu indeks int32.
-    "pajang" = indeks pertama milik etalase, "belakang" = indeks pertama milik segi yang hanya digambar saat pemain di dalam, "halang" = petak 10 cm yang tidak bisa diinjak."""
+    "pajang" = indeks pertama milik etalase, "belakang" = indeks pertama milik segi yang hanya digambar saat pemain di dalam, "belakang_e" = bagian dari itu yang milik etalase, "halang" = petak 10 cm yang tidak bisa diinjak."""
     import base64
     import gzip
     for no in pilih:
@@ -891,10 +895,14 @@ def simpan(folder, pilih):
         print(no, TOKO[no % len(TOKO)], "titik", len(q["v"]), "segitiga", len(q["f"]), "belakang", len(q["f"]) - int(q["belakang"]) // 3, "barang", len(s.barang), flush=True)
     J, o, isi = [], 0, []
     import toko_ragam
+    def punggung_etalase(no):
+        """Indeks pertama punggung milik etalase; punggung diurutkan menurut urutan dibuat, jadi milik etalase selalu di ujung."""
+        s = semua_toko(no)
+        return -6 * sum(s.blk[s.pajang:])
     for no in range(3 * len(TOKO) + len(toko_ragam.RUPA)):                                              # sesudah 33 ruangan: barang yang bisa diambil
         brg = no - 3 * len(TOKO)
         q = toko_ragam.ringan(toko_ragam.rupa(toko_ragam.RUPA[brg])) if brg >= 0 else np.load(f"/tmp/toko_{no}.npz")
-        J.append({"nama": toko_ragam.RUPA[brg] if brg >= 0 else TOKO[no % len(TOKO)], "o": o, "v": len(q["v"]), "i": int(q["f"].size), "pajang": int(q["pajang"]), "belakang": int(q["belakang"]), "D": float(q["D"]), "sudut": bool(q["sudut"]),
+        J.append({"nama": toko_ragam.RUPA[brg] if brg >= 0 else TOKO[no % len(TOKO)], "o": o, "v": len(q["v"]), "i": int(q["f"].size), "pajang": int(q["pajang"]), "belakang": int(q["belakang"]), "belakang_e": int(q["f"].size) + (punggung_etalase(no) if brg < 0 else 0), "D": float(q["D"]), "sudut": bool(q["sudut"]),
                   "halang": base64.b64encode(q["halang"].tobytes()).decode(), "barang": json.loads(str(q["barang"]))})
         for x in ((np.round(q["v"] * 4096) / 4096).astype("<f4"), (np.round(q["uv"] * 16384) / 16384).astype("<f4"), np.pad(q["a"], ((0, 0), (0, 1)), constant_values=255), np.pad(q["b"], ((0, 0), (0, 1)), constant_values=255), q["f"].astype("<i4")):
             b = np.ascontiguousarray(x).tobytes()

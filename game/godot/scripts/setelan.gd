@@ -6,7 +6,7 @@ const MUTU := ["Ultra", "Tinggi", "Sedang", "Rendah", "Hemat"]
 ## Skala gambar, ukuran bayangan, SSAO, cahaya mekar, MSAA, kepadatan mobil, jarak rumput dan pohon (pengali).
 const PRESET := [[1.0, 4096, true, true, 2, 1.0, 1.0], [1.0, 4096, true, true, 1, 1.0, 1.0], [0.85, 2048, false, true, 0, 0.6, 0.85], [0.75, 2048, false, true, 0, 0.35, 0.7], [0.6, 1024, false, false, 0, 0.25, 0.55]]
 
-static var isi := {"versi_gambar": 0, "youtube": "", "mutu": 1, "sudut": 70, "otomatis": true, "skala_dinamis": true, "suara": 0.9, "musik": 0.5, "langkah": 1.0, "bahasa": "id", "kepala": 1.0, "tikus": 1.0, "balik_terbang": false, "hud": true, "pejalan": 1.0, "burung": true, "daun": "campur", "rona": "auto", "taa": false, "layar_penuh": false,
+static var isi := {"versi_gambar": 0, "penunjuk": true, "youtube": "", "mutu": 1, "sudut": 70, "otomatis": true, "skala_dinamis": true, "suara": 0.9, "musik": 0.5, "langkah": 1.0, "bahasa": "id", "kepala": 1.0, "tikus": 1.0, "balik_terbang": false, "hud": true, "pejalan": 1.0, "burung": true, "daun": "campur", "rona": "auto", "taa": false, "layar_penuh": false,
 	"mutu_vr": 3, "vr_belok": 30, "vr_vinyet": 1, "vr_resolusi": 1.0, "vr_tajam": "otomatis", "vr_tinggi": 0.0, "vr_jalan": 0}
 static var skala := 1.0                                   # skala dinamis saat ini
 static var _t_turun := 0.0

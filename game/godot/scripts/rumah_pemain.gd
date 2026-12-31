@@ -51,6 +51,7 @@ var lvi := 0
 var y := 0.0
 var pose := {}
 var tidur := -1.0
+var gelap_luar := false                                   # layar gelap yang diminta hari_tani.gd (tidur di Rumah Cooper)
 var sudut_putar := 0.0                                    # sudut putar stasiun (waktu_cahaya.gd)
 var _tidur_sudah := false
 var _resep := 0
@@ -519,12 +520,10 @@ func perbarui(delta: float) -> void:
 		tidur += delta
 		if not _tidur_sudah and tidur > 2.5:
 			_tidur_sudah = true
-			var j := fposmod(7.0 - fposmod(GameState.station_hours, 24.0), 24.0)
-			GameState.jump(24.0 if j < 0.05 else j, "Tidur")
-		if tidur > 5.2:
+			GameState.tidur()
+		if tidur > 5.6:
 			tidur = -1.0
-			pesan.emit("Selamat pagi! Pukul 07.00.")
-	_layar_tidur.color.a = move_toward(_layar_tidur.color.a, 1.0 if tidur >= 0.0 and tidur < 4.0 else 0.0, delta)
+	_layar_tidur.color.a = move_toward(_layar_tidur.color.a, 1.0 if (tidur >= 0.0 and tidur < 5.0) or gelap_luar else 0.0, delta)
 	_layar_tidur.visible = _layar_tidur.color.a > 0.001
 	var tv_nyala: Rumah = null
 	for H in daftar:
@@ -755,7 +754,7 @@ func _gambar_tv() -> void:
 			c.draw_circle(Vector2(W - 36, 32), 8, Color(0.9, 0.1, 0.1, 0.5 + 0.5 * sin(_t * 4.0)))
 		3:
 			c.draw_rect(Rect2(0, 0, W, 432), Color("120d1c"))
-			c.draw_string(f, Vector2(24, 54), "Radio Copper", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("e8dcff"))
+			c.draw_string(f, Vector2(24, 54), Nama.t("Radio Copper"), HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("e8dcff"))
 			c.draw_string(f, Vector2(24, 96), "Lagu tema stasiun", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("a99cc4"))
 			for i in range(24):
 				var v := 0.25 + 0.75 * absf(sin(_t * (1.3 + i * 0.37) + i * 1.7) * sin(_t * 0.7 + i))

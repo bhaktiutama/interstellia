@@ -186,7 +186,7 @@ func _tata(_dt: float) -> void:
 	if _tampil != tuju:
 		_tampil = tuju
 		for l: Label3D in _papan:
-			l.text = ("> " if arah > 0 else "< ") + String(HALTE[tuju][1])
+			l.text = ("> " if arah > 0 else "< ") + Nama.t(HALTE[tuju][1])
 
 
 func kerangka() -> Transform3D:
@@ -198,7 +198,7 @@ func dekat(s: float, z: float) -> bool:
 
 
 func berikut() -> String:
-	return HALTE[tuju][1]
+	return Nama.t(HALTE[tuju][1])
 
 
 ## Duduk di kursi jendela terdekat.

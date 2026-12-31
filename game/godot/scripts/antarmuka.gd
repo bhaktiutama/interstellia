@@ -15,7 +15,7 @@ const BANTUAN := [
 	["Jelajah", [["B", "Tahan lalu lepas: lempar bola, roda mengatur laju, Ctrl dan roda mengatur sudut"], ["G", "Jatuhkan bola"], ["O", "Jalan otomatis"], ["R", "Pulang ke Rumah Cooper"], ["V", "Kamera luar stasiun, 1 sampai 5 titik lihat, C orbit otomatis"], ["L", "Langsung naik lift ke sumbu"], ["7 dan 8", "Terminal spaceport, dan langsung ke dermaga wahana"], ["Y", "Tur sinematik 22 titik, panah kanan melompat"], ["F", "Kamera foto: klik memotret, roda fokus, 1 sampai 6 lensa, panah bukaan dan paparan, I ISO, M manual, L film"], ["Gamepad", "Stik kiri jalan, stik kanan melihat, A lompat, B aksi, X bola, Y peta, RT gas, LT rem"]]],
 	["Kendaraan", [["C", "Panggil, naik, atau turun motor"], ["E", "Masuk atau keluar mobil yang diparkir, naik trem dan bus"], ["W S A D", "Gas, rem, belok"], ["Shift", "Mode sport"], ["Spasi", "Klakson"], ["V", "Mobil, trem, dan kereta: kamera kursi atau luar"],
 		["L", "Lampu depan: otomatis, menyala, atau padam"], ["Lift", "E di lift alun-alun: 1 km naik ke hub tanpa berat, di sana W A S D melayang"]]],
-	["Bertani", [["E", "Tanam, siram, panen di petak yang dilihat"], ["G", "Irigasi tetes hidup atau mati"], ["Kotak kendali", "Upgrade dari bahan ekspedisi"], ["KS-07S", "E di pesawat: berangkat ekspedisi"]]],
+	["Bertani", [["E", "Tanam, siram, panen di petak yang dilihat"], ["Tiga pagi", "Tanah yang basah sampai pagi menaikkan satu tahap; panen setelah tiga kali tidur"], ["Tidur", "E di ranjang Rumah Cooper, langsung ke pukul 07.00"], ["Jual", "E di peti samping ladang, lalu antar ke toko GROCER di tepi New York"], ["Benih", "E di meja kasir toko itu, satu paket untuk satu petak"], ["G", "Irigasi tetes hidup atau mati"], ["Kotak kendali", "Upgrade dari bahan ekspedisi"], ["KS-07S", "E di pesawat: berangkat ekspedisi"]]],
 	["Pesawat", [["E", "Masuk kapsul di gerbang B1, duduk, dan lepas sandar"], ["W S", "Hidung turun, hidung naik"], ["A D", "Guling kiri, kanan"], ["Q E", "Belok kiri, kanan"], ["Shift Ctrl", "Gas naik, turun; laju bertahan sendiri"], ["Tab", "Laju cepat selama ditahan"], ["Spasi", "Rem"], ["X", "Berhenti total"], ["Mouse", "Melihat sekeliling, tidak membelokkan wahana"], ["Klik kanan atau H", "Pandangan lurus ke depan lagi"], ["R F Z C", "Geser halus naik, turun, kiri, kanan"], ["G", "Sandar otomatis dalam 2 km"], ["V", "Kamera kokpit atau belakang"], ["Gamepad", "Stik kiri terbang, stik kanan melihat, RT LT gas, LB RB belok, A cepat, X rem, B sandar"]]],
 	["Waktu dan cuaca", [["K", "Halaman langit: jam, cuaca, orbit, gerhana, dan bulan"], ["T dan I", "Laju orbit, lompat ke gerhana"], ["[ dan ]", "Mundur atau maju 1 jam"], ["Z", "Kecepatan waktu"], ["N", "Cuaca: otomatis, cerah, berawan, mendung"], ["Hujan", "Jatuh miring sekitar 8 derajat karena putaran stasiun"]]],
 	["Grafik dan suara", [["Q", "Ganti kualitas gambar"], ["U", "Suara nyala atau mati"], ["J", "Musik nyala atau mati"], ["F5 dan F9", "Simpan dan muat"]]]]
@@ -135,11 +135,17 @@ func _buat_hud() -> void:
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hud)
+	var tepi := VBoxContainer.new()
+	tepi.position = Vector2(18, 16)
+	tepi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tepi.add_theme_constant_override("separation", 8)
+	hud.add_child(tepi)
 	var kiri := PanelContainer.new()
-	kiri.position = Vector2(18, 16)
+	kiri.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	kiri.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	kiri.add_theme_stylebox_override("panel", _kotak(Color(0.03, 0.042, 0.058, 0.66), 12, Color(1, 1, 1, 0.07), Vector2(16, 11)))
-	hud.add_child(kiri)
+	tepi.add_child(kiri)
+	_buat_langkah(tepi)
 	var ht: Control = load("res://scripts/hud_terbang.gd").new()
 	ht.main = main
 	ht.huruf = _h_med
@@ -219,6 +225,73 @@ func _buat_hud() -> void:
 	_pesan.add_theme_constant_override("separation", 6)
 	_pesan.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_pesan)
+
+
+## Langkah berikutnya (hari_tani.gd): judul, keterangan, jarak dan arah ke tujuannya, lalu uang dan bawaan.
+func _buat_langkah(tepi: VBoxContainer) -> void:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel", _kotak(Color(0.03, 0.042, 0.058, 0.74), 12, Color(AKSEN, 0.30), Vector2(16, 11)))
+	tepi.add_child(p)
+	_kini["langkah"] = p
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	p.add_child(h)
+	var v := VBoxContainer.new()
+	v.custom_minimum_size.x = 292
+	v.add_theme_constant_override("separation", 2)
+	h.add_child(v)
+	_kini["l_judul"] = _label("", 17, Color.WHITE, _h_semi)
+	_kini["l_ket"] = _label("", 14, Color("c4d0da"))
+	_kini["l_ket"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_kini["l_ket"].custom_minimum_size.x = 292
+	_kini["l_punya"] = _label("", 14, AKSEN, _h_med)
+	for k in ["l_judul", "l_ket", "l_punya"]:
+		v.add_child(_kini[k])
+	var a := VBoxContainer.new()
+	a.custom_minimum_size.x = 58
+	a.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(a)
+	var pn := Control.new()
+	pn.custom_minimum_size = Vector2(58, 34)
+	pn.draw.connect(func():
+		var s := Vector2(29, 17)
+		var u: float = pn.get_meta("arah", 0.0)
+		var f := Vector2(sin(u), -cos(u))
+		var n := Vector2(-f.y, f.x)
+		pn.draw_colored_polygon(PackedVector2Array([s + f * 15.0, s - f * 10.0 + n * 9.5, s - f * 5.0, s - f * 10.0 - n * 9.5]), AKSEN))
+	a.add_child(pn)
+	_kini["l_panah"] = pn
+	_kini["l_jarak"] = _label("", 14, Color.WHITE, _h_med)
+	_kini["l_jarak"].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	a.add_child(_kini["l_jarak"])
+
+
+func _isi_langkah() -> void:
+	var L: Dictionary = main.tani.kini() if main.tani else {}
+	var g := GameState
+	_kini["langkah"].visible = Setelan.isi["penunjuk"] and not L.is_empty() and not main.pelabuhan.aktif() and not main.luar.aktif and not main.hub.melayang and not main.hub.di_kabin and main.tani.tidur < 0.0
+	if not _kini["langkah"].visible:
+		return
+	_kini["l_judul"].text = Bahasa.t(L["judul"])
+	_kini["l_ket"].text = Bahasa.t(L["ket"])
+	_kini["l_punya"].text = Bahasa.t("%d kredit") % g.uang + "   " + Bahasa.t("%d paket benih") % g.seeds + ("   " + Bahasa.t("%d tongkol dibawa") % g.muatan if g.muatan > 0 else "")
+	var ada: bool = L["tuju"] != Vector3.INF
+	var a := Stasiun.koord(main.player.global_position)
+	var b := Stasiun.koord(L["tuju"]) if ada else a
+	var d := Vector2(Stasiun.bungkus(b.x - a.x), b.y - a.y)
+	(_kini["l_panah"].get_parent() as Control).visible = ada and d.length() > 3.0
+	var hadap: float = main.player.arah
+	if main.player.kendaraan:
+		var f: Vector3 = -main.player.camera.global_basis.z
+		var up := Stasiun.atas(main.player.global_position)
+		hadap = atan2(f.dot(Vector3(up.y, -up.x, 0.0)), f.z)
+	var u := snappedf(-wrapf(atan2(d.x, d.y) - hadap, -PI, PI), 0.03)      # +s di kiri pemain yang menghadap +za
+	if u != _kini["l_panah"].get_meta("arah", 99.0):
+		_kini["l_panah"].set_meta("arah", u)
+		_kini["l_panah"].queue_redraw()
+	_kini["l_jarak"].text = "%d m" % int(d.length()) if d.length() < 1000.0 else ("%.1f km" % (d.length() / 1000.0)).replace(".", ",")
 
 
 func _bayang(l: Label) -> void:
@@ -303,7 +376,8 @@ func perbarui(dt: float, prompt: Array) -> void:
 	var dekat: bool = Vector2(Stasiun.bungkus(k.x - 231.0), k.y - 7281.0).length() < 260.0
 	_kini["tani"].visible = dekat
 	if dekat:
-		_kini["tani"].text = Bahasa.t("Benih %d   Gudang %d/%d   Air %d/%d   Bahan %d") % [g.seeds, g.harvested, g.storage_cap, int(g.water_tank), int(g.tank_cap), g.materials]
+		_kini["tani"].text = Bahasa.t("Benih %d   Peti %d/%d   Air %d/%d   Bahan %d") % [g.seeds, g.harvested, g.storage_cap, int(g.water_tank), int(g.tank_cap), g.materials]
+	_isi_langkah()
 	var l := ""
 	var gg := ""
 	if main.motor.dikendarai:
@@ -780,7 +854,7 @@ func _buat_setelan() -> Control:
 	S["mutu"] = int(S["mutu"])
 	S["sudut"] = int(S["sudut"])
 	baris.call("Kualitas gambar", pilih.call([0, 1, 2, 3, 4], Setelan.MUTU, "mutu"))
-	for k in [["Skala gambar menyesuaikan", "skala_dinamis"], ["Turun otomatis bila berat", "otomatis"], ["Layar penuh", "layar_penuh"], ["Keterangan di layar", "hud"]]:
+	for k in [["Skala gambar menyesuaikan", "skala_dinamis"], ["Turun otomatis bila berat", "otomatis"], ["Layar penuh", "layar_penuh"], ["Keterangan di layar", "hud"], ["Penunjuk langkah berikutnya", "penunjuk"]]:
 		baris.call(k[0], pilih.call([true, false], ["Ya", "Tidak"], k[1]))
 	baris.call("Sudut pandang", pilih.call([55, 60, 65, 70, 80, 90], ["55°", "60°", "65°", "70°", "80°", "90°"], "sudut"))
 	baris.call("Garis tepi halus (TAA)", pilih.call([true, false], ["Ya", "Tidak"], "taa"))

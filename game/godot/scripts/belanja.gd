@@ -244,7 +244,7 @@ func perbarui(dt: float) -> void:
 
 ## Barang di garis pandang, paling jauh JANGKAU: [jenis, id].
 func _lihat() -> Array:
-	var kam: Camera3D = pemain.camera
+	var kam: Node3D = pemain.ray                            # sama dengan mata di layar biasa, tangan kanan di headset
 	var inv: Transform3D = (kini["tr"] as Transform3D).affine_inverse()
 	var o: Vector3 = inv * kam.global_position
 	var r: Vector3 = inv.basis * -kam.global_basis.z

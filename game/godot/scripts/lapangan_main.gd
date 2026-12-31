@@ -298,7 +298,7 @@ func _pasang_papan() -> void:
 	n.visible = false
 	var tulis := func(x: float, y: float, teks: String, t: float, w: Color, tengah := true) -> Label3D:
 		var l := Label3D.new()
-		l.text = teks
+		l.text = Nama.t(teks)
 		l.font_size = 72
 		l.pixel_size = t * Y.length() / 72.0
 		l.outline_size = 0

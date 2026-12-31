@@ -37,6 +37,7 @@ var aksi: AksiStasiun = null    # trem, bus, bangku, lift, dek, plakat
 var rahasia: Rahasia = null
 var lompat_kali := 1.0
 var belanja: Belanja = null      # toko yang bisa dimasuki
+var tani: HariTani = null        # tidur, peti panen, dan toko tujuan antar
 var rumah: RumahPemain = null   # rumah pemain: gerak di dalam dan aksi E
 var _gp_lalu := Vector3.ZERO    # letak badan di dua denyut fisika terakhir, untuk kamera yang mulus di antaranya
 var _gp_kini := Vector3.ZERO
@@ -118,6 +119,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	match k.physical_keycode:
 		KEY_E:
 			if rumah and rumah.lakukan():
+				return
+			if tani and tani.lakukan():
 				return
 			if belanja and belanja.lakukan():
 				return

@@ -4,10 +4,11 @@ extends Node3D
 
 enum State { EMPTY, GROWING, RIPE, DEAD }
 
-## Jam stasiun (dengan air) untuk mencapai tahap 2, 3, 4. Tanam = tahap 1. Total 6 hari.
-const STAGE_HOURS := [0.0, 0.0, 24.0, 72.0, 144.0]
+## Tumbuh dihitung per pagi: tanah yang masih basah pada pukul 07.00 menaikkan satu tahap. Tiga pagi basah = siap panen, sama saja tidur sebentar atau semalaman.
+## Di antara dua pagi tanaman membesar pelan menurut jam, paling jauh sampai tepat sebelum tahap berikutnya.
+const STAGE_HOURS := [0.0, 0.0, 24.0, 48.0, 72.0]
 const WATER_HOURS := 36.0      # air penuh habis dalam 36 jam
-const DRY_DEATH_HOURS := 48.0  # kering lebih lama dari ini = mati
+const DRY_DEATH_HOURS := 72.0  # kering lebih lama dari ini = mati
 const ROT_HOURS := 96.0        # siap panen tidak dipetik lebih lama dari ini = busuk
 const WATER_USE := 8.0         # air tangki per siraman / per isi ulang otomatis
 const TANAMAN := "res://assets/ladang/"
@@ -26,6 +27,7 @@ var ripe_h := 0.0
 var auto_irrigation := false
 var death_reason := ""
 var _robot_harvests := 0
+var pagi := 0                  # nomor pagi terakhir yang sudah dihitung
 
 var peta: Peta
 var _plants: Array = []                # simpul per tanaman, berisi tiga tingkat detail
@@ -67,6 +69,7 @@ func _ready() -> void:
 	add_child(body)
 	_atur_kotak(0.25)
 	GameState.time_jumped.connect(_on_time_jumped)
+	pagi = GameState.nomor_pagi(GameState.station_hours)
 
 
 func _atur_kotak(t: float) -> void:
@@ -76,61 +79,69 @@ func _atur_kotak(t: float) -> void:
 
 func _process(delta: float) -> void:
 	var dh := delta * GameState.speed * 24.0 / GameState.DAY_REAL_S
-	simulate(dh)
+	simulate(dh, GameState.station_hours - dh)
 	_siram = maxf(0.0, _siram - delta / 14.0)
 	_refresh_visual()
 
 
 func _on_time_jumped(hours: float, _place: String) -> void:
-	simulate(hours)
+	simulate(hours, GameState.station_hours)
 
 
-## Maju dh jam stasiun, dipecah per 1 jam supaya hasil sama untuk lompatan besar.
-func simulate(dh: float) -> void:
-	if state == State.DEAD:
-		return
-	if state == State.EMPTY and not (GameState.has_robot and GameState.seeds > 0):
-		return
+## Maju dh jam stasiun mulai dari jam t, dipecah per 1 jam supaya hasil sama untuk lompatan besar.
+func simulate(dh: float, t: float) -> void:
 	var left := dh
-	while left > 0.0 and state != State.DEAD:
-		var step: float = min(left, 1.0)
+	while left > 0.0:
+		var step: float = minf(left, 1.0)
 		left -= step
-		if state == State.EMPTY:
-			if GameState.has_robot and GameState.seeds > 0:
-				_plant()
-			else:
+		t += step
+		if state == State.EMPTY and GameState.has_robot and GameState.seeds > 0:
+			_plant()
+		if state == State.GROWING or state == State.RIPE:
+			_satu_jam(step)
+		while GameState.nomor_pagi(t) > pagi:
+			pagi += 1
+			GameState.isi_tangki(GameState.ISI_PAGI)
+			if state == State.GROWING and water > 0.0:
+				growth_h = (floorf(growth_h / 24.0 + 0.001) + 1.0) * 24.0
+				if growth_h >= STAGE_HOURS[4]:
+					state = State.RIPE
+					ripe_h = 0.0
+
+
+func _satu_jam(step: float) -> void:
+	if auto_irrigation and water < 0.25 and GameState.water_tank >= WATER_USE:
+		GameState.water_tank -= WATER_USE
+		water = 1.0
+	if state == State.GROWING:
+		if water > 0.0:
+			var batas := (floorf(growth_h / 24.0 + 0.001) + 1.0) * 24.0 - 1.0
+			growth_h = maxf(growth_h, minf(growth_h + step, batas))
+			dry_h = 0.0
+		else:
+			dry_h += step
+			if dry_h > DRY_DEATH_HOURS:
+				_die("kering")
 				return
-		if auto_irrigation and water < 0.25 and GameState.water_tank >= WATER_USE:
-			GameState.water_tank -= WATER_USE
-			water = 1.0
-		if state == State.GROWING:
-			if water > 0.0:
-				growth_h += step
-				dry_h = 0.0
-			else:
-				dry_h += step
-				if dry_h > DRY_DEATH_HOURS:
-					_die("kering")
-					return
-			water = max(0.0, water - step / WATER_HOURS)
-			if growth_h >= STAGE_HOURS[4]:
-				state = State.RIPE
-				ripe_h = 0.0
-		elif state == State.RIPE:
-			if GameState.has_robot:
-				var got := GameState.store(_yield())
-				if got > 0:
-					GameState.seeds += 2
-					_robot_harvests += 1
-					state = State.EMPTY
-					if GameState.seeds > 0:          # robot menanam ulang
-						_plant()
-					continue
-			ripe_h += step
-			water = max(0.0, water - step / WATER_HOURS)
-			if ripe_h > ROT_HOURS:
-				_die("busuk")
-				return
+		water = maxf(0.0, water - step / WATER_HOURS)
+	elif GameState.has_robot and GameState.store(_yield()) > 0:
+		_robot_harvests += 1
+		state = State.EMPTY                                 # robot menanam ulang di jam berikutnya selama benih ada
+	else:
+		ripe_h += step
+		water = maxf(0.0, water - step / WATER_HOURS)
+		if ripe_h > ROT_HOURS:
+			_die("busuk")
+
+
+## Tanahnya masih basah sampai pagi berikutnya?
+func cukup_air() -> bool:
+	return auto_irrigation or water * WATER_HOURS > GameState.ke_pagi()
+
+
+## Berapa pagi lagi sampai siap panen, bila disiram terus.
+func sisa_pagi() -> int:
+	return maxi(0, int(STAGE_HOURS[4] / 24.0) - int(floorf(growth_h / 24.0 + 0.001)))
 
 
 func stage() -> int:
@@ -159,7 +170,7 @@ func interact() -> String:
 	match state:
 		State.EMPTY:
 			if GameState.seeds <= 0:
-				return "Benih habis."
+				return "Benih habis. Beli di toko, satu paket untuk satu petak."
 			_plant()
 			return "Ditanam. Siram supaya tumbuh."
 		State.GROWING:
@@ -172,10 +183,9 @@ func interact() -> String:
 		State.RIPE:
 			var got := GameState.store(_yield())
 			if got == 0:
-				return "Gudang penuh. Tambah gudang di terminal."
-			GameState.seeds += 2
+				return "Peti penuh. Antar dulu isinya ke toko."
 			state = State.EMPTY
-			return "Dipanen: %d tongkol ke gudang, dapat 2 paket benih." % got
+			return "Dipanen: %d tongkol masuk peti di samping ladang." % got
 		State.DEAD:
 			state = State.EMPTY
 			return "Petak dibersihkan."
@@ -186,7 +196,7 @@ func _plant() -> void:
 	GameState.seeds -= 1
 	state = State.GROWING
 	growth_h = 0.0
-	water = 0.6
+	water = 0.0
 	dry_h = 0.0
 
 
@@ -215,7 +225,8 @@ func prompt() -> String:
 		State.EMPTY:
 			return "E: tanam jagung" + irr
 		State.GROWING:
-			return "Tahap %d/4, air %d%% | E: siram%s" % [stage(), int(water * 100.0), irr]
+			var n := sisa_pagi()
+			return "Panen %d pagi lagi, tanah %s | E: siram%s" % [n, "basah sampai pagi" if cukup_air() else ("kering" if water <= 0.0 else "kurang basah"), irr]
 		State.RIPE:
 			return "Siap panen (busuk dalam %d jam) | E: panen%s" % [int(ROT_HOURS - ripe_h), irr]
 		State.DEAD:
@@ -290,7 +301,7 @@ func _susun(k: int) -> void:
 
 func to_dict() -> Dictionary:
 	return {"state": state, "growth_h": growth_h, "water": water, "dry_h": dry_h, "ripe_h": ripe_h,
-		"auto_irrigation": auto_irrigation, "death_reason": death_reason}
+		"auto_irrigation": auto_irrigation, "death_reason": death_reason, "pagi": pagi}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -301,4 +312,5 @@ func from_dict(d: Dictionary) -> void:
 	ripe_h = float(d.get("ripe_h", 0.0))
 	auto_irrigation = bool(d.get("auto_irrigation", false))
 	death_reason = str(d.get("death_reason", ""))
+	pagi = int(d.get("pagi", GameState.nomor_pagi(GameState.station_hours)))
 	_shown_stage = -1

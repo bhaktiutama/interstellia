@@ -5,17 +5,28 @@ extends Node
 signal time_jumped(hours: float, place: String)
 signal message(text: String)
 
-## Usulan awal: 1 hari stasiun = 10 menit nyata saat pemain di stasiun (lihat docs/app/desain-gameplay.md).
-const DAY_REAL_S := 600.0
+## Sama dengan versi web: 1 menit nyata = 1 jam stasiun, jadi 1 hari = 24 menit.
+const DAY_REAL_S := 1440.0
+## Hari baru bagi ladang dan pemain mulai saat bangun, pukul 07.00.
+const PAGI := 7.0
+## Hari kalender per satu hari main. 1 = biasa. Diganti 9, satu hari main mewakili 9 hari: tanggal dan hitungan ekspedisi ikut, tempo bertani tidak berubah.
+const KALENDER := 1
+const HARGA_JUAL := 3          # kredit per tongkol
+const HARGA_BENIH := 10        # kredit per paket, satu paket untuk satu petak
+const MUAT_PETI := 48          # tongkol yang bisa dibawa sekali jalan
+const ISI_PAGI := 16.0         # air dari pipa stasiun tiap pagi, per petak
 ## 1 jam di Millar = 7 tahun di luar (angka sama dengan versi web).
 const MILLAR_DILATION := 61362.0
 const SAVE_PATH := "user://slice1_save.json"
 
 var jam_semu := -1.0                                      # jam tur sinematik (kurang dari 0 = tidak dipakai)
-var station_hours := 6.0      # jam stasiun sejak awal (mulai hari 1 pukul 06.00)
+var station_hours := 7.0      # jam stasiun sejak awal (mulai hari 1 pukul 07.00)
 var speed := 1.0              # pengali waktu (tombol T: 1x atau 60x)
-var seeds := 6                # paket benih jagung (1 paket = 1 petak)
-var harvested := 0            # tongkol tersimpan
+var seeds := 3                # paket benih jagung (1 paket = 1 petak)
+var harvested := 0            # tongkol tersimpan di peti samping ladang
+var uang := 0                 # kredit
+var muatan := 0               # tongkol di peti yang sedang dibawa
+var terjual := 0              # tongkol yang pernah dijual, seluruh permainan
 var water_tank := 100.0       # liter-ish, dipakai menyiram dan irigasi otomatis
 var expeditions := 0
 var materials := 0            # bahan dari ekspedisi, untuk upgrade
@@ -46,8 +57,30 @@ func _process(delta: float) -> void:
 	station_hours += delta * speed * 24.0 / DAY_REAL_S
 
 
+## Tanggal yang ditampilkan.
 func day() -> int:
-	return int(floor(station_hours / 24.0)) + 1
+	return int(floor(station_hours / 24.0)) * KALENDER + 1
+
+
+## Nomor pagi: bertambah satu tiap pukul 07.00.
+static func nomor_pagi(jam: float) -> int:
+	return int(floor((jam - PAGI) / 24.0 + 1e-6))
+
+
+## Jam sampai pagi berikutnya; tepat pukul 07.00 berarti besok.
+func ke_pagi() -> float:
+	return float(nomor_pagi(station_hours) + 1) * 24.0 + PAGI - station_hours
+
+
+## Tidur kapan saja: bangun pukul 07.00 berikutnya.
+func tidur() -> void:
+	var tuju := station_hours + ke_pagi()
+	jump(ke_pagi(), "Tidur")
+	station_hours = tuju
+
+
+func isi_tangki(n: float) -> void:
+	water_tank = minf(water_tank + n, maxf(tank_cap, water_tank))
 
 
 func clock_text() -> String:
@@ -63,8 +96,8 @@ func expedition(i: int) -> float:
 	var e: Dictionary = EXPEDITIONS[i]
 	var hours: float = float(e["minutes"]) / 60.0 * float(e["factor"])
 	expeditions += 1
-	time_jumped.emit(hours, e["name"])
-	station_hours += hours
+	time_jumped.emit(hours / KALENDER, e["name"])
+	station_hours += hours / KALENDER
 	materials += int(e["materials"])
 	water_tank = tank_cap
 	var days := hours / 24.0
@@ -77,6 +110,28 @@ func expedition(i: int) -> float:
 func jump(hours: float, place: String) -> void:
 	time_jumped.emit(hours, place)
 	station_hours += hours
+
+
+# ---------- jual beli ----------
+## Jual semua isi peti yang dibawa; hasil = kredit yang didapat.
+func jual() -> int:
+	var n := muatan * HARGA_JUAL
+	uang += n
+	terjual += muatan
+	muatan = 0
+	return n
+
+
+## Beli satu paket benih. Yang kehabisan benih, uang, dan panen tidak boleh buntu: toko memberi satu paket cuma-cuma.
+func beli_benih(boleh_gratis: bool) -> String:
+	if uang >= HARGA_BENIH:
+		uang -= HARGA_BENIH
+		seeds += 1
+		return "Benih jagung dibeli, %d kredit. Benihmu %d paket." % [HARGA_BENIH, seeds]
+	if boleh_gratis:
+		seeds += 1
+		return "Satu paket benih dari toko untuk mulai lagi. Gratis."
+	return "Uang kurang: satu paket benih %d kredit, uangmu %d." % [HARGA_BENIH, uang]
 
 
 ## Simpan n tongkol ke gudang; mengembalikan jumlah yang masuk.
@@ -117,7 +172,7 @@ func to_dict() -> Dictionary:
 	return {
 		"station_hours": station_hours, "seeds": seeds, "harvested": harvested,
 		"water_tank": water_tank, "expeditions": expeditions, "materials": materials,
-		"tank_cap": tank_cap, "storage_cap": storage_cap, "has_robot": has_robot, "upgrade_index": upgrade_index, "tas": tas, "benih_rahasia": benih_rahasia,
+		"tank_cap": tank_cap, "storage_cap": storage_cap, "has_robot": has_robot, "upgrade_index": upgrade_index, "uang": uang, "muatan": muatan, "terjual": terjual, "tas": tas, "benih_rahasia": benih_rahasia,
 	}
 
 
@@ -132,6 +187,9 @@ func from_dict(d: Dictionary) -> void:
 	storage_cap = int(d.get("storage_cap", storage_cap))
 	has_robot = bool(d.get("has_robot", has_robot))
 	upgrade_index = int(d.get("upgrade_index", upgrade_index))
+	uang = int(d.get("uang", uang))
+	muatan = int(d.get("muatan", 0))
+	terjual = int(d.get("terjual", terjual))
 	benih_rahasia = int(d.get("benih_rahasia", benih_rahasia))
 	tas = d.get("tas", {}) if d.get("tas", {}) is Dictionary else {}
 

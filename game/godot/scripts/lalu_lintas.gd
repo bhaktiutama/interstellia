@@ -676,7 +676,7 @@ func perbarui(dt: float) -> void:
 		var d := waktu - _lewat
 		_lewat = waktu
 		if orang:
-			orang.tamu_kini = orang.tamu + orang.tamu_alun
+			orang.tamu_kini = orang.tamu + orang.tamu_alun + orang.tamu_toko
 		_tugas = WorkerThreadPool.add_task(_kerja.bind(minf(d, 1.0), waktu))
 	rs.global_shader_parameter_set("st_lalu", waktu - _t_potret)
 	_gerakkan(dt)

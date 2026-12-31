@@ -105,9 +105,9 @@ func perbarui(dt: float) -> void:
 			break
 	var a := berikut(pilih[0], pilih[1])
 	for g in _tulis:
-		g[0].text = str(h[1])
+		g[0].text = Nama.t(str(h[1]))
 		for i in range(2):
 			g[i + 1].text = "%s  %s" % [Bahasa.t(LaluLintas.JALUR_BUS[a[i][0]][2]), lama(a[i][1])] if i < a.size() else ""
 			g[i + 1].modulate = WARNA[a[i][0] % 3] if i < a.size() else Color.WHITE
 	if bd < 8.0 and a.size() > 0:
-		hud = Bahasa.t("Halte %s") % h[1] + ": " + ", ".join(a.map(func(q): return "%s %s" % [Bahasa.t(LaluLintas.JALUR_BUS[q[0]][2]), lama(q[1])]))
+		hud = Bahasa.t("Halte %s") % Nama.t(h[1]) + ": " + ", ".join(a.map(func(q): return "%s %s" % [Bahasa.t(LaluLintas.JALUR_BUS[q[0]][2]), lama(q[1])]))

@@ -9,7 +9,7 @@ const DALAM := 6.0
 
 var _data: PackedByteArray
 var _isi: Array
-var _mesh := {}                                           # [jenis, bagian] -> ArrayMesh; bagian 0 isi, 1 isi dan etalase, 2 etalase saja, 3 punggung benda
+var _mesh := {}                                           # [jenis, bagian] -> ArrayMesh; bagian 0 isi, 1 isi dan etalase, 2 etalase saja, 3 punggung benda, 4 punggung etalase saja
 var _kaca := {}                                           # nama modul -> mesh kacanya saja
 var _bahan := {}
 var _bahan_kaca := {}
@@ -197,7 +197,7 @@ func _model(jenis: int, bagian: int) -> ArrayMesh:
 		a[Mesh.ARRAY_TEX_UV] = _data.slice(o, o + n * 8).to_vector2_array(); o += n * 8
 		a[Mesh.ARRAY_CUSTOM0] = _data.slice(o, o + n * 4); o += n * 4
 		a[Mesh.ARRAY_CUSTOM1] = _data.slice(o, o + n * 4); o += n * 4
-		var batas := [[0, h["pajang"]], [0, h["belakang"]], [h["pajang"], h["belakang"]], [h["belakang"], h["i"]]][bagian] as Array
+		var batas := [[0, h["pajang"]], [0, h["belakang"]], [h["pajang"], h["belakang"]], [h["belakang"], h["i"]], [h.get("belakang_e", h["i"]), h["i"]]][bagian] as Array
 		a[Mesh.ARRAY_INDEX] = _data.slice(o + int(batas[0]) * 4, o + int(batas[1]) * 4).to_int32_array()
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
@@ -263,6 +263,10 @@ func _muka_kaca(induk: Node3D, k: Dictionary, jaring: Mesh, bahan: Material) -> 
 	induk.add_child(n)
 
 
+func _balik(t: Dictionary, k: Dictionary) -> Transform3D:
+	return Transform3D(Basis.from_scale(Vector3(-1.0 if k["modul"] == "toko_ab" else 1.0, 1.0, 1.0)), Vector3(0.0, t["lantai"], 0.0))
+
+
 func _pasang(t: Dictionary) -> Node3D:
 	var induk := Node3D.new()
 	add_child(induk)
@@ -281,8 +285,7 @@ func _pasang(t: Dictionary) -> Node3D:
 	for k in t["kaca"]:
 		_muka_kaca(induk, k, _kaca[k["modul"]], _bahan_kaca[k["modul"]])
 		if k["etalase"]:
-			var b := Transform3D(Basis.from_scale(Vector3(-1.0 if k["modul"] == "toko_ab" else 1.0, 1.0, 1.0)), Vector3(0.0, t["lantai"], 0.0))
-			_benda(induk, _model(j % 11, 2), _bahan_isi(t, Vector4(9.0, 9.0, 0.0, 0.0)), (k["t"] as Transform3D) * b)
+			_benda(induk, _model(j % 11, 2), _bahan_isi(t, Vector4(9.0, 9.0, 0.0, 0.0)), (k["t"] as Transform3D) * _balik(t, k))
 	induk.set_meta("toko", t)
 	return induk
 
@@ -294,6 +297,8 @@ func tampil_dalam(t: Dictionary) -> Node3D:
 	if int(_isi[t["jenis"]]["i"]) > int(_isi[t["jenis"]]["belakang"]):
 		_benda(induk, _model(t["jenis"], 3), _bahan_isi(t, Vector4(9.0, 9.0, 0.0, 0.0)), t["tr"])
 	for k in t["kaca"]:
+		if k["etalase"] and int(_isi[t["jenis"] % 11]["i"]) > int(_isi[t["jenis"] % 11].get("belakang_e", 1 << 30)):
+			_benda(induk, _model(t["jenis"] % 11, 4), _bahan_isi(t, Vector4(9.0, 9.0, 0.0, 0.0)), (k["t"] as Transform3D) * _balik(t, k))
 		var nm: String = k["modul"]
 		if not _bahan_dalam.has(nm):
 			var m: ShaderMaterial = _bahan[nm].duplicate()

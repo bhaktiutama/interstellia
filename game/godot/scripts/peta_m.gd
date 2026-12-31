@@ -151,6 +151,7 @@ func _process(_d: float) -> void:
 
 
 func _tulis(p: Vector2, s: String, u: int, w: Color, tengah := true) -> void:
+	s = Nama.t(s)
 	var l := huruf.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, u).x
 	if tengah:
 		p.x -= l * 0.5
@@ -208,6 +209,14 @@ func _draw() -> void:
 		draw_string(huruf, p + Vector2(-l * 0.5, 4.5), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.04, 0.05, 0.07))
 		if sorot == i or zoom >= 2.6:
 			_tulis(p + Vector2(0, -15), Bahasa.t(q[1]), 13, Color(1, 1, 1))
+	var lk: Dictionary = main.tani.kini() if main.tani and Setelan.isi["penunjuk"] else {}
+	if lk.get("tuju", Vector3.INF) != Vector3.INF:                # tujuan langkah berikutnya
+		var tj := Stasiun.koord(lk["tuju"])
+		var pt := ke_layar(tj.x, tj.y)
+		var ry := 13.0 + 2.5 * sin(Time.get_ticks_msec() * 0.004)
+		draw_arc(pt, ry, 0.0, TAU, 40, Color(0.02, 0.03, 0.05, 0.9), 6.0, true)
+		draw_arc(pt, ry, 0.0, TAU, 40, Color("ffd27a"), 3.0, true)
+		_tulis(pt + Vector2(0, 32), Bahasa.t(lk["judul"]), 13, Color("ffd27a"))
 	var kk := Stasiun.koord(main.player.global_position)
 	var c := ke_layar(kk.x, kk.y)
 	var a: float = main.player.arah

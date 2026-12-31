@@ -82,14 +82,14 @@ func pasang(peta: Peta, distrik: DistrikCooper) -> void:
 		var q := distrik.aset("Peti", PETI.x, PETI.y + 0.68 * i, PI / 2 + [0.06, -0.10][i], F)
 		distrik._lantai(q, Vector3(0, 0.10, 0), Vector3(0.62, 0.20, 0.42))
 		q.set_meta("peti", i)
-		_isi_peti(q)
+		_isi.append(isi_peti(q))
 
 
 var _isi: Array = []
 
 
 ## Tongkol di peti: susunan tetap per nomor, jumlah yang tampil mengikuti isi gudang.
-func _isi_peti(q: Node3D) -> void:
+func isi_peti(q: Node3D) -> Array[MultiMesh]:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/tongkol.gdshader")
 	m.set_shader_parameter("warna", load(F + "T_Tongkol_Warna.webp"))
@@ -123,7 +123,7 @@ func _isi_peti(q: Node3D) -> void:
 		n.visibility_range_end = 6.0 if l == 0 else 45.0
 		q.add_child(n)
 		mm.append(k)
-	_isi.append(mm)
+	return mm
 
 
 ## Lampu kerja dan robot, dipanggil main.gd tiap bingkai.

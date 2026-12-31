@@ -312,7 +312,7 @@ func _bangun_stasiun(l: Jalur) -> void:
 
 func _tulis(t: Transform3D, teks: String, u: float, w: Color, jarak := 160.0) -> Label3D:
 	var n := Label3D.new()
-	n.text = teks
+	n.text = Nama.t(teks)
 	n.font = load("res://assets/huruf/Inter-SemiBold.otf")
 	n.font_size = 96
 	n.pixel_size = u / 96.0
@@ -778,7 +778,7 @@ func _tata(dt := 0.0) -> void:
 				else:
 					ke_ = l.st[1 - i]["nama"]
 				for w in q["layar"]:
-					w[0].text = ke_
+					w[0].text = Nama.t(ke_)
 					w[1].text = "Pintu terbuka" if di_sini and l.pintu > 0.5 else ("Berangkat" if di_sini else ("Tiba %s" % _durasi(e) if e >= 0.0 else "Dalam perjalanan"))
 		l.bahan_pandu.set_shader_parameter("letak", l.z if l.id == "sx" else l.z * 985.0)
 		l.bahan_pandu.set_shader_parameter("laju", l.u)

@@ -44,7 +44,12 @@ static func _lolos(s: String) -> String:
 	return r
 
 
+## Terjemahan, lalu nama tempat menurut nama.gd.
 static func t(s: String) -> String:
+	return Nama.t(_t(s))
+
+
+static func _t(s: String) -> String:
 	if Setelan.isi["bahasa"] == "id" or s == "":
 		return s
 	if _en.is_empty():
@@ -60,7 +65,7 @@ static func t(s: String) -> String:
 			var b: PackedStringArray = (q[1] as String).split("\u0001")
 			r = b[0]
 			for i in range(1, b.size()):
-				r += t(m.get_string(i)) + b[i]
+				r += _t(m.get_string(i)) + b[i]
 			break
 	if _ingat.size() > 600:
 		_ingat.clear()

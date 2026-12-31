@@ -26,6 +26,7 @@ var motor: Motor
 var mobil: Mobil
 var rumah: RumahPemain
 var belanja: Belanja
+var tani: HariTani
 var rahasia: Rahasia
 var awan: Awan
 var trem: Trem
@@ -283,6 +284,12 @@ func _susun_angkutan() -> void:
 
 
 func _susun_layar() -> void:
+	tani = HariTani.new()
+	tani.name = "HariTani"
+	add_child(tani)
+	tani.pasang(self)
+	tani.pesan.connect(_say)
+	player.tani = tani
 	cahaya.perbarui(GameState.station_hours, player.global_position, 0.0)
 	peta.perbarui(player.global_position, true)
 	cermin = CerminKaca.new()
@@ -320,7 +327,7 @@ func _susun_layar() -> void:
 		_say("Headset tidak ditemukan. Nyalakan Quest Link, Air Link, atau SteamVR dulu, lalu pilih lagi Main dengan headset VR.")
 	Setelan.terapkan(self)
 	GameState.time_jumped.connect(_on_jump)
-	_say("Stik kiri jalan, stik kanan belok, genggam kanan lari, picu kanan aksi, A lompat, X menu, Y pusatkan ulang." if vr else "Selamat datang di Copper Corn Station. Petakmu di tepi ladang jagung. Tekan M untuk peta, ? untuk bantuan.")
+	_say("Stik kiri jalan, stik kanan belok, genggam kanan lari, picu kanan aksi, A lompat, X menu, Y pusatkan ulang." if vr else "Selamat datang di Copper Corn Station. Ladang kecil di depanmu milikmu. Ikuti penanda kuning, atau jelajahi dulu sesukamu: M untuk peta, ? untuk bantuan.")
 
 
 ## Cap paspor yang bergantung pada kejadian, bukan tempat.
@@ -561,8 +568,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			muat()
 
 
-## Kecepatan jam stasiun: permainan 1 hari = 10 menit; pilihan lain sama dengan versi web.
-const LAJU := [[1.0, "biasa, 1 hari = 10 menit"], [2.4, "1 jam = 10 detik"], [24.0, "1 jam = 1 detik"], [0.0, "berhenti"]]
+## Kecepatan jam stasiun, sama dengan versi web: bawaan 1 jam = 1 menit.
+const LAJU := [[1.0, "biasa, 1 jam = 1 menit"], [6.0, "1 jam = 10 detik"], [60.0, "1 jam = 1 detik"], [0.0, "berhenti"]]
 var _laju_i := 0
 
 
@@ -578,7 +585,7 @@ func nama_tempat(k: Vector3) -> String:
 		if d < bd:
 			bd = d
 			b = q["name"]
-	var ds: String = peta.distrik(k.x, k.y)
+	var ds: String = Nama.t(peta.distrik(k.x, k.y))
 	return ds if b == "" else "%s, %s" % [Bahasa.t(b), ds] if ds != "" else Bahasa.t(b)
 
 
@@ -627,7 +634,7 @@ func simpan() -> void:
 	if tur and tur.aktif:                                 # selama tur keadaan pemain disimpan dulu
 		return
 	var d := {"planet": cahaya.angkasa.planet, "wahana": pelabuhan.pilihan, "orbit": cahaya.angkasa.t, "cuaca": awan.mode, "keadaan": awan.keadaan}
-	if player.kendaraan == null and rumah.kini == null and not hub.di_dek:
+	if (player.kendaraan == null or motor.dikendarai or mobil.dikendarai) and rumah.kini == null and not hub.di_dek:
 		var k := Stasiun.koord(player.global_position)
 		d["pos"] = [k.x, k.y, rad_to_deg(player.arah)]
 	d["temuan"] = rahasia.data_simpan()
@@ -723,6 +730,7 @@ func _process(delta: float) -> void:
 	rumah.sudut_putar = cahaya._sudut
 	rumah.perbarui(delta)
 	belanja.perbarui(delta)
+	tani.perbarui(delta)
 	rahasia.malam = cahaya.malam
 	rahasia.perbarui(delta)
 	cermin.perbarui(player.camera if player.camera.current else null, vr == null and not di_menu and rumah.kini == null and not motor.dikendarai and not mobil.dikendarai and not foto.aktif, delta)
@@ -730,6 +738,8 @@ func _process(delta: float) -> void:
 		return
 	var t = player.target()
 	var ar := rumah.aksi()
+	if ar.is_empty():
+		ar = tani.aksi()
 	if ar.is_empty():
 		ar = belanja.aksi()
 	if ar.is_empty():
