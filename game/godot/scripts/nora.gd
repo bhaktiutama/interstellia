@@ -218,7 +218,7 @@ func _terapkan(dt := 0.0) -> void:
 	var bk: Basis = (rangka.global_transform.basis * rangka.get_bone_global_pose(_i_kepala).basis * rangka.get_bone_global_rest(_i_kepala).basis.inverse()).orthonormalized()
 	var dk := 0.0                                              # kedua mata bertemu di titik yang dilihat
 	if tujuan_pandang != null:
-		dk = atan(0.5 * absf(float(info["mata"][0][0][0]) - float(info["mata"][1][0][0])) / maxf(0.25, ((tujuan_pandang as Vector3) - mata()).length()))
+		dk = atan(0.5 * absf(float(info["mata"][0][0]) - float(info["mata"][1][0])) / maxf(0.25, ((tujuan_pandang as Vector3) - mata()).length()))
 	for s in ["Mata_L", "Mata_R"]:
 		_bahan[s].set_shader_parameter("kepala", bk)
 		_bahan[s].set_shader_parameter("tatap", _tatap - Vector2(dk if s == "Mata_L" else -dk, 0.0))

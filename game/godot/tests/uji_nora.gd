@@ -16,7 +16,7 @@ func _ready() -> void:
 	var n := Nora.new()
 	var ms := Time.get_ticks_msec() - m0
 	add_child(n)
-	n.position = Stasiun.di(0.0, 700.0)
+	n.position = Stasiun.pos(0.0, 700.0)
 	n.basis = Basis(Vector3.UP.cross(Vector3.BACK), Vector3.UP, Vector3.BACK)
 	print("muat Nora %d ms" % ms)
 	cek(ms < 4000, "Nora dimuat dalam %d ms" % ms)
