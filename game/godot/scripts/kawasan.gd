@@ -2,13 +2,13 @@ class_name Kawasan
 extends Node3D
 ## Kawasan bergaya khusus di New York: cyberpunk (1) dan modern future (2). Rancangan dan aturannya di docs/app/kawasan-new-york.md.
 ##
-## Tidak ada garis batas. Tiap kawasan punya medan kadar 0..1 yang penuh di tengah dan habis sekitar 90 m di luarnya dengan tepi bergelombang. Tiap bangunan
+## Tidak ada garis batas. Tiap kawasan punya medan kadar 0..1 yang penuh di tengah dan habis sekitar 80 sampai 115 m di luarnya dengan tepi bergelombang. Tiap bangunan
 ## memilih gayanya menurut kadar di tempatnya, jadi di peralihan bangunan lama dan baru berselang-seling; bangunan lama pun ikut kusam, ditempeli papan, pipa,
 ## dan kabel sesuai kadar itu. Jalan, letak bangunan, tinggi, toko, dan halte tidak berubah. kadar() sama dengan shaders/kawasan.gdshaderinc.
 
 const PUSAT := [Vector2(-121.0, 375.0), Vector2(362.0, 375.0)]      # (s, za)
-const PENUH := 84.0
-const HABIS := 161.0
+const PENUH := [84.0, 78.0]
+const HABIS := [161.0, 192.0]                             # modern future memudar lebih panjang supaya melewati jalan besar di baratnya
 const G_KOTA := [0, 1, 2, 8, 11, 12, 13, 14]
 const F := "res://assets/kota/"
 
@@ -59,13 +59,13 @@ var _papan_di := {}                                       # nama papan -> letak 
 ## Kadar kawasan j (0 cyberpunk, 1 modern future) di (s, za).
 static func kadar(j: int, s: float, za: float) -> float:
 	var d := Vector2(Stasiun.bungkus(s - PUSAT[j].x), za - PUSAT[j].y)
-	if absf(d.x) > 215.0 or absf(d.y) > 215.0:
+	if absf(d.x) > 226.0 or absf(d.y) > 226.0:
 		return 0.0
 	var a := absf(d.x) / 1.06
 	var b := absf(d.y)
 	var r := pow(a * a * a + b * b * b, 1.0 / 3.0)               # bujur sangkar yang membulat, mengikuti blok
 	r += 11.0 * sin(s * 0.047 + 1.7 * j) * sin(za * 0.041 + 0.6) + 6.0 * sin(s * 0.093 - za * 0.071 + 2.0 * j)
-	return 1.0 - smoothstep(PENUH, HABIS, r)
+	return 1.0 - smoothstep(PENUH[j], HABIS[j], r)
 
 
 # ---------- gaya tiap bangunan ----------

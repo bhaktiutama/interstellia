@@ -7,10 +7,10 @@ const float KW_PETA = 200.0;          // setengah sisi peta cahaya (m)
 
 // Kadar kawasan j di P = (s, za): 1 di tengah, 0 di luar. Sama dengan Kawasan.kadar() di GDScript.
 float kadar_kw(int j, vec2 P) {
-	vec2 d = vec2(bungkus(P.x - KW_PUSAT[j].x), P.y - KW_PUSAT[j].y); if (abs(d.x) > 215.0 || abs(d.y) > 215.0) return 0.0;
+	vec2 d = vec2(bungkus(P.x - KW_PUSAT[j].x), P.y - KW_PUSAT[j].y); if (abs(d.x) > 226.0 || abs(d.y) > 226.0) return 0.0;
 	float s = d.x + KW_PUSAT[j].x; vec2 a = abs(d) / vec2(1.06, 1.0); float r = pow(a.x * a.x * a.x + a.y * a.y * a.y + 1e-3, 1.0 / 3.0);
 	r += 11.0 * sin(s * 0.047 + 1.7 * float(j)) * sin(P.y * 0.041 + 0.6) + 6.0 * sin(s * 0.093 - P.y * 0.071 + 2.0 * float(j));
-	return 1.0 - smoothstep(84.0, 161.0, r);
+	return 1.0 - smoothstep(j == 0 ? 84.0 : 78.0, j == 0 ? 161.0 : 192.0, r);
 }
 // Genangan tetap di jalan cyberpunk (tetesan penyejuk udara dan uap): lebar, bertepi landai, mengikuti cekungan besar.
 float genang_kw(sampler2D dr, vec2 P) { float c = textureLod(dr, P / 43.0 + 0.17, 1.0).g * 0.68 + textureLod(dr, P / 15.0, 1.0).g * 0.32; return smoothstep(0.590, 0.730, c); }

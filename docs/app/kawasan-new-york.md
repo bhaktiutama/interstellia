@@ -6,8 +6,8 @@ Yang berubah hanya gaya. Jalan, letak dan ukuran bangunan, toko yang bisa dimasu
 | | Cyberpunk | Modern future |
 | --- | --- | --- |
 | Pusat | s -121, za 375 | s 362, za 375 |
-| Penuh | sekitar 84 m dari pusat | sama |
-| Habis | sekitar 161 m, tepinya bergelombang | sama |
+| Penuh | sekitar 84 m dari pusat | sekitar 78 m |
+| Habis | sekitar 161 m, tepinya bergelombang | sekitar 192 m |
 
 Di antara keduanya ada satu blok besar yang tetap New York biasa. Alun-alun, menara ikon, rumah sakit, toko GROCER, pasar, dan apartemen pemain ada di luar keduanya.
 
