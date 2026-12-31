@@ -72,6 +72,12 @@ func _ready() -> void:
 				sisa.append(s)
 				break
 	cek("tulisan dunia semuanya Inggris saat menu Indonesia", lihat.size() > 120 and sisa.is_empty(), "%d tulisan; tertinggal %s" % [lihat.size(), sisa])
+	var kurang := []                                      # papan bergambar dari peta.bin yang harus sudah diganti gambar Inggris
+	for i in [0, 15, 16, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 55]:
+		var t: Texture2D = load("res://assets/kota/papan_peta/tex%d.png" % i) if ResourceLoader.exists("res://assets/kota/papan_peta/tex%d.png" % i) else null
+		if t == null or not t.get_image().has_mipmaps() or main.peta._gambar("tex%d" % i, true) != t:
+			kurang.append(i)
+	cek("papan bergambar dari web sudah versi Inggris", kurang.is_empty(), str(kurang))
 	var id := Bahasa.t("Setelan") + Bahasa.t("Naik trem") + Bahasa.t("Turun di %s" % "Pasar New York")
 	cek("menu dan ajakan tetap Indonesia, nama tempatnya Inggris", id == "SetelanNaik tremTurun di New York Market", id)
 	Setelan.isi["bahasa"] = "en"

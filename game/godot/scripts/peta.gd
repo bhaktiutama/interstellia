@@ -97,7 +97,12 @@ func _shader(n: String) -> ShaderMaterial:
 	return m
 
 
-func _gambar(nama: String, mip := false) -> ImageTexture:
+const PAPAN := "res://assets/kota/papan_peta/"               # papan bertulisan versi Inggris (papan_peta.py), menggantikan gambar bernama sama dari web
+
+
+func _gambar(nama: String, mip := false) -> Texture2D:
+	if nama.begins_with("tex") and ResourceLoader.exists(PAPAN + nama + ".png"):
+		return load(PAPAN + nama + ".png")
 	var im := Image.new()
 	im.load_png_from_buffer(blok(nama))
 	if nama == "lahan":

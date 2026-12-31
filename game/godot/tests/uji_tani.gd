@@ -298,6 +298,6 @@ func _ready() -> void:
 		cek("semua nama ikut berganti (%s)" % bhs, sisa.is_empty(), "%d tulisan diperiksa; tertinggal %s" % [sumber.size(), sisa])
 	Nama.tampil = Nama.TAMPIL
 	Setelan.isi["bahasa"] = "id"
-	cek("nama asli kembali", Bahasa.t("Rumah Cooper") == "Rumah Cooper")
+	cek("nama asli kembali", Bahasa.t("Rumah Cooper") == "Cooper House")
 	print("SELESAI: %d gagal" % gagal)
 	get_tree().quit(1 if gagal else 0)

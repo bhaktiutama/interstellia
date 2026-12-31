@@ -8,7 +8,8 @@ Aturannya: apa pun yang tertulis di dunia game, dan semua nama tempat, selalu In
 
 - **Nama tempat:** `game/godot/scripts/nama.gd`, kolom kanan.
 - **Papan dan layar di dunia:** ditulis Inggris langsung di skripnya. `Bahasa.dunia(teks)` dipakai kalau sumbernya masih Indonesia.
-- **Gambar:** `tulisan_kota.py` (papan toko), `toko_lembar.py` (kemasan, buku, menu, poster) lalu `toko_nyata.py ruang` (toko jauh), `tulisan_tani.py` (benih dan papan kapur), `ks07s_v2/gambar.py` lalu `pasang_gambar.py` (stiker dan layar pesawat).
+- **Gambar:** `tulisan_kota.py` (papan toko), `toko_lembar.py` (kemasan, buku, menu, poster) lalu `toko_nyata.py ruang` (toko jauh), `tulisan_tani.py` (benih dan papan kapur), `ks07s_v2/gambar.py` lalu `pasang_gambar.py` (stiker dan layar pesawat), `kota/papan_peta.py` (papan arah terminal, lift, dan stasiun rel yang gambarnya berasal dari versi web; `peta.gd` memakainya sebagai pengganti).
+- **Huruf berbentuk benda:** `monumen/monumen.py` (tulisan logam di gedung pasar).
 - **Uji:** `tests/uji_tulisan.tscn` mengumpulkan tulisan di 13 tempat, 12 sekolah dan rumah sakit, semua halte, peta, dan papan keberangkatan saat menu berbahasa Indonesia, lalu mencari kata Indonesia.
 
 ## Sebelum dan sesudah
@@ -26,6 +27,8 @@ Aturannya: apa pun yang tertulis di dunia game, dan semua nama tempat, selalu In
 | SEKOLAH KEPLER, RUMAH SAKIT DELHI, GAWAT DARURAT | KEPLER SCHOOL, DELHI HOSPITAL, EMERGENCY |
 | Peron: PILIH TUJUAN, Pintu terbuka, Berangkat, Tiba, Dalam perjalanan | SELECT DESTINATION, Doors open, Departing, Arrives in, En route |
 | Terminal: LAPOR, KEBERANGKATAN, SIAP, NAIK, BERANGKAT, TIBA, BONGKAR MUAT, SIAGA | CHECK-IN, DEPARTURES, READY, BOARDING, DEPARTING, ARRIVES, LOADING, STANDBY |
+| Papan arah terminal: KELUAR · KOTA, KELUAR · HALTE TREM, MASUK · TERMINAL, GERBANG B1 · KE LIFT DERMAGA, DERMAGA SUMBU | EXIT · CITY, EXIT · TRAM STOP, ENTRANCE · TERMINAL, GATE B1 · TO DOCK LIFT, AXIS DOCK |
+| Lift: LIFT KE SUMBU; huruf logam di gedung pasar: PASAR | AXIS LIFT; MARKET |
 | Papan skor: TAMU, RUMAH, BABAK | GUEST, HOME, INNING |
 | TV: Kabar Stasiun, Kamera luar, berita berjalan | Station News, Outside Camera, berita berjalan dalam bahasa Inggris |
 | Layar kokpit: JARAK, LAJU, DEKAT, GESER, SANDARAN, REM, MESIN, KAKI NAIK | RANGE, SPEED, CLOSING, DRIFT, BERTH, BRAKE, MAIN, GEAR UP |
