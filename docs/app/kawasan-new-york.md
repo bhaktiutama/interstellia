@@ -86,3 +86,15 @@ Diukur di mesin uji tanpa kartu grafis, dibandingkan dengan game sebelum kedua k
 Kelebihan di jalan biasa itu berasal dari cara mesin uji bekerja: ia menghitung semua cabang program bahan, termasuk yang tidak terpakai. Kartu grafis sungguhan
 melewati cabang yang sama untuk seluruh bangunan, jadi pengaruhnya di sana seharusnya lebih kecil. Itu dugaan, belum diukur di GTX 1060.
 Benda dan orang tambahan di dalam kawasan: sekitar 20 sampai 140 panggilan gambar dan 0,02 sampai 0,25 juta segitiga per gambar.
+
+### Diringankan 1 Januari 2027
+
+- Kota di luar kedua kawasan memakai bahan dinding dan modul sendiri (`gedung_biasa`, `modul_biasa`) tanpa cabang kawasan. Bentuk dan warnanya sama.
+- Pantulan jalan basah di mutu Sedang ke bawah memakai langkah lebih panjang untuk permukaan kasar, dan berhenti di 80 sampai 120 m, dulu 160 m. Genangan mulus tetap teliti.
+
+| Titik, hujan, mutu Sedang | Penggambaran benda padat, bahan lama | Bahan baru | Selisih |
+| --- | --- | --- | --- |
+| Kawasan modern future, siang | 1.903 ms | 1.741 ms | -9 persen |
+| Jalan kota biasa, malam | 2.529 ms | 2.171 ms | -14 persen |
+
+Diukur bergantian dalam adegan yang sama, 7 putaran. Milidetik di mesin uji tanpa kartu grafis tidak bisa dibaca sebagai FPS di GTX 1060.

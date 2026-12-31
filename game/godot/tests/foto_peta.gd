@@ -247,6 +247,8 @@ func _ready() -> void:
 			main.set_meta("tebal", tebal)
 			if not RenderingServer.frame_pre_draw.is_connected(pasang):
 				RenderingServer.frame_pre_draw.connect(pasang)
+		if a.has("--nora"):                        # --nora baju,ekspresi,klip,jarak,putar,bidik,fov[,lirik];... satu per titik: Nora berdiri di depan kamera, kamera membidik tinggi itu
+			_nora(main, String(ambil.call("--nora", "")).split(";"))
 		RenderingServer.render_loop_enabled = false        # bingkai pemanasan tidak digambar: di prosesor tanpa GPU tiap gambar makan belasan detik
 		for i in range(int(ambil.call("--bingkai", "8"))):
 			await get_tree().process_frame
@@ -339,7 +341,12 @@ func _gpu_bedah() -> void:
 			if not kel.has(s):
 				kel[s] = []
 			kel[s].append(n)
+	var ar := OS.get_cmdline_user_args()
+	var pilih := ar[ar.find("--gpu-bedah") + 1]              # --gpu-bedah tanah,gedung = hanya shader yang namanya memuat kata itu
+	print("KELOMPOK ", kel.keys())
 	for s: String in [""] + kel.keys():
+		if s != "" and not pilih.begins_with("--") and not Array(pilih.split(",")).any(func(q: String) -> bool: return s.contains(q)):
+			continue
 		var lama := []
 		for n: GeometryInstance3D in kel.get(s, []):
 			lama.append(n.layers)
@@ -470,17 +477,20 @@ func _banding(folder: String) -> void:
 				if not bahan.has(nm):
 					bahan[nm] = {}
 				bahan[nm][m] = m.shader
-	if OS.get_cmdline_user_args().has("--serentak"):      # semua shader di folder itu berganti bersama: beban total sebelum dan sesudah
-		var sg := {}
-		for f in DirAccess.get_files_at(folder):
-			if bahan.has(f):
-				sg[f] = Shader.new()
-				sg[f].code = FileAccess.get_file_as_string(folder.path_join(f))
-		for r in range(7):
-			for v in ["lama", "baru"]:
-				for f in sg:
+	if OS.get_cmdline_user_args().has("--serentak"):      # semua shader di folder itu berganti bersama; tiap subfolder satu versi lagi, dibandingkan dengan yang sekarang
+		var versi := {"baru": {}}
+		for q in (DirAccess.get_directories_at(folder) if not DirAccess.get_directories_at(folder).is_empty() else PackedStringArray(["."])):
+			var sg := {}
+			for f in DirAccess.get_files_at(folder.path_join(q)):
+				if bahan.has(f):
+					sg[f] = Shader.new()
+					sg[f].code = FileAccess.get_file_as_string(folder.path_join(q).path_join(f))
+			versi["lama" if q == "." else q] = sg
+		for r in range(5):
+			for v: String in versi:
+				for f: String in bahan:
 					for m: ShaderMaterial in bahan[f]:
-						m.shader = sg[f] if v == "lama" else bahan[f][m]
+						m.shader = versi[v].get(f, bahan[f][m])
 				for i in range(3):
 					print("VAR semua %s %d" % [v, i])
 					await get_tree().process_frame
@@ -497,3 +507,35 @@ func _banding(folder: String) -> void:
 				for i in range(3):
 					print("VAR %s %s %d" % [f, v, i])
 					await get_tree().process_frame
+
+
+var _ke_nora := 0
+var _tokoh: Nora
+func _nora(main: Node, daftar: PackedStringArray) -> void:
+	var q := daftar[mini(_ke_nora, daftar.size() - 1)].split(",")
+	_ke_nora += 1
+	if _tokoh == null:
+		_tokoh = Nora.new(main.peta.derau)
+		main.add_child(_tokoh)
+		_tokoh.set_process(false)
+	var kam: Camera3D = main.player.camera
+	var up := Stasiun.atas(main.player.global_position)
+	var maju := -kam.global_basis.z
+	maju = (maju - up * maju.dot(up)).normalized()
+	var kaki: Vector3 = kam.global_position - up * (up.dot(kam.global_position - main.player.global_position)) + maju * float(q[3])
+	var hadap := (-maju).rotated(up, deg_to_rad(float(q[4])))
+	_tokoh.global_transform = Transform3D(Basis(up.cross(hadap).normalized(), up, hadap), kaki)
+	_tokoh.pakai(q[0])
+	_tokoh.ekspresi = q[1]
+	_tokoh.main_klip(q[2], 0.0)
+	_tokoh._terapkan(0.4)
+	var dalam_ := String(OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--ruang") + 1]).split_floats(",") if OS.get_cmdline_user_args().has("--ruang") else PackedFloat64Array()
+	if dalam_.size() > 2:                          # --ruang r,g,b: di dalam ruangan dengan cahaya rata itu
+		_tokoh.ruang(Color(dalam_[0], dalam_[1], dalam_[2]), 0.0)
+	main.player.set_process(false)
+	kam.global_position = kaki - maju * float(q[3]) + up * (float(q[5]) + (0.06 if float(q[3]) < 1.5 else 0.25))
+	kam.look_at(kaki + up * float(q[5]), up)
+	kam.fov = float(q[6])
+	kam.near = 0.05
+	_tokoh.tujuan_pandang = kam.global_position + kam.global_basis.x * (float(q[7]) if q.size() > 7 else 0.0)
+	_tokoh.langsung()

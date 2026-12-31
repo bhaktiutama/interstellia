@@ -10,7 +10,7 @@ deretan rendah. `scripts/peralihan.gd` menggeser tinggi dan warna bangunan di se
 | Rumah deret di dekat kota | sebagian bercat bata seperti tokonya; tingginya tetap |
 | Toko dan gedung sedang di dekat rumah | lebih rendah, 3 sampai 4 lantai, sebagian bercat krem seperti rumahnya |
 | Toko dan gedung sedang di dekat menara | lebih tinggi, 6 sampai 9 lantai |
-| Menara yang berdiri di lingkungan rendah | paling banyak 44 persen lebih rendah |
+| Menara yang berdiri di lingkungan rendah | paling banyak 50 persen lebih rendah |
 
 Aturannya:
 
@@ -20,3 +20,9 @@ Aturannya:
 - Benda atap ikut naik atau turun. Benda dinding yang berada di atas atap baru dilepas. Kotak tabrakan disesuaikan.
 
 Ini satu-satunya tempat di peta yang tingginya berbeda dari versi web. Untuk kembali ke versi web, hapus panggilan `Peralihan.terapkan` di `peta.gd`.
+
+Jumlahnya: 744 bangunan sedang dan 51 menara berganti tinggi (494 naik, 301 turun), 1.069 berganti cat, 166 benda dinding dilepas karena berada di atas atap baru.
+Pasangan tetangga dengan beda tinggi mencolok turun dari 1.360 menjadi 1.169; sisanya sebagian besar di inti kota yang memang rapat dengan menara.
+
+Hasil hitungannya disimpan di `data/peralihan.bin` supaya memuat peta tidak lebih lama (158 ms, tanpa berkas itu 1,4 detik di mesin uji). Sesudah aturannya berubah:
+`godot --headless --path game/godot res://tests/peralihan_panggang.tscn`. Uji: `tests/uji_peralihan.tscn`.

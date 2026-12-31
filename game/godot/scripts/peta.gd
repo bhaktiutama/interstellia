@@ -6,6 +6,8 @@ extends Node3D
 
 const BERKAS := "res://data/peta.bin"
 const TANAH_S := 28              # potongan tanah keliling (56 kolom peta tinggi, 224,4 m)
+const JENIS_PETAK := ["tanah", "tanah_kota", "tanah_jalan"]
+const PETAK_TANAH := "res://data/petak_tanah.bin"
 const TANAH_Z := 40              # potongan tanah searah sumbu (50 baris, 200 m)
 const JANGKAU := 720.0           # perabot di sel lebih jauh dari ini tidak dibuat
 const JANGKAU_BAYANG := 230.0
@@ -243,6 +245,10 @@ func _buat_tanah() -> void:
 	m.set_shader_parameter("jalan_dasar", load("res://assets/distrik_cooper/T_Jalan_Dasar.webp"))
 	m.set_shader_parameter("jalan_rinci", load("res://assets/distrik_cooper/T_Jalan_Rinci.webp"))
 	_mat["tanah"] = m
+	for n in ["tanah_kota", "tanah_jalan"]:
+		_mat[n] = m.duplicate()
+		_mat[n].shader = load("res://shaders/%s.gdshader" % n)
+	var petak_baca := FileAccess.get_file_as_bytes(PETAK_TANAH) if FileAccess.file_exists(PETAK_TANAH) else hitung_petak()
 	var datar := _kisi(28, 1)
 	var halus := _kisi(56, 50)
 	var kasar := _kisi(28, 10)
@@ -264,11 +270,44 @@ func _buat_tanah() -> void:
 				for e in [-6.0, 22.0]:
 					kotak = kotak.expand(Stasiun.pos(s0 + ps.z * q, za0, e))
 					kotak = kotak.expand(Stasiun.pos(s0 + ps.z * q, za0 + 200.0, e))
+			var mp: Material = _mat[JENIS_PETAK[petak_baca[iz * TANAH_S + i]]]
 			if maks < 0.01:
-				_tanah(induk, datar, m, ps, kotak, 0.0, 0.0)
+				_tanah(induk, datar, mp, ps, kotak, 0.0, 0.0)
 			else:
-				_tanah(induk, halus, m, ps, kotak, 0.0, 700.0)
-				_tanah(induk, kasar, m, ps, kotak, 700.0, 0.0)
+				_tanah(induk, halus, mp, ps, kotak, 0.0, 700.0)
+				_tanah(induk, kasar, mp, ps, kotak, 700.0, 0.0)
+
+
+## Program permukaan yang cukup untuk petak ini. Petak yang memuat air, ladang, hutan, atau cincin struktur memakai yang lengkap.
+## Hasilnya disimpan di data/petak_tanah.bin (tests/peralihan_panggang.tscn) dan dicocokkan lagi oleh tests/uji_kota.gd.
+func hitung_petak() -> PackedByteArray:
+	var f := blok("tinggi")
+	var h := PackedByteArray()
+	for iz in range(TANAH_Z):
+		for i in range(TANAH_S):
+			h.append(JENIS_PETAK.find(_jenis_petak(lahan_cpu, i * Stasiun.KEL / TANAH_S, iz * 200.0, f, i, iz)))
+	return h
+
+
+func _jenis_petak(lh: Image, s0: float, za0: float, f: PackedByteArray, i: int, iz: int) -> String:
+	if za0 + 200.0 > 3200.0 or absf(za0 + 100.0 - roundf((za0 + 100.0) / 1000.0) * 1000.0) < 112.0 and za0 > 500.0:
+		return "tanah"
+	var w := lh.get_width()
+	var h := lh.get_height()
+	for y in range(int((1.0 - (za0 + 206.0) / 8000.0) * h), int(ceilf((1.0 - (za0 - 6.0) / 8000.0) * h)) + 1):
+		for x in range(int((s0 - 6.0) / Stasiun.KEL * w), int(ceilf((s0 + Stasiun.KEL / TANAH_S + 6.0) / Stasiun.KEL * w)) + 1):
+			var c := lh.get_pixel(posmod(x, w), clampi(y, 0, h - 1)).srgb_to_linear()
+			if c.b > c.r * 1.38 and c.b > c.g * 1.05:             # lebih longgar daripada air_awal(): ragu berarti yang lengkap
+				return "tanah"
+	for z in range(iz * 50, iz * 50 + 51):
+		for x in range(i * 56 - 1, i * 56 + 58):
+			if f.decode_half((z * 1568 + posmod(x, 1568)) * 2) < -2.5:
+				return "tanah"
+	for a in [0.0, 0.5, 1.0]:
+		for b in [0.0, 0.5, 1.0]:
+			if Kawasan.dekat(Stasiun.pos(s0 + a * Stasiun.KEL / TANAH_S, za0 + b * 200.0)):
+				return "tanah_kota"
+	return "tanah_jalan"
 
 
 func _tanah(induk: Node3D, mesh: Mesh, m: Material, ps: Vector4, kotak: AABB, dari: float, sampai: float) -> void:

@@ -84,5 +84,6 @@ func _ready() -> void:
 		if absf(k.z - pt.tinggi(k.x, k.y)) > 0.03:
 			salah += 1
 	cek("bangku berdiri di permukaan trotoar", salah == 0 and b.size() > 0, "%d bangku, %d salah" % [b.size() / 16, salah])
+	cek("program permukaan tiap petak tanah cocok dengan petanya", FileAccess.get_file_as_bytes(Peta.PETAK_TANAH) == pt.hitung_petak(), "%d petak kota ringan" % (1120 - FileAccess.get_file_as_bytes(Peta.PETAK_TANAH).count(0)))
 	print("SELESAI: %d gagal" % gagal)
 	get_tree().quit(1 if gagal else 0)
