@@ -261,6 +261,8 @@ func _ready() -> void:
 		var r := RenderingServer
 		if a.has("--bedah"):                       # --bedah = segitiga tiap kelompok yang benar-benar digambar (terlihat dan bayangan)
 			await _bedah(main)
+		if a.has("--banding"):
+			await _banding(String(ambil.call("--banding", "")))
 		if a.has("--gpu-bedah"):                   # bersama --gpu-profile: waktu GPU tanpa benda bershader itu, satu per satu (ringkasan /tmp/ring.py)
 			await _gpu_bedah()
 		if a.has("--cari"):                        # --cari p_planter: letak benda peta itu yang terdekat dari kamera
@@ -448,3 +450,35 @@ func _kupas(titik: String, _pilih: PackedStringArray) -> void:
 		if k in ["perabot", "pohon"]:
 			await ukur.call("asli")
 	await ukur.call("asli")
+
+
+## --banding FOLDER: tiap shader di folder itu dipasang bergantian dengan yang sekarang dalam adegan yang sama, supaya bebannya bisa dibandingkan berpasangan.
+func _banding(folder: String) -> void:
+	var bahan := {}
+	for n: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		var daftar := [g.material_override]
+		if g is MeshInstance3D and g.mesh:
+			for i in range(g.mesh.get_surface_count()):
+				daftar.append(g.get_active_material(i))
+		if g is MultiMeshInstance3D and g.multimesh and g.multimesh.mesh:
+			for i in range(g.multimesh.mesh.get_surface_count()):
+				daftar.append(g.multimesh.mesh.surface_get_material(i))
+		for m in daftar:
+			if m is ShaderMaterial and m.shader:
+				var nm: String = m.shader.resource_path.get_file()
+				if not bahan.has(nm):
+					bahan[nm] = {}
+				bahan[nm][m] = m.shader
+	for f in DirAccess.get_files_at(folder):
+		if not bahan.has(f):
+			continue
+		var sh := Shader.new()
+		sh.code = FileAccess.get_file_as_string(folder.path_join(f))
+		for r in range(5):
+			for v in ["lama", "baru"]:
+				for m: ShaderMaterial in bahan[f]:
+					m.shader = sh if v == "lama" else bahan[f][m]
+				for i in range(3):
+					print("VAR %s %s %d" % [f, v, i])
+					await get_tree().process_frame

@@ -16,11 +16,11 @@ float kadar_kw(int j, vec2 P) {
 float genang_kw(sampler2D dr, vec2 P) { float c = textureLod(dr, P / 43.0 + 0.17, 1.0).g * 0.68 + textureLod(dr, P / 15.0, 1.0).g * 0.32; return smoothstep(0.590, 0.730, c); }
 // Cahaya papan dan layar yang jatuh di titik P pada tinggi h; siang hanya sedikit terlihat di bawah bayangan gedung.
 vec3 neon_kw(vec2 P, float h) {
-	if (abs(P.y - 375.0) > KW_PETA) return vec3(0.0);
+	if (st_malam < 0.01 || h > 34.0 && st_malam < 0.2 || abs(P.y - 375.0) > KW_PETA) return vec3(0.0);      // siang: cahaya papan tidak terlihat, jadi tidak dihitung
 	float a = bungkus(P.x - KW_PUSAT[0].x); float b = bungkus(P.x - KW_PUSAT[1].x); vec2 u;
 	if (abs(a) < KW_PETA) u = vec2(0.25 + 0.25 * a / KW_PETA, 0.0); else if (abs(b) < KW_PETA) u = vec2(0.75 + 0.25 * b / KW_PETA, 0.0); else return vec3(0.0);
 	u.y = 0.5 + 0.5 * (P.y - 375.0) / KW_PETA;
 	vec3 c = textureLod(st_neon, u, 0.0).rgb; return c * 2.2 * mix(0.03, 1.0, st_malam) * mix(1.0, 0.10, smoothstep(9.0, 34.0, h));
 }
-vec3 neon_kw3(vec3 p) { return neon_kw(vec2(atan(p.y, p.x) * R_ST, p.z + 4000.0), R_ST - length(p.xy)); }
+vec3 neon_kw3(vec3 p) { if (st_malam < 0.01 || abs(p.z + 3625.0) > KW_PETA) return vec3(0.0); return neon_kw(vec2(atan(p.y, p.x) * R_ST, p.z + 4000.0), R_ST - length(p.xy)); }
 #endif
