@@ -255,7 +255,7 @@ func _ready() -> void:
 	pl._tegakkan()
 	await masuk({}, 3)
 	await masuk({"sinar": tunjuk.call(ks)}, 4)
-	cek("menunjuk meja kasir: ajakan jual", not tn.aksi().is_empty() and tn.aksi()[0] == "jual", str(tn.aksi()))
+	cek("menunjuk meja kasir: ajakan jual", not tn.aksi().is_empty() and tn.aksi()[0] == "jual_toko", str(tn.aksi()))
 	await potret("kasir")
 	await masuk({"sinar": tunjuk.call(ks), "picu": 1.0}, 3)
 	await masuk({}, 3)
