@@ -267,6 +267,24 @@ func musim(m: String) -> void:
 	gugur.pohon = pohon
 
 
+var _lahan_r := PackedVector4Array()
+var _lahan_d := PackedVector4Array()
+
+
+## Lahan sewa pemain: jenis, tinggi, dan bagian yang masih berisi, untuk semua lapis tanaman dan tanahnya.
+func lahan(r: PackedVector4Array, d: PackedVector4Array) -> void:
+	_lahan_r = r
+	_lahan_d = d
+	var m: Array = _lapis.map(func(l): return l["mat"])
+	m.append(peta._mat["tanah"])
+	for x: ShaderMaterial in m:
+		x.set_shader_parameter("jumlah_lahan", r.size())
+		if r.size() > 0:
+			x.set_shader_parameter("lahan_r", r)
+			x.set_shader_parameter("lahan_d", d)
+	_akhir = Vector3(1e9, 0, 0)
+
+
 func panen(a: PackedVector4Array, b: PackedVector4Array) -> void:
 	for l in _lapis:
 		if l.get("jenis", -1) == 0:
@@ -288,6 +306,10 @@ func _petak_dekat(k: Vector3) -> Array:
 			for q in range(4):
 				if absf(b - [0.627, 0.690, 0.878, 0.784][q]) < 0.03:
 					r[q] = minf(r[q], Vector2(i, j).length() * 20.0)
+	for i in range(_lahan_r.size()):
+		for q in range(4):
+			if absf(_lahan_d[i].x - [0.627, 0.690, 0.878, 0.784][q]) < 0.03:
+				r[q] = minf(r[q], maxf(sqrt(_ke(_lahan_r[i], k)) - 12.0, 0.0))
 	return r
 
 

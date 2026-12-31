@@ -149,14 +149,14 @@ func _ready() -> void:
 	_hadap(t.tempat_peti() - Stasiun.atas(pl.global_position) * 0.4)
 	await _bingkai(3)
 	await _tekan_e()
-	cek("peti terangkat dan terlihat di tangan", g.muatan == 36 and g.harvested == 0 and t._bawa.visible and t._bawa_di == "tangan", str(t.aksi()))
+	cek("peti terangkat dan terlihat di tangan", g.muatan == 36 and g.harvested == 0 and t._bawa.visible and t._tumpuk_tangan.jumlah() == 1, str(t.aksi()))
 	await _bingkai(20)
 	urut.append(t.kini()["judul"])
 	# motor dari samping ladang, lewat jalan trem ke New York
 	main.motor.ganti()
 	cek("naik motor dengan peti di belakang jok", main.motor.dikendarai)
 	await _bingkai(3)
-	cek("peti ikut motor", t._bawa_di == "motor" and t._bawa.visible)
+	cek("peti ikut motor", g.muat["motor"].get("jagung") == 36 and t.muatan.tumpuk["motor"].visible and not t._bawa.visible)
 	var lama := 0.0
 	for q in [Vector2(236.0, 7262.0), Vector2(150.0, 7255.0), Vector2(16.0, 7230.0), Vector2(7.0, 7000.0), Vector2(7.0, 890.0)]:
 		var l := await _naik_ke(q)
@@ -166,6 +166,7 @@ func _ready() -> void:
 	cek("sampai di tepi New York dengan motor", kk.y < 910.0 and absf(Stasiun.bungkus(kk.x - 7.0)) < 12.0, "s %.0f za %.0f, %.0f detik" % [kk.x, kk.y, lama])
 	main.motor.turun(true)
 	pl.pindah(24.0, 872.0, 180.0)
+	cek("kotak tetap di motor yang diparkir", t.muatan.tumpuk["motor"].visible and t.muatan.jarak("motor", t._titik_toko()) < 60.0, "%.0f m" % t.muatan.jarak("motor", t._titik_toko()))
 	await _bingkai(20)
 	cek("petunjuk di dekat toko", t.kini()["ket"].begins_with("Masuk"), t.kini()["ket"])
 	# masuk lewat pintu
@@ -198,13 +199,12 @@ func _ready() -> void:
 	_hadap(t._di(HariTani.KASIR, 1.25))
 	await _bingkai(12)
 	await _tekan_e()
-	cek("terjual: 108 kredit", g.uang == 108 and g.muatan == 0, "%d" % g.uang)
+	cek("terjual: 144 kredit", g.uang == 144 and g.muatan == 0, "%d" % g.uang)
 	await _bingkai(20)
 	urut.append(t.kini()["judul"])
-	for i in range(3):
-		await _tekan_e()
-	cek("tiga paket benih dibeli", g.seeds == 3 and g.uang == 78, "%d benih, %d kredit" % [g.seeds, g.uang])
-	cek("peti yang diantar tampil di toko", t._peti_toko[0][0].visible and t._peti_toko[0][1][0].visible_instance_count == 36)
+	await _tekan_e()
+	cek("tiga paket benih dibeli sekali tekan", g.seeds == 3 and g.uang == 114, "%d benih, %d kredit" % [g.seeds, g.uang])
+	cek("peti yang diantar tampil di toko", t._peti_toko.jumlah() == 1)
 	for q in [Vector2(cx, 1.3), Vector2(cx, -1.6)]:                # dari meja kembali ke pintu
 		var k := Stasiun.koord(t._di(q))
 		await _jalan(k.x, k.y, 10.0, 0.3)
@@ -212,7 +212,7 @@ func _ready() -> void:
 	await _bingkai(20)
 	urut.append(t.kini()["judul"])
 	print("       urutan petunjuk: ", " > ".join(urut))
-	cek("petunjuk membentuk putaran", urut == ["Tanam benih", "Siram tanaman", "Tidur sampai pagi", "Panen jagung", "Angkat peti panen", "Antar 36 tongkol ke toko GROCER", "Beli benih di toko GROCER", "Tanam benih"])
+	cek("petunjuk membentuk putaran", urut == ["Tanam benih", "Siram tanaman", "Tidur sampai pagi", "Panen jagung", "Angkat kotak panen", "Antar 1 kotak ke toko GROCER", "Beli benih di toko GROCER", "Tanam benih"])
 	cek("tahan lewat pukul 07.00 tanpa tidur", true)
 	# ---------- simpanan ----------
 	g.muatan = 12
@@ -225,7 +225,7 @@ func _ready() -> void:
 	g.station_hours = 7.0
 	main.plots[1].state = 0
 	main.muat()
-	cek("simpanan: hari, uang, peti, ladang, dan tempat kembali", g.uang == 78 and g.muatan == 12 and absf(g.station_hours - jam) < 0.01 and main.plots[1].state == 1 and main.plots[1].cukup_air() and Stasiun.koord(pl.global_position).y < 900.0)
+	cek("simpanan: hari, uang, peti, ladang, dan tempat kembali", g.uang == 114 and g.muatan == 12 and absf(g.station_hours - jam) < 0.01 and main.plots[1].state == 1 and main.plots[1].cukup_air() and Stasiun.koord(pl.global_position).y < 900.0)
 	# ---------- aturan pagi ----------
 	var p = main.plots[0]
 	g.seeds = 5

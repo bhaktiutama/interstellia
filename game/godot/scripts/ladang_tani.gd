@@ -19,12 +19,14 @@ var _bahan_tangki: ShaderMaterial
 var robot: RobotPanen
 var _lampu_kerja: Array = []
 var _model: Node3D
-var _tampil := -1
+var lahan: Array[Lahan] = []                              # empat lahan sewa; yang sudah disewa ikut di plots
+var tumpukan: TumpukanPeti
+var _lahan_n := -1
 
 
 static func kosong() -> Array[Vector4]:
 	return [RELUNG, Vector4(TANGKI.x - 0.85, TANGKI.x + 0.85, TANGKI.y - 0.85, TANGKI.y + 1.5),
-		Vector4(KENDALI.x - 0.32, KENDALI.x + 0.32, KENDALI.y - 0.52, KENDALI.y + 0.52), Vector4(PETI.x - 0.24, PETI.x + 0.24, PETI.y - 0.34, PETI.y + 1.02),
+		Vector4(KENDALI.x - 0.32, KENDALI.x + 0.32, KENDALI.y - 0.52, KENDALI.y + 0.52), Vector4(PETI.x - 0.30, PETI.x + 1.65, PETI.y - 0.40, PETI.y + 2.5),
 		Vector4(227.0, 229.6, 7277.05, 7277.35)]
 
 
@@ -78,24 +80,61 @@ func pasang(peta: Peta, distrik: DistrikCooper) -> void:
 		sl.distance_fade_begin = 90.0
 		lk.add_child(sl)
 		_lampu_kerja.append(sl)
-	for i in range(2):
-		var q := distrik.aset("Peti", PETI.x, PETI.y + 0.68 * i, PI / 2 + [0.06, -0.10][i], F)
-		distrik._lantai(q, Vector3(0, 0.10, 0), Vector3(0.62, 0.20, 0.42))
-		q.set_meta("peti", i)
-		_isi.append(isi_peti(q))
-
-
-var _isi: Array = []
-
-
-## Tongkol di peti: susunan tetap per nomor, jumlah yang tampil mengikuti isi gudang.
-func isi_peti(q: Node3D) -> Array[MultiMesh]:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/tongkol.gdshader")
 	m.set_shader_parameter("warna", load(F + "T_Tongkol_Warna.webp"))
 	m.set_shader_parameter("rinci", load(F + "T_Tongkol_Rinci.webp"))
+	TumpukanPeti.siapkan(distrik, range(2).map(func(l: int) -> Mesh: return (_model.find_child("SM_Tongkol_LOD%d" % l, true, false) as MeshInstance3D).mesh), m)
+	tumpukan = TumpukanPeti.new()
+	add_child(tumpukan)
+	tumpukan.global_transform = Stasiun.di(PETI.x, PETI.y, peta.tinggi(PETI.x, PETI.y))
+	_badan_tumpukan = StaticBody3D.new()
+	_badan_tumpukan.collision_layer = 1
+	_bentuk = CollisionShape3D.new()
+	_bentuk.shape = BoxShape3D.new()
+	_badan_tumpukan.add_child(_bentuk)
+	tumpukan.add_child(_badan_tumpukan)
+	for i in range(Usaha.LAHAN.size()):
+		var h := Lahan.new()
+		add_child(h)
+		h.pasang(peta, distrik, i)
+		lahan.append(h)
+	atur_lahan()
+	GameState.dimuat.connect(atur_lahan)
+
+
+var _badan_tumpukan: StaticBody3D
+var _bentuk: CollisionShape3D
+
+
+## Letak peti di samping ladang: tumpuk empat, empat lajur sepanjang tepi, tiga baris menjauh dari jagung.
+static func letak_tumpukan() -> Array:
+	var r := []
+	for kol in range(12):
+		for y in range(4):
+			var a := kol * 4 + y
+			r.append(Transform3D(Basis(Vector3.UP, PI * 0.5 + sin(a * 2.3) * 0.055), Vector3(0.47 * (kol / 4) + 0.012 * sin(a * 1.7), 0.204 * y, 0.655 * (kol % 4) + 0.014 * sin(a * 3.1))))
+	return r
+
+
+## Lahan yang sudah disewa masuk daftar petak, sesuai jumlah di GameState.
+func atur_lahan() -> void:
+	for h in lahan:
+		h.milik = h.nomor <= GameState.lahan_milik
+		if h.milik and h not in plots:
+			plots.append(h)
+			h.pagi = GameState.nomor_pagi(GameState.station_hours)
+		elif not h.milik and h in plots:
+			plots.erase(h)
+			h.from_dict({})
+		h.berubah = false
+		h._segarkan()
+
+
+## Tongkol di satu peti: susunan tetap per benih, 24 di lapis bawah lalu 24 di atas.
+static func letak_tongkol(benih: int) -> Array[Transform3D]:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 5 + int(q.get_meta("peti"))
+	rng.seed = benih
 	var letak: Array[Transform3D] = []
 	for i in range(48):
 		var lap := i / 24
@@ -105,25 +144,7 @@ func isi_peti(q: Node3D) -> Array[MultiMesh]:
 		var z := (brs - 3.5) * 0.0475 + (0.021 if lap and brs < 7 else 0.0)
 		var b := Basis(Vector3.UP, rng.randf_range(-0.09, 0.09) + (PI if rng.randf() < 0.5 else 0.0)) * Basis(Vector3.RIGHT, rng.randf() * TAU)
 		letak.append(Transform3D(b, Vector3(x, 0.032 + 0.0232 + lap * 0.0405, z) - b * Vector3(0, 0.0232, 0)))
-	var mm: Array[MultiMesh] = []
-	for l in range(2):
-		var k := MultiMesh.new()
-		k.transform_format = MultiMesh.TRANSFORM_3D
-		k.use_custom_data = true
-		k.mesh = (_model.find_child("SM_Tongkol_LOD%d" % l, true, false) as MeshInstance3D).mesh
-		k.instance_count = 48
-		for i in range(48):
-			k.set_instance_transform(i, letak[i])
-			k.set_instance_custom_data(i, Color(fposmod(i * 0.618, 1.0), 0.75 if i >= 24 else 0.5, 0, 0))
-		k.visible_instance_count = 0
-		var n := MultiMeshInstance3D.new()
-		n.multimesh = k
-		n.material_override = m
-		n.visibility_range_begin = 0.0 if l == 0 else 6.0
-		n.visibility_range_end = 6.0 if l == 0 else 45.0
-		q.add_child(n)
-		mm.append(k)
-	return mm
+	return letak
 
 
 ## Lampu kerja dan robot, dipanggil main.gd tiap bingkai.
@@ -136,12 +157,28 @@ func perbarui(delta: float, malam: float, pemain: Vector3) -> void:
 
 func _process(_d: float) -> void:
 	_bahan_tangki.set_shader_parameter("isi_air", GameState.water_tank / maxf(GameState.tank_cap, 1.0))
-	if GameState.harvested == _tampil:
-		return
-	_tampil = GameState.harvested
-	for i in range(_isi.size()):
-		for k: MultiMesh in _isi[i]:
-			k.visible_instance_count = clampi(_tampil - 48 * i, 0, 48)
+	var n := GameState.kotak - GameState.kotak_pakai()        # kotak kosong milikmu ikut ditumpuk
+	tumpukan.atur(GameState.stok, letak_tumpukan(), n)
+	var t := tumpukan.jumlah()
+	if t != _lahan_n:
+		_lahan_n = t
+		_bentuk.disabled = t == 0
+		var kol := ceili(t / 4.0)
+		var u := Vector3(0.45 + 0.47 * ((maxi(kol, 1) - 1) / 4), 0.204 * mini(t, 4), 0.63 + 0.655 * (clampi(kol, 1, 4) - 1))
+		(_bentuk.shape as BoxShape3D).size = u
+		_bentuk.position = Vector3((u.x - 0.45) * 0.5, u.y * 0.5, (u.z - 0.63) * 0.5)
+	if lahan.any(func(h: Lahan) -> bool: return h.peta_baru):
+		var r := PackedVector4Array()
+		var d := PackedVector4Array()
+		for h in lahan:
+			h.peta_baru = false
+			if h.milik:
+				r.append(h.kotak_peta())
+				d.append(h.data_peta())
+		peta_lahan.emit(r, d)
+
+
+signal peta_lahan(r: PackedVector4Array, d: PackedVector4Array)
 
 
 func _exit_tree() -> void:

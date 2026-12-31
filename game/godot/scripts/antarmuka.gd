@@ -15,7 +15,7 @@ const BANTUAN := [
 	["Jelajah", [["B", "Tahan lalu lepas: lempar bola, roda mengatur laju, Ctrl dan roda mengatur sudut"], ["G", "Jatuhkan bola"], ["O", "Jalan otomatis"], ["R", "Pulang ke Rumah Cooper"], ["V", "Kamera luar stasiun, 1 sampai 5 titik lihat, C orbit otomatis"], ["L", "Langsung naik lift ke sumbu"], ["7 dan 8", "Terminal spaceport, dan langsung ke dermaga wahana"], ["Y", "Tur sinematik 22 titik, panah kanan melompat"], ["F", "Kamera foto: klik memotret, roda fokus, 1 sampai 6 lensa, panah bukaan dan paparan, I ISO, M manual, L film"], ["Gamepad", "Stik kiri jalan, stik kanan melihat, A lompat, B aksi, X bola, Y peta, RT gas, LT rem"]]],
 	["Kendaraan", [["C", "Panggil, naik, atau turun motor"], ["E", "Masuk atau keluar mobil yang diparkir, naik trem dan bus"], ["W S A D", "Gas, rem, belok"], ["Shift", "Mode sport"], ["Spasi", "Klakson"], ["V", "Mobil, trem, dan kereta: kamera kursi atau luar"],
 		["L", "Lampu depan: otomatis, menyala, atau padam"], ["Lift", "E di lift alun-alun: 1 km naik ke hub tanpa berat, di sana W A S D melayang"]]],
-	["Bertani", [["E", "Tanam, siram, panen di petak yang dilihat"], ["Tiga pagi", "Tanah yang basah sampai pagi menaikkan satu tahap; panen setelah tiga kali tidur"], ["Tidur", "E di ranjang Rumah Cooper, langsung ke pukul 07.00"], ["Jual", "E di peti samping ladang, lalu antar ke toko GROCER di tepi New York"], ["Benih", "E di meja kasir toko itu, satu paket untuk satu petak"], ["G", "Irigasi tetes hidup atau mati"], ["Kotak kendali", "Upgrade dari bahan ekspedisi"], ["KS-07S", "E di pesawat: berangkat ekspedisi"]]],
+	["Bertani", [["E", "Tanam, siram, panen di petak yang dilihat"], ["Tiga pagi", "Tanah yang basah sampai pagi menaikkan satu tahap; panen setelah tiga kali tidur"], ["Tidur", "E di ranjang Rumah Cooper, langsung ke pukul 07.00"], ["Jual", "E di tumpukan kotak samping ladang: angkat satu, atau muat ke kendaraan yang diparkir di dekatnya. Antar ke toko GROCER di tepi New York"], ["Benih", "E di meja kasir toko itu, satu paket untuk 12 tanaman"], ["P", "Buku usaha: uang, riwayat, sewa lahan, beli kotak, rak motor, dan pikap"], ["G", "Irigasi tetes hidup atau mati"], ["Kotak kendali", "Upgrade dari bahan ekspedisi"], ["KS-07S", "E di pesawat: berangkat ekspedisi"]]],
 	["Pesawat", [["E", "Masuk kapsul di gerbang B1, duduk, dan lepas sandar"], ["W S", "Hidung turun, hidung naik"], ["A D", "Guling kiri, kanan"], ["Q E", "Belok kiri, kanan"], ["Shift Ctrl", "Gas naik, turun; laju bertahan sendiri"], ["Tab", "Laju cepat selama ditahan"], ["Spasi", "Rem"], ["X", "Berhenti total"], ["Mouse", "Melihat sekeliling, tidak membelokkan wahana"], ["Klik kanan atau H", "Pandangan lurus ke depan lagi"], ["R F Z C", "Geser halus naik, turun, kiri, kanan"], ["G", "Sandar otomatis dalam 2 km"], ["V", "Kamera kokpit atau belakang"], ["Gamepad", "Stik kiri terbang, stik kanan melihat, RT LT gas, LB RB belok, A cepat, X rem, B sandar"]]],
 	["Waktu dan cuaca", [["K", "Halaman langit: jam, cuaca, orbit, gerhana, dan bulan"], ["T dan I", "Laju orbit, lompat ke gerhana"], ["[ dan ]", "Mundur atau maju 1 jam"], ["Z", "Kecepatan waktu"], ["N", "Cuaca: otomatis, cerah, berawan, mendung"], ["Hujan", "Jatuh miring sekitar 8 derajat karena putaran stasiun"]]],
 	["Grafik dan suara", [["Q", "Ganti kualitas gambar"], ["U", "Suara nyala atau mati"], ["J", "Musik nyala atau mati"], ["F5 dan F9", "Simpan dan muat"]]]]
@@ -276,7 +276,7 @@ func _isi_langkah() -> void:
 		return
 	_kini["l_judul"].text = Bahasa.t(L["judul"])
 	_kini["l_ket"].text = Bahasa.t(L["ket"])
-	_kini["l_punya"].text = Bahasa.t("%d kredit") % g.uang + "   " + Bahasa.t("%d paket benih") % g.seeds + ("   " + Bahasa.t("%d tongkol dibawa") % g.muatan if g.muatan > 0 else "")
+	_kini["l_punya"].text = Bahasa.t("%d kredit") % g.uang + "   " + Bahasa.t("%d paket benih") % g.seeds + ("   " + Bahasa.t("%d kotak dibawa") % g.muat.values().reduce(func(n: int, q: Dictionary) -> int: return n + Usaha.jml_kotak(q), 0) if g.muatan > 0 else "")
 	var ada: bool = L["tuju"] != Vector3.INF
 	var a := Stasiun.koord(main.player.global_position)
 	var b := Stasiun.koord(L["tuju"]) if ada else a
@@ -376,7 +376,7 @@ func perbarui(dt: float, prompt: Array) -> void:
 	var dekat: bool = Vector2(Stasiun.bungkus(k.x - 231.0), k.y - 7281.0).length() < 260.0
 	_kini["tani"].visible = dekat
 	if dekat:
-		_kini["tani"].text = Bahasa.t("Benih %d   Peti %d/%d   Air %d/%d   Bahan %d") % [g.seeds, g.harvested, g.storage_cap, int(g.water_tank), int(g.tank_cap), g.materials]
+		_kini["tani"].text = Bahasa.t("Benih %d   Kotak %d/%d   Air %d/%d   Bahan %d") % [g.seeds, g.kotak_pakai(), g.kotak, int(g.water_tank), int(g.tank_cap), g.materials]
 	_isi_langkah()
 	var l := ""
 	var gg := ""
@@ -520,6 +520,7 @@ func buka(nama: String) -> void:
 		"mulai": _halaman[nama] = _buat_mulai()
 		"youtube": _halaman[nama] = _buat_youtube()
 		"vr": _halaman[nama] = _buat_vr()
+		"usaha": _halaman[nama] = _buat_usaha()
 
 
 ## Saat permainan dijeda main.gd ikut berhenti, jadi Esc dan F1 di menu, setelan, dan bantuan ditangani di sini.
@@ -538,7 +539,7 @@ func _input(event: InputEvent) -> void:
 func kembali() -> void:
 	if main.di_menu:
 		buka("mulai")
-	elif layar in ["setelan", "bantuan"] or (layar in ["langit", "fisika"] and get_tree().paused):
+	elif layar in ["setelan", "bantuan"] or (layar in ["langit", "fisika", "usaha"] and get_tree().paused):
 		buka("jeda")
 	else:
 		buka("")
@@ -571,7 +572,7 @@ func _panel_tengah(judul: String, lebar: float) -> Array:
 func _buat_jeda() -> Control:
 	var q := _panel_tengah(Bahasa.t("Jeda"), 300.0)
 	var v: VBoxContainer = q[1]
-	for b in [["Kembali bermain", func(): buka("")], ["Peta", func(): buka("peta")], ["Langit dan waktu", func(): buka("langit")], ["Lab fisika", func(): buka("fisika")], ["Menu VR", func(): buka("vr")] if main.vr else ["Tur sinematik", func(): buka(""); main.tur.ganti()], ["Simpan", func(): main.simpan(); buka("")], ["Setelan", func(): buka("setelan")], ["Bantuan", func(): buka("bantuan")], ["Keluar", func(): main.simpan(); get_tree().quit()]]:
+	for b in [["Kembali bermain", func(): buka("")], ["Peta", func(): buka("peta")], ["Buku usaha", func(): buka("usaha")], ["Langit dan waktu", func(): buka("langit")], ["Lab fisika", func(): buka("fisika")], ["Menu VR", func(): buka("vr")] if main.vr else ["Tur sinematik", func(): buka(""); main.tur.ganti()], ["Simpan", func(): main.simpan(); buka("")], ["Setelan", func(): buka("setelan")], ["Bantuan", func(): buka("bantuan")], ["Keluar", func(): main.simpan(); get_tree().quit()]]:
 		v.add_child(_tombol(Bahasa.t(b[0]), b[1], 300.0))
 	(v.get_child(1) as Button).grab_focus()
 	return q[0]
@@ -872,6 +873,92 @@ func _buat_setelan() -> Control:
 	v.add_child(_tombol(Bahasa.t("Keluar dari VR, main di layar" if main.vr else "Main dengan headset VR"), func(): main.ganti_vr(main.vr == null)))
 	if not main.di_menu:
 		v.add_child(_tombol(Bahasa.t("Ukur kelancaran di PC ini (1,5 menit)"), func(): buka(""); main.ukur.uji()))
+	v.add_child(_tombol(Bahasa.t("Kembali"), kembali))
+	return q[0]
+
+
+# ---------- buku usaha ----------
+const KODE_BUKU := {"jual_toko": "Jual ke toko GROCER", "benih_jagung": "Benih jagung", "kotak": "Kotak panen", "rak": "Rak motor", "lahan": "Sewa lahan", "pikap": "Pikap"}
+
+
+func _buat_usaha() -> Control:
+	var q := _panel_tengah(Bahasa.t("Buku usaha"), 900.0)
+	var v: VBoxContainer = q[1]
+	var g := GameState
+	var ringkas := HBoxContainer.new()
+	ringkas.add_theme_constant_override("separation", 36)
+	v.add_child(ringkas)
+	var angka := func(judul: String, isi: String, w: Color) -> void:
+		var c := VBoxContainer.new()
+		c.add_theme_constant_override("separation", 0)
+		c.add_child(_label(judul, 14, REDUP))
+		c.add_child(_label(isi, 24, w, _h_semi))
+		ringkas.add_child(c)
+	var hari := 0
+	for b in g.buku:
+		if b[0] == g.day():
+			hari += b[3]
+	angka.call("Uang", Bahasa.t("%d kredit") % g.uang, AKSEN)
+	angka.call("Hari ini", ("+%d" if hari > 0 else "%d") % hari, Color.WHITE)
+	angka.call("Kotak terisi", "%d / %d" % [g.kotak_pakai(), g.kotak], Color.WHITE)
+	angka.call("Lahan sewa", "%d / %d" % [g.lahan_milik, Usaha.LAHAN.size()], Color.WHITE)
+	angka.call("Terjual", Bahasa.t("%d kotak") % (g.terjual / Usaha.KOTAK), Color.WHITE)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 26)
+	v.add_child(h)
+	var kiri := VBoxContainer.new()
+	kiri.custom_minimum_size.x = 520
+	kiri.add_theme_constant_override("separation", 8)
+	h.add_child(kiri)
+	kiri.add_child(_label("Beli dan sewa", 17, Color.WHITE, _h_semi))
+	for b in Usaha.daftar_beli():
+		var baris := HBoxContainer.new()
+		baris.add_theme_constant_override("separation", 14)
+		var t := VBoxContainer.new()
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.add_theme_constant_override("separation", 0)
+		t.add_child(_label(b["nama"], 16, TEKS, _h_med))
+		var k := _label(b["ket"], 14, REDUP)
+		k.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		k.custom_minimum_size.x = 360
+		t.add_child(k)
+		baris.add_child(t)
+		var tb := _tombol(Bahasa.t("%d kredit") % int(b["harga"]) if int(b["harga"]) > 0 else Bahasa.t("Gratis"), func(): main.tani.beli(b["id"]); buka("usaha"), 130.0)
+		tb.disabled = g.uang < int(b["harga"]) or b["bisa"] != ""
+		tb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tb.modulate.a = 0.45 if tb.disabled else 1.0
+		baris.add_child(tb)
+		kiri.add_child(baris)
+	var kanan := VBoxContainer.new()
+	kanan.custom_minimum_size.x = 350
+	kanan.add_theme_constant_override("separation", 6)
+	h.add_child(kanan)
+	kanan.add_child(_label("Riwayat", 17, Color.WHITE, _h_semi))
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size.y = 330
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	kanan.add_child(sc)
+	var d := GridContainer.new()
+	d.columns = 3
+	d.add_theme_constant_override("h_separation", 14)
+	d.add_theme_constant_override("v_separation", 6)
+	sc.add_child(d)
+	if g.buku.is_empty():
+		d.add_child(_label("Belum ada jual beli.", 14, REDUP))
+	for i in range(g.buku.size() - 1, -1, -1):
+		var b: Array = g.buku[i]
+		d.add_child(_label(Bahasa.t("Hari %d") % b[0], 14, REDUP))
+		var n: String = Bahasa.t(KODE_BUKU.get(b[1], b[1]))
+		var lb := _label("", 14)
+		lb.text = n if b[2] <= 1 else "%s, %s" % [n, (Bahasa.t("%d kotak") % ceili(float(b[2]) / Usaha.KOTAK)) if String(b[1]).begins_with("jual") else "%d" % b[2]]
+		lb.custom_minimum_size.x = 190
+		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.add_child(lb)
+		var u := _label("", 14, AKSEN if b[3] > 0 else TEKS, _h_med)
+		u.text = ("+%d" if b[3] > 0 else "%d") % b[3]
+		u.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		u.custom_minimum_size.x = 56
+		d.add_child(u)
 	v.add_child(_tombol(Bahasa.t("Kembali"), kembali))
 	return q[0]
 

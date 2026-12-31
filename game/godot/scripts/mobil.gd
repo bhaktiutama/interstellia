@@ -13,6 +13,8 @@ const LAPIS := 2                                          # lapis gambar mobil s
 
 var jenis := ""
 var taksi := false
+var milik := false                                        # pikap milik pemain (muatan.gd), bukan mobil pinjaman
+var mata_isi := Vector3(-0.39, 1.3, 0.0)
 var belakang := false                                     # kamera belakang (V)
 var _set := ""                                            # nama set perabot asal
 var _warna: PackedFloat32Array
@@ -102,7 +104,9 @@ func dekat() -> Node:
 
 
 func prompt() -> String:
-	return "E: kemudikan %s" % NAMA[_dekat["jenis"]] if not _dekat.is_empty() else ""
+	if _dekat.is_empty():
+		return ""
+	return "E: kemudikan pikapmu" if pemain.tani and pemain.tani.muatan.adalah_pikap(_dekat["s"], _dekat["za"]) else "E: kemudikan %s" % NAMA[_dekat["jenis"]]
 
 
 func interact() -> String:
@@ -116,6 +120,8 @@ func interact() -> String:
 func masuk(m: Dictionary) -> void:
 	_set = m["nm"]
 	jenis = m["jenis"]
+	var mt: Muatan = pemain.tani.muatan if pemain.tani else null
+	milik = mt != null and mt.adalah_pikap(m["s"], m["za"])
 	var d: PackedFloat32Array = m["data"]
 	_warna = d.slice(12, 16)
 	var maju := Vector3(d[2], d[6], d[10])
@@ -134,7 +140,10 @@ func masuk(m: Dictionary) -> void:
 	for b in [_bh, _bh_roda, _bh_kabin]:
 		b.set_shader_parameter("benih", MobilAset.benih(asal))      # ragam atap dan debunya tetap sama seperti saat terparkir
 	_susun()
+	mata_isi = _mata
 	dikendarai = true
+	if milik:
+		mt._pikap_lama = []
 	terparkir = false
 	belakang = false
 	v = 0.0; yaw = 0.0; setir = 0.0; miring = 0.0; toleh = 0.0; gas = 0.0; rpm = 300.0; gigi = 0; angguk = 0.0; acc = 0.0
@@ -194,20 +203,51 @@ func parkir() -> void:
 	v = 0.0; yaw = 0.0; miring = 0.0; gas = 0.0; _sy = 0.0; angguk = 0.0; acc = 0.0; setir = 0.0
 	h = peta.tinggi(s, za)
 	var t := kerangka(0.0, _lereng())
-	peta.perabot.taruh(_set, t, _warna, taksi)
+	_taruh(_set, t, _warna, taksi, _u)
+	if pemain.tani:
+		pemain.tani.muatan.turun(milik, s, za, arah)
+	PohonNyata.segala_arah = false
+	_spion.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+func _taruh(nm: String, t: Transform3D, warna: PackedFloat32Array, tk: bool, u: Dictionary) -> void:
+	peta.perabot.taruh(nm, t, warna, tk)
 	var b := StaticBody3D.new()
 	b.collision_layer = 1
 	var sh := CollisionShape3D.new()
 	var bx := BoxShape3D.new()
-	bx.size = Vector3(1.9 * _u["wx"], _u["ct"] + 1.0, 2.0 * _u["h"] + 0.1)
+	bx.size = Vector3(1.9 * u["wx"], u["ct"] + 1.0, 2.0 * u["h"] + 0.1)
 	sh.shape = bx
-	sh.position.y = _u["ct"] * 0.5 - 0.5
+	sh.position.y = u["ct"] * 0.5 - 0.5
 	b.add_child(sh)
 	peta.add_child(b)
 	b.global_transform = t
 	_pindahan[_kunci(t.origin)] = b
-	PohonNyata.segala_arah = false
-	_spion.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+## Mobil terparkir di (s, za) menghadap a, dengan kemiringan tanah di bawahnya.
+func rangka_di(s_: float, za_: float, a: float, wb := 3.55) -> Transform3D:
+	var p := wb * 0.5
+	var l := atan2(peta.tinggi(s_ + sin(a) * p, za_ + cos(a) * p) - peta.tinggi(s_ - sin(a) * p, za_ - cos(a) * p), wb)
+	var t := Stasiun.di(s_, za_, peta.tinggi(s_, za_), a)
+	return Transform3D(t.basis * Basis(Vector3.RIGHT, -l), t.origin)
+
+
+func taruh_di(nm: String, s_: float, za_: float, a: float, warna: PackedFloat32Array) -> void:
+	_taruh(nm, rangka_di(s_, za_, a), warna, false, MobilAset.ambil(PerabotKota.MOBIL[nm])["ukuran"])
+
+
+func angkat_di(nm: String, s_: float, za_: float) -> void:
+	var o := Stasiun.pos(s_, za_, peta.tinggi(s_, za_))
+	var d := PackedFloat32Array()
+	d.resize(16)
+	d[3] = o.x
+	d[7] = o.y
+	d[11] = o.z
+	peta.perabot.ambil({"nm": nm, "data": d})
+	if _pindahan.has(_kunci(o)):
+		_pindahan[_kunci(o)].queue_free()
+		_pindahan.erase(_kunci(o))
 
 
 static func _kunci(p: Vector3) -> Vector3i:

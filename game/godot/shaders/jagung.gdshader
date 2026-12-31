@@ -22,9 +22,9 @@ void vertex() {
 	if (k < 0.02 || ada < 0.5 || (!kartu && k < h3 * 0.98)) { VERTEX = vec3(0.0); }
 	else {
 		float t = kartu ? 1.0 - UV.y : clamp(VERTEX.y, 0.0, 1.05); float h = tinggi_halus(P);
-		float H = (2.2 + 0.45 * h3) * (0.88 + 0.22 * textureLod(derau, P / 90.0, 0.0).r);
+		float H = (2.2 + 0.45 * h3) * (0.88 + 0.22 * textureLod(derau, P / 90.0, 0.0).r) * tumbuh_lahan(kd);
 		vec2 xz; float y;
-		if (kartu) { xz = vec2(VERTEX.x + (h2 - 0.5) * 0.10, VERTEX.z * 2.0 + 1.0); y = t * 2.5 * (0.93 + 0.1 * h3); H = 2.45; }
+		if (kartu) { xz = vec2(VERTEX.x + (h2 - 0.5) * 0.10, VERTEX.z * 2.0 + 1.0); y = t * 2.5 * (0.93 + 0.1 * h3) * tumbuh_lahan(kd); H = 2.45; }
 		else { float a = (h3 - 0.5) * 1.6 + (h1 > 0.5 ? 1.5708 : -1.5708); float c = cos(a); float s = sin(a); mat2 m = mat2(vec2(c, s), vec2(-s, c)); xz = m * VERTEX.xz * H; y = VERTEX.y * H; NORMAL.xz = m * NORMAL.xz; }
 		vec2 wd = normalize(vec2(0.8, 0.6));
 		float gu = textureLod(derau, P / 80.0 - wd * TIME * 0.03, 0.0).r;

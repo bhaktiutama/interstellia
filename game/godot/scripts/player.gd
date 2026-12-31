@@ -112,6 +112,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if kendaraan and k.physical_keycode == KEY_E and (kendaraan is Hub or (kendaraan is Tumpangan and aksi and aksi.pelabuhan.perjalanan)):
 		aksi.lakukan()
 		return
+	if kendaraan and k.physical_keycode == KEY_E and tani and tani.lakukan():      # memuat kotak tanpa turun
+		return
 	if kendaraan and k.physical_keycode != KEY_ESCAPE:
 		if not kendaraan is Pelabuhan:                       # tombol wahana antariksa ditangani main.gd; dipanggil dua kali berarti V dan X langsung batal sendiri
 			kendaraan.tombol(k.physical_keycode)

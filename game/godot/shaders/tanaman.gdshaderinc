@@ -26,7 +26,17 @@ float jarak_kosong(vec2 P) {
 	return d;
 }
 vec3 titik_dunia(vec2 P, float h) { float a = P.x / R_ST; return vec3((R_ST - h) * cos(a), (R_ST - h) * sin(a), P.y - 4000.0); }
-vec4 kode_ladang(vec2 P) { return P.y > 3200.0 && P.y < 7850.0 ? textureLod(st_ladang, vec2(P.x / KEL, 1.0 - (P.y - 3200.0) / 4650.0), 0.0) : vec4(0.0); }
+vec4 kode_peta(vec2 P) { return P.y > 3200.0 && P.y < 7850.0 ? textureLod(st_ladang, vec2(P.x / KEL, 1.0 - (P.y - 3200.0) / 4650.0), 0.0) : vec4(0.0); }
+// Lahan sewa pemain (lahan.gd): persegi s0, s1, za0, za1; isi = kode tanaman, tumbuh 0..1, bagian panjang yang masih berisi tanaman (dari, sampai).
+uniform vec4 lahan_r[4]; uniform vec4 lahan_d[4]; uniform int jumlah_lahan = 0;
+int lahan_di(vec2 P) { for (int i = 0; i < jumlah_lahan; i++) { vec4 q = lahan_r[i]; if (P.x > q.x && P.x < q.y && P.y > q.z && P.y < q.w) return i; } return -1; }
+// z = tumbuh (1 di luar lahan sewa), w = nomor lahan + 1
+vec4 kode_ladang(vec2 P) {
+	int i = lahan_di(P); if (i < 0) return vec4(kode_peta(P).rgb, 0.0) ;
+	vec4 d = lahan_d[i]; float u = (P.y - lahan_r[i].z) / (lahan_r[i].w - lahan_r[i].z);
+	return vec4(0.0, d.y, u >= d.z && u < d.w ? d.x : 0.502, float(i) + 1.0);
+}
+float tumbuh_lahan(vec4 kd) { return kd.a > 0.5 ? kd.g : 1.0; }
 // Mobil yang dikemudikan: tanaman di bawah badan mobil dan 0,6 m di sekitarnya rebah (z = 0), sampai 1,6 m condong menjauh (xy).
 global uniform vec4 st_mobil; global uniform vec3 st_mobil_b;
 vec3 sibak(vec2 P) {

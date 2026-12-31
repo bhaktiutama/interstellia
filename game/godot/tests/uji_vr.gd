@@ -259,7 +259,7 @@ func _ready() -> void:
 	await potret("kasir")
 	await masuk({"sinar": tunjuk.call(ks), "picu": 1.0}, 3)
 	await masuk({}, 3)
-	cek("picu di kasir: panen terjual", GameState.uang == uang0 + 108 and GameState.muatan == 0, "%d kredit" % GameState.uang)
+	cek("picu di kasir: panen terjual", GameState.uang == uang0 + 144 and GameState.muatan == 0, "%d kredit" % GameState.uang)
 	main.belanja.keluar()
 	# mobil
 	var mb: Mobil = main.mobil

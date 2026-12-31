@@ -14,11 +14,11 @@ void vertex() {
 	float d = distance(P, mata);
 	float k = smoothstep(pudar.x, pudar.y, d) * (1.0 - smoothstep(pudar.z, pudar.w, d));
 	P.x = mod(P.x, KEL);
-	float ada = 1.0 - step(0.035, abs(kode_ladang(P).b - 0.784)); ada *= step(0.4, jarak_kosong(P)); vec3 sb = sibak(P); ada *= sb.z;
+	vec4 kd = kode_ladang(P); float ada = 1.0 - step(0.035, abs(kd.b - 0.784)); ada *= step(0.4, jarak_kosong(P)); vec3 sb = sibak(P); ada *= sb.z;
 	bool masuk = k > (pudar.x < d && d < pudar.y ? 1.0 - h3 : h3) * 0.98 + 0.01;
 	if (ada < 0.5 || !masuk || abs(step(0.5, acak(id + vec2(3.0, 3.0))) - ragam) > 0.5) { VERTEX = vec3(0.0); v_dunia = vec3(0.0); }
 	else {
-		float h = tinggi_halus(P); float sk = (2.2 + 0.45 * h3) * (0.88 + 0.22 * textureLod(derau, P / 90.0, 0.0).r) / 2.42;
+		float h = tinggi_halus(P); float sk = (2.2 + 0.45 * h3) * (0.88 + 0.22 * textureLod(derau, P / 90.0, 0.0).r) / 2.42 * tumbuh_lahan(kd);
 		float a = (h3 - 0.5) * 1.2 + (h1 > 0.5 ? 3.14159 : 0.0); float c = cos(a); float s = sin(a); mat2 m = mat2(vec2(c, s), vec2(-s, c));
 		vec2 xz = m * VERTEX.xz * sk; float y = VERTEX.y * sk; vec3 nm = NORMAL; nm.xz = m * nm.xz;
 		float t = clamp(y / 2.4, 0.0, 1.0); vec2 wd = vec2(0.8, 0.6); float gu = textureLod(derau, P / 80.0 - wd * TIME * 0.03, 0.0).r;

@@ -18,6 +18,7 @@ uniform sampler2D ladang : filter_nearest, repeat_disable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 #include "pantulan_jalan.gdshaderinc"
 #include "basah.gdshaderinc"
+uniform vec4 lahan_r[4]; uniform vec4 lahan_d[4]; uniform int jumlah_lahan = 0;      // lahan sewa pemain, sama dengan tanaman.gdshaderinc
 uniform vec4 relung = vec4(-10.0, -9.0, 0.0, 0.0);   // lahan pemain (s0, s1, za0, za1): tanah olahan tanpa serasah
 // permukaan (tekstur_jalan.py): 0 kerikil, 1 tanah padat, 2 aspal, 3 beton, 4 tanah olahan, 5 tanah berserasah daun jagung
 uniform sampler2DArray jalan_dasar : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -115,6 +116,13 @@ void fragment() {
 		if (P.y > 3200.0 && P.y < 7850.0 && aspal < 0.5) {
 			vec2 gs = (vec2(texture(derau, P / 6.1).g, texture(derau, P.yx / 5.3).g) - 0.5) * 0.9 * dekat;   // batas ladang tidak setajam penggaris
 			tani = texture(ladang, vec2(uv.x + gs.x / KEL, 1.0 - (P.y + gs.y - 3200.0) / 4650.0)).rgb;
+			bool sewa = false;
+			for (int i = 0; i < jumlah_lahan; i++) {
+				vec4 q = lahan_r[i]; if (P.x < q.x || P.x > q.y || P.y < q.z || P.y > q.w) continue;
+				vec4 d = lahan_d[i]; float u = (P.y - q.z) / (q.w - q.z); bool ada = u >= d.z && u < d.w; sewa = true;
+				tani = vec3(0.5, ada ? d.y * 0.80 - st_siklus : 0.0, ada ? d.x : 0.784);
+				col = mix(vec3(0.150, 0.100, 0.062) * (0.75 + 0.6 * d1), col, ada ? smoothstep(0.15, 0.85, d.y) : 0.0);
+			}
 			if (tani.b > 0.4) {
 				float a = tani.r * 3.14159; float x = dot(P, vec2(sin(a), cos(a)));
 				float jr = tani.b < 0.56 ? 1.2 : 0.76; float lj = fwidth(x);
@@ -131,7 +139,7 @@ void fragment() {
 					col = mix(col, wg * clamp(l, 0.5, 1.4), 0.8);
 				}
 				if (dkt > 0.0) {
-					bool milik = P.x > relung.x && P.x < relung.y && P.y > relung.z && P.y < relung.w; bool jg = abs(tani.b - 0.784) < 0.05 && !milik;
+					bool milik = P.x > relung.x && P.x < relung.y && P.y > relung.z && P.y < relung.w || sewa; bool jg = abs(tani.b - 0.784) < 0.05 && !milik;
 					vec4 b; vec2 bn; vec2 kr; bahan(jg ? 5.0 : 4.0, 2.0, P, texture(derau, P / 4.3).g, b, bn, kr);
 					col = mix(col, b.rgb * (0.78 + 0.44 * d0) * (jg ? 0.72 : 0.95) * kr.y, dkt);
 					n = normalize(n + (T * (bn.x + 0.16 * sin(x / jr * 6.28318) * sin(a)) + vec3(0.0, 0.0, 1.0) * (bn.y + 0.16 * sin(x / jr * 6.28318) * cos(a))) * dkt);

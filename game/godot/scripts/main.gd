@@ -125,6 +125,7 @@ func _susun_ladang() -> void:
 	add_child(ladang)
 	ladang.pasang(peta, cooper)
 	plots = ladang.plots
+	ladang.peta_lahan.connect(tumbuhan.lahan)
 	var ship := Node3D.new()
 	ship.set_script(ShuttleScript)
 	ship.name = "KS07S"
@@ -454,6 +455,10 @@ func _input(event: InputEvent) -> void:
 			if layar.layar in ["", "peta"]:
 				layar.buka("peta" if layar.layar == "" else "")
 				get_viewport().set_input_as_handled()
+		KEY_P:
+			if layar.layar in ["", "usaha"]:
+				layar.buka("usaha" if layar.layar == "" else "")
+				get_viewport().set_input_as_handled()
 		KEY_F1, KEY_SLASH:
 			if layar.layar in ["", "bantuan"]:
 				layar.buka("bantuan" if layar.layar == "" else "")
@@ -633,6 +638,8 @@ func mulai(lanjut: bool) -> void:
 func simpan() -> void:
 	if tur and tur.aktif:                                 # selama tur keadaan pemain disimpan dulu
 		return
+	if mobil.dikendarai and mobil.milik:
+		GameState.pikap_pos = [mobil.s, mobil.za, mobil.arah]
 	var d := {"planet": cahaya.angkasa.planet, "wahana": pelabuhan.pilihan, "orbit": cahaya.angkasa.t, "cuaca": awan.mode, "keadaan": awan.keadaan}
 	if (player.kendaraan == null or motor.dikendarai or mobil.dikendarai) and rumah.kini == null and not hub.di_dek:
 		var k := Stasiun.koord(player.global_position)

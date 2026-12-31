@@ -124,7 +124,7 @@ func _satu_jam(step: float) -> void:
 				_die("kering")
 				return
 		water = maxf(0.0, water - step / WATER_HOURS)
-	elif GameState.has_robot and GameState.store(_yield()) > 0:
+	elif GameState.has_robot and GameState.store_ruang("jagung") >= _yield() and GameState.store(_yield()) > 0:
 		_robot_harvests += 1
 		state = State.EMPTY                                 # robot menanam ulang di jam berikutnya selama benih ada
 	else:
@@ -181,11 +181,11 @@ func interact() -> String:
 			_siram = 1.0
 			return "Disiram."
 		State.RIPE:
+			if GameState.store_ruang("jagung") < _yield():
+				return "Semua kotak penuh. Antar dulu, atau beli kotak lagi di buku usaha (P)."
 			var got := GameState.store(_yield())
-			if got == 0:
-				return "Peti penuh. Antar dulu isinya ke toko."
 			state = State.EMPTY
-			return "Dipanen: %d tongkol masuk peti di samping ladang." % got
+			return "Dipanen: %d tongkol masuk kotak di samping ladang." % got
 		State.DEAD:
 			state = State.EMPTY
 			return "Petak dibersihkan."

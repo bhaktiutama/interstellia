@@ -10,13 +10,29 @@ Permintaan 31 Desember 2026: "mulai bangun gameplay-nya". Ini langkah G1 dari `g
 | Siram | petak yang sama | E, tanah perlu basah sampai pukul 07.00 berikutnya; hujan juga menyiram |
 | Tidur | ranjang di dalam Rumah Cooper, atau ranjang di apartemen dan rumah tapak | bangun pukul 07.00, kartu ringkas keadaan ladang, permainan tersimpan |
 | Panen | setelah tiga pagi | 12 tongkol per petak, masuk peti di samping ladang |
-| Angkat | peti panen | E, sekali jalan paling banyak 48 tongkol; petinya terlihat di tangan, di belakang jok motor, dan di kursi samping mobil |
-| Antar | toko GROCER di pojok jalan trem, tepi New York (s 34, za 855), 6,4 km | motor sekitar 4 menit, trem dari halte Museum Cooper, atau pindah lewat peta |
-| Jual dan beli benih | meja kasir | 3 kredit per tongkol, benih 10 kredit per paket |
+| Muat | tumpukan kotak di samping ladang | E: angkat satu, atau muat ke kendaraan yang parkir dalam 14 m; di jok motor atau di mobil tidak perlu turun |
+| Antar | toko GROCER di pojok jalan trem, tepi New York (s 34, za 855), 6,4 km | motor sekitar 4 menit, mobil, pikap, trem dari halte Museum Cooper, atau pindah lewat peta |
+| Jual dan beli benih | meja kasir | isi tangan dan kendaraan dalam 60 m terjual sekali tekan; benih untuk semua petak kosong juga sekali tekan |
+| Tumbuh | buku usaha (P) | sewa lahan, beli kotak, rak motor, dan pikap; riwayat uang |
 
-## Angka
+## Usaha yang tumbuh
 
-Semuanya di `scripts/game_state.gd`: `HARGA_JUAL` 3, `HARGA_BENIH` 10, `MUAT_PETI` 48, `ISI_PAGI` 16 (air dari pipa tiap pagi per petak), mulai dengan 3 paket benih dan 0 kredit. Satu putaran penuh: 36 tongkol = 108 kredit, benih berikutnya 30 kredit, sisa 78 kredit. Belum ada yang bisa dibeli dengan sisanya selain benih; barang toko lain tetap gratis.
+Permintaan 31 Desember 2026: "mengirim jagungnya terlalu sedikit keranjang, harusnya nanti bisa bertahap". Semua angkanya di `game/godot/scripts/usaha.gd`.
+
+| Tahap | Muat sekali jalan | Yang membukanya | Hasil ladang per panen |
+| --- | --- | --- | --- |
+| Satu kotak | tangan atau motor, 1 kotak | dari awal | 36 tongkol dari tiga petak halaman |
+| Beberapa kotak | motor dengan rak 3 kotak (60 kredit), mobil pinjaman 4 kotak | lahan 1 dan 2 | 3 dan 6 kotak |
+| Satu pikap penuh | pikap sendiri, 16 kotak (900 kredit) | lahan 3 dan 4 | 12 dan 24 kotak |
+
+- **Kotak:** 48 tongkol. Kotak kosong pulang sendiri begitu isinya terjual. 8 kredit satu, 42 kredit enam. Panen berhenti kalau semua kotak penuh; sisanya tetap di ladang.
+- **Lahan sewa:** empat persegi di ladang jagung yang sudah ada di peta, sepanjang tepi halaman (60, 240, 600, 1.200 kredit). Satu tanaman = satu tongkol, jarak tanam 0,76 x 0,25 m seperti ladangnya. Irigasi termasuk sewa. Panen setelah tiga pagi, busuk setelah 12 pagi.
+- **Harga:** toko 4 kredit per tongkol, paling banyak 2 kotak per hari. Benih 10 kredit per 12 tanaman, jadi modal benih sekitar seperlima harga jual.
+- **Dasar harga lahan dan pikap:** masing-masing kira-kira hasil satu sampai dua putaran sebelumnya, supaya tahap baru terbuka tiap satu sampai dua panen.
+
+## Angka lain
+
+`game/godot/scripts/game_state.gd`: `ISI_PAGI` 16 (air dari pipa tiap pagi per petak), mulai dengan 3 paket benih, 1 kotak, dan 0 kredit.
 
 - **Jam:** `DAY_REAL_S` 1.440 detik, sama dengan versi web (1 menit = 1 jam stasiun).
 - **Pagi:** `PAGI` pukul 07.00. Tanaman naik satu tahap di tiap pagi kalau tanahnya masih basah, jadi tidur jam berapa pun dan terjaga semalaman hasilnya sama.
@@ -30,14 +46,15 @@ Semuanya di `scripts/game_state.gd`: `HARGA_JUAL` 3, `HARGA_BENIH` 10, `MUAT_PET
 
 ## Kode dan aset
 
-- `scripts/hari_tani.gd` (ranjang, peti, toko, penunjuk), `scripts/plot.gd` (tumbuh per pagi), `scripts/game_state.gd` (jam, uang, simpanan).
+- `scripts/usaha.gd` (angka), `scripts/lahan.gd` (lahan sewa), `scripts/muatan.gd` (kotak di kendaraan, pikap milik), `scripts/tumpukan_peti.gd` (gambar tumpukan), `antarmuka.gd` `_buat_usaha()` (buku usaha). Uji: `tests/uji_usaha.tscn`.
+- Lahan sewa hanya persegi di shader tanaman dan tanah (`tanaman.gdshaderinc` `lahan_r`, `lahan_d`); jagungnya jagung ladang yang sama, jadi beban gambarnya tidak bertambah.
+- `scripts/hari_tani.gd` (ranjang, toko, penunjuk), `scripts/plot.gd` (tumbuh per pagi), `scripts/game_state.gd` (jam, uang, simpanan).
 - Toko tujuan dicari dari data kota: toko pojok bernama GROCER yang ruangannya memang bahan pangan. Papan nama dan isinya tidak diubah.
 - Blender: `game/blender/scripts/ladang/ranjang.py`, `rak_benih.py`, `papan_beli.py`, `tulisan_tani.py`. Bunyi: `game/blender/scripts/suara/tani.py`.
 - Uji: `tests/uji_tani.tscn` memainkan satu putaran penuh dengan pemain yang berjalan, menekan E, naik motor 6 km, dan masuk lewat pintu toko. Foto: `tests/foto_tani.tscn`.
 
 ## Yang belum
 
-- Uang belum punya kegunaan selain benih (G2).
-- Posisi pemain di motor dan mobil ikut tersimpan; kendaraannya sendiri kembali ke tempat parkir.
+- Posisi pemain di motor dan mobil ikut tersimpan; motor dan mobil pinjaman kembali ke tempat parkir; pikap milikmu tetap di tempatnya beserta isinya.
 - Trem dan bus: peti ikut, tetapi tidak digambar selama di dalam kendaraan itu.
 - Penjaga toko belum bicara.

@@ -215,3 +215,115 @@ func _peta() -> void:
 	GameState.muatan = 36
 	_ke(231.3, 7280.2, 270.0, 0.0)
 	main.layar.buka("peta")
+
+
+# ---------- usaha antar panen ----------
+func _lahan_uji(tb: Array) -> void:                     # tumbuh tiap lahan: -1 kosong, 0..3; 3 = siap
+	GameState.lahan_milik = tb.size()
+	main.ladang.atur_lahan()
+	for i in range(tb.size()):
+		var h: Lahan = main.ladang.lahan[i]
+		h.state = 0 if tb[i] < 0 else 2 if tb[i] >= 3 else 1
+		h.tumbuh = maxf(tb[i], 0.0)
+		h.tanam_n = Usaha.tanaman_lahan(i)
+		h.sisa = h.tanam_n
+		h.isi_dari = 0.0
+		h.isi_sampai = 1.0
+		h.berubah = true
+
+
+func _bersih() -> void:
+	main.belanja.keluar()
+	GameState.stok = {}
+	GameState.muatan = 0
+	if main.motor.dikendarai:
+		main.motor.turun(true)
+	if main.mobil.dikendarai:
+		main.mobil.turun(true)
+
+
+func _lahan() -> void:
+	_bersih()
+	_petak([2, 2, 2], [72, 72, 72], 1.0)
+	_lahan_uji([3, 1, 2, -1])
+	GameState.kotak = 24
+	GameState.stok = {"jagung": 620}
+	main.ladang.lahan[2].isi_dari = 0.35
+	_lihat(Stasiun.pos(233.5, 7285.0, main.peta.tinggi(233.5, 7285.0) + 2.6), Stasiun.pos(222.0, 7302.0, 0.8))
+
+
+func _lahan2() -> void:
+	_lahan()
+	_lihat(Stasiun.pos(228.6, 7292.6, main.peta.tinggi(228.6, 7292.6)), Stasiun.pos(222.0, 7298.0, 0.6))
+
+
+func _tumpuk() -> void:
+	_lahan()
+	_lihat(Stasiun.pos(231.4, 7285.6, main.peta.tinggi(231.4, 7285.6)), Stasiun.pos(228.8, 7288.2, 0.6))
+
+
+func _pikap() -> void:
+	_lahan()
+	GameState.pikap = 1
+	if GameState.pikap_pos.is_empty():
+		main.tani.muatan.pasang_pikap()
+	GameState.muat["pikap"] = {"jagung": 16 * 48 - 20}
+	_lihat(Stasiun.pos(237.6, 7296.2, main.peta.tinggi(237.6, 7296.2)), Stasiun.pos(234.0, 7292.5, 0.9))
+
+
+func _kemudi() -> void:
+	_pikap()
+	main.player.set_physics_process(true)
+	main.player.berpijak = true
+	_ke(234.0, 7291.5, 0.0, 0.0)
+	var m: Dictionary = {}
+	for i in range(12):
+		if m.is_empty():
+			m = main.peta.perabot.mobil_dekat(236.0, 7291.5, i * PI / 6.0)
+	main.mobil.masuk(m)
+	print("milik ", main.mobil.milik)
+	main.mobil.belakang = true
+	main.mobil.s = 7.0
+	main.mobil.za = 1300.0
+	main.mobil.arah = PI
+
+
+func _buku() -> void:
+	_bersih()
+	_ke(231.3, 7284.2, 330.0, 0.0)
+	GameState.uang = 412
+	GameState.buku = [[4, "jual_toko", 36, 144], [4, "benih_jagung", 3, -30], [4, "lahan", 1, -60], [4, "kotak", 1, -8], [7, "jual_toko", 96, 384], [7, "rak", 1, -60], [7, "kotak", 6, -42]]
+	main.layar.buka("usaha")
+
+
+func _muka() -> void:                                     # penjaga toko dari dekat
+	await _kasir2()
+	var t = main.tani
+	_lihat(t._di(Vector2(0.15, 2.35), 0.012), t._di(HariTani.PENJAGA, 1.62))
+	main.player.camera.fov = 26.0
+
+
+func _motor3() -> void:
+	_bersih()
+	GameState.kotak = 24
+	GameState.rak_motor = true
+	await _motor()
+	GameState.muat["motor"] = {"jagung": 144}
+
+
+func _mobil2() -> void:
+	_bersih()
+	main.player.camera.fov = 70.0
+	if GameState.mobil_pos.is_empty():
+		main.mobil.taruh_di("p_r22carP", 233.0, 7287.0, 0.0, PackedFloat32Array([0.45, 0.06, 0.05, 0.0]))
+	GameState.kotak = 24
+	GameState.muat["mobil"] = {"jagung": 192}
+	GameState.muat["motor"] = {"jagung": 144}
+	GameState.rak_motor = true
+	GameState.mobil_pos = [233.0, 7287.0, 0.0]
+	_ke(236.0, 7292.0, 200.0, 0.0)
+	main.player.berpijak = true
+	main.motor.naik()
+	main.motor.v = 0.0
+	main.motor.turun(true)
+	_lihat(Stasiun.pos(236.4, 7288.6, main.peta.tinggi(236.4, 7288.6)), Stasiun.pos(233.4, 7287.6, 0.9))

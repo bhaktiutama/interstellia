@@ -4,6 +4,7 @@ extends Node
 
 signal time_jumped(hours: float, place: String)
 signal message(text: String)
+signal dimuat                                              # sesudah keadaan dibaca dari simpanan, sebelum petak dipulihkan
 
 ## Sama dengan versi web: 1 menit nyata = 1 jam stasiun, jadi 1 hari = 24 menit.
 const DAY_REAL_S := 1440.0
@@ -11,9 +12,7 @@ const DAY_REAL_S := 1440.0
 const PAGI := 7.0
 ## Hari kalender per satu hari main. 1 = biasa. Diganti 9, satu hari main mewakili 9 hari: tanggal dan hitungan ekspedisi ikut, tempo bertani tidak berubah.
 const KALENDER := 1
-const HARGA_JUAL := 3          # kredit per tongkol
-const HARGA_BENIH := 10        # kredit per paket, satu paket untuk satu petak
-const MUAT_PETI := 48          # tongkol yang bisa dibawa sekali jalan
+const HARGA_BENIH := 10        # kredit per paket benih jagung, satu paket untuk 12 tanaman
 const ISI_PAGI := 16.0         # air dari pipa stasiun tiap pagi, per petak
 ## 1 jam di Millar = 7 tahun di luar (angka sama dengan versi web).
 const MILLAR_DILATION := 61362.0
@@ -22,16 +21,38 @@ const SAVE_PATH := "user://slice1_save.json"
 var jam_semu := -1.0                                      # jam tur sinematik (kurang dari 0 = tidak dipakai)
 var station_hours := 7.0      # jam stasiun sejak awal (mulai hari 1 pukul 07.00)
 var speed := 1.0              # pengali waktu (tombol T: 1x atau 60x)
-var seeds := 3                # paket benih jagung (1 paket = 1 petak)
-var harvested := 0            # tongkol tersimpan di peti samping ladang
 var uang := 0                 # kredit
-var muatan := 0               # tongkol di peti yang sedang dibawa
-var terjual := 0              # tongkol yang pernah dijual, seluruh permainan
+var terjual := 0              # satuan yang pernah dijual, seluruh permainan
+# ---------- usaha antar panen (angka: usaha.gd) ----------
+var benih := {"jagung": 3}    # tanaman -> paket
+var stok := {}                # panen di samping ladang: tanaman -> satuan
+var muat := {"tangan": {}, "motor": {}, "mobil": {}, "pikap": {}}      # yang sedang dibawa, per tempat
+var kotak := 1                # kotak panen milikmu; kosong lagi begitu isinya terjual
+var rak_motor := false
+var lahan_milik := 0          # lahan sewa selain tiga petak halaman
+var pikap := 0                # jumlah pikap milikmu
+var pikap_pos := []           # [s, za, arah] pikap yang kamu kemudikan sendiri, saat terparkir
+var mobil_pos := []           # [s, za, arah] mobil pinjaman yang berisi kotakmu
+var jual_hari := {}           # "pembeli:tanaman" -> satuan terjual sejak pukul 07.00
+var _pagi_jual := 0
+var buku := []                # riwayat uang, terbaru di belakang: [hari, kode, banyak, kredit]
+const BUKU_MAKS := 60
+## Singkatan lama, dipakai uji dan HUD: jagung saja.
+var seeds: int:
+	get: return int(benih.get("jagung", 0))
+	set(v): benih["jagung"] = v
+var harvested: int:
+	get: return int(stok.get("jagung", 0))
+	set(v): stok["jagung"] = v
+var muatan: int:
+	get: return muat.values().reduce(func(n: int, q: Dictionary) -> int: return n + Usaha.satuan(q), 0)
+	set(v): muat = {"tangan": {"jagung": v} if v > 0 else {}, "motor": {}, "mobil": {}, "pikap": {}}
+var storage_cap: int:
+	get: return kotak * Usaha.KOTAK
 var water_tank := 100.0       # liter-ish, dipakai menyiram dan irigasi otomatis
 var expeditions := 0
 var materials := 0            # bahan dari ekspedisi, untuk upgrade
 var tank_cap := 100.0
-var storage_cap := 36         # kapasitas gudang (tongkol)
 var has_robot := false        # robot panen: memetik yang matang ke gudang beku dan menanam ulang
 
 ## Pilihan ekspedisi: makin dalam, makin banyak bahan, makin lama waktu stasiun lewat.
@@ -45,7 +66,7 @@ const EXPEDITIONS := [
 const UPGRADES := [
 	{"name": "Robot panen + gudang beku", "cost": 3},
 	{"name": "Tangki air +200", "cost": 2},
-	{"name": "Gudang beku +36", "cost": 2},
+	{"name": "Dua kotak panen", "cost": 2},
 	{"name": "Tangki air +400", "cost": 4},
 ]
 var upgrade_index := 0
@@ -112,33 +133,90 @@ func jump(hours: float, place: String) -> void:
 	station_hours += hours
 
 
-# ---------- jual beli ----------
-## Jual semua isi peti yang dibawa; hasil = kredit yang didapat.
-func jual() -> int:
-	var n := muatan * HARGA_JUAL
-	uang += n
-	terjual += muatan
-	muatan = 0
+# ---------- usaha ----------
+func catat(kode: String, n: int, kredit: int) -> void:
+	uang += kredit
+	buku.append([day(), kode, n, kredit])
+	if buku.size() > BUKU_MAKS:
+		buku = buku.slice(buku.size() - BUKU_MAKS)
+
+
+## Kotak yang sedang terisi, di ladang maupun di jalan.
+func kotak_pakai() -> int:
+	var n := Usaha.jml_kotak(stok)
+	for q in muat.values():
+		n += Usaha.jml_kotak(q)
 	return n
 
 
-## Beli satu paket benih. Yang kehabisan benih, uang, dan panen tidak boleh buntu: toko memberi satu paket cuma-cuma.
-func beli_benih(boleh_gratis: bool) -> String:
-	if uang >= HARGA_BENIH:
-		uang -= HARGA_BENIH
-		seeds += 1
-		return "Benih jagung dibeli, %d kredit. Benihmu %d paket." % [HARGA_BENIH, seeds]
+## Satuan tanaman k yang masih muat di kotak-kotak di samping ladang.
+func store_ruang(k: String) -> int:
+	return posmod(-int(stok.get(k, 0)), Usaha.KOTAK) + maxi(kotak - kotak_pakai(), 0) * Usaha.KOTAK
+
+
+## Simpan n satuan ke kotak di samping ladang; mengembalikan jumlah yang masuk.
+func store(n: int, k := "jagung") -> int:
+	var ok := clampi(store_ruang(k), 0, n)
+	if ok > 0:
+		stok[k] = int(stok.get(k, 0)) + ok
+	return ok
+
+
+## Satuan tanaman k yang masih mau dibeli hari ini.
+func sisa_beli(p: String, k: String) -> int:
+	var q: Dictionary = Usaha.PEMBELI[p]
+	if not q["harga"].has(k):
+		return 0
+	if nomor_pagi(station_hours) != _pagi_jual:
+		_pagi_jual = nomor_pagi(station_hours)
+		jual_hari = {}
+	return 1 << 30 if q["batas"] == 0 else int(q["batas"]) * Usaha.KOTAK - int(jual_hari.get(p + ":" + k, 0))
+
+
+## Yang akan terjual ke pembeli p dari wadah-wadah ini: [satuan, kredit]
+func tawar(p: String, wadah: Array) -> Array:
+	var n := 0
+	var u := 0
+	var sisa := {}
+	for w: Dictionary in wadah:
+		for k in w:
+			if not sisa.has(k):
+				sisa[k] = sisa_beli(p, k)
+			var b := mini(int(w[k]), sisa[k])
+			sisa[k] -= b
+			n += b
+			u += b * int(Usaha.PEMBELI[p]["harga"].get(k, 0))
+	return [n, u]
+
+
+func jual(p: String, wadah: Array) -> Array:
+	var r := tawar(p, wadah)
+	if r[0] == 0:
+		return r
+	for w: Dictionary in wadah:
+		for k in w.keys():
+			var b := mini(int(w[k]), sisa_beli(p, k))
+			jual_hari[p + ":" + k] = int(jual_hari.get(p + ":" + k, 0)) + b
+			w[k] = int(w[k]) - b
+			if w[k] <= 0:
+				w.erase(k)
+	terjual += r[0]
+	catat("jual_" + p, r[0], r[1])
+	return r
+
+
+## Beli n paket benih. Yang kehabisan benih, uang, dan panen tidak boleh buntu: toko memberi satu paket cuma-cuma.
+func beli_benih(boleh_gratis: bool, n := 1, k := "jagung") -> String:
+	var h: int = Usaha.TANAMAN[k]["benih"]
+	n = mini(n, uang / h)
+	if n > 0:
+		benih[k] = int(benih.get(k, 0)) + n
+		catat("benih_" + k, n, -n * h)
+		return "%d paket benih %s dibeli, %d kredit. Benihmu %d paket." % [n, Usaha.TANAMAN[k]["nama"], n * h, benih[k]]
 	if boleh_gratis:
 		seeds += 1
 		return "Satu paket benih dari toko untuk mulai lagi. Gratis."
-	return "Uang kurang: satu paket benih %d kredit, uangmu %d." % [HARGA_BENIH, uang]
-
-
-## Simpan n tongkol ke gudang; mengembalikan jumlah yang masuk.
-func store(n: int) -> int:
-	var ok: int = clamp(storage_cap - harvested, 0, n)
-	harvested += ok
-	return ok
+	return "Uang kurang: satu paket benih %d kredit, uangmu %d." % [h, uang]
 
 
 func next_upgrade_text() -> String:
@@ -161,7 +239,7 @@ func buy_upgrade() -> String:
 		1:
 			tank_cap += 200.0
 		2:
-			storage_cap += 36
+			kotak += 2
 		3:
 			tank_cap += 400.0
 	upgrade_index += 1
@@ -170,28 +248,51 @@ func buy_upgrade() -> String:
 
 func to_dict() -> Dictionary:
 	return {
-		"station_hours": station_hours, "seeds": seeds, "harvested": harvested,
-		"water_tank": water_tank, "expeditions": expeditions, "materials": materials,
-		"tank_cap": tank_cap, "storage_cap": storage_cap, "has_robot": has_robot, "upgrade_index": upgrade_index, "uang": uang, "muatan": muatan, "terjual": terjual, "tas": tas, "benih_rahasia": benih_rahasia,
+		"station_hours": station_hours, "water_tank": water_tank, "expeditions": expeditions, "materials": materials,
+		"tank_cap": tank_cap, "has_robot": has_robot, "upgrade_index": upgrade_index, "uang": uang, "terjual": terjual, "tas": tas, "benih_rahasia": benih_rahasia,
+		"benih": benih, "stok": stok, "muat": muat, "kotak": kotak, "rak_motor": rak_motor, "lahan_milik": lahan_milik, "pikap": pikap, "pikap_pos": pikap_pos, "mobil_pos": mobil_pos,
+		"jual_hari": jual_hari, "pagi_jual": _pagi_jual, "buku": buku,
 	}
 
 
 func from_dict(d: Dictionary) -> void:
 	station_hours = float(d.get("station_hours", station_hours))
-	seeds = int(d.get("seeds", seeds))
-	harvested = int(d.get("harvested", harvested))
 	water_tank = float(d.get("water_tank", water_tank))
 	expeditions = int(d.get("expeditions", expeditions))
 	materials = int(d.get("materials", materials))
 	tank_cap = float(d.get("tank_cap", tank_cap))
-	storage_cap = int(d.get("storage_cap", storage_cap))
 	has_robot = bool(d.get("has_robot", has_robot))
 	upgrade_index = int(d.get("upgrade_index", upgrade_index))
 	uang = int(d.get("uang", uang))
-	muatan = int(d.get("muatan", 0))
 	terjual = int(d.get("terjual", terjual))
 	benih_rahasia = int(d.get("benih_rahasia", benih_rahasia))
 	tas = d.get("tas", {}) if d.get("tas", {}) is Dictionary else {}
+	# simpanan sebelum ada usaha antar panen: satu angka jagung, kapasitas dalam tongkol
+	benih = _bulat(d.get("benih", {"jagung": d.get("seeds", seeds)}))
+	stok = _bulat(d.get("stok", {"jagung": d.get("harvested", 0)}))
+	var mt: Dictionary = d.get("muat", {"tangan": {"jagung": d.get("muatan", 0)}})
+	for q in muat:
+		muat[q] = _bulat(mt.get(q, {}))
+	kotak = int(d.get("kotak", 1 + 2 * int(float(d.get("storage_cap", 36)) > 36.0)))
+	kotak = maxi(kotak, kotak_pakai())
+	rak_motor = bool(d.get("rak_motor", false))
+	lahan_milik = clampi(int(d.get("lahan_milik", 0)), 0, Usaha.LAHAN.size())
+	pikap = int(d.get("pikap", 0))
+	pikap_pos = d.get("pikap_pos", [])
+	mobil_pos = d.get("mobil_pos", [])
+	jual_hari = _bulat(d.get("jual_hari", {}))
+	_pagi_jual = int(d.get("pagi_jual", 0))
+	buku = []
+	for q in d.get("buku", []):
+		buku.append([int(q[0]), str(q[1]), int(q[2]), int(q[3])])
+
+
+static func _bulat(d) -> Dictionary:
+	var r := {}
+	for k in (d if d is Dictionary else {}):
+		if int(d[k]) > 0:
+			r[k] = int(d[k])
+	return r
 
 
 func save_game(plots: Array, rumah: RumahPemain = null, lain := {}) -> void:
@@ -214,6 +315,7 @@ func load_game(plots: Array, rumah: RumahPemain = null) -> Dictionary:
 		message.emit("Simpanan rusak.")
 		return {}
 	from_dict(parsed.get("state", {}))
+	dimuat.emit()
 	var arr: Array = parsed.get("plots", [])
 	for i in range(min(arr.size(), plots.size())):
 		plots[i].from_dict(arr[i])

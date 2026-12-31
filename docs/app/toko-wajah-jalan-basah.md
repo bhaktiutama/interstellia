@@ -17,7 +17,7 @@ Membuat ulang: `python toko_lembar.py`, `python toko_nyata.py game/godot/assets/
 
 ## Wajah orang
 
-- Tiap warga punya lembar kepala sendiri 1024 piksel (`game/blender/scripts/orang/muka.py`): pori, kerut menurut umur, bibir, alis, janggut, dan garis rambut dilukis helai demi helai, bola mata dengan iris, dan bulu mata.
+- Tiap warga punya lembar kepala sendiri 1024 piksel (`game/blender/scripts/orang/muka.py`): pori, kerut menurut umur, bibir, alis, janggut, dan garis rambut dilukis helai demi helai, bola mata dengan iris, dan bulu mata. Arah iris disetel ke tengah celah kelopak tiap tokoh oleh `arah_mata.py` (dijalankan setelah `kemas.py`).
 - Bentuk hidung, mata, mulut, dan rahang berbeda di tiap orang; raut diam dibuat santai.
 - Kulit meneruskan cahaya sedikit dan punya dua kilap (`orang.gdshader`); rambut berkilap memanjang mengikuti helainya (`rambut.gdshader`).
 - Bahan dasar tubuh dan targetnya CC0.

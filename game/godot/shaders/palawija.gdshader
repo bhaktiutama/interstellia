@@ -29,7 +29,7 @@ void vertex() {
 	if (k < 0.02 || ada < 0.5 || (!kartu && k < h3 * 0.98)) { VERTEX = vec3(0.0); }
 	else {
 		float bag = kartu ? 9.0 : floor(UV2.y + 0.5);
-		float ph = fract(st_siklus + kd.g); float masak = smoothstep(0.45, 0.72, ph); float tunggul = step(0.82, ph);
+		float ph = kd.a > 0.5 ? 0.80 * kd.g : fract(st_siklus + kd.g); float masak = smoothstep(0.45, 0.72, ph); float tunggul = step(0.82, ph);
 		if (jenis == 0 && tunggul < 0.5) for (int i = 0; i < 4; i++) {          // bekas potongan di belakang mesin panen
 			vec4 q = panen_a[i]; if (P.x < q.x || P.x > q.y || P.y < q.z || P.y > q.w) continue;
 			vec4 b = panen_b[i]; float l = floor((P.y - q.z) / 8.0); float u = b.z > 0.0 ? P.x - q.x - 6.0 : q.y - 6.0 - P.x;
@@ -37,7 +37,7 @@ void vertex() {
 		}
 		float tb = tunggul > 0.5 ? 0.14 : ph < 0.82 ? mix(0.3, 1.0, clamp(ph / 0.45, 0.0, 1.0)) : 0.14;
 		float bulir = smoothstep(0.30, 0.45, ph) * (1.0 - tunggul);
-		if (jenis != 0) { tb = 1.0; masak = jenis == 2 ? 0.0 : smoothstep(0.75, 1.0, kd.g) * 0.55; tunggul = 0.0; bulir = 1.0; }
+		if (jenis != 0) { tb = tumbuh_lahan(kd); masak = jenis == 2 ? 0.0 : smoothstep(0.75, 1.0, kd.g) * (kd.a > 0.5 ? 0.9 : 0.55); tunggul = 0.0; bulir = 1.0; }
 		vec3 pv = VERTEX; float a = kartu ? 0.0 : h3 * 6.2832; if (!kartu && jenis > 0) a = (h3 - 0.5) * 1.0 + (h1 > 0.5 ? 0.0 : 3.14159);
 		float c = cos(a); float s = sin(a); mat2 m = mat2(vec2(c, s), vec2(-s, c));
 		float H = tinggi_t * (0.88 + 0.16 * h2) * (0.90 + 0.18 * textureLod(derau, P / 70.0, 0.0).r);
