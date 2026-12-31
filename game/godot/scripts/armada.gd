@@ -272,7 +272,8 @@ func ganti_tujuan(i: int) -> void:
 func keadaan(i: int) -> String:
 	var a: Dictionary = GameState.armada[i]
 	var t: String = TULIS[int(a["fase"])]
-	return Bahasa.t(t) % Bahasa.t(Usaha.PEMBELI[a["ke"]]["nama"]) if t.contains("%s") else Bahasa.t(t)
+	t = Bahasa.t(t) % Bahasa.t(Usaha.PEMBELI[a["ke"]]["nama"]) if t.contains("%s") else Bahasa.t(t)
+	return t[0].to_upper() + t.substr(1)
 
 
 # ---------- tiap bingkai ----------

@@ -35,7 +35,7 @@ static func siapkan(distrik: DistrikCooper, mesh_tongkol: Array, bahan_tongkol: 
 		m.shader = sh
 		m.set_shader_parameter("warna", load(LadangTani.F + "T_Butir_%s_Warna.webp" % k.capitalize()))
 		m.set_shader_parameter("rinci", load(LadangTani.F + "T_Butir_%s_Rinci.webp" % k.capitalize()))
-		m.set_shader_parameter("jenuh", 0.68 if k == "sorgum" else 1.0)
+		m.set_shader_parameter("jenuh", 0.86 if k == "sorgum" else 1.0)
 		_isi[k] = {"mesh": mb, "bahan": m, "banyak": 1}
 
 

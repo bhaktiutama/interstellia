@@ -157,7 +157,7 @@ func perbarui(delta: float, malam: float, pemain: Vector3) -> void:
 
 func _process(_d: float) -> void:
 	_bahan_tangki.set_shader_parameter("isi_air", GameState.water_tank / maxf(GameState.tank_cap, 1.0))
-	var n := GameState.kotak - GameState.kotak_pakai()        # kotak kosong milikmu ikut ditumpuk
+	var n := maxi(GameState.kotak - GameState.kotak_pakai(), 0)        # kotak kosong milikmu ikut ditumpuk
 	tumpukan.atur(GameState.stok, letak_tumpukan(), n)
 	var t := tumpukan.jumlah()
 	if t != _lahan_n:
