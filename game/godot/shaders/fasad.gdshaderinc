@@ -213,7 +213,7 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 		if (f.kw == 2) {                                         // keramik putih, kusen perunggu atau putih; panelnya kayu laminasi atau sel surya
 			float qa = acak(n, 85); wk = qa < 0.45 ? vec3(0.42, 0.42, 0.40) : qa < 0.8 ? vec3(0.075, 0.058, 0.040) : vec3(0.045, 0.050, 0.054); wt = vec3(0.60, 0.60, 0.57) * mix(vec3(1.0), f.dd / max(max(f.dd.r, f.dd.g), 0.05), 0.35);
 			bool sel = f.lb == 25 || f.lb == 26 || f.lb == 28; vec2 us = uy / vec2(0.158); vec2 fs_ = abs(fract(us) - 0.5); float gs = 1.0 - ss(0.25, 0.7, f.fw / 0.158);
-			vec4 ky = textureGrad(kota_dasar, vec3(uy.yx / vec2(1.2, 2.4) * vec2(1.0, 1.0), 11.0), dux.yx / vec2(1.2, 2.4), duy.yx / vec2(1.2, 2.4)); vec3 kw_ = qa < 0.6 ? vec3(0.30, 0.165, 0.075) : vec3(0.20, 0.105, 0.050);
+			vec4 ky = vec4(0.5); if (!sel && b.panel > 0.02) ky = textureGrad(kota_dasar, vec3(uy.yx / vec2(1.2, 2.4) * vec2(1.0, 1.0), 11.0), dux.yx / vec2(1.2, 2.4), duy.yx / vec2(1.2, 2.4)); vec3 kw_ = qa < 0.6 ? vec3(0.30, 0.165, 0.075) : vec3(0.20, 0.105, 0.050);
 			wp = sel ? mix(vec3(0.010, 0.016, 0.036) * (0.8 + 0.5 * acak(int(floor(us.x)) * 7 + int(floor(us.y)) * 131, 3)), vec3(0.10, 0.11, 0.12), gs * ss(0.475, 0.49, max(fs_.x, fs_.y)) * 0.6) : kw_ * ky.rgb * 1.99;
 		}
 		if (f.toko) { vec3 tk = warna_toko(acak(n * 7 + f.si, 42)); float qk = acak(n * 7 + f.si, 43); wp = qk < 0.5 ? tk : qk < 0.75 ? vec3(0.10, 0.052, 0.026) : wk; wt = qk < 0.35 ? tk * 0.9 : acak(n, 13) < 0.6 ? warna_trim(g, n, f.dd) : wk; if (qk < 0.6) wk = qk < 0.3 ? vec3(0.040, 0.041, 0.043) : tk; }

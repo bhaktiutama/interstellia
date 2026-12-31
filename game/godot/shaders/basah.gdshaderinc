@@ -39,12 +39,12 @@ vec3 pantulan_lunak(vec3 p, vec3 r, float kasar) {
 	vec3 has = jauh;
 	if (gd > 0.0) {
 		float ta = max(tg - dt_kena, 0.0); float tb = tg;                                        // haluskan titik kena: tanpa ini tiap langkah sinar menjadi pita warna di genangan
-		for (int i = 0; i < 4; i++) { float tm = 0.5 * (ta + tb); vec2 q = P + d * tm; if (petak_pantul(q).a > 0.249) tb = tm; else ta = tm; }
+		for (int i = 0; i < (lebar_ ? 2 : 4); i++) { float tm = 0.5 * (ta + tb); vec2 q = P + d * tm; if (petak_pantul(q).a > 0.249) tb = tm; else ta = tm; }
 		tg = tb;
 		float h = h0 + dh * tg - d.x * d.x * tg * tg / (2.0 * R_ST); vec2 q = P + d * tg; vec3 w = c.rgb * c.rgb; w = mix(vec3(dot(w, vec3(0.30, 0.59, 0.11))), w, 0.75); float hl = clamp(tg / 160.0 + kasar * 1.6, 0.04, 0.5);
 		vec2 f = abs(fract(vec2((q.x + q.y) / 2.9, h / 3.4)) - 0.5); float jn = (1.0 - smoothstep(0.20 - hl * 0.5, 0.20 + hl, f.x)) * (1.0 - smoothstep(0.27 - hl * 0.5, 0.27 + hl, f.y)); jn = mix(jn, 0.32, smoothstep(0.15, 0.40, hl));
-		vec3 g = mix(w * cahaya * mix(0.45, 0.85, smoothstep(0.0, 24.0, h)), jauh * 0.25 + w * 0.10 * cahaya, jn * 0.85) + vec3(1.0, 0.72, 0.42) * 0.34 * st_malam * jn * 0.33 + vec3(1.0, 0.78, 0.50) * mix(0.10, 0.42, st_malam) * (1.0 - smoothstep(2.6 - lebar * 2.0, 3.4 + lebar * tg * 0.4, h)) * 0.55 * (1.0 - 0.6 * smoothstep(0.05, 0.3, kasar)) * mix(1.0, step(fract(sin(dot(floor((q.xx + q.yy) / 2.9), vec2(12.9898, 78.233))) * 43758.5453), 0.30), step(0.05, kadar_kw(0, q)));      // etalase; di kawasan cyberpunk kebanyakan lobinya gelap
-		g += (neon_kw(q - d * 1.6, h) * 0.5 + neon_kw(q - d * 3.6, h) * 0.3 + neon_kw(P + d * tg * 0.6, h * 0.6) * 0.2) * 0.85;
+		vec3 g = mix(w * cahaya * mix(0.45, 0.85, smoothstep(0.0, 24.0, h)), jauh * 0.25 + w * 0.10 * cahaya, jn * 0.85) + vec3(1.0, 0.72, 0.42) * 0.34 * st_malam * jn * 0.33 + vec3(1.0, 0.78, 0.50) * mix(0.10, 0.42, st_malam) * (1.0 - smoothstep(2.6 - lebar * 2.0, 3.4 + lebar * tg * 0.4, h)) * 0.55 * (1.0 - 0.6 * smoothstep(0.05, 0.3, kasar)) * mix(1.0, step(fract(sin(dot(floor((q.xx + q.yy) / 2.9), vec2(12.9898, 78.233))) * 43758.5453), 0.30), step(max(abs(bungkus(q.x + 121.0)), abs(q.y - 375.0)), 125.0));      // etalase; di kawasan cyberpunk kebanyakan lobinya gelap
+		if (abs(P.y - 375.0) < 240.0) g += (neon_kw(q - d * 1.6, h) * 0.6 + neon_kw(P + d * tg * 0.7, h * 0.7) * 0.4) * 0.85;
 		has = mix(jauh, mix(g, st_kabut, kabut_di(tg)), gd);
 	}
 	return has * (1.0 - A) + pohon;
