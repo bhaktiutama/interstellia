@@ -72,3 +72,17 @@ godot --headless --path game/godot res://tests/kawasan_cahaya.tscn -- cahaya.jso
 python3 -I game/ekspor/kawasan_neon.py cahaya.json game/godot/assets/kota/T_Neon.webp
 godot --headless --path game/godot --import
 ```
+
+## Beban di mutu Sedang
+
+Diukur di mesin uji tanpa kartu grafis, dibandingkan dengan game sebelum kedua kawasan dibuat (06e6233). Angkanya goyang sekitar 10 persen antarputaran.
+
+| Bagian | Perbandingan berpasangan dalam adegan yang sama |
+| --- | --- |
+| Dinding gedung | 9 sampai 14 persen lebih berat, juga di jalan yang tidak punya bangunan kawasan sama sekali |
+| Jalan basah | setara |
+| Mobil | setara |
+
+Kelebihan di jalan biasa itu berasal dari cara mesin uji bekerja: ia menghitung semua cabang program bahan, termasuk yang tidak terpakai. Kartu grafis sungguhan
+melewati cabang yang sama untuk seluruh bangunan, jadi pengaruhnya di sana seharusnya lebih kecil. Itu dugaan, belum diukur di GTX 1060.
+Benda dan orang tambahan di dalam kawasan: sekitar 20 sampai 140 panggilan gambar dan 0,02 sampai 0,25 juta segitiga per gambar.

@@ -192,7 +192,7 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 	wd *= (0.90 + 0.22 * dr.r) * (1.0 - (g == 3 || g == 9 ? 0.13 : 0.42) * noda) * (1.0 - 0.45 * kaki);
 	wd = mix(wd, wd * vec3(0.72, 0.70, 0.68), 0.55 * ss(0.5, 0.85, dr.b) * kot);
 	vec2 rn = (r.rg * 2.0 - 1.0) * (l == 3 ? 0.5 : 1.0); float dinding = clamp(1.0 - b.kaca - b.kusen - b.trim - b.panel - b.logam - b.nama, 0.0, 1.0);
-	if (f.kw == 1) wd *= mix(1.55, 1.0, st_malam);                          // siang: mata menyesuaikan diri dengan ngarai jalan yang teduh
+	if (f.kw == 1) wd *= mix(2.15, 1.0, st_malam);                          // siang: mata menyesuaikan diri dengan ngarai jalan yang teduh
 	float rong = mix(1.0, r.a, 0.75);
 	alb = wd * rong * dinding; kasar = r.b * dinding; logam = 0.0; vec2 dn = rn * dinding; spek = 0.45; emi = vec3(0.0);
 	// lobi di kawasan cyberpunk: sebagian ditutup pintu gulung baja, sisanya berkaca gelap
