@@ -4,6 +4,7 @@ extends Node
 
 signal time_jumped(hours: float, place: String)
 signal message(text: String)
+signal tanaman_baru(k: String)
 signal dimuat                                              # sesudah keadaan dibaca dari simpanan, sebelum petak dipulihkan
 
 ## Sama dengan versi web: 1 menit nyata = 1 jam stasiun, jadi 1 hari = 24 menit.
@@ -31,6 +32,7 @@ var kotak := 1                # kotak panen milikmu; kosong lagi begitu isinya t
 var rak_motor := false
 var lahan_milik := 0          # lahan sewa selain tiga petak halaman
 var pikap := 0                # jumlah pikap milikmu
+var armada := []              # pikap bersopir: {muat, tujuan, ke, fase, u, tunggu} (armada.gd)
 var pikap_pos := []           # [s, za, arah] pikap yang kamu kemudikan sendiri, saat terparkir
 var mobil_pos := []           # [s, za, arah] mobil pinjaman yang berisi kotakmu
 var jual_hari := {}           # "pembeli:tanaman" -> satuan terjual sejak pukul 07.00
@@ -146,6 +148,8 @@ func kotak_pakai() -> int:
 	var n := Usaha.jml_kotak(stok)
 	for q in muat.values():
 		n += Usaha.jml_kotak(q)
+	for q in armada:
+		n += Usaha.jml_kotak(q["muat"])
 	return n
 
 
@@ -202,8 +206,11 @@ func jual(p: String, wadah: Array) -> Array:
 			w[k] = int(w[k]) - b
 			if w[k] <= 0:
 				w.erase(k)
+	var buka0 := Usaha.terbuka().size()
 	terjual += r[0]
 	catat("jual_" + p, r[0], r[1])
+	for k in Usaha.terbuka().slice(buka0):
+		tanaman_baru.emit(k)
 	return r
 
 
@@ -252,7 +259,7 @@ func to_dict() -> Dictionary:
 	return {
 		"station_hours": station_hours, "water_tank": water_tank, "expeditions": expeditions, "materials": materials,
 		"tank_cap": tank_cap, "has_robot": has_robot, "upgrade_index": upgrade_index, "uang": uang, "terjual": terjual, "tas": tas, "benih_rahasia": benih_rahasia,
-		"benih": benih, "stok": stok, "muat": muat, "kotak": kotak, "rak_motor": rak_motor, "lahan_milik": lahan_milik, "pikap": pikap, "pikap_pos": pikap_pos, "mobil_pos": mobil_pos,
+		"benih": benih, "stok": stok, "muat": muat, "kotak": kotak, "rak_motor": rak_motor, "lahan_milik": lahan_milik, "pikap": pikap, "pikap_pos": pikap_pos, "mobil_pos": mobil_pos, "armada": armada,
 		"jual_hari": jual_hari, "pagi_jual": _pagi_jual, "buku": buku,
 	}
 
@@ -281,6 +288,9 @@ func from_dict(d: Dictionary) -> void:
 	lahan_milik = clampi(int(d.get("lahan_milik", 0)), 0, Usaha.LAHAN.size())
 	pikap = int(d.get("pikap", 0))
 	pikap_pos = d.get("pikap_pos", [])
+	armada = []
+	for q in d.get("armada", []):
+		armada.append({"muat": _bulat(q.get("muat", {})), "tujuan": str(q.get("tujuan", "")), "ke": str(q.get("ke", "pabrik")), "fase": int(q.get("fase", 0)), "u": float(q.get("u", 0.0)), "tunggu": float(q.get("tunggu", 0.0))})
 	mobil_pos = d.get("mobil_pos", [])
 	jual_hari = _bulat(d.get("jual_hari", {}))
 	_pagi_jual = int(d.get("pagi_jual", 0))

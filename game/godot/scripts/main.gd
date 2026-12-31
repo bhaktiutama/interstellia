@@ -27,6 +27,7 @@ var mobil: Mobil
 var rumah: RumahPemain
 var belanja: Belanja
 var tani: HariTani
+var armada: Armada
 var rahasia: Rahasia
 var awan: Awan
 var trem: Trem
@@ -291,6 +292,11 @@ func _susun_layar() -> void:
 	tani.pasang(self)
 	tani.pesan.connect(_say)
 	player.tani = tani
+	armada = Armada.new()
+	armada.name = "Armada"
+	add_child(armada)
+	armada.pasang(self)
+	armada.pesan.connect(_say)
 	cahaya.perbarui(GameState.station_hours, player.global_position, 0.0)
 	peta.perbarui(player.global_position, true)
 	cermin = CerminKaca.new()
@@ -719,6 +725,7 @@ func _process(delta: float) -> void:
 	terminal.perbarui(delta, pelabuhan.papan(), player.global_position.distance_squared_to(Stasiun.pos(110.0, 196.0)) < 40000.0)
 	orang.hujan_k = hujan.k
 	lalu.perbarui(delta)
+	armada.perbarui()
 	penumpang.perbarui(delta)
 	alun_orang.perbarui(delta, Stasiun.koord(player.global_position), GameState.jam(), hujan.k)
 	peta.mahkota.perbarui(cahaya.malam)

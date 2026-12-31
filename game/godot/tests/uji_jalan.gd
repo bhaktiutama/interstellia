@@ -126,6 +126,6 @@ func _ready() -> void:
 	p0.interact()
 	await langkah(4)
 	await get_tree().process_frame
-	cek("tongkol panen tampil di peti", main.ladang._isi[0][0].visible_instance_count == 12, str(main.ladang._isi[0][0].visible_instance_count))
+	cek("tongkol panen tampil di peti", main.ladang.tumpukan._mi["jagung"][0].instance_count == 12, str(main.ladang.tumpukan._mi["jagung"][0].instance_count))
 	print("SELESAI: %d gagal" % gagal)
 	get_tree().quit(1 if gagal else 0)

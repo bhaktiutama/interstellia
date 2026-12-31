@@ -37,6 +37,8 @@ func _periksa_kata() -> void:
 	for b in Usaha.daftar_beli():
 		kata[b["nama"]] = 1
 		kata[b["ket"]] = 1
+	for k in Armada.TULIS.values() + ["Pikap %d berangkat membawa %d kotak ke %s.", "Pikap %d menjual %d kotak ke %s: %d kredit, upah sopir %d.", "Pikap %d dan sopirnya siap di samping ladang. Tujuannya dipilih di buku usaha.", "Pikap dengan sopir", "Mengantar sendiri, sampai 16 kotak sekali jalan. Upah sopir 40 kredit tiap antaran.", "Pikap 2 dan sopir", "Antar ke Harvest Mill", "Tidak mengantar"]:
+		kata[k] = 1
 	for k in Antarmuka.KODE_BUKU.values():
 		kata[k] = 1
 	Setelan.isi["bahasa"] = "en"
@@ -295,6 +297,50 @@ func _ready() -> void:
 	u0 = g.uang
 	await _tekan()
 	cek("pabrik menerima satu pikap penuh, 1.536 kredit", g.uang == u0 + 1536 and g.muatan == 0, "%d" % (g.uang - u0))
+	# ---------- tanaman lain ----------
+	var lh: Array = main.ladang.lahan
+	g.terjual = 5 * 48
+	for q: Lahan in lh:
+		q.from_dict({})
+	cek("awalnya jagung saja", Usaha.terbuka() == ["jagung"] and lh[0].toggle_irrigation().begins_with("Baru jagung") and not t.ganti_benih(), str(Usaha.terbuka()))
+	g.muat["pikap"] = {"jagung": 48}
+	await _tekan()
+	cek("gandum terbuka setelah 6 kotak terjual", Usaha.terbuka() == ["jagung", "gandum"] and t._kabar_benih == "", str(Usaha.terbuka()))
+	g.terjual = 40 * 48
+	cek("empat tanaman setelah 40 kotak", Usaha.terbuka() == Usaha.URUT)
+	g.benih = {"jagung": 999}
+	for i in range(1, 4):
+		for _k in range(i):
+			lh[i].toggle_irrigation()
+	cek("G di lahan memilih tanaman", lh.map(func(q): return q.pilihan) == Usaha.URUT, str(lh.map(func(q): return q.pilihan)))
+	g.uang = 3000
+	g.stok = {}
+	for i in range(1, 4):
+		var kb: String = Usaha.URUT[i]
+		cek("meja menawarkan benih %s" % kb, t.aksi()[0] == "benih" and t.aksi()[1].begins_with("Beli %d paket benih %s" % [lh[i].paket(), kb]), str(t.aksi()))
+		u0 = g.uang
+		await _tekan()
+		cek("benih %s terbayar" % kb, g.benih[kb] == lh[i].paket() and g.uang == u0 - lh[i].paket() * int(Usaha.TANAMAN[kb]["benih"]))
+	cek("G di meja mengganti benih", t.ganti_benih() and t.aksi()[1].contains("benih gandum"), str(t.aksi()))
+	t.benih_pilih = ""
+	for q: Lahan in lh:
+		q.interact()
+	await _malam(3)
+	for q: Lahan in lh:
+		q.interact()
+	lama = 0
+	while lh.any(func(q): return q.memotong) and lama < 60 * 40:
+		await _bingkai(30)
+		lama += 30
+	cek("panen empat tanaman tidak tercampur", g.stok == {"jagung": 144, "gandum": 288, "kedelai": 576, "sorgum": 1152}, str(g.stok))
+	g.jual_hari = {}
+	g.muat["pikap"] = {}
+	Usaha.pindah({"gandum": 192, "kedelai": 288, "sorgum": 288}, g.muat["pikap"], 16)
+	await _bingkai(3)
+	cek("isi campuran digambar di pikap", t.muatan.tumpuk["pikap"].jumlah() == 16 and t.muatan.tumpuk["pikap"]._mi.size() >= 3)
+	u0 = g.uang
+	await _tekan()
+	cek("pabrik membeli biji-bijian, 3 kredit", g.uang == u0 + 768 * 3, "%d" % (g.uang - u0))
 	g.muat["pikap"] = {"jagung": 14 * 48}
 	# ---------- simpanan ----------
 	var simpan := [g.uang, g.kotak, g.lahan_milik, g.stok.duplicate(), g.muat["pikap"].duplicate(), g.pikap_pos.duplicate(), g.buku.size(), main.ladang.lahan[2].state]

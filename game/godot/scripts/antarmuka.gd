@@ -276,7 +276,7 @@ func _isi_langkah() -> void:
 		return
 	_kini["l_judul"].text = Bahasa.t(L["judul"])
 	_kini["l_ket"].text = Bahasa.t(L["ket"])
-	_kini["l_punya"].text = Bahasa.t("%d kredit") % g.uang + "   " + Bahasa.t("%d paket benih") % g.seeds + ("   " + Bahasa.t("%d kotak dibawa") % g.muat.values().reduce(func(n: int, q: Dictionary) -> int: return n + Usaha.jml_kotak(q), 0) if g.muatan > 0 else "")
+	_kini["l_punya"].text = Bahasa.t("%d kredit") % g.uang + "   " + Bahasa.t("%d paket benih") % _jml_benih() + ("   " + Bahasa.t("%d kotak dibawa") % g.muat.values().reduce(func(n: int, q: Dictionary) -> int: return n + Usaha.jml_kotak(q), 0) if g.muatan > 0 else "")
 	var ada: bool = L["tuju"] != Vector3.INF
 	var a := Stasiun.koord(main.player.global_position)
 	var b := Stasiun.koord(L["tuju"]) if ada else a
@@ -376,7 +376,7 @@ func perbarui(dt: float, prompt: Array) -> void:
 	var dekat: bool = Vector2(Stasiun.bungkus(k.x - 231.0), k.y - 7281.0).length() < 260.0
 	_kini["tani"].visible = dekat
 	if dekat:
-		_kini["tani"].text = Bahasa.t("Benih %d   Kotak %d/%d   Air %d/%d   Bahan %d") % [g.seeds, g.kotak_pakai(), g.kotak, int(g.water_tank), int(g.tank_cap), g.materials]
+		_kini["tani"].text = Bahasa.t("Benih %d   Kotak %d/%d   Air %d/%d   Bahan %d") % [_jml_benih(), g.kotak_pakai(), g.kotak, int(g.water_tank), int(g.tank_cap), g.materials]
 	_isi_langkah()
 	var l := ""
 	var gg := ""
@@ -878,7 +878,11 @@ func _buat_setelan() -> Control:
 
 
 # ---------- buku usaha ----------
-const KODE_BUKU := {"jual_toko": "Jual ke toko GROCER", "jual_pasar": "Jual ke New York Market", "jual_tani": "Jual ke Nile Park Farmers Market", "jual_pabrik": "Jual ke Harvest Mill", "benih_jagung": "Benih jagung", "kotak": "Kotak panen", "rak": "Rak motor", "lahan": "Sewa lahan", "pikap": "Pikap"}
+const KODE_BUKU := {"jual_toko": "Jual ke toko GROCER", "jual_pasar": "Jual ke New York Market", "jual_tani": "Jual ke Nile Park Farmers Market", "jual_pabrik": "Jual ke Harvest Mill", "benih_jagung": "Benih jagung", "benih_gandum": "Benih gandum", "benih_kedelai": "Benih kedelai", "benih_sorgum": "Benih sorgum", "kotak": "Kotak panen", "rak": "Rak motor", "lahan": "Sewa lahan", "pikap": "Pikap", "armada": "Pikap dengan sopir", "sopir": "Upah sopir"}
+
+
+static func _jml_benih() -> int:
+	return GameState.benih.values().reduce(func(a, b): return a + int(b), 0)
 
 
 func _buat_usaha() -> Control:
@@ -929,6 +933,34 @@ func _buat_usaha() -> Control:
 		tb.modulate.a = 0.45 if tb.disabled else 1.0
 		baris.add_child(tb)
 		kiri.add_child(baris)
+	for i in range(g.armada.size()):
+		var bs := HBoxContainer.new()
+		bs.add_theme_constant_override("separation", 14)
+		var tk := VBoxContainer.new()
+		tk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tk.add_theme_constant_override("separation", 0)
+		tk.add_child(_label(Bahasa.t("Pikap %d dan sopir") % (i + 2), 16, TEKS, _h_med))
+		var isi: int = Usaha.jml_kotak(g.armada[i]["muat"])
+		tk.add_child(_label(main.armada.keadaan(i) + ((", " + Bahasa.t("%d kotak") % isi) if isi > 0 else ""), 14, REDUP))
+		bs.add_child(tk)
+		var tj: String = g.armada[i]["tujuan"]
+		bs.add_child(_tombol(Bahasa.t("Antar ke %s") % Bahasa.t(Usaha.PEMBELI[tj]["nama"]) if tj != "" else Bahasa.t("Tidak mengantar"), func(): main.armada.ganti_tujuan(i); buka("usaha"), 250.0))
+		kiri.add_child(bs)
+	kiri.add_child(_label("Benih dan harga jual", 17, Color.WHITE, _h_semi))
+	var hb := GridContainer.new()
+	hb.columns = 6
+	hb.add_theme_constant_override("h_separation", 16)
+	hb.add_theme_constant_override("v_separation", 3)
+	kiri.add_child(hb)
+	for x in ["Tanaman", "Benihmu", "Harga benih", "Toko", "Pasar", "Pabrik"]:
+		hb.add_child(_label(x, 13, REDUP))
+	for x: String in Usaha.terbuka():
+		var td: Dictionary = Usaha.TANAMAN[x]
+		hb.add_child(_label(String(td["nama"]).capitalize(), 14, TEKS, _h_med))
+		for y in [int(g.benih.get(x, 0)), td["benih"], Usaha.PEMBELI["toko"]["harga"][x], Usaha.PEMBELI["pasar"]["harga"][x], Usaha.PEMBELI["pabrik"]["harga"][x]]:
+			hb.add_child(_label(str(y), 14))
+	if Usaha.berikut() != "":
+		kiri.add_child(_label(Bahasa.t("Benih %s dijual setelah %d kotak terjual.") % [Bahasa.t(Usaha.TANAMAN[Usaha.berikut()]["nama"]), int(Usaha.TANAMAN[Usaha.berikut()]["buka"])], 14, REDUP))
 	var kanan := VBoxContainer.new()
 	kanan.custom_minimum_size.x = 350
 	kanan.add_theme_constant_override("separation", 6)

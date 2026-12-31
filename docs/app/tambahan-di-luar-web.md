@@ -28,7 +28,8 @@ yang dipindah atau dibuang karenanya.
 | Lampu di bibir kolam air mancur dan di bawah atap halte trem menerangi lantainya | New York, 8 halte trem | `lampu_lapak.gd` |
 | Pengunjung alun-alun ditambah sampai 56 orang (dulu 34) | alun-alun kota | `n` di `alun_orang.gd` |
 | Putaran bertani: tidur, uang, antar panen, beli benih, penunjuk langkah | Rumah Cooper, ladang, toko GROCER tepi New York | `putaran-harian.md`; penunjuk di Setelan |
-| Usaha antar panen: lahan sewa, kotak, pikap, buku usaha | tepi ladang jagung sebelah halaman | `putaran-harian.md`; papan LOT 1 sampai 4 |
+| Usaha antar panen: lahan sewa, kotak, pikap, buku usaha, empat tanaman | tepi ladang jagung sebelah halaman | `putaran-harian.md`; papan LOT 1 sampai 4 |
+| Dua pikap bersopir milik pemain di antara lalu lintas | halaman Rumah Cooper, jalan trem | `armada.gd` |
 | Papan beli, penerima, dan tumpukan kotak di dua pasar; papan nama Harvest Mill di satu gudang | New York Market, Nile Park Farmers Market, gudang utilitas di s 42,6 za 6.673 | `titik_jual.gd`, `putaran-harian.md` |
 | Ranjang, nakas, dan karpet di dalam Rumah Cooper | Rumah Cooper | `_pasang_ranjang` di `hari_tani.gd` |
 | Penjaga, rak benih, serta peti jagung dan papan tulis di trotoar | satu toko GROCER | `_isi_toko` di `hari_tani.gd` |

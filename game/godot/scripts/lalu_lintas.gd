@@ -61,6 +61,85 @@ class Bus:
 	var papan: Array = []
 	var lajur: Lajur
 
+## Pikap armada pemain (armada.gd) yang menumpang di hitungan ini: ikut antre, berhenti di lampu merah, dan menjadi penghalang bagi mobil lain.
+## Jalannya lajur biasa (lajur, u = letak poros depan) atau jalur bebas (titik, d). Selalu digambar bersama pikap lalu lintas.
+class Titip:
+	var lajur: Lajur = null
+	var u := 0.0
+	var tuju := 0.0                                                       # u tempat berhenti di lajur
+	var titik := PackedVector2Array()                                     # jalur bebas (s, za)
+	var d := 0.0
+	var pj := 0.0
+	var jeda := []                                                        # [jarak, lajur-lajur yang diberi jalan, za penyeberangan rel atau INF]
+	var _i := 0
+	var lama := 0.0
+	var v := 0.0
+	var v0 := 14.0
+	var ac := 0.0
+	var gulir := 0.0
+	var diam := true
+	var mundur := false                                                   # jalur ditempuh dengan bak di depan
+	var warna := Color.WHITE
+	var muka := Vector2.ZERO                                              # poros depan dan belakang, s boleh keluar 0..KEL
+	var blk := Vector2.ZERO
+	var kini := []                                                        # potret: Transform3D, laju, percepatan
+
+	func taruh(s: float, za: float, yaw: float) -> void:
+		lajur = null
+		titik = PackedVector2Array()
+		diam = true
+		v = 0.0
+		ac = 0.0
+		var h := Vector2(sin(yaw), cos(yaw))
+		muka = Vector2(s, za) + h * 1.775
+		blk = Vector2(s, za) - h * 1.775
+
+	func jalur(p: PackedVector2Array, laju: float, jeda_ := [], mundur_ := false) -> void:
+		lajur = null
+		mundur = mundur_
+		titik = PackedVector2Array([blk if mundur else muka])
+		titik.append_array(p)
+		d = 0.0
+		pj = 0.0
+		for i in range(1, titik.size()):
+			pj += titik[i - 1].distance_to(titik[i])
+		jeda = jeda_
+		_i = 0
+		lama = 0.0
+		v0 = laju
+		diam = false
+
+	func di_lajur(l: Lajur, u_: float, tuju_: float) -> void:
+		lajur = l
+		mundur = false
+		u = u_
+		tuju = tuju_
+		v0 = 14.5
+		diam = false
+
+	func pada(x: float) -> Vector2:
+		for i in range(1, titik.size()):
+			var p := titik[i - 1].distance_to(titik[i])
+			if x <= p or i == titik.size() - 1:
+				return titik[i - 1].lerp(titik[i], clampf(x / maxf(p, 0.01), 0.0, 1.0))
+			x -= p
+		return muka
+
+	func jauh_lajur(l: Lajur, u_: float) -> void:                          # poros depan di u_ tanpa berbelok
+		var a := l.seg0 + (u_ if l.dir > 0.0 else l.pj - u_)
+		muka = Vector2(l.garis + l.lat * l.dir, a)
+		blk = muka - Vector2(0, l.dir * 3.55)
+
+	func tengah() -> Vector2:
+		return (muka + blk) * 0.5
+
+	func arah() -> float:
+		return atan2(muka.x - blk.x, muka.y - blk.y)
+
+
+var titipan: Array[Titip] = []
+var sela: Callable                                                        # dipanggil di utas utama saat utas kerja menganggur
+var trem_z := Vector2(1e9, 0.0)
 var peta: Peta
 var pemain
 var trem                                                                # Trem: untuk palang perlintasan
@@ -81,6 +160,7 @@ var _badan: Array = []                                                   # kotak
 var _dekat := PackedFloat32Array()                                        # s, za, vs, vz, setengah panjang, setengah lebar (mobil dekat)
 var _titik := Vector4.ZERO                                                # s, za, laju s, laju za pemain
 var _lebar_pemain := 0.35
+var _halang: Array = []                                                  # [s, za, laju s, laju za, setengah panjang, setengah lebar, Titip]
 var ms_orang := 0.0
 var orang: Orang                                          # pejalan kaki, dilangkahkan di utas yang sama
 var _bebas := true
@@ -337,6 +417,15 @@ func _sisip(l: Lajur, j: int, paksa: bool) -> bool:
 
 
 func _langkah_semua(dt: float, t: float, semua := false) -> void:
+	_halang = [[_titik.x, _titik.y, _titik.z, _titik.w, 0.6, _lebar_pemain, null]]
+	for T in titipan:
+		var c := T.tengah()
+		var hd := (T.muka - T.blk).normalized() * (-T.v if T.mundur else T.v)
+		_halang.append([c.x, c.y, hd.x, hd.y, 2.9, 0.95, T])
+	for T in titipan:
+		var n := ceili(dt / 0.12)
+		for i in range(n):
+			_langkah_titip(T, dt / n, t)
 	for l in lajur:
 		var d := absf(Stasiun.bungkus(l.garis - _titik.x)) if l.tipe == 0 else absf(l.garis - _titik.y)
 		if semua or d < JAUH + 60.0:
@@ -354,6 +443,91 @@ func _langkah_semua(dt: float, t: float, semua := false) -> void:
 					_langkah(l, x / 3.0, t)
 
 
+static func _rem(T: Titip, g: float, vl: float, s0: float) -> float:
+	var ss := (s0 + maxf(0.0, T.v * 1.3 + T.v * (T.v - vl) / SQ)) / maxf(g, 0.05)
+	return -A * ss * ss
+
+
+## Pikap armada: laju IDM yang sama dengan mobil lain, belakangnya mengikuti poros depan seperti truk sungguhan.
+func _langkah_titip(T: Titip, h: float, t: float) -> void:
+	if T.diam:
+		T.v = 0.0
+		T.ac = 0.0
+		return
+	var r := T.v / T.v0
+	r *= r
+	var tambah := 0.0
+	var l := T.lajur
+	if l:
+		for j in range(l.n):
+			if l.ada[j]:
+				var g := fposmod(l.u[j] - T.u, l.pj) - l.pan[j] * 0.5 - 0.9
+				if g < PANDANG:
+					tambah = minf(tambah, _rem(T, g, l.v[j], 2.0))
+		for q in l.henti:
+			var ds := fposmod(q[0] - T.u - 1.0, l.pj)
+			if ds < PANDANG:
+				var lm := lampu(q[1], q[2], 0, t)
+				if (lm == 2 and ds > T.v * T.v / 14.0) or (lm == 1 and ds > T.v * T.v / 7.0 + 1.0):
+					tambah = minf(tambah, _rem(T, ds, 0.0, 0.8))
+		tambah = minf(tambah, _rem(T, maxf(T.tuju - T.u, 0.0) + 0.6, 0.0, 0.3))
+	else:
+		tambah = minf(tambah, _rem(T, T.pj - T.d + 0.4, 0.0, 0.2))
+		if T._i < T.jeda.size():
+			var q: Array = T.jeda[T._i]
+			var sisa: float = q[0] - T.d
+			if sisa < 0.8:
+				T.lama += h
+				if T.lama > 25.0 or _sepi(q):
+					T._i += 1
+					T.lama = 0.0
+			if T._i < T.jeda.size():
+				tambah = minf(tambah, _rem(T, maxf(sisa, 0.0) + 0.3, 0.0, 0.3))
+	var hd := (T.muka - T.blk).normalized() * (-1.0 if T.mundur else 1.0)
+	var uj := T.blk if T.mundur else T.muka
+	for o in _halang:                                                     # pemain dan pikap lain di depan
+		if o[6] == T:
+			continue
+		var k := Vector2(Stasiun.bungkus(o[0] - uj.x), o[1] - uj.y)
+		var dp := k.dot(hd)
+		if dp > 0.0 and dp < 40.0 and absf(k.x * hd.y - k.y * hd.x) < 1.0 + o[5]:
+			tambah = minf(tambah, _rem(T, dp - o[4] - 0.9, maxf(Vector2(o[2], o[3]).dot(hd), 0.0), 1.5))
+	var a := maxf(-9.0, A * (1.0 - r * r) + tambah)
+	var vb := maxf(0.0, T.v + a * h)
+	T.ac = (vb - T.v) / h
+	T.v = vb
+	T.gulir = fposmod(T.gulir + (-vb if T.mundur else vb) * h, 1000.0)
+	var m: Vector2
+	if l:
+		T.u += vb * h
+		m = Vector2(l.garis + l.lat * l.dir, l.seg0 + (T.u if l.dir > 0.0 else l.pj - T.u))
+		if T.tuju - T.u < 0.8:
+			T.diam = true
+	else:
+		T.d += vb * h
+		m = T.pada(T.d)
+		if T.pj - T.d < 0.5:
+			T.diam = true
+	if T.mundur:
+		T.blk = m
+		T.muka = m - (m - T.muka).normalized() * 3.55
+	else:
+		T.muka = m
+		T.blk = m - (m - T.blk).normalized() * 3.55
+
+
+## Aman menyeberang atau masuk jalur: tidak ada mobil yang akan lewat dalam empat detik, dan trem masih jauh.
+func _sepi(q: Array) -> bool:
+	for w in q[1]:
+		var l: Lajur = w[0]
+		for j in range(l.n):
+			if l.ada[j]:
+				var x := fposmod(l.u[j] - w[1] + l.pj * 0.5, l.pj) - l.pj * 0.5
+				if x < 9.0 and x > -9.0 - l.v[j] * 4.0:
+					return false
+	return absf(trem_z.x - q[2]) > 25.0 + absf(trem_z.y) * 6.0
+
+
 func _langkah(l: Lajur, h: float, t: float) -> void:
 	var n := l.n
 	var pj := l.pj
@@ -369,14 +543,14 @@ func _langkah(l: Lajur, h: float, t: float) -> void:
 	var nh := hs.size()
 	var sumbu := l.tipe
 	# pemain di lajur ini menjadi penghalang
-	var up := -1.0
 	var pos_p := _s_za(l, 0.0, l.lat)
-	var selisih := absf(Stasiun.bungkus(_titik.x - pos_p.x)) if l.tipe == 0 else absf(_titik.y - pos_p.y)
-	if selisih < 1.35 + _lebar_pemain:
-		var a := (_titik.y if l.tipe == 0 else _titik.x) - l.seg0
-		a = a if l.tipe == 0 else fposmod(a, pj)
-		up = a if l.dir > 0.0 else pj - a
-	var vp := (_titik.w if l.tipe == 0 else _titik.z) * l.dir
+	var hal: Array = []                                                   # [u, laju, jarak depan]
+	for o in _halang:
+		var selisih := absf(Stasiun.bungkus(o[0] - pos_p.x)) if l.tipe == 0 else absf(o[1] - pos_p.y)
+		if selisih < 1.35 + o[5]:
+			var a: float = (o[1] if l.tipe == 0 else o[0]) - l.seg0
+			a = a if l.tipe == 0 else fposmod(a, pj)
+			hal.append([a if l.dir > 0.0 else pj - a, (o[3] if l.tipe == 0 else o[2]) * l.dir, o[4]])
 	# mobil di depan yang menyala, dicari dari belakang ke depan supaya sekali jalan
 	var depan := -1
 	for q in range(n):
@@ -399,10 +573,10 @@ func _langkah(l: Lajur, h: float, t: float) -> void:
 				var ss := (2.0 + maxf(0.0, vj * 1.3 + vj * (vj - v[depan]) / SQ)) / maxf(g, 0.05)
 				tambah = -A * ss * ss
 		depan = j
-		if up >= 0.0:
-			var g := fposmod(up - uj, pj) - pan[j] * 0.5 - 0.6
+		for o in hal:
+			var g: float = fposmod(o[0] - uj, pj) - pan[j] * 0.5 - o[2]
 			if g > -3.0 and g < 60.0:
-				var ss := (1.5 + maxf(0.0, vj * 1.3 + vj * (vj - maxf(vp, 0.0)) / SQ)) / maxf(g, 0.05)
+				var ss := (1.5 + maxf(0.0, vj * 1.3 + vj * (vj - maxf(o[1], 0.0)) / SQ)) / maxf(g, 0.05)
 				tambah = minf(tambah, -A * ss * ss)
 		if nh > 0:
 			var st: Array = hs[si[j]]
@@ -526,6 +700,30 @@ func _susun() -> Dictionary:
 			if d < 45.0 * 45.0 and dekat.size() < 96:
 				var hd := Vector2(0.0, l.dir) if l.tipe == 0 else Vector2(l.dir, 0.0)
 				dekat.append_array([s, za, hd.x * l.v[j], hd.y * l.v[j], SETENGAH[t], 0.95, yaw, h])
+	for T in titipan:                                                      # pikap armada: gambar, bayangan, sorot, dan kotak tabrakannya sama dengan pikap lain
+		var c := T.tengah()
+		var yaw := T.arah()
+		var h := peta.tinggi(c.x, c.y)
+		var hd := Vector2(sin(yaw), cos(yaw))
+		var l := atan2(peta.tinggi(c.x + hd.x * 1.775, c.y + hd.y * 1.775) - peta.tinggi(c.x - hd.x * 1.775, c.y - hd.y * 1.775), 3.55)
+		var m := Stasiun.di(c.x, c.y, h, yaw)
+		m.basis = m.basis * Basis(Vector3.RIGHT, -l)
+		var ar := -1.0 if T.mundur else 1.0
+		T.kini = [m, T.v * ar, T.ac * ar]
+		var d := Vector2(Stasiun.bungkus(c.x - ps), c.y - pz).length()
+		if d > JAUH:
+			continue
+		var b := m.basis
+		var br := 1.0 if not T.diam and (T.ac < -0.6 or T.v < 0.3) else 0.0
+		var x := PackedFloat32Array([b.x.x, b.y.x, b.z.x, m.origin.x, b.x.y, b.y.y, b.z.y, m.origin.y, b.x.z, b.y.z, b.z.z, m.origin.z, T.warna.r, T.warna.g, T.warna.b, 1.0, T.v * ar, T.gulir, br, T.ac * ar])
+		buf[12 if d < DEKAT else 13 if d < SEDANG else 14].append_array(x)
+		if d < 55.0:
+			bayang[4].append_array(x)
+		if d < 350.0 and not T.diam:
+			x[12] = SETENGAH[4]
+			sorot.append_array(x)
+		if d < 45.0 and dekat.size() < 96:
+			dekat.append_array([c.x, c.y, hd.x * T.v * ar, hd.y * T.v * ar, SETENGAH[4], 0.95, yaw, h])
 	var letak: Array = []                                                  # bus di mana pun tetap punya letak (untuk peta)
 	for l in lajur:
 		for j in l.bus:
@@ -658,6 +856,8 @@ func perbarui(dt: float) -> void:
 		if orang:
 			orang.terapkan()
 	if _tugas < 0 and waktu - _t_potret >= 0.085:
+		if sela.is_valid():
+			sela.call()
 		var kk := Stasiun.koord(pemain.global_position)
 		var gr := Vector2(Stasiun.bungkus(kk.x - _titik.x), kk.y - _titik.y) / maxf(waktu - _lewat, 0.05)
 		if gr.length() > 60.0:
@@ -673,6 +873,7 @@ func perbarui(dt: float) -> void:
 		_kepadatan(lompat)
 		if trem:
 			tutup = trem.tutup.duplicate()
+			trem_z = Vector2(trem.za, trem.laju)
 		var d := waktu - _lewat
 		_lewat = waktu
 		if orang:

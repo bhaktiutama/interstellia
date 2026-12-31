@@ -356,3 +356,90 @@ func _pabrik() -> void:
 
 func _pabrik2() -> void:
 	_ke_jual("pabrik", Vector3(-0.8, 0.02, 4.4), Vector3(0.4, 1.0, 0))
+
+
+func _tanaman_campur() -> void:
+	GameState.terjual = 40 * 48
+	GameState.lahan_milik = 4
+	main.ladang.atur_lahan()
+	for i in range(4):
+		var h: Lahan = main.ladang.lahan[i]
+		h.state = 2
+		h.tumbuh = 3.0
+		h.tanaman = Usaha.URUT[i]
+		h.pilihan = h.tanaman
+		h.isi_dari = 0.0
+		h.isi_sampai = 1.0
+		h.tanam_n = Usaha.tanaman_lahan(i)
+		h.sisa = h.tanam_n
+		h.berubah = true
+	GameState.kotak = 24
+	GameState.stok = {"jagung": 4 * 48, "gandum": 4 * 48, "kedelai": 4 * 48, "sorgum": 4 * 48}
+
+
+func _tanaman4() -> void:
+	_bersih()
+	main.player.camera.fov = 70.0
+	_tanaman_campur()
+	_lihat(_di(231.4, 7289.0, 0.0), _di(222.0, 7306.0, 0.6))
+
+
+func _isi4() -> void:
+	_bersih()
+	main.player.camera.fov = 70.0
+	_tanaman_campur()
+	GameState.stok = {"jagung": 1 * 48, "gandum": 5 * 48, "kedelai": 4 * 48, "sorgum": 4 * 48}
+	_lihat(_di(230.3, 7286.2, 0.0), _di(228.6, 7287.5, 0.6))
+
+
+func _isi5() -> void:
+	_isi4()
+	main.player.camera.fov = 30.0
+
+
+func _buku4() -> void:
+	_isi4()
+	main.layar.buka("usaha")
+
+
+func _di(s: float, za: float, y: float) -> Vector3:
+	return Stasiun.pos(s, za, main.peta.tinggi(s, za) + y)
+
+
+## Armada dibekukan di langkah tertentu, lalu difoto.
+func _pasang_armada(fase: Array, u: Array, ke := "pabrik") -> void:
+	_bersih()
+	main.player.camera.fov = 70.0
+	_tanaman_campur()
+	GameState.kotak = 70
+	GameState.pikap = 1
+	main.tani.muatan.pasang_pikap()
+	GameState.armada = []
+	for i in range(2):
+		GameState.armada.append({"muat": {"jagung": 5 * 48, "gandum": 4 * 48, "kedelai": 4 * 48, "sorgum": 3 * 48} if fase[i] < 5 else {}, "tujuan": "", "ke": ke, "fase": fase[i], "u": u[i], "tunggu": 9.0})
+	main.armada.pulihkan()
+
+
+func _armada1() -> void:
+	_pasang_armada([0, 0], [0.0, 0.0])
+	_lihat(_di(247.0, 7281.5, 0.0), _di(238.0, 7290.0, 0.7))
+
+
+func _armada2() -> void:
+	_pasang_armada([3, 3], [1120.0, 1100.0])
+	_lihat(_di(-19.5, 6717.0, 0.0), _di(-14.6, 6727.0, 0.9))
+
+
+func _armada3() -> void:
+	_pasang_armada([5, 5], [0.0, 0.0])
+	var z: float = main.armada._za_tepi(0, "pabrik")
+	_lihat(_di(9.0, z - 9.0, 0.0), _di(20.0, z + 1.0, 1.4))
+
+
+func _armada4() -> void:
+	_pasang_armada([5, 3], [0.0, 3000.0])
+	GameState.uang = 6240
+	GameState.buku = [[4, "jual_pabrik", 768, 2072], [4, "sopir", 1, -40], [4, "armada", 1, -1000], [5, "benih_gandum", 24, -192], [5, "jual_pasar", 384, 1152], [5, "sopir", 1, -40]]
+	GameState.armada[0]["tujuan"] = "pabrik"
+	GameState.armada[1]["tujuan"] = "pasar"
+	main.layar.buka("usaha")

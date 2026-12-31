@@ -24,6 +24,19 @@ static func siapkan(distrik: DistrikCooper, mesh_tongkol: Array, bahan_tongkol: 
 	n.free()
 	_bahan_peti = distrik.bahan("Peti", LadangTani.F)
 	_isi = {"jagung": {"mesh": mesh_tongkol, "bahan": bahan_tongkol, "letak": LadangTani.letak_tongkol, "banyak": 48}}
+	var b: Node3D = load(LadangTani.F + "Butir.glb").instantiate()
+	var mb := []
+	for l in range(2):
+		mb.append((b.find_child("*LOD%d" % l, true, false) as MeshInstance3D).mesh)
+	b.free()
+	var sh: Shader = load("res://shaders/butir.gdshader")
+	for k: String in ["gandum", "kedelai", "sorgum"]:         # biji-bijian: satu karung per kotak
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("warna", load(LadangTani.F + "T_Butir_%s_Warna.webp" % k.capitalize()))
+		m.set_shader_parameter("rinci", load(LadangTani.F + "T_Butir_%s_Rinci.webp" % k.capitalize()))
+		m.set_shader_parameter("jenuh", 0.68 if k == "sorgum" else 1.0)
+		_isi[k] = {"mesh": mb, "bahan": m, "banyak": 1}
 
 
 static func _baru(m: Mesh, b: Material, a: float, z: float, data: bool, induk: Node3D, bayang: bool) -> MultiMesh:
@@ -77,6 +90,10 @@ func atur(isi: Dictionary, letak: Array, kosong := 0) -> void:
 		var c: Array[Color] = []
 		var b: int = _isi[k]["banyak"]
 		for q in per[k]:
+			if _isi[k]["banyak"] == 1:                         # letak karung = letak kotak; tinggi isi di shader
+				t.append(q[0])
+				c.append(Color(fposmod(q[3] * 0.618, 1.0), float(q[1]), 1.0 if q[2] else 0.0, 0))
+				continue
 			var l: Array = _isi[k]["letak"].call(5 + q[3] % 4)
 			var n := maxi(1, roundi(b * float(q[1])))
 			for i in range(b / 2 if q[2] and n > b / 2 else 0, n):      # peti yang tertindih: hanya lapis atasnya yang terlihat dari sela papan

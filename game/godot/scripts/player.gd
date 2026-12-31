@@ -134,6 +134,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if t and t.has_method("interact"):
 				interacted.emit(t.interact())
 		KEY_G:
+			if aksi and aksi.has_method("ganti_benih") and aksi.ganti_benih():
+				return
 			var t2 = target()
 			if t2 and t2.has_method("toggle_irrigation"):
 				interacted.emit(t2.toggle_irrigation())

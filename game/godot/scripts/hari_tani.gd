@@ -30,6 +30,8 @@ var _peti_toko: TumpukanPeti                              # tiga kotak terakhir 
 var _letak_toko: Array = []
 var muatan: Muatan
 var titik: TitikJual
+var benih_pilih := ""                                     # benih yang diminta di meja penjual; kosong = menurut kebutuhan lahan
+var _kabar_benih := ""
 var _bawa: Node3D
 var _tumpuk_tangan: TumpukanPeti
 var _tanda: Sprite3D
@@ -54,6 +56,7 @@ func pasang(m) -> void:
 	add_child(titik)
 	titik.pasang(m)
 	_pasang_ranjang()
+	GameState.tanaman_baru.connect(func(k: String) -> void: _kabar_benih = k)
 	_cari_toko()
 	_isi_toko()
 	_buat_bawaan()
@@ -270,16 +273,24 @@ func langkah() -> Dictionary:
 		var dk: bool = pemain.global_position.distance_to(ke) < 60.0
 		var ket := ("Masuk, lalu tekan E di meja kasir." if pb == "toko" else "Tekan E di papannya. Isi kendaraan dalam 60 m ikut terjual.") if dk else ("Lurus di jalan trem." if pemain.kendaraan else "C memanggil motor. M membuka peta.")
 		return {"judul": "Antar %d kotak ke %s" % [ada, Usaha.PEMBELI[pb]["nama"]], "ket": ket, "tuju": ke, "tempat": pb}
-	if jauh < 80.0 and _butuh_benih() > 0 and g.uang >= g.HARGA_BENIH:
-		return {"judul": "Beli benih di toko %s" % NAMA_TOKO, "ket": "Satu paket %d kredit, cukup untuk 12 tanaman." % g.HARGA_BENIH, "tuju": pintu_toko, "tempat": "toko"}
-	if not siap.is_empty() and g.store_ruang("jagung") > 0:
-		return {"judul": "Panen jagung", "ket": "Lihat petak yang siap, lalu tekan E.", "tuju": _petak(siap), "tempat": "ladang"}
+	var bk := _benih_kurang()
+	if bk != "" and g.uang >= _harga_benih(bk):
+		var dekat := "toko" if jauh < 80.0 else ""
+		for id: String in titik.titik:
+			if pemain.global_position.distance_to(titik.titik[id]["o"].origin) < 80.0:
+				dekat = id
+		if dekat != "":
+			return _langkah_benih(bk, dekat)
+	var bisa := siap.filter(func(p): return g.store_ruang(_tanaman(p)) > 0)
+	if not bisa.is_empty():
+		return {"judul": "Panen %s" % Usaha.TANAMAN[_tanaman(_terdekat(bisa))]["nama"], "ket": "Lihat petak yang siap, lalu tekan E.", "tuju": _petak(bisa), "tempat": "ladang"}
 	if not siap.is_empty() and g.uang >= 8 and di_ladang < 120.0:
 		return {"judul": "Beli kotak panen", "ket": "Semua kotakmu penuh. Tekan P untuk membuka buku usaha.", "tuju": Vector3.INF, "tempat": "buku"}
 	if not mati.is_empty():
 		return {"judul": "Bersihkan petak yang mati", "ket": "Lihat petaknya, lalu tekan E.", "tuju": _petak(mati), "tempat": "ladang"}
-	if not kosong.is_empty() and g.seeds > 0:
-		return {"judul": "Tanam benih", "ket": "Lihat tanah di petak, lalu tekan E. Benihmu %d paket." % g.seeds, "tuju": _petak(kosong), "tempat": "ladang"}
+	var tanam := kosong.filter(func(p): return int(g.benih.get(_pilihan(p), 0)) > 0)
+	if not tanam.is_empty():
+		return {"judul": "Tanam benih", "ket": "Lihat tanah di petak, lalu tekan E. Benihmu %d paket." % g.benih.values().reduce(func(a, b): return a + b, 0), "tuju": _petak(tanam), "tempat": "ladang"}
 	if not kering.is_empty() and g.water_tank >= 8.0:
 		return {"judul": "Siram tanaman", "ket": "Tanah perlu basah sampai pagi. Lihat petaknya, lalu tekan E.", "tuju": _petak(kering), "tempat": "ladang"}
 	if di_ladang < 120.0:
@@ -290,12 +301,12 @@ func langkah() -> Dictionary:
 		if kn != "":
 			return {"judul": "Muat kotak ke %s" % Muatan.NAMA[kn], "ket": "%d kotak di samping ladang. Tekan E di tumpukannya." % stok, "tuju": tempat_peti(), "tempat": "peti"}
 		return {"judul": "Angkat kotak panen", "ket": "%d kotak di samping ladang. Parkir kendaraan di dekatnya untuk memuat lebih banyak." % stok if stok > 1 else "Kotaknya di samping ladang. Mendekat, lalu tekan E.", "tuju": tempat_peti(), "tempat": "peti"}
-	if not kosong.is_empty() and g.uang >= g.HARGA_BENIH:
-		return {"judul": "Beli benih di toko %s" % NAMA_TOKO, "ket": "Satu paket %d kredit, cukup untuk 12 tanaman." % g.HARGA_BENIH, "tuju": pintu_toko, "tempat": "toko"}
+	if not kosong.is_empty() and bk != "" and g.uang >= _harga_benih(bk):
+		return _langkah_benih(bk, "toko" if g.lahan_milik == 0 else "pabrik")
 	if kosong.size() == main.plots.size():
 		return {"judul": "Minta benih di toko %s" % NAMA_TOKO, "ket": "Benih dan uangmu habis. Toko memberi satu paket untuk mulai lagi.", "tuju": pintu_toko, "tempat": "toko"}
 	var r := _ranjang_dekat()
-	return {"judul": "Tidur sampai pagi", "ket": ("Jagung siap besok pagi." if sisa <= 1 else "Jagung siap setelah %d kali tidur." % sisa) + " " + r[1], "tuju": r[0], "tempat": "ranjang"}
+	return {"judul": "Tidur sampai pagi", "ket": ("Tanaman siap besok pagi." if sisa <= 1 else "Tanaman siap setelah %d kali tidur." % sisa) + " " + r[1], "tuju": r[0], "tempat": "ranjang"}
 
 
 func _kotak_dibawa() -> int:
@@ -335,12 +346,68 @@ func _saran_beli(stok: int) -> Dictionary:
 	return {}
 
 
-## Paket benih yang kurang untuk menanami semua petak dan lahan.
-func _butuh_benih() -> int:
-	var n: int = -GameState.seeds
+static func _harga_benih(k: String) -> int:
+	return int(Usaha.TANAMAN[k]["benih"])
+
+
+static func _tanaman(p) -> String:
+	return p.tanaman if p is Lahan else "jagung"
+
+
+static func _pilihan(p) -> String:
+	return p.pilihan if p is Lahan else "jagung"
+
+
+func _langkah_benih(k: String, p: String) -> Dictionary:
+	var nm: String = Usaha.TANAMAN[k]["nama"]
+	return {"judul": "Beli benih di %s" % Usaha.PEMBELI[p]["nama"] if k == "jagung" else "Beli benih %s di %s" % [nm, Usaha.PEMBELI[p]["nama"]], "ket": "Satu paket %d kredit, cukup untuk 12 tanaman." % _harga_benih(k), "tuju": _letak_pembeli(p), "tempat": p}
+
+
+## Paket benih tanaman k yang kurang untuk menanami semua petak dan lahan yang memilihnya.
+func _butuh_benih(k := "jagung") -> int:
+	var n: int = -int(GameState.benih.get(k, 0))
 	for p in main.plots:
-		n += p.paket() if p is Lahan else 1
+		if _pilihan(p) == k:
+			n += p.paket() if p is Lahan else 1
 	return maxi(n, 0)
+
+
+## Tanaman yang benihnya kurang, menurut urutan; "" bila cukup semua.
+func _benih_kurang() -> String:
+	for k: String in Usaha.terbuka():
+		if _butuh_benih(k) > 0:
+			return k
+	return ""
+
+
+## Benih yang ditawarkan di meja penjual: pilihan pemain (G), atau yang sedang kurang.
+func _benih_meja() -> String:
+	if benih_pilih != "":
+		return benih_pilih
+	var k := _benih_kurang()
+	return "jagung" if k == "" else k
+
+
+func _jml_benih(k: String) -> int:
+	return clampi(_butuh_benih(k), 1, maxi(GameState.uang / _harga_benih(k), 1))
+
+
+## G di meja penjual: benih tanaman lain. Benar bila tombolnya dipakai di sini.
+func ganti_benih() -> bool:
+	var a := aksi()
+	if a.is_empty() or not (a[0] == "benih" or a[0] == "") or Usaha.terbuka().size() < 2 or not (di_toko() or titik.dihadapi(self) != ""):
+		return false
+	var ada := Usaha.terbuka()
+	benih_pilih = ada[(ada.find(_benih_meja()) + 1) % ada.size()]
+	return true
+
+
+func _terdekat(a: Array):
+	var b = a[0]
+	for p in a:
+		if p.global_position.distance_to(pemain.global_position) < b.global_position.distance_to(pemain.global_position):
+			b = p
+	return b
 
 
 func _petak(a: Array) -> Vector3:
@@ -475,17 +542,20 @@ func _aksi_jual(p: String, k: Vector2) -> Array:
 	var ket := ""
 	if w.any(func(q: Dictionary) -> bool: return Usaha.satuan(q) > 0):
 		ket = "Pembelian hari ini sudah penuh. "
-	var n := clampi(_butuh_benih(), 1, maxi(g.uang / g.HARGA_BENIH, 1))
-	if g.uang >= g.HARGA_BENIH:
-		return ["benih", ket + "Beli %d paket benih jagung, %d kredit (uangmu %d, benih %d)" % [n, n * g.HARGA_BENIH, g.uang, g.seeds]]
+	var b := _benih_meja()
+	var nm: String = Usaha.TANAMAN[b]["nama"]
+	var n := _jml_benih(b)
+	var lain := " | G: benih lain" if Usaha.terbuka().size() > 1 else ""
+	if g.uang >= _harga_benih(b):
+		return ["benih", ket + "Beli %d paket benih %s, %d kredit (uangmu %d, benih %d)" % [n, nm, n * _harga_benih(b), g.uang, int(g.benih.get(b, 0))] + lain]
 	if _buntu():
 		return ["benih", "Minta satu paket benih"]
-	return ["", ket + "Benih jagung %d kredit, uangmu %d" % [g.HARGA_BENIH, g.uang]]
+	return ["", ket + "Benih %s %d kredit, uangmu %d" % [nm, _harga_benih(b), g.uang] + lain]
 
 
 ## Tidak punya apa pun untuk mulai lagi: benih, uang, panen, dan tanaman.
 func _buntu() -> bool:
-	if GameState.seeds > 0 or GameState.uang >= GameState.HARGA_BENIH or Usaha.satuan(GameState.stok) + GameState.muatan > 0:
+	if GameState.benih.values().any(func(n) -> bool: return int(n) > 0) or GameState.uang >= GameState.HARGA_BENIH or Usaha.satuan(GameState.stok) + GameState.muatan > 0:
 		return false
 	return main.plots.all(func(p): return p.state == 0 or p.state == 3)
 
@@ -500,16 +570,21 @@ func lakukan() -> bool:
 			mulai_tidur()
 		"angkat":
 			Usaha.pindah(g.stok, g.muat["tangan"], 1)
-			pesan.emit("Satu kotak berisi %d tongkol diangkat. Kotaknya ikut ke motor, mobil, dan trem." % Usaha.satuan(g.muat["tangan"]))
+			if g.muat["tangan"].has("jagung"):
+				pesan.emit("Satu kotak berisi %d tongkol diangkat. Kotaknya ikut ke motor, mobil, dan trem." % Usaha.satuan(g.muat["tangan"]))
+			else:
+				pesan.emit("Satu kotak %s diangkat." % Usaha.TANAMAN[g.muat["tangan"].keys()[0]]["nama"])
 			_bunyi("peti_angkat")
 		"taruh":
 			Usaha.pindah(g.muat["tangan"], g.stok, 1 << 20)
 			pesan.emit("Kotak ditaruh kembali di samping ladang.")
 			_bunyi("peti_angkat")
 		"benih":
-			var s0: int = g.seeds
-			pesan.emit(g.beli_benih(_buntu(), clampi(_butuh_benih(), 1, maxi(g.uang / g.HARGA_BENIH, 1))))
-			if g.seeds > s0:
+			var b := _benih_meja()
+			var s0: int = g.benih.values().reduce(func(x, y): return x + y, 0)
+			pesan.emit(g.beli_benih(_buntu(), _jml_benih(b), b))
+			if g.benih.values().reduce(func(x, y): return x + y, 0) > s0:
+				benih_pilih = ""
 				_bunyi("benih")
 				_simpan()
 		_:
@@ -518,6 +593,9 @@ func lakukan() -> bool:
 				var t: Array = g.jual(k, muatan.wadah(_titik(k)))
 				_isi_peti_toko()
 				pesan.emit("%d kotak terjual ke %s, %d kredit. Uangmu %d." % [t[2], Usaha.PEMBELI[k]["nama"], t[1], g.uang])
+				if _kabar_benih != "":
+					pesan.emit("Benih %s kini dijual. Tekan G di lahan yang kosong untuk memilih tanamannya." % Usaha.TANAMAN[_kabar_benih]["nama"])
+					_kabar_benih = ""
 				_bunyi("kasir")
 				_simpan()
 			elif String(a[0]).begins_with("muat_"):
@@ -560,6 +638,10 @@ func beli(id: String) -> void:
 				g.catat("pikap", 1, -h)
 				muatan.pasang_pikap()
 				pesan.emit("Pikapmu diparkir di dekat ladang. Baknya memuat %d kotak." % Usaha.MUAT["pikap"])
+			"armada":
+				g.catat("armada", 1, -h)
+				main.armada.beli()
+				pesan.emit("Pikap %d dan sopirnya siap di samping ladang. Tujuannya dipilih di buku usaha." % (g.armada.size() + 1))
 			"pulang":
 				muatan.panggil_pikap()
 				pesan.emit("Pikapmu dibawa pulang ke dekat ladang.")
@@ -583,7 +665,17 @@ func _isi_peti_toko() -> void:
 	var n: int = GameState.terjual
 	if n > 144:                                             # tiga kotak terakhir yang diantar
 		n = 97 + posmod(n - 1, 48)
-	_peti_toko.atur({"jagung": n}, _letak_toko)
+	var isi := {}
+	for k in Usaha.URUT.slice(1):                            # panen lain yang diantar hari ini ikut dipajang
+		if GameState.jual_hari.has("toko:" + k):
+			isi[k] = int(GameState.jual_hari["toko:" + k])
+	if not isi.is_empty() and GameState.jual_hari.has("toko:jagung"):
+		n = int(GameState.jual_hari["toko:jagung"])
+	elif not isi.is_empty():
+		n = 0
+	if n > 0:
+		isi["jagung"] = n
+	_peti_toko.atur(isi, _letak_toko)
 
 
 # ---------- tidur ----------

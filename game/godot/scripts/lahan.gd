@@ -138,7 +138,7 @@ func interact() -> String:
 		0:
 			var ada := int(GameState.benih.get(pilihan, 0))
 			if ada <= 0:
-				return "Benih %s habis. Beli di toko." % Usaha.TANAMAN[pilihan]["nama"]
+				return "Benih %s habis. Beli di toko, pasar, atau pabrik." % Usaha.TANAMAN[pilihan]["nama"]
 			var n := mini(ada, paket())
 			GameState.benih[pilihan] = ada - n
 			tanaman = pilihan
@@ -172,7 +172,13 @@ func interact() -> String:
 
 ## Aksi kedua (G): ganti tanaman yang akan ditanam.
 func toggle_irrigation() -> String:
-	return "Irigasi sudah termasuk sewa lahan."
+	var ada := Usaha.terbuka()
+	if state != 0 or not milik:
+		return "Irigasi sudah termasuk sewa lahan."
+	if ada.size() < 2:
+		return "Baru jagung yang bisa ditanam. Benih %s dijual setelah %d kotak terjual." % [Usaha.TANAMAN[Usaha.berikut()]["nama"], int(Usaha.TANAMAN[Usaha.berikut()]["buka"])]
+	pilihan = ada[(ada.find(pilihan) + 1) % ada.size()]
+	return "Lahan %d akan ditanami %s." % [nomor, Usaha.TANAMAN[pilihan]["nama"]]
 
 
 func prompt() -> String:
@@ -180,7 +186,8 @@ func prompt() -> String:
 		return "Lahan %d disewakan, %d kredit | P: buku usaha" % [nomor, int(ukuran["harga"])]
 	match state:
 		0:
-			return "Lahan %d | E: tanam %s, penuh dengan %d paket (kamu punya %d)" % [nomor, Usaha.TANAMAN[pilihan]["nama"], paket(), int(GameState.benih.get(pilihan, 0))]
+			var q := [nomor, Usaha.TANAMAN[pilihan]["nama"], paket(), int(GameState.benih.get(pilihan, 0))]
+			return ("Lahan %d | E: tanam %s, penuh dengan %d paket (kamu punya %d) | G: ganti tanaman" if Usaha.terbuka().size() > 1 else "Lahan %d | E: tanam %s, penuh dengan %d paket (kamu punya %d)") % q
 		1:
 			return "Lahan %d: %s, panen %d pagi lagi" % [nomor, Usaha.TANAMAN[tanaman]["nama"], sisa_pagi()]
 		2:
@@ -225,7 +232,7 @@ func data_peta() -> Vector4:
 func _segarkan() -> void:
 	peta_baru = true
 	var u := Vector2(ukuran["s1"] - ukuran["s0"], ukuran["za1"] - ukuran["za0"])
-	var t := 0.3 if state in [0, 3] or not milik else maxf(0.3, data_peta().y * 1.9)
+	var t := 0.3 if state in [0, 3] or not milik else maxf(0.3, data_peta().y * float(Usaha.TANAMAN[tanaman]["tinggi"]))
 	_kotak.size = Vector3(u.x, t, u.y)
 	_letak.position = Vector3(0, t * 0.5, 0)
 	_papan.text = ("LOT %d" % nomor) if milik else "LOT %d\nFOR LEASE" % nomor
