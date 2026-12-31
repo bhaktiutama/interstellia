@@ -12,12 +12,15 @@ const JANGKAU := 72.0
 static var jangkau := 72.0                                # menurut mutu (setelan.gd): bingkai jendela setipis satu piksel lebih baik dilukis daripada dibangun
 static var jarak_toko := 44.0                              # toko lebih dekat dari ini berisi benda sungguhan, menurut mutu; di luarnya gambar berkedalaman
 static var lod0 := 46.0                                   # batas model rinci ke model sederhana, menurut mutu
-const NAMA := ["bata_a", "bata_b", "bata_c", "batu_a", "batu_b", "apt", "kantor", "pita", "tirai", "sirip", "toko_a", "toko_b", "toko_c", "lobi", "lis_a", "lis_b"]
+const NAMA := ["bata_a", "bata_b", "bata_c", "batu_a", "batu_b", "apt", "kantor", "pita", "tirai", "sirip", "toko_a", "toko_b", "toko_c", "lobi", "lis_a", "lis_b",
+	"cy_panel", "cy_kapsul", "cy_kisi", "cy_kandang", "cy_beton", "cy_menara", "cy_lis"]      # nomor = lembar gambar; 16 ke atas milik kawasan (kawasan.gd)
 const BUKAAN := {"bata_a": Vector3(0.575, 0.64, 2.56), "bata_b": Vector3(0.575, 0.64, 2.56), "bata_c": Vector3(0.575, 0.64, 2.56), "batu_a": Vector3(0.624, 0.576, 3.024), "batu_b": Vector3(0.624, 0.576, 3.024),
-	"apt": Vector3(1.02, 0.91, 2.795), "kantor": Vector3(0.9, 1.08, 2.952), "pita": Vector3(1.46, 1.08, 2.952), "tirai": Vector3(0.87, 0.95, 3.86), "sirip": Vector3(0.87, 0.55, 3.80)}
+	"apt": Vector3(1.02, 0.91, 2.795), "kantor": Vector3(0.9, 1.08, 2.952), "pita": Vector3(1.46, 1.08, 2.952), "tirai": Vector3(0.87, 0.95, 3.86), "sirip": Vector3(0.87, 0.55, 3.80),
+	"cy_panel": Vector3(1.05, 1.05, 2.45), "cy_kapsul": Vector3(0.92, 1.12, 2.52), "cy_kisi": Vector3(1.45, 0.35, 3.05), "cy_kandang": Vector3(0.95, 0.22, 2.38), "cy_beton": Vector3(1.12, 0.55, 2.85), "cy_menara": Vector3(1.42, 0.92, 3.72)}
 const ACUAN := {"bata_a": Vector2(2.95, 3.2), "bata_b": Vector2(2.95, 3.2), "bata_c": Vector2(2.95, 3.2), "batu_a": Vector2(1.95, 3.6), "batu_b": Vector2(1.95, 3.6), "apt": Vector2(3.4, 3.25), "kantor": Vector2(3.0, 3.6),
 	"pita": Vector2(3.0, 3.6), "tirai": Vector2(1.8, 4.0), "sirip": Vector2(1.8, 4.0), "toko_a": Vector2(4.2, 4.2), "toko_ab": Vector2(4.2, 4.2), "toko_b": Vector2(4.2, 4.2), "toko_c": Vector2(4.2, 4.2),
-	"lobi": Vector2(2.6, 4.6), "lis_a": Vector2(0.6, 0.7), "lis_b": Vector2(0.6, 0.7), "lis_c": Vector2(0.6, 0.7), "pitabatu": Vector2(1.0, 0.25), "balkon": Vector2(3.4, 3.25), "polos": Vector2(1, 1)}
+	"lobi": Vector2(2.6, 4.6), "lis_a": Vector2(0.6, 0.7), "lis_b": Vector2(0.6, 0.7), "lis_c": Vector2(0.6, 0.7), "pitabatu": Vector2(1.0, 0.25), "balkon": Vector2(3.4, 3.25), "polos": Vector2(1, 1),
+	"cy_panel": Vector2(3.6, 3.4), "cy_kapsul": Vector2(3.6, 3.4), "cy_kisi": Vector2(3.6, 3.4), "cy_kandang": Vector2(3.6, 3.4), "cy_beton": Vector2(3.6, 3.4), "cy_menara": Vector2(3.0, 4.0), "cy_lis": Vector2(0.6, 0.7)}
 
 ## Blok bertrotoar tinggi di sekitar alun-alun (s0, za0, s1, za1), sama dengan BLOK di alunalun.py; muka trotoar 15 cm di atas aspal.
 const BLOK: Array[Vector4] = [Vector4(-113.25, 512.25, -67.5, 555), Vector4(-113.25, 564.5, -67.5, 620.75), Vector4(-113.25, 631.25, -67.5, 682.5), Vector4(-113.25, 692.75, -67.5, 738.25), Vector4(-57.75, 512.25, -20, 555), Vector4(-57.75, 564.5, -20, 620.75), Vector4(-57.75, 631.25, -20, 682.5), Vector4(-57.75, 692.75, -20, 738.25), Vector4(20.25, 512.25, 58.5, 564), Vector4(20.25, 573.75, 58.5, 625.25), Vector4(20.25, 635, 58.5, 680.4), Vector4(20.25, 690.25, 58.5, 738.25), Vector4(68.25, 512.25, 123, 564), Vector4(68.25, 573.75, 123, 625.25), Vector4(68.25, 635, 123, 680.4), Vector4(68.25, 690.25, 123, 738.25), Vector4(132.75, 512.25, 180.75, 564), Vector4(132.75, 573.75, 180.75, 625.25), Vector4(132.75, 635, 180.75, 680.4), Vector4(132.75, 690.25, 180.75, 738.25), Vector4(190.5, 512.25, 230, 564), Vector4(190.5, 573.75, 230, 625.25), Vector4(190.5, 635, 230, 680.4), Vector4(190.5, 690.25, 230, 738.25)]
@@ -27,6 +30,7 @@ const KOLAM := Vector2(40.7, 657.39)
 class Gd:
 	var i: int; var s: float; var za: float; var naik: float; var w: float; var d: float; var t: float
 	var g: int; var depan: int; var p1: float; var p2: float; var warna: Color; var n: int; var tr: Transform3D
+	var kw := 0                                             # 0 kota biasa, 1 cyberpunk, 2 modern future (kawasan.gd)
 
 var peta: Peta
 var gedung: Array[Gd] = []
@@ -254,7 +258,7 @@ func _muat_modul() -> void:
 		isi_bahan(sm, peta.derau)
 		sm.set_shader_parameter("acuan", ACUAN[nm])
 		sm.set_shader_parameter("bukaan", BUKAAN.get(nm, Vector3.ZERO))
-		sm.set_shader_parameter("jenis", 0 if BUKAAN.has(nm) else 1 if nm.begins_with("toko") or nm == "lobi" else 2 if nm.begins_with("lis") or nm == "pitabatu" else 3 if nm == "balkon" else 4)
+		sm.set_shader_parameter("jenis", 0 if BUKAAN.has(nm) else 1 if nm.begins_with("toko") or nm == "lobi" else 2 if nm.begins_with("lis") or nm.ends_with("_lis") or nm == "pitabatu" else 3 if nm == "balkon" else 4)
 		_bahan[nm] = sm
 	g.free()
 	isi = TokoIsi.new()
@@ -264,7 +268,39 @@ func _muat_modul() -> void:
 
 
 # ---------- aturan tata letak, sama dengan tata() di fasad.gdshaderinc ----------
-static func tata(g: int, n: int, w: float, t: float, p1: float, atas: bool) -> Dictionary:
+## Lembar dinding utama bangunan kawasan; sama dengan lembar_kw() di fasad.gdshaderinc.
+static func lembar_kw(kw: int, g: int, n: int) -> int:
+	var u := acak(n, 80)
+	if kw == 1:
+		match g:
+			1: return 21
+			13: return 20 if u < 0.62 else 17
+			12: return 16 if u < 0.40 else 19 if u < 0.74 else 17
+			2: return 19 if u < 0.6 else 17
+			11: return 20 if u < 0.5 else 16
+		return 16 if u < 0.55 else 20
+	return 6
+
+
+## Selingan di dalam satu bangunan: lantai mesin dan lajur balkon. Sama dengan petak_kw() di fasad.gdshaderinc.
+static func petak_kw(kw: int, lb: int, n: int, bi: int, fi: int) -> int:
+	if kw != 1:
+		return lb
+	if fi == 0:                                              # lantai di atas toko selalu rata: tempat papan nama
+		return lb if lb >= 20 else 16
+	if fi > 1 and acak(n * 17 + fi, 81) < 0.085:
+		return 18
+	var h := acak(n * 23 + (bi & 63), 82)
+	if lb == 16:
+		return 19 if h < 0.22 else 17 if h > 0.86 else 16
+	if lb == 19:
+		return 16 if h < 0.26 else 19
+	if lb == 17:
+		return 16 if h < 0.18 else 17
+	return lb
+
+
+static func tata(g: int, n: int, w: float, t: float, p1: float, atas: bool, kw := 0) -> Dictionary:
 	var k2 := acak(n, 2)
 	var pola := int(acak(n, 3) * 4.0)
 	var q := int(acak(n, 1) * 4.0)
@@ -293,6 +329,12 @@ static func tata(g: int, n: int, w: float, t: float, p1: float, atas: bool) -> D
 			bay = 2.5 + 0.9 * p1; ds = 0.0 if atas else 4.2; lb = int(acak(n, 3) * 3.0)
 		13:
 			fh = 3.6; bay = 1.6 + 0.7 * p1; ds = 0.0 if atas else 5.0; lb = 3 if acak(n, 3) < 0.55 else 4
+	if kw > 0 and g != 14:
+		lb = lembar_kw(kw, g, n)
+		if lb == 21:
+			fh = 3.6 + 0.8 * k2; bay = [2.6, 3.0, 3.0, 3.4][q]
+		else:
+			fh = fh if g == 8 else 3.2 + 0.5 * k2; bay = [3.2, 3.6, 3.6, 4.0][q]
 	var nb := maxi(1, roundi(w / bay))
 	return {"fh": fh, "bay": w / nb, "nb": nb, "ds": ds, "lembar": lb}
 
@@ -339,7 +381,7 @@ func _hitung(sel: Vector2i) -> void:
 		if not out.has(kunci):
 			out[kunci] = PackedFloat32Array()
 		out[kunci].append_array([t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x, t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y, t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z,
-			x.warna.r, x.warna.g, x.warna.b, x.n / 1024.0, kb.decode_float(0), kb.decode_float(4), kb.decode_float(8), float(x.g + 16 * lb + 512 * (bi & 63) + 32768 * mini(fi, 63) + 2097152 * int(x.p2 * 8.0))])
+			x.warna.r, x.warna.g, x.warna.b, x.n / 1024.0 + 2.0 * x.kw, kb.decode_float(0), kb.decode_float(4), kb.decode_float(8), float(x.g + 16 * lb + 512 * (bi & 63) + 32768 * mini(fi, 63) + 2097152 * int(x.p2 * 8.0))])
 	for no: int in _sel[sel]:
 		var x := gedung[no]
 		var atas := x.naik > 1.0
@@ -354,7 +396,7 @@ func _hitung(sel: Vector2i) -> void:
 				var p: Vector3 = luar * (q[2] + (0.5 if x.g != 14 else 0.1)) + kanan * u
 				return _tertutup(x.s + p.x, x.za + p.z, no) - x.naik
 			if x.g == 14:                                          # lis atap: kotak web lebih lebar 0,9 m dari gedungnya
-				var lb := 14 + int(acak(x.n, 7) * 2.0)
+				var lb := 22 if x.kw == 1 else 14 + int(acak(x.n, 7) * 2.0)
 				var wd := w - 0.9
 				var m := maxi(1, roundi(wd / 0.6))
 				for i in range(m):
@@ -363,7 +405,7 @@ func _hitung(sel: Vector2i) -> void:
 						var uj := (1 if i == 0 else 0) | (2 if i == m - 1 else 0)
 						tulis.call(NAMA[lb], x, [kanan, luar, q[2] - 0.45, q[3]], u, 0.0, Vector2(wd / m, x.t), w, uj, 0, lb)
 				continue
-			var t := tata(x.g, x.n, w, x.t, x.p1, atas)
+			var t := tata(x.g, x.n, w, x.t, x.p1, atas, x.kw)
 			var ds: float = t["ds"]
 			var fh: float = t["fh"]
 			var bay: float = t["bay"]
@@ -379,7 +421,8 @@ func _hitung(sel: Vector2i) -> void:
 					var y := ds + f * fh
 					if y + fh * 0.75 < h:
 						continue
-					tulis.call(NAMA[lb], x, q, u, y, Vector2(bay, fh), w, i, f, lb)
+					var lp := petak_kw(x.kw, lb, x.n, i, f) if x.kw > 0 else lb
+					tulis.call(NAMA[lp], x, q, u, y, Vector2(bay, fh), w, i, f, lp)
 					if x.g == 2 and lb == 5 and q[5] == x.depan and f >= 1 and i % 2 == 0:
 						tulis.call("balkon", x, q, u, y, Vector2(bay, fh), w, i, f, 31)
 				sebagian = sebagian or h < x.t
@@ -388,7 +431,7 @@ func _hitung(sel: Vector2i) -> void:
 			var ya := ds + nf * fh
 			if x.t - ya > 0.02:                                    # dinding polos di bawah atap
 				tulis.call("polos", x, q, 0.0, ya, Vector2(w, x.t - ya), w, 0, 0, 31)
-			if (x.g == 12 or x.g == 13) and x.t - 1.2 > ya:
+			if (x.g == 12 or x.g == 13) and x.t - 1.2 > ya and x.kw == 0:
 				tulis.call("pitabatu", x, q, 0.0, x.t - 1.2, Vector2(w, 0.25), w, 3, 0, 31)
 			if ds > 0.0:
 				var ns := jumlah_toko(x, w) if x.g == 12 or x.g == 2 else maxi(1, roundi(w / 2.6))
@@ -456,10 +499,10 @@ func _tampilkan(sel: Vector2i) -> void:
 			var n := MultiMeshInstance3D.new()
 			n.multimesh = mm
 			n.material_override = _bahan[k[0]]
-			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 1 and k[0] in ["lis_a", "lis_b", "balkon"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 1 and k[0] in ["lis_a", "lis_b", "balkon", "cy_lis", "cy_kandang", "cy_kapsul"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.visibility_range_begin = lod0 * l
 			n.visibility_range_end = lod0 if l == 0 else 0.0
-			n.set_meta("hadap", Vector2(k[2], batas - (2.5 if k[0] in ["lis_a", "lis_b", "balkon"] else 0.6)))
+			n.set_meta("hadap", Vector2(k[2], batas - (2.5 if k[0] in ["lis_a", "lis_b", "balkon", "cy_lis", "cy_kandang", "cy_kapsul"] else 0.6)))
 			induk.add_child(n)
 	add_child(induk)
 	_tandai(sel, true)
@@ -470,7 +513,7 @@ func _tandai(sel: Vector2i, dekat: bool) -> void:
 	var jauh: Sektor = peta._set["gedung_flat"]["jauh"]
 	for no: int in _sel[sel]:
 		var x := gedung[no]
-		jauh.warna(x.i, Color(x.warna.r, x.warna.g, x.warna.b, x.n / 1024.0 + (1.0 if dekat else 0.0)))
+		jauh.warna(x.i, Color(x.warna.r, x.warna.g, x.warna.b, x.n / 1024.0 + (1.0 if dekat else 0.0) + 2.0 * x.kw))
 
 
 static func _jarak(q: Vector2i, s: float, za: float) -> float:

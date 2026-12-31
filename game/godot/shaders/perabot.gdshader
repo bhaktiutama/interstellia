@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_back;
 #include "stasiun.gdshaderinc"
 #include "pantulan.gdshaderinc"
+#include "kawasan.gdshaderinc"
 // Perabot jalan dan mobil dari Blender (game/blender/scripts/kota/benda.py). CUSTOM0 titik = (akar warna linear, bahan x 16 / 255); UV = (AO, keterbukaan).
 // Warna instans mewarnai cat mobil saja, atau semuanya bila rona = 1 (bangku, tenda). Bahan: 0 cat, 1 baja, 2 besi tuang, 3 kayu, 4 beton, 5 karet, 6 kaca, 7 nyala, 8 kain, 9 krom, 10 cat mobil, 11 granit, 12 kain berwarna instans, 13 hasil bumi, 14 semak rapat.
 uniform sampler2DArray kota_dasar : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -19,6 +20,9 @@ uniform vec2 acu = vec2(0.0);
 uniform vec4 jalan = vec4(0.0);              // mobil lalu lintas: setengah panjang, setengah lebar, tinggi bodi, 1 = bergerak
 global uniform float st_lalu;
 varying flat float v_rem;
+uniform int layar_jenis = 0;                 // 0 tegak, 1 lebar, 2 pita teks
+uniform float kedip = 0.0;                   // 1 = papan dan layar kawasan: sebagian neon berkedip, bahan 15 menayangkan iklan
+uniform sampler2D iklan : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float papan_jalan = 0.0;             // 1 = tiang lampu lalu lintas: papan hijaunya bertuliskan nama jalan (AVE 1..26 memanjang, ST 1..10 melingkar)
 uniform sampler2D huruf_pelat : filter_linear_mipmap_anisotropic, repeat_disable;
 varying flat vec3 v_nama;                    // nomor AVE, nomor ST, papan sejajar sumbu x menamai ST (1) atau AVE (0)
@@ -80,11 +84,24 @@ void fragment() {
 			float debu = smoothstep(0.35, 0.8, d1.b) * 0.25 + 0.55 * (1.0 - smoothstep(0.25, 0.62, v_lok.y)) * (0.5 + 0.7 * d2.g); col = mix(col, vec3(0.20, 0.18, 0.15), debu * 0.55); pantul *= 1.0 - 0.75 * debu;
 		} else { pantul = env * v_w * 0.75; col *= 0.25; logam = 0.0; }
 	} else if (k == 7) { emi = v_w * (nyala_tetap ? nyala_siang : nyala_siang + 5.0 * st_malam); col *= 0.6; kasar = 0.35; }
+	if (kedip > 0.5 && k == 7) {                                              // tiap pipa neon hidup dari trafonya sendiri: beberapa redup atau berkedip
+		float gr = floor(v_lok.y * 1.3) + floor(v_acak * 97.0); float h = fract(sin(gr * 12.9898) * 43758.5453); float t = fract(sin(floor(TIME * 13.0) * 3.77 + gr) * 24634.63);
+		emi *= h > 0.965 ? step(0.35, t) * step(0.3, fract(TIME * 0.13 + h * 31.0)) + 0.04 : h > 0.93 ? 0.10 : 1.0; emi *= mix(0.80, 0.26, st_malam); emi *= mix(vec3(1.0), v_w / max(max(v_w.r, max(v_w.g, v_w.b)), 0.01), 0.35); col = col * 0.5; kasar = 0.12;
+	} else if (k == 15) {                                                     // layar LED: gambar berganti tiap 9 detik, titik dioda terlihat dari dekat
+		float tw = TIME / 9.0 + v_acak * 40.0; int ix = int(floor(tw)); float ft = fract(tw); vec2 u; float ganti = smoothstep(0.93, 1.0, ft); float bar = floor(UV.y * 40.0);
+		float gl = step(0.93, ft) * (fract(sin(bar * 7.7 + float(ix)) * 4375.5) - 0.5) * 0.25;      // pergantian gambar: baris bergeser sesaat
+		if (layar_jenis == 0) { u = vec2((clamp(UV.x / 0.25 + gl, 0.0, 1.0) + float((ix + int(v_acak * 4.0)) & 3)) * 0.25, (1.0 - UV.y / 0.5) * 0.44444); }
+		else if (layar_jenis == 1) { int q = (ix + int(v_acak * 4.0)) & 3; vec2 w = vec2(clamp(UV.x / 0.5 + gl, 0.0, 1.0), 1.0 - (UV.y - 0.5) / 0.25); u = vec2((w.x + float(q & 1)) * 0.5, 0.44444 + (w.y + float(q >> 1)) * 0.22222); }
+		else { float r = v_acak < 0.5 ? 0.0 : 1.0; u = vec2(fract(UV.x * 0.47 + TIME * 0.035 + v_acak), 0.88889 + (1.0 - UV.y + r) * 0.05555); }
+		vec3 g = texture(iklan, u).rgb; vec2 dt = v_lok.xy / 0.028; float ld = 1.0 - smoothstep(0.15, 0.55, fwidth(dt.y)); vec2 fd = fract(dt) - 0.5; float titik_ = mix(1.0, 1.9 * smoothstep(0.46, 0.22, length(fd)), ld);
+		emi = g * titik_ * mix(0.70, 1.25, st_malam) * (1.0 - 0.5 * ganti); col = vec3(0.012); kasar = 0.22; spek = 0.5;
+
+	}
 	col = mix(col, vec3(0.13, 0.115, 0.095), kaki * 0.35 * aus_cat * (k == 7 || k == 6 ? 0.0 : 1.0) * d1.g);
 	if (jalan.w > 0.5 && jalan.y > 0.0 && v_lok.y > jalan.z * 0.56 && v_lok.y < jalan.z * 0.86 && abs(v_lok.x) > jalan.y * 0.45) { if (v_lok.z > jalan.x - 0.35) emi += vec3(1.0, 0.95, 0.86) * (0.35 + 7.0 * st_malam); else if (v_lok.z < 0.30 - jalan.x) emi += vec3(1.0, 0.03, 0.015) * (0.10 + 1.3 * st_malam + 3.0 * v_rem); }
 	if (dn != vec2(0.0)) { vec3 t1 = normalize(cross(n, vec3(0.0, 0.0, 1.0) + n.yzx * 0.3)); vec3 t2 = cross(n, t1); n = normalize(n + (t1 * dn.x + t2 * dn.y) * (1.0 - smoothstep(6.0, 25.0, jarak))); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); }
 	ALBEDO = col; ROUGHNESS = kasar; METALLIC = logam; SPECULAR = spek; EMISSION = emi + pantul; v_buka = bk;
-	float dlm = step(0.001, langit2.r); IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * ao * 0.85 * (1.0 - 0.6 * dlm) + langit2 * (0.42 + 0.58 * dot(n, atas_di(v_dunia))) * ao + st_garis * vec3(1.0, 0.93, 0.80) * tenda * (0.62 + 0.38 * dot(n, atas_di(v_dunia))) * (0.35 + 0.65 * ao) * (1.0 - smoothstep(2.0, 2.3, v_lok.y)), 1.0); RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * ao * (k == 6 || k == 10 || k == 9 ? 0.0 : 1.0), 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
+	float dlm = step(0.001, langit2.r); IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * ao * 0.85 * (1.0 - 0.6 * dlm) + neon_kw3(v_dunia) * (1.0 - dlm) * (0.4 + 0.6 * ao) + langit2 * (0.42 + 0.58 * dot(n, atas_di(v_dunia))) * ao + st_garis * vec3(1.0, 0.93, 0.80) * tenda * (0.62 + 0.38 * dot(n, atas_di(v_dunia))) * (0.35 + 0.65 * ao) * (1.0 - smoothstep(2.0, 2.3, v_lok.y)), 1.0); RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) * ao * (k == 6 || k == 10 || k == 9 ? 0.0 : 1.0), 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
 }
 
 #include "cahaya_kota.gdshaderinc"

@@ -7,7 +7,7 @@ uniform float susut = 0.0;                   // kotak pembawa bayangan sedikit l
 // Fasad bangunan model sederhana (tahap peta): lantai, jendela, atap, dan lampu malam per gaya, dari parameter versi web
 // (docs/app/inventaris/copper2.md 2.9). INSTANCE_CUSTOM = (gaya, muka depan, p1, p2). UV.x = 1 untuk atap.
 varying vec3 v_dunia; varying vec3 v_lok; varying vec3 v_nl;
-varying flat vec4 v_g; varying flat vec3 v_uk; varying flat vec3 v_dd; varying flat float v_bn; varying flat ivec2 v_kt; varying float v_buka; varying flat vec3 v_T; varying flat vec3 v_U; varying float v_atap; varying flat float v_naik; varying flat int v_db;
+varying flat vec4 v_g; varying flat vec3 v_uk; varying flat vec3 v_dd; varying flat float v_bn; varying flat ivec2 v_kt; varying float v_buka; varying flat vec3 v_T; varying flat vec3 v_U; varying float v_atap; varying flat float v_naik; varying flat int v_db; varying flat int v_kw;
 
 float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float pita(float x, float a, float b, float f) { return clamp(min(x - a, b - x) / max(f, 1e-4) + 0.5, 0.0, 1.0); }
@@ -19,7 +19,7 @@ void vertex() {
 	vec3 o = floor(MODEL_MATRIX[3].xyz * 4.0);
 	v_bn = fract(sin(dot(o, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 	int kd = int(COLOR.a * 1024.0 + 0.5); float naik = R_ST - length(MODEL_MATRIX[3].xy);       // a = benih / 1024, + 1 bila modul dekat sedang tampil
-	v_kt = ivec2(kd & 1023, naik > 1.0 ? 1 : 0); v_naik = naik;
+	v_kw = kd >> 11; kd &= 2047; v_kt = ivec2(kd & 1023, naik > 1.0 ? 1 : 0); v_naik = naik;
 	float ks = max(susut, kd >= 1024 ? 0.42 : 0.0); if (kd >= 1024 && int(v_g.x + 0.5) == 14) VERTEX *= 0.0;
 	bool rmh = int(v_g.x + 0.5) == 3 || int(v_g.x + 0.5) == 9; if (rmh && kd >= 1024) ks = max(susut, 0.22);
 	if (kd >= 1024 && (int(v_g.x + 0.5) == 4 || int(v_g.x + 0.5) == 10) && ((v_uk.x < 1.3 && v_uk.z < 1.3) || (v_uk.y < 1.4 && naik > 5.0 && min(v_uk.x, v_uk.z) < 1.8) || (v_uk.y <= 3.6 && naik > 1.0 && max(v_uk.x, v_uk.z) <= 6.2))) VERTEX *= 0.0;
@@ -40,17 +40,17 @@ void fragment() {
 		Fas f; f.g = g; f.n = n; f.dd = v_dd; f.W = W; f.H = H; f.T = T; f.up = v_U; f.N = N; f.p = v_dunia; f.V = normalize(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET - v_dunia);
 		f.u = sz ? v_lok.x * sign(v_nl.z) : -v_lok.z * sign(v_nl.x); f.y = v_lok.y; f.jarak = length(v_dunia - CAMERA_POSITION_WORLD); f.ketinggian = v_naik + f.y;
 		bool rumah = g == 3 || g == 9; bool muka = abs((sz ? (v_nl.z < 0.0 ? 1.0 : 2.0) : (v_nl.x < 0.0 ? 3.0 : 4.0)) - v_g.y) < 0.5;
-		Tata t = tata(g, n, W, H, v_g.z, floor(v_g.w * 8.0) / 8.0, v_kt.y == 1); f.fw = length(fwidth(v_dunia)) * 0.7;
+		Tata t = tata(g, n, W, H, v_g.z, floor(v_g.w * 8.0) / 8.0, v_kt.y == 1, v_kw); f.kw = v_kw; f.fw = length(fwidth(v_dunia)) * 0.7;
 		f.bay = t.bay; f.fh = t.fh; f.bk = vec3((t.jd.y - t.jd.x) * 0.5 * t.bay, t.jd.z * t.fh, t.jd.w * t.fh); f.toko = false; f.si = 0; f.lt = 1.0; f.xt = 0.0; f.papan_uv = vec2(0.0);
 		float lantai = industri(g) ? 0.0 : g == 3 ? (H >= 2.82 ? floor((H - 2.82) / 2.9 + 0.001) + 1.0 : 0.0) : g == 9 ? (muka && f.y < H ? 1.0 : 0.0) : floor((H - puncak(g) - t.ds) / t.fh + 0.001); float yy = f.y - t.ds; int lb = -1; vec2 uv; vec2 uk; vec2 sk = vec2(1.0);
-		if (g == 14) { lb = 14 + int(acak(n, 7) * 2.0); uk = MD_UK[lb]; uv = vec2(f.u / uk.x, f.y / H); f.q = vec2(0.0); f.bi = 0; f.fi = 0; }
+		if (g == 14) { lb = v_kw == 1 ? 22 : 14 + int(acak(n, 7) * 2.0); uk = MD_UK[lb]; uv = vec2(f.u / uk.x, f.y / H); f.q = vec2(0.0); f.bi = 0; f.fi = 0; }
 		else if (f.y < t.ds) {
 			float lt = lebar_toko(g, W, v_g.z); float x = f.u + W * 0.5; int si = int(floor(x / lt)); f.xt = x - (float(si) + 0.5) * lt; int nd = int(round(v_uk.x / lebar_toko(g, v_uk.x, v_g.z))); bool pj = (g == 12 || g == 2) && !sz; if (pj && si == 0) si = v_nl.x > 0.0 ? nd - 1 : 16 + nd - 1; else if (pj && si == int(round(W / lt)) - 1) si = v_nl.x > 0.0 ? 16 : 0; else si += sz ? (N.z > 0.0 ? 0 : 16) : (v_nl.x > 0.0 ? 32 : 48);
 			f.toko = true; f.si = si; f.lt = lt; f.fh = t.ds; f.bi = si; f.fi = 0; lb = muka_toko(g, n, si); uk = MD_UK[lb]; float yr = t.ds < uk.y ? f.y * uk.y / t.ds : min(f.y, uk.y - 0.02);
 			f.q = vec2(f.xt, f.y); f.papan_uv = vec2(f.xt, yr - 3.5); uv = vec2((lb == 10 && acak(n * 7 + si, 22) < 0.5 ? -1.0 : 1.0) * f.xt / lt + 0.5, yr / uk.y); f.bk = vec3(0.4, -9.0, 9.0); sk = vec2(uk.x / lt, 1.0);
 		} else if (yy < lantai * t.fh) {
 			float bx = (f.u / W + 0.5) * round(W / t.bay); f.bi = int(floor(bx)); f.fi = int(floor(yy / t.fh)); f.q = vec2((fract(bx) - 0.5) * t.bay, yy - float(f.fi) * t.fh);
-			lb = t.lapis;
+			lb = t.lapis; if (v_kw > 0) { lb = petak_kw(v_kw, lb, n, f.bi, f.fi); vec4 jd = jd_lembar(lb); f.bk = vec3((jd.y - jd.x) * 0.5 * t.bay, jd.z * t.fh, jd.w * t.fh); }
 			if (rumah) {                                           // nomor petak rumah dihitung searah sumbu +s atau +za; pintu di petak tengah muka depan
 				float ub = (sz ? v_lok.x : -v_lok.z) * (sz ? 1.0 : -1.0); int bu = int(floor((ub / W + 0.5) * round(W / t.bay)));
 				if (g == 3 && muka && f.fi == 0 && bu == int(round(W / t.bay)) / 2) { lb = pintu_jenis(n); f.bk = RM_BK[lb]; }
@@ -79,6 +79,7 @@ void fragment() {
 		if (g == 3) f.ao *= 1.0 - 0.42 * (1.0 - ss(0.04, 0.60, H - f.y));                       // bayangan tritisan atap di dinding rumah jauh
 		if (rumah && W * 0.5 - abs(f.u) < 0.115) f.b = Bagian(0.0, 0.0, 1.0, 0.0, 0.0, 0.0);
 		if (rumah && f.ketinggian < 0.27 && f.b.panel + f.b.kusen + f.b.kaca < 0.3) { f.b = Bagian(0.0, 0.0, 1.0, 0.0, 0.0, 0.0); }
+		f.lb = lb;
 		vec3 alb; vec3 emi; float kasar; float logam; float spek; fasad(f, nt, alb, emi, kasar, logam, spek);
 		vec3 nd = normalize(T * nt.x + v_U * nt.y + N * nt.z);
 		ALBEDO = max(alb, vec3(0.020)); ROUGHNESS = kasar; METALLIC = logam; SPECULAR = spek; EMISSION = emi; NORMAL = normalize((VIEW_MATRIX * vec4(nd, 0.0)).xyz);
@@ -102,12 +103,12 @@ void fragment() {
 			vec4 ka = texture(kota_dasar, vec3(v_lok.xz / 2.0, 4.0)); float d1 = texture(derau, v_lok.xz * 0.06 + sd).r; float d2 = texture(derau, v_lok.xz * 0.021 + sd).b;
 			vec3 krk = vec3(0.21, 0.205, 0.195) * ka.rgb * 1.99; vec3 aspal = vec3(0.045, 0.046, 0.050) * (0.8 + 0.5 * d1); vec3 putih = vec3(0.42, 0.42, 0.41) * (0.75 + 0.4 * d1);
 			col = (sd < 0.45 ? krk : sd < 0.75 ? aspal : putih) * (0.75 + 0.5 * d2); col *= 1.0 - 0.35 * ss(0.55, 0.75, d2);
-			float tp = min(v_uk.x * 0.5 - abs(v_lok.x), v_uk.z * 0.5 - abs(v_lok.z));
+			float tp = min(v_uk.x * 0.5 - abs(v_lok.x), v_uk.z * 0.5 - abs(v_lok.z)); if (v_kw == 1) col = mix(col, aspal * 1.3, 0.75);
 			if (H < 22.0 && v_uk.x * v_uk.z > 150.0 && fract(sd * 7.31) < 0.14 && kota(g)) {      // atap hijau: hamparan sedum dalam bak, tepi kerikil (web g34, peluang 0,14)
 				float d3 = texture(derau, v_lok.xz * 0.9 + sd).g; float d4 = texture(derau, v_lok.xz * 0.23 + sd).b; vec3 sed = mix(vec3(0.075, 0.13, 0.03), vec3(0.17, 0.20, 0.05), d3); sed = mix(sed, vec3(0.24, 0.10, 0.06), ss(0.55, 0.75, d4) * 0.7);
 				float gr = step(min(abs(fract(v_lok.x / 6.0) - 0.5) * 6.0, 9.0), 0.0); vec2 bk = abs(fract(v_lok.xz / 1.2) - 0.5); col = mix(sed * (0.6 + 0.8 * d3), vec3(0.20, 0.19, 0.17) * (0.7 + 0.6 * d3), step(tp, 1.1) + gr); col *= 1.0 - 0.25 * ss(0.485, 0.495, max(bk.x, bk.y)); kasar = 0.95;
 			}
-			col = mix(col, vec3(0.34, 0.335, 0.31), step(tp, 0.45));
+			col = mix(col, v_kw == 1 ? vec3(0.075, 0.074, 0.072) : vec3(0.34, 0.335, 0.31), step(tp, 0.45));
 		} else {
 			vec3 nr = normalize(v_nl / v_uk); bool az = abs(nr.z) > abs(nr.x); float naik_ = v_lok.y / max(length(nr.xz), 0.05);
 			vec2 ua = vec2(az ? v_lok.x : v_lok.z, naik_); vec3 dr = texture(derau, ua * 0.055 + float(v_kt.x) * 0.137).rgb; float dr2 = texture(derau, ua * 0.43).b;

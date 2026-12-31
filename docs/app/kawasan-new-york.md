@@ -1,0 +1,49 @@
+# Dua kawasan bergaya khusus di New York
+
+Permintaan Bhakti 1 Januari 2027: satu kawasan New York bergaya cyberpunk, satu bergaya modern future, dan peralihannya "blended, natural".
+Yang berubah hanya gaya. Jalan, letak dan ukuran bangunan, toko yang bisa dimasuki, lajur kendaraan, dan halte sama dengan versi web.
+
+| | Cyberpunk | Modern future |
+| --- | --- | --- |
+| Pusat | s -121, za 375 | s 362, za 375 |
+| Penuh | sekitar 84 m dari pusat | sama |
+| Habis | sekitar 161 m, tepinya bergelombang | sama |
+
+Di antara keduanya ada satu blok besar yang tetap New York biasa. Alun-alun, menara ikon, rumah sakit, toko GROCER, pasar, dan apartemen pemain ada di luar keduanya.
+
+## Peralihan tanpa garis batas
+
+`Kawasan.kadar(j, s, za)` di `scripts/kawasan.gd` bernilai 1 di tengah dan turun ke 0; rumus yang sama ada di `shaders/kawasan.gdshaderinc`.
+
+- **Bangunan:** tiap bangunan memilih gayanya sekali menurut kadar di tempatnya, jadi yang lama dan yang baru berselang-seling. Menara ikut gaya podiumnya.
+- **Bangunan lama di peralihan:** warnanya makin kusam, lalu ditempeli papan neon, pipa, kabel, dan kanopi menurut kadar.
+- **Papan toko:** satu per satu berganti menjadi neon.
+- **Jalan dan trotoar:** warna, noda, dan genangannya bergeser halus per titik, bukan per blok.
+- **Lampu, kios, kanopi:** berganti satu per satu.
+
+## Cyberpunk
+
+Rancangan sendiri. Semua merek karangan.
+
+| Bagian | Isi | Berkas |
+| --- | --- | --- |
+| Dinding | panel komposit, kapsul menonjol, lantai mesin berkerai, balkon kurung, beton brutal, tirai kaca gelap, bibir atap bercahaya | `blender/scripts/kota/modul_kawasan.py`, lembar 16 sampai 22 di `Modul.glb` |
+| Bahan | beton cor bekas bekisting dan panel berkarat (lapis 8 dan 9) | `tekstur_kota.py` |
+| Papan | 8 papan bilah, 8 papan muka, 3 papan atap, 3 layar iklan | `kawasan_cyber.py`, `KawasanCyber.glb` |
+| Iklan | 8 gambar dan 2 pita teks | `kawasan_iklan.py`, `T_Iklan.webp` |
+| Perabot | tiang lampu, mesin jual, lapak mi, trafo, sampah, kabel, lampion, jembatan layang, pipa, antena, tandon, tiang informasi, drone, kanopi | `kawasan_cyber.py` |
+| Cahaya | peta cahaya semua papan di jalan dan kaki gedung | `ekspor/kawasan_neon.py`, `T_Neon.webp` |
+| Yang bergerak | uap dari kisi jalan, sembilan drone, ngengat cahaya di atas persimpangan | `kawasan.gd` |
+
+Neon tidak memakai lampu sungguhan. Cahayanya dipanggang ke satu gambar 400 x 400 m, lalu dibaca oleh jalan, dinding, perabot, dan pantulan genangan, jadi
+biayanya satu kali baca gambar berapa pun banyaknya papan.
+
+## Mengubah letak papan
+
+Letaknya dihitung dari nomor benih bangunan di `_susun_cyber()`. Sesudah mengubahnya, panggang ulang peta cahaya (uji_kawasan gagal bila lupa):
+
+```
+godot --headless --path game/godot res://tests/kawasan_cahaya.tscn -- cahaya.json
+python3 -I game/ekspor/kawasan_neon.py cahaya.json game/godot/assets/kota/T_Neon.webp
+godot --headless --path game/godot --import
+```

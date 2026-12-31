@@ -36,4 +36,7 @@ yang dipindah atau dibuang karenanya.
 | Lapak di etalase toko sudut dan toko pendek punya punggung bila dilihat dari dalam, buahnya lebih bulat | semua toko sudut | `belakang_e` di `toko_isi.gd` |
 | Semua papan nama, label, dan nama tempat berbahasa Inggris | di mana saja | `tulisan-inggris.md` |
 | Badan dan helm pengendara motor, terlihat dari kamera luar | motor | `LAPIS_BADAN` di `motor.gd` |
+| Satu kawasan New York bergaya cyberpunk (sekitar s -121, za 375): dinding, papan neon, layar iklan, perabot jalan, uap, drone, hologram | dua blok di barat jalan trem | `kawasan-new-york.md`; letak jalan, bangunan, toko, dan halte sama |
+| Benda baru di kawasan itu yang bisa ditabrak: mesin jual, trafo, sampah, tiang informasi | trotoar kawasan cyberpunk | `_susun_cyber` di `kawasan.gd` |
+| Pantulan jalan basah pecah halus menurut butir aspal, dulu berpita lurus | semua jalan saat basah | `pantulan_lunak` di `basah.gdshaderinc` |
 | Beberapa hal kecil yang tidak ditulis di sini | di mana saja | berkas berawalan SPOILER |

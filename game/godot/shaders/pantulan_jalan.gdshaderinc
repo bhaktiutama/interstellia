@@ -1,6 +1,7 @@
 // Pantulan keadaan jalan yang sebenarnya: sinar pantul ditelusuri di atas peta gedung dan pohon (scripts/peta_pantul.gd). Butuh pantulan.gdshaderinc.
 // Letak, tinggi, dan warna gedung di pantulan sama dengan yang berdiri di sana, dari sudut pandang mana pun. Di luar kota kembali ke pantulan daratan.
 global uniform int st_hemat;          // 0 Ultra dan Tinggi, 1 Sedang, 2 Rendah dan Hemat (setelan.gd): langkah telusur lebih sedikit dan lebih panjang
+#include "kawasan.gdshaderinc"
 #ifndef PETA_PANTUL
 #define PETA_PANTUL
 global uniform sampler2D st_pantul : filter_linear, repeat_enable;
@@ -38,6 +39,7 @@ vec3 pantulan_jalan(vec3 p, vec3 r, float kasar, float mula) {
 		float dk = 1.0 - smoothstep(mula > 1.5 ? 14.0 : 4.0, mula > 1.5 ? 45.0 : 16.0, t);                                  // muka gedung yang menempel: cahayanya dirata-rata, bukan bercak jendela bertepi tajam
 		has = mix(w * cahaya * mix(0.42, 0.85, smoothstep(0.0, 24.0, h)), jauh * 0.25 + w * 0.10 * cahaya, jn * 0.85) + vec3(1.0, 0.72, 0.42) * 0.34 * st_malam * jn * mix(step(ac, 0.34), 0.30, dk);
 		has += vec3(1.0, 0.78, 0.50) * mix(0.10, 0.42, st_malam) * (1.0 - 0.75 * smoothstep(0.03, 0.18, kasar)) * (1.0 - smoothstep(mix(2.6, 1.0, dk), mix(3.4, 5.0, dk), h)) * mix(step(ac, 0.75), 0.55, dk);      // etalase toko di lantai dasar
+		has += neon_kw(q - d * 1.6, h) * (0.35 + 0.9 * step(ac, 0.5));                                     // papan neon di muka gedung itu
 	}
 	return mix(has, st_kabut, kabut_di(t));
 }

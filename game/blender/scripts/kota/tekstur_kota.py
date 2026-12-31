@@ -2,7 +2,7 @@
 
 python -I tekstur_kota.py <folder>
 
-T_Kota_Dasar.webp   4 x 2 petak 1024: RGB = pengali warna (sRGB 188 = 1,0; warna sebenarnya milik tiap bangunan), A = nat atau celah
+T_Kota_Dasar.webp   4 x 3 petak 1024: RGB = pengali warna (sRGB 188 = 1,0; warna sebenarnya milik tiap bangunan), A = nat atau celah
 T_Kota_Rinci.webp   RG = normal, B = kekasaran, A = rongga
 Nomor petak dan ukuran ubin ada di LAPIS (dipakai fasad.gdshaderinc).
 """
@@ -18,7 +18,8 @@ from tekstur import N, buram, campur, halus, normal, rongga, spektral, urut, war
 
 # nama: (nomor, lebar ubin, tinggi ubin) dalam meter
 LAPIS = {"bata": (0, 2.127, 2.032), "gamping": (1, 2.2, 2.2), "plester": (2, 3.0, 3.0), "logam": (3, 1.0, 1.0),
-         "atap": (4, 2.0, 2.0), "trotoar": (5, 3.048, 3.048), "granit": (6, 1.5, 1.5), "terakota": (7, 2.4, 2.4)}
+         "atap": (4, 2.0, 2.0), "trotoar": (5, 3.048, 3.048), "granit": (6, 1.5, 1.5), "terakota": (7, 2.4, 2.4),
+         "beton_cor": (8, 3.6, 3.6), "panel": (9, 3.6, 3.6), "keramik": (10, 3.6, 3.6), "bilah": (11, 1.2, 2.4)}
 P = 188 / 255.0
 XY = np.mgrid[0:N, 0:N] / N
 
@@ -158,6 +159,116 @@ def terakota(rng):
     return rgb, 1 - isi, t, 2.4, np.clip(0.50 + 0.05 * awan + 0.35 * (1 - isi), 0, 1), np.clip(rongga(t, 8) * (0.5 + 0.5 * isi), 0, 1)
 
 
+# ---- bahan dua kawasan New York (docs/app/kawasan-new-york.md): 8 dan 9 cyberpunk, 10 dan 11 modern future ----
+def lelehan(rng, n=70, panjang=0.35):
+    """Lelehan air tegak: jalur sempit yang mulai di satu titik lalu memudar ke bawah (baris makin besar = makin bawah)."""
+    y, x = XY
+    r = np.zeros((N, N))
+    gy = spektral(rng, 2.4, lo=3) * 0.0016
+    for _ in range(n):
+        cx, cy, p, w = rng.random(), rng.random(), panjang * rng.uniform(0.25, 1.0), rng.uniform(0.0012, 0.0075)
+        dx, dy = (x - cx + gy + 0.5) % 1 - 0.5, (y - cy) % 1
+        r = np.maximum(r, np.exp(-(dx / w) ** 2) * halus(0.0, 0.02, dy) * np.clip(1 - dy / p, 0, 1) * rng.uniform(0.3, 1.0))
+    return r
+
+
+def beton_cor(rng):
+    """Beton cor bekas papan bekisting tegak 15 cm, lubang pengikat, sarang kerikil, dan lelehan air."""
+    y, x = XY
+    kol = 24
+    i = np.floor(x * kol).astype(int) % kol
+    u = x * kol % 1
+    a = rng.random((kol, 4))[i]
+    sm = np.floor(y * 2 + a[..., 3]).astype(int) % 2                     # sambungan papan berselang
+    a2 = rng.random((kol, 2, 3))[i, sm]
+    e = np.minimum(u, 1 - u) * 3.6 / kol
+    ey = np.abs((y * 2 + a[..., 3]) % 1 - 0.5)
+    ey = (0.5 - ey) * 1.8
+    serat = spektral(rng, 1.5, 0.05, 1.0, lo=6)
+    awan = spektral(rng, 2.6, lo=1)
+    butir = spektral(rng, 1.0, lo=60)
+    sir = 1 - halus(0.0015, 0.006, np.minimum(e, ey))
+    yl = np.abs((y * 2) % 1 - 0.5)                                       # sambungan lantai cor tiap 1,8 m
+    cor = 1 - halus(0.003, 0.010, (0.5 - yl) * 1.8 + 0.0012 * awan)
+    ti = np.hypot(((x * 4) % 1 - 0.5) * 0.9, ((y * 4) % 1 - 0.5) * 0.9)     # lubang pengikat bekisting tiap 0,9 m
+    lub = 1 - halus(0.013, 0.017, ti)
+    cincin = (1 - halus(0.0, 0.004, np.abs(ti - 0.022))) * 0.5
+    pori = halus(1.9, 2.8, spektral(rng, 0.9, lo=40)) * halus(-0.2, 1.2, awan)
+    lel = lelehan(rng, 90, 0.5)
+    c = (0.94 + 0.13 * (a2[..., 0] - 0.5)) * (1 + 0.07 * awan + 0.045 * serat + 0.02 * butir)
+    c = c * (1 - 0.35 * sir) * (1 - 0.4 * cor) * (1 - 0.65 * lub) * (1 - 0.35 * pori) * (1 - 0.42 * lel)
+    rgb = abu(c) * (1 + lel[..., None] * np.array([0.03, -0.01, -0.05]) + (a2[..., 1:2] - 0.5) * np.array([0.03, 0.0, -0.04]))
+    t = (a2[..., 2] - 0.5) * 0.0026 + serat * 0.00030 + butir * 0.00010 + sir * 0.0016 - cor * 0.006 - lub * 0.022 - pori * 0.0018 - cincin * 0.0008
+    return rgb, np.clip(cor + lub, 0, 1), t, 3.6, np.clip(0.86 - 0.22 * lel + 0.03 * butir, 0, 1), np.clip(rongga(t, 9) - 0.6 * lub, 0, 1)
+
+
+def panel(rng):
+    """Panel komposit gelap berukuran campur, sekrup di tepi, goresan, tambalan, dan karat dari sekrup."""
+    y, x = XY
+    # susunan 3,6 m: tiga baris (1,2 m), tiap baris dibagi tidak rata
+    baris = np.floor(y * 3).astype(int) % 3
+    bagi = [[0.0, 0.333, 0.667, 1.0], [0.0, 0.25, 0.75, 1.0], [0.0, 0.5, 0.667, 1.0]]
+    ex = np.full((N, N), 9.0)
+    no = np.zeros((N, N), int)
+    for b in range(3):
+        for j in range(3):
+            q = (baris == b) & (x >= bagi[b][j]) & (x < bagi[b][j + 1])
+            ex[q] = np.minimum(x - bagi[b][j], bagi[b][j + 1] - x)[q] * 3.6
+            no[q] = b * 3 + j
+    v = y * 3 % 1
+    ey = np.minimum(v, 1 - v) * 1.2
+    d = np.minimum(ex, ey)
+    a = rng.random((9, 5))[no]
+    isi = halus(0.007, 0.010, d)
+    lipat = halus(0.010, 0.020, d)
+    sk = np.hypot(np.minimum(np.abs(ex - 0.045), 9), np.abs((y * 3.6 / 0.3) % 1 - 0.5) * 0.3)
+    sekrup = 1 - halus(0.0065, 0.0085, sk)
+    awan = spektral(rng, 2.4, lo=1)
+    butir = spektral(rng, 0.9, lo=70)
+    gores = halus(2.0, 2.8, spektral(rng, 1.1, 1.0, 0.03, lo=10)) + halus(2.1, 2.9, spektral(rng, 1.1, 0.04, 1.0, lo=10))
+    kelupas = halus(1.35, 1.75, spektral(rng, 1.7, lo=4) + 0.35 * spektral(rng, 1.0, lo=40) + 0.9 * np.exp(-d / 0.03) - 0.2)
+    lel = lelehan(rng, 120, 0.28)
+    c = (0.90 + 0.34 * (a[..., 0] - 0.5)) * (1 + 0.05 * awan + 0.02 * butir) * (1 + 0.20 * gores) * (1 - 0.40 * lel) * (1 - 0.5 * sekrup)
+    rgb = abu(c) * (1 + (a[..., 1:2] - 0.5) * np.array([0.10, 0.0, -0.10]) + lel[..., None] * np.array([0.12, 0.0, -0.08]))
+    rgb = campur(abu(0.12 + 0 * awan), rgb, isi)
+    t = isi * 0.012 + lipat * 0.004 + sekrup * 0.0024 + spektral(rng, 3.4, lo=1, hi=9) * 0.0007 - gores * 0.00012 - kelupas * 0.0002
+    return rgb, np.clip(kelupas * isi, 0, 1), t, 3.6, np.clip(0.46 + 0.10 * awan + 0.24 * kelupas - 0.10 * lel + 0.3 * (1 - isi), 0, 1), np.clip(rongga(t, 9) * (0.3 + 0.7 * isi), 0, 1)
+
+
+def keramik(rng):
+    """Panel keramik besar 1,2 x 1,8 m, nat 8 mm, permukaan satin dengan awan warna yang sangat halus."""
+    i, j, ex, ey, u, v = kisi(rng, 3, 2, 3.6, 3.6, geser=0.0, goyang=0.00005)
+    a = rng.random((2, 3, 3))[j, i]
+    d = np.minimum(ex, ey)
+    isi = halus(0.0036, 0.0050, d)
+    awan = spektral(rng, 2.6, lo=1)
+    butir = spektral(rng, 1.0, lo=50)
+    rgb = abu((0.985 + 0.030 * (a[..., 0] - 0.5)) * (1 + 0.010 * awan + 0.006 * butir))
+    rgb = campur(abu(0.32 + 0 * awan), rgb, isi)
+    t = isi * 0.008 + butir * 0.00002 + spektral(rng, 3.4, lo=1, hi=5) * 0.00012
+    return rgb, 1 - isi, t, 3.6, np.clip(0.36 + 0.02 * awan + 0.5 * (1 - isi), 0, 1), np.clip(rongga(t, 9) * (0.4 + 0.6 * isi), 0, 1)
+
+
+def bilah(rng):
+    """Bilah kayu tegak 9 cm bercelah 3 cm, serat panjang, mata kayu, dan beda warna antar bilah."""
+    y, x = XY
+    kol = 10
+    i = np.floor(x * kol).astype(int) % kol
+    u = x * kol % 1 * 0.12
+    sm = np.floor(y * 2 + rng.random(kol)[i]).astype(int) % 2
+    a = rng.random((kol, 2, 4))[i, sm]
+    e = np.minimum(u - 0.015, 0.105 - u)
+    isi = halus(-0.001, 0.003, e)
+    serat = spektral(rng, 2.6, 0.04, 1.0, lo=2) + (a[..., 2] - 0.5) * 3
+    halus_ = spektral(rng, 1.0, 0.05, 1.0, lo=30)
+    urat = 0.5 + 0.5 * np.sin(serat * 9.0 + a[..., 3] * 20)
+    c = (0.95 + 0.34 * (a[..., 0] - 0.5)) * (0.80 + 0.24 * urat + 0.03 * halus_)
+    rgb = abu(c) * (1 + (a[..., 1:2] - 0.5) * np.array([0.05, -0.02, -0.12]))
+    rgb = campur(abu(0.06 + 0 * c), rgb, isi)
+    t = isi * 0.022 + urat * 0.00025 + halus_ * 0.00010
+    return rgb, 1 - isi, t, 1.2, np.clip(0.62 + 0.08 * urat, 0, 1), np.clip(rongga(t, 9) * (0.25 + 0.75 * isi), 0, 1)
+
+
 def kerja(q):
     nama, no = q
     rgb, a, t, W, ks, ro = globals()[nama](np.random.default_rng(700 + no))
@@ -169,7 +280,7 @@ def kerja(q):
 
 if __name__ == "__main__":
     out = sys.argv[1]
-    A = np.zeros((2 * N, 4 * N, 4), np.uint8)
+    A = np.zeros((3 * N, 4 * N, 4), np.uint8)
     B = A.copy()
     with ProcessPoolExecutor(4) as ex:
         for no, a, b in ex.map(kerja, [(k, v[0]) for k, v in LAPIS.items()]):

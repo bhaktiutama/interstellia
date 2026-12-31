@@ -6,7 +6,7 @@ extends RefCounted
 
 const FOLDER := "res://assets/kota/"
 ## nama set peta -> [berkas, mesh, batas jarak tiap tingkat, rona instans, bayangan]
-const GANTI := {
+static var GANTI := {
 	"i414": ["Perabot", "lampu", [28.0], 1.0, true], "p_bench": ["Perabot", "bangku", [16.0], 1.0, true], "p_bin": ["Perabot", "sampah", [16.0], 0.6, true], "p_hydrant": ["Perabot", "hidran", [14.0], 1.0, true],
 	"p_grate": ["Perabot", "kisi_pohon", [14.0], 0.0, false], "p_stake": ["Perabot", "pasak", [18.0], 0.0, false], "p_mailbox": ["Perabot", "kotak_surat", [20.0], 1.0, true], "p_cabinet": ["Perabot", "panel", [20.0], 1.0, true],
 	"p_signal": ["Perabot", "sinyal", [35.0], 1.0, true], "p_r22fireA": ["Perabot", "tangga_a", [32.0], 0.0, true], "p_r22fireB": ["Perabot", "tangga_b", [32.0], 0.0, true], "p_r22fireT": ["Perabot", "tangga_t", [32.0], 0.0, true],
@@ -112,6 +112,10 @@ static func bahan(derau: Texture2D, rona := 1.0) -> ShaderMaterial:
 
 func muat(derau: Texture2D, induk: Node3D) -> void:
 	var g := {}
+	if not GANTI.has("cy_lampu"):                             # papan dan perabot kawasan (kawasan.gd)
+		for nm: String in Kawasan.BENDA_CY:
+			var q: Array = Kawasan.BENDA_CY[nm]
+			GANTI[nm] = ["KawasanCyber", nm, [q[0]], q[2], q[3]]
 	for nm in GANTI:
 		var f: String = GANTI[nm][0]
 		if not g.has(f):
@@ -139,6 +143,12 @@ func muat(derau: Texture2D, induk: Node3D) -> void:
 		if nm == "p_signal":                                    # papan nama jalan di tiang lampu lalu lintas
 			_bahan[nm].set_shader_parameter("papan_jalan", 1.0)
 			_bahan[nm].set_shader_parameter("huruf_pelat", load(FOLDER + "T_Pelat.png"))
+		if Kawasan.BENDA_CY.has(nm):
+			for b in [_bahan[nm], _bahan_jauh[nm]]:
+				b.set_shader_parameter("kedip", 1.0)
+				b.set_shader_parameter("nyala_siang", 0.45)
+				b.set_shader_parameter("layar_jenis", 1 if nm == "cy_s_lebar" else 2 if nm == "cy_s_pita" else 0)
+				b.set_shader_parameter("iklan", load(FOLDER + "T_Iklan.webp"))
 		if nm == "p_bulb":
 			_bahan[nm].set_shader_parameter("titik", 0.075)
 			_bahan_jauh[nm].set_shader_parameter("titik", 0.075)

@@ -33,6 +33,7 @@ var _antre: Array = []
 var perabot := PerabotKota.new()
 var _sel_rinci := {}              # id sel yang perabotnya sudah terdaftar di perabot_kota.gd
 var kota: KotaDekat               # muka gedung rinci di pusat New York
+var kawasan: Kawasan              # kawasan cyberpunk dan modern future di New York
 var rumah: RumahDekat             # rumah dan garasi rinci di seluruh stasiun
 var gudang: GudangDekat           # kompleks utilitas dan spaceport rinci
 var mahkota: Mahkota
@@ -64,6 +65,10 @@ func muat() -> void:
 	kota.name = "KotaDekat"
 	add_child(kota)
 	kota.pasang(self)
+	kawasan = Kawasan.new()
+	kawasan.name = "Kawasan"
+	add_child(kawasan)
+	kawasan.pasang(self)
 	var penutup := Penutup.new()
 	penutup.name = "Penutup"
 	add_child(penutup)
@@ -776,7 +781,18 @@ func _buat_sel(id: int) -> void:
 func _siapkan_kolisi() -> void:
 	_kol_data = blok("kolisi").to_float32_array()
 	_kol_data.append_array(isian.kolisi(self))
-	for i in range(_kol_data.size() / 5):
+	_petakan_kolisi(0)
+
+
+## Kotak tabrakan tambahan (s, za, setengah s, setengah za, tinggi), dipanggil sebelum potongan dekat dibuat.
+func tambah_kolisi(d: PackedFloat32Array) -> void:
+	var awal := _kol_data.size() / 5
+	_kol_data.append_array(d)
+	_petakan_kolisi(awal)
+
+
+func _petakan_kolisi(awal: int) -> void:
+	for i in range(awal, _kol_data.size() / 5):
 		var s := _kol_data[i * 5]
 		var za := _kol_data[i * 5 + 1]
 		var a := int((za - _kol_data[i * 5 + 3]) / SEL_KOL)

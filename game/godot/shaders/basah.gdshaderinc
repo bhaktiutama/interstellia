@@ -18,7 +18,9 @@ vec3 pantulan_lunak(vec3 p, vec3 r, float kasar) {
 	vec2 P = vec2(atan(p.y, p.x) * R_ST, p.z + 4000.0); vec3 jauh = pantulan(p, r, min(kasar * 1.5, 0.9)); jauh = mix(jauh, vec3(dot(jauh, vec3(0.30, 0.59, 0.11))), 0.62);
 	if (P.y < 230.0 || P.y > 2520.0) return jauh;
 	vec3 up = atas_di(p); vec2 d = vec2(dot(r.xy, vec2(up.y, -up.x)), r.z); float dh = dot(r, up); float h0 = R_ST - length(p.xy); vec3 cahaya = st_garis * 0.62 + st_ambien; if (length(d) < 0.03) return jauh;
-	float lebar = 0.02 + 0.62 * kasar; float t = 0.6; float A = 0.0; vec3 pohon = vec3(0.0); float gd = 0.0; vec4 c = vec4(0.0); float tg = 0.0;
+	// butir aspal membelokkan sinar ke samping: pantulan gedung pecah halus menurut kasarnya permukaan, bukan pita berbatas lurus
+	vec2 bt = texture(derau, P / 0.37).rg * 0.6 + texture(derau, P / 1.27).gb * 0.4 - 0.5; d += vec2(-d.y, d.x) * bt.x * (0.05 + 2.2 * kasar);
+	float lebar = 0.02 + 0.62 * kasar; float t = 0.6 + bt.y * 1.6 * min(kasar * 3.0, 1.0); float A = 0.0; vec3 pohon = vec3(0.0); float gd = 0.0; vec4 c = vec4(0.0); float tg = 0.0; float dt_kena = 0.0;
 	// kerucut lebar cukup langkah jarang
 	bool lebar_ = kasar > 0.14; int langkah = 18 - st_hemat * (lebar_ ? 7 : 4); float laju = 0.20 + (lebar_ ? 0.16 : 0.06) * float(st_hemat); float tepi = 1.0 - smoothstep(0.05, 0.14, kasar);
 	for (int i = 0; i < langkah; i++) {
@@ -31,14 +33,18 @@ vec3 pantulan_lunak(vec3 p, vec3 r, float kasar) {
 			}
 		}
 		vec4 e = petak_pantul(q); float a = e.a * 255.0;
-		if (a > 63.5) { float k = clamp(0.5 + 0.5 * ((a - 63.0) / 1.3 - h) / s, 0.0, 1.0); if (k > gd) { gd = k; c = e; tg = tm; } if (gd > 0.98) break; }      // puncak gedung memudar selebar kerucut
+		if (a > 63.5) { float k = clamp(0.5 + 0.5 * ((a - 63.0) / 1.3 - h) / s, 0.0, 1.0); if (k > gd) { gd = k; c = e; tg = tm; dt_kena = dt; } if (gd > 0.98) break; }      // puncak gedung memudar selebar kerucut
 		t += dt;
 	}
 	vec3 has = jauh;
 	if (gd > 0.0) {
+		float ta = max(tg - dt_kena, 0.0); float tb = tg;                                        // haluskan titik kena: tanpa ini tiap langkah sinar menjadi pita warna di genangan
+		for (int i = 0; i < 4; i++) { float tm = 0.5 * (ta + tb); vec2 q = P + d * tm; if (petak_pantul(q).a > 0.249) tb = tm; else ta = tm; }
+		tg = tb;
 		float h = h0 + dh * tg - d.x * d.x * tg * tg / (2.0 * R_ST); vec2 q = P + d * tg; vec3 w = c.rgb * c.rgb; w = mix(vec3(dot(w, vec3(0.30, 0.59, 0.11))), w, 0.75); float hl = clamp(tg / 160.0 + kasar * 1.6, 0.04, 0.5);
 		vec2 f = abs(fract(vec2((q.x + q.y) / 2.9, h / 3.4)) - 0.5); float jn = (1.0 - smoothstep(0.20 - hl * 0.5, 0.20 + hl, f.x)) * (1.0 - smoothstep(0.27 - hl * 0.5, 0.27 + hl, f.y)); jn = mix(jn, 0.32, smoothstep(0.15, 0.40, hl));
 		vec3 g = mix(w * cahaya * mix(0.45, 0.85, smoothstep(0.0, 24.0, h)), jauh * 0.25 + w * 0.10 * cahaya, jn * 0.85) + vec3(1.0, 0.72, 0.42) * 0.34 * st_malam * jn * 0.33 + vec3(1.0, 0.78, 0.50) * mix(0.10, 0.42, st_malam) * (1.0 - smoothstep(2.6 - lebar * 2.0, 3.4 + lebar * tg * 0.4, h)) * 0.55 * (1.0 - 0.6 * smoothstep(0.05, 0.3, kasar));
+		g += (neon_kw(q - d * 1.6, h) * 0.5 + neon_kw(q - d * 3.6, h) * 0.3 + neon_kw(P + d * tg * 0.6, h * 0.6) * 0.2) * 0.85;
 		has = mix(jauh, mix(g, st_kabut, kabut_di(tg)), gd);
 	}
 	return has * (1.0 - A) + pohon;

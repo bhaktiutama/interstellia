@@ -232,6 +232,16 @@ func _ready() -> void:
 		Penutup.aktif = not a.has("--tanpa-penutup")
 		if a.has("--basah"):                       # --basah 0.95 = jalan sesudah hujan
 			main.hujan.basah = float(ambil.call("--basah", "0.95"))
+		if a.has("--hujan"):                       # --hujan 0.9 = hujan sedang turun
+			var kuat := float(ambil.call("--hujan", "0.9"))
+			var pasang := func() -> void:              # waktu antarbingkai di sini belasan detik, jadi kekuatan hujan ditahan tepat sebelum digambar
+				var hj: Node3D = main.hujan
+				hj._mm.visible = true
+				hj._mm.multimesh.visible_instance_count = int(hj.MAKS * minf(1.0, kuat * 1.2))
+				hj._bahan.set_shader_parameter("kekuatan", kuat)
+				hj._bahan.set_shader_parameter("angin", 1.4 + 2.1 * kuat)
+			if not RenderingServer.frame_pre_draw.is_connected(pasang):
+				RenderingServer.frame_pre_draw.connect(pasang)
 		RenderingServer.render_loop_enabled = false        # bingkai pemanasan tidak digambar: di prosesor tanpa GPU tiap gambar makan belasan detik
 		for i in range(int(ambil.call("--bingkai", "8"))):
 			await get_tree().process_frame

@@ -1,6 +1,6 @@
 """Modul fasad kota New York: jendela, tirai kaca, muka toko, dan lis atap, dibuat di Blender lalu dipakai ribuan kali di Godot.
 
-python -I modul.py <folder>       menulis Modul.glb, Modul.blend, T_Modul_Rinci.webp, T_Modul_Bagian.webp, modul.json
+python -I modul.py <folder> [--semua] [--lembar] [--mulai 16]      menulis Modul.glb, Modul.blend, T_Modul_Rinci.webp, T_Modul_Bagian.webp, modul.json
 
 Kerangka modul (meter): x = sepanjang dinding (0 = tengah), y = atas (0 = garis lantai), z = keluar (0 = muka dinding).
 Tiap modul dibuat pada ukuran acuan; shader menarik dinding dan kaca ke ukuran bangunan sebenarnya, kusen dan ambang tidak ikut melar.
@@ -643,7 +643,7 @@ def jadikan(m, nama, mat, warna):
 
 
 # ---------- lembar gambar jauh ----------
-def lembar(folder, S=512):
+def lembar(folder, S=512, mulai=0):
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
@@ -720,7 +720,7 @@ def lembar(folder, S=512):
         bpy.data.images.remove(im)
         return A
 
-    for f in DAFTAR:
+    for f in DAFTAR[mulai:]:
         m = f(True)
         V, N, F, K = rakit(m)
         w1 = np.stack([K == KACA, K == KUSEN, K == TRIM, np.ones(len(K))], 1).astype(np.float32)
@@ -732,7 +732,7 @@ def lembar(folder, S=512):
         obs = [ob]
         for i in (-1, 0, 1):
             for j in (-1, 0, 1):
-                if (i or j) and (j == 0 or not m.nama.startswith(("toko", "lobi", "lis"))):
+                if (i or j) and (j == 0 or not (m.nama.startswith(("toko", "lobi")) or "lis" in m.nama)):
                     o2 = bpy.data.objects.new("sem2", ob.data)
                     o2.location = (i * m.W, 0, j * m.H)
                     sc.collection.objects.link(o2)
@@ -771,18 +771,24 @@ def lembar(folder, S=512):
             bpy.data.objects.remove(o)
         print("lembar", m.nama, flush=True)
     from PIL import Image
-    gab = lambda L: np.vstack([np.hstack(L[i:i + 4]) for i in range(0, 16, 4)])
+    kosong = np.zeros((S, S, 4), np.uint8)
+    gab = lambda L: np.vstack([np.hstack((L + [kosong] * 32)[i:i + 4]) for i in range(0, 32, 4)])
     for nm, L in (("Rinci", r1), ("Bagian", r2)):
+        if mulai:                                            # lembar lama dibaca lagi dari berkas tanpa susut
+            A = np.asarray(Image.open(os.path.join(folder, f"T_Modul_{nm}.webp")).convert("RGBA"))
+            L = [A[i // 4 * S:i // 4 * S + S, i % 4 * S:i % 4 * S + S] for i in range(mulai)] + L
         Image.fromarray(gab(L)).save(os.path.join(folder, f"T_Modul_{nm}.webp"), lossless=True, exact=True)
         Image.fromarray(gab(L)[..., :3]).save(f"/tmp/ko/_modul_{nm}.png")
     os.remove(tmp)
 
 
 if __name__ == "__main__":
+    from modul_kawasan import DAFTAR_KW
+    DAFTAR = DAFTAR + DAFTAR_KW                              # lembar 16 ke atas: dua kawasan New York
     folder = sys.argv[1]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if "--lembar" in sys.argv or "--semua" in sys.argv:
-        lembar(folder)
+        lembar(folder, mulai=int(sys.argv[sys.argv.index("--mulai") + 1]) if "--mulai" in sys.argv else 0)
         bpy.ops.wm.read_factory_settings(use_empty=True)
     if "--lembar" not in sys.argv:
         M = bpy.data.materials.new("M_Modul")
@@ -796,7 +802,7 @@ if __name__ == "__main__":
                 ob = jadikan(m, f"SM_{m.nama}_LOD{l}", M, W)
                 tri.append(len(m.F))
                 ob.location.x = no * 5.0 if "--jajar" in sys.argv else 0.0
-            info[m.nama] = {"W": m.W, "H": m.H, "buka": m.buka, "lembar": no if no < 16 else -1, "tri": tri}
+            info[m.nama] = {"W": m.W, "H": m.H, "buka": m.buka, "lembar": no if no < len(DAFTAR) else -1, "tri": tri}
             print(m.nama, tri, flush=True)
         json.dump(info, open(os.path.join(folder, "modul.json"), "w"), indent=1)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(folder, "Modul.blend"), compress=True)

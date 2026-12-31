@@ -293,10 +293,12 @@ void fragment() {
 		col = mix(col, vec3(0.20, 0.185, 0.16) * (0.6 + 0.8 * d1), smoothstep(0.2, 1.2, -v_sz.z));
 	}
 	if (!air) { float jh = smoothstep(200.0, 1500.0, jarak); col = mix(col, mix(vec3(dot(col, vec3(0.30, 0.59, 0.11))) * vec3(1.02, 1.0, 0.90), col, 0.62), jh); }   // warna memudar oleh udara dan butir tanah
-	bool lembap = st_basah > 0.02 && !air; float ge = 0.0;
+	float kwc = air || P.y > 600.0 ? 0.0 : kadar_kw(0, P); float bsh = max(st_basah, kwc * 0.80);      // jalan cyberpunk: aspal dan trotoar lebih gelap, kotor, dan selalu menyimpan genangan
+	if (kwc > 0.0) { float kt = smoothstep(0.40, 0.75, texture(derau, P / 5.3).g * 0.7 + texture(derau, P / 1.3).b * 0.3); col *= mix(vec3(1.0), vec3(0.50, 0.49, 0.50) * mix(1.0, 0.55, kt), kwc * (1.0 - 0.45 * aspal)); }
+	bool lembap = bsh > 0.02 && !air; float ge = 0.0;
 	if (lembap) {                                             // tanah basah dan genangan sesudah hujan (hujan.gd)
-		vec3 atas = atas_di(v_dunia); ge = genangan(v_sz.xy, st_basah) * step(0.55, kasar) * smoothstep(0.80, 0.95, dot(n, atas));
-		col *= 1.0 - st_basah * mix(0.25, 0.45, smoothstep(0.55, 0.8, kasar)); kasar = mix(kasar, min(kasar, 0.38), st_basah * 0.7 * (1.0 - 0.6 * smoothstep(25.0, 90.0, jarak))); kasar = mix(kasar, 0.04, ge); col *= 1.0 - 0.35 * ge; vec2 rk = ge > 0.0 && jarak < 32.0 ? cincin_hujan(v_sz.xy, jarak) * 0.05 * ge : vec2(0.0);
+		vec3 atas = atas_di(v_dunia); ge = max(genangan(v_sz.xy, st_basah), kwc > 0.0 ? 0.92 * smoothstep(0.1, 0.6, kwc) * genang_kw(derau, v_sz.xy) : 0.0) * step(0.55, kasar) * smoothstep(0.80, 0.95, dot(n, atas));
+		col *= 1.0 - bsh * mix(0.25, 0.45, smoothstep(0.55, 0.8, kasar)); kasar = mix(kasar, min(kasar, 0.38), max(st_basah, bsh * 0.55) * 0.7 * (1.0 - 0.6 * smoothstep(25.0, 90.0, jarak))); kasar = mix(kasar, 0.04, ge); col *= 1.0 - 0.35 * ge; vec2 rk = st_basah > 0.1 && ge > 0.0 && jarak < 32.0 ? cincin_hujan(v_sz.xy, jarak) * 0.05 * ge : vec2(0.0);
 		n = normalize(mix(n, atas, ge) + T * rk.x + vec3(0.0, 0.0, 1.0) * rk.y);
 	}
 	col = mix(col, vec3(0.070, 0.058, 0.040), rambat * 0.6);
@@ -305,7 +307,7 @@ void fragment() {
 	vec3 up = atas_di(v_dunia);
 	vec2 tdh = texture(teduh, uv).rg; float buka_t = clamp(1.0 - 0.75 * tdh.r - 0.45 * tdh.g, 0.30, 1.0); ALBEDO *= mix(1.0, buka_t, 0.35);      // kaki gedung dan jalan sempit menerima lebih sedikit cahaya pantul
 	if (!air) { float rd = texture(st_rindang, vec2(v_sz.x / KEL, v_sz.y / 8000.0)).r * smoothstep(34.0, 50.0, jarak); ALBEDO *= 1.0 - 0.72 * rd; }
-	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * buka_t + (air ? vec3(0.0) : tumpah_toko(v_sz.xy)), 1.0);
+	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * buka_t + (air ? vec3(0.0) : tumpah_toko(v_sz.xy) + neon_kw(v_sz.xy, 0.0)), 1.0);
 	vec3 Rr = reflect(normalize(v_dunia - CAMERA_POSITION_WORLD), n);
 	float gl = max(dot(normalize(vec3(Rr.xy, 0.0) + 1e-5), up), 0.0);
 	if (air) {                                                                // ombak yang lebih kecil dari satu piksel: pantulannya memanjang ke atas, bukan bercak; enam arah dirata-rata
@@ -315,7 +317,7 @@ void fragment() {
 		RADIANCE = vec4(jml / 6.0 * mix(0.92, 0.62, jx), 1.0);
 	}
 	else RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) + (air ? st_garis * (6.0 * pow(gl, 900.0) + 0.25 * pow(gl, 40.0)) : vec3(0.0)), 1.0);
-	if (lembap && jarak < 160.0 && kasar < 0.6) RADIANCE.rgb = mix(RADIANCE.rgb, pantulan_basah(v_dunia, normalize(CAMERA_POSITION_WORLD - v_dunia), normalize(mix(n, up, mix(0.80, 1.0, smoothstep(5.0, 30.0, jarak)))), kasar + 0.10 * smoothstep(20.0, 90.0, jarak)), st_basah * (1.0 - smoothstep(110.0, 160.0, jarak)));
+	float jp = st_basah > 0.02 ? 160.0 : 75.0; if (lembap && jarak < jp && kasar < 0.6 && (st_basah > 0.02 || ge > 0.10)) RADIANCE.rgb = mix(RADIANCE.rgb, pantulan_basah(v_dunia, normalize(CAMERA_POSITION_WORLD - v_dunia), normalize(mix(n, up, mix(0.80, 1.0, smoothstep(5.0, 30.0, jarak)))), kasar + 0.10 * smoothstep(20.0, 90.0, jarak)), max(st_basah, smoothstep(0.10, 0.75, ge) * ge) * (1.0 - smoothstep(jp * 0.68, jp, jarak)));
 	FOG = vec4(st_kabut, kabut_di(jarak));
 }
 
