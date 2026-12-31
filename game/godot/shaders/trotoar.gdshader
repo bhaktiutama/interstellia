@@ -48,7 +48,7 @@ void fragment() {
 	}
 	bool lembap = st_basah > 0.02; vec2 Pd = vec2(atan(v_dunia.y, v_dunia.x) * R_ST, v_dunia.z + 4000.0);
 	if (lembap) {                                             // beton lembap dan genangan di lempeng yang cekung
-		vec3 atas = atas_di(v_dunia); float ge = genangan(Pd + 7.0, st_basah) * smoothstep(0.90, 0.985, dot(n, atas)) * step(COLOR.r, 0.5); col *= 1.0 - 0.42 * st_basah; kasar = mix(kasar, min(kasar, 0.42), st_basah * 0.75); kasar = mix(kasar, 0.04, ge);
+		vec3 atas = atas_di(v_dunia); float ge = 0.30 * smoothstep(0.55, 1.0, genangan(Pd + 7.0, st_basah)) * smoothstep(0.90, 0.985, dot(n, atas)) * step(COLOR.r, 0.5); col *= 1.0 - 0.42 * st_basah; kasar = mix(kasar, min(kasar, 0.42), st_basah * 0.75); kasar = mix(kasar, 0.04, ge);
 		vec2 rk = ge > 0.0 && jarak < 32.0 ? cincin_hujan(Pd, jarak) * 0.05 * ge : vec2(0.0); n = normalize(mix(n, atas, ge * 0.97) + T * rk.x + Z * rk.y);
 	}
 	ALBEDO = col * mix(1.0, rong, 0.7); ROUGHNESS = clamp(kasar, 0.1, 1.0); SPECULAR = 0.4; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); v_buka = 1.0;

@@ -470,6 +470,21 @@ func _banding(folder: String) -> void:
 				if not bahan.has(nm):
 					bahan[nm] = {}
 				bahan[nm][m] = m.shader
+	if OS.get_cmdline_user_args().has("--serentak"):      # semua shader di folder itu berganti bersama: beban total sebelum dan sesudah
+		var sg := {}
+		for f in DirAccess.get_files_at(folder):
+			if bahan.has(f):
+				sg[f] = Shader.new()
+				sg[f].code = FileAccess.get_file_as_string(folder.path_join(f))
+		for r in range(7):
+			for v in ["lama", "baru"]:
+				for f in sg:
+					for m: ShaderMaterial in bahan[f]:
+						m.shader = sg[f] if v == "lama" else bahan[f][m]
+				for i in range(3):
+					print("VAR semua %s %d" % [v, i])
+					await get_tree().process_frame
+		return
 	for f in DirAccess.get_files_at(folder):
 		if not bahan.has(f):
 			continue

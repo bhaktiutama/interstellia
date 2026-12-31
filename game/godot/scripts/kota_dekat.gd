@@ -263,6 +263,10 @@ func _muat_modul() -> void:
 		sm.set_shader_parameter("bukaan", BUKAAN.get(nm, Vector3.ZERO))
 		sm.set_shader_parameter("jenis", 0 if BUKAAN.has(nm) else 1 if nm.begins_with("toko") or nm == "lobi" else 2 if nm.begins_with("lis") or nm.ends_with("_lis") or nm == "pitabatu" else 3 if nm == "balkon" else 4)
 		_bahan[nm] = sm
+		if not nm.begins_with("cy_") and not nm.begins_with("mf_"):      # versi ringan untuk kota di luar kedua kawasan
+			var sb: ShaderMaterial = sm.duplicate()
+			sb.shader = load("res://shaders/modul_biasa.gdshader")
+			_bahan[nm + "#"] = sb
 	g.free()
 	isi = TokoIsi.new()
 	isi.name = "TokoIsi"
@@ -500,8 +504,11 @@ func _tampilkan(sel: Vector2i) -> void:
 		for i in range(0, data.size(), 20):
 			tk.append(Vector3(data[i + 3], data[i + 7], data[i + 11]))
 		var kotak := AABB(tk[0], Vector3.ZERO)
+		var tepi := false
 		for v in tk:
 			kotak = kotak.expand(v)
+			tepi = tepi or Kawasan.dekat(v)
+		var khusus := tepi or not _bahan.has(k[0] + "#")
 		kotak = kotak.grow(4.0 if not k[0] in ["polos", "pitabatu"] else 14.0)
 		# muka yang membelakangi kamera tidak digambar; batasnya bidang modul paling belakang di kelompok ini
 		var batas := 1e9
@@ -519,7 +526,7 @@ func _tampilkan(sel: Vector2i) -> void:
 			mm.custom_aabb = kotak
 			var n := MultiMeshInstance3D.new()
 			n.multimesh = mm
-			n.material_override = _bahan[k[0]]
+			n.material_override = _bahan[k[0] if khusus else k[0] + "#"]
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 1 and k[0] in ["lis_a", "lis_b", "balkon", "cy_lis", "cy_kandang", "cy_kapsul", "mf_lis", "mf_teras"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.visibility_range_begin = lod0 * l
 			n.visibility_range_end = lod0 if l == 0 else 0.0

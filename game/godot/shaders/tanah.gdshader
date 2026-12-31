@@ -298,7 +298,8 @@ void fragment() {
 	float kwm = air || P.y > 600.0 || jarak > 900.0 || kwc > 0.0 ? 0.0 : kadar_kw(1, P); if (kwm > 0.0) { float la = dot(col, vec3(0.3, 0.5, 0.2)); col = mix(col, mix(vec3(la), col, 0.35) * vec3(1.06, 1.03, 0.97) * mix(1.22, 1.55, aspal), kwm * (1.0 - 0.0)); }      // jalan modern future: lebih bersih dan lebih terang
 	bool lembap = bsh > 0.02 && !air; float ge = 0.0;
 	if (lembap) {                                             // tanah basah dan genangan sesudah hujan (hujan.gd)
-		vec3 atas = atas_di(v_dunia); ge = max(genangan(v_sz.xy, st_basah), kwc > 0.0 ? 0.92 * smoothstep(0.1, 0.6, kwc) * genang_kw(derau, v_sz.xy) : 0.0) * step(0.55, kasar) * smoothstep(0.80, 0.95, dot(n, atas));
+		vec3 atas = atas_di(v_dunia); ge = max(genangan(v_sz.xy, st_basah), kwc > 0.0 ? 0.92 * smoothstep(0.1, 0.6, kwc) * genang_kw(derau, v_sz.xy) : 0.0) * step(0.55, kasar) * smoothstep(0.80, 0.95, dot(n, atas)); ge = mix(smoothstep(0.55, 1.0, ge) * 0.30, ge, clamp(aspal, 0.0, 1.0));      // trotoar miring ke selokan: airnya tipis, bukan genangan
+		
 		col *= 1.0 - bsh * mix(0.25, 0.45, smoothstep(0.55, 0.8, kasar)); kasar = mix(kasar, min(kasar, 0.38), max(st_basah, bsh * 0.55) * 0.7 * (1.0 - 0.6 * smoothstep(25.0, 90.0, jarak))); kasar = mix(kasar, 0.04, ge); col *= 1.0 - 0.35 * ge; vec2 rk = st_basah > 0.1 && ge > 0.0 && jarak < 32.0 ? cincin_hujan(v_sz.xy, jarak) * 0.05 * ge : vec2(0.0);
 		n = normalize(mix(n, atas, ge) + T * rk.x + vec3(0.0, 0.0, 1.0) * rk.y);
 	}
@@ -318,7 +319,7 @@ void fragment() {
 		RADIANCE = vec4(jml / 6.0 * mix(0.92, 0.62, jx), 1.0);
 	}
 	else RADIANCE = vec4(mix(st_seberang, st_kabut, 0.35) + (air ? st_garis * (6.0 * pow(gl, 900.0) + 0.25 * pow(gl, 40.0)) : vec3(0.0)), 1.0);
-	float jp = st_basah > 0.02 ? 160.0 : 75.0; if (lembap && jarak < jp && kasar < 0.6 && (st_basah > 0.02 || ge > 0.10)) RADIANCE.rgb = mix(RADIANCE.rgb, pantulan_basah(v_dunia, normalize(CAMERA_POSITION_WORLD - v_dunia), normalize(mix(n, up, mix(0.80, 1.0, smoothstep(5.0, 30.0, jarak)))), kasar + 0.10 * smoothstep(20.0, 90.0, jarak)), max(st_basah, smoothstep(0.10, 0.75, ge) * ge) * (1.0 - smoothstep(jp * 0.68, jp, jarak)));
+	float jp = st_basah > 0.02 ? 160.0 - 40.0 * float(st_hemat) : 75.0; if (lembap && jarak < jp && kasar < 0.6 && (st_basah > 0.02 || ge > 0.10)) RADIANCE.rgb = mix(RADIANCE.rgb, pantulan_basah(v_dunia, normalize(CAMERA_POSITION_WORLD - v_dunia), normalize(mix(n, up, mix(0.80, 1.0, smoothstep(5.0, 30.0, jarak)))), kasar + 0.10 * smoothstep(20.0, 90.0, jarak)), max(st_basah, smoothstep(0.10, 0.75, ge) * ge) * (1.0 - smoothstep(jp * 0.68, jp, jarak)));
 	FOG = vec4(st_kabut, kabut_di(jarak));
 }
 

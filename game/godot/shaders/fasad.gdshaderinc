@@ -234,9 +234,21 @@ void fasad(Fas f, inout vec3 nt, out vec3 alb, out vec3 emi, out float kasar, ou
 		vec2 uv = (vec2(float(kt & 1), float(kt >> 1)) + vec2(clamp(q.x, 0.0, 1.0), clamp(1.0 - q.y, 0.02, 0.98))) / vec2(2.0, 16.0);
 		float h = abs(q.y - 0.5) < 0.5 && abs(q.x - 0.5) < 0.5 ? textureLod(papan, uv, clamp(log2(f.fw * 285.0), 0.0, 4.0)).r : 0.0;
 		bool terang = dot(tk, vec3(0.33)) > 0.28; vec3 wh = terang ? vec3(0.03) : acak(n * 7 + f.si, 44) < 0.6 ? vec3(0.62, 0.50, 0.26) : vec3(0.68, 0.66, 0.60);
-		float kwt = f.kw == 1 ? 1.0 : step(acak(n * 7 + f.si, 88), kadar_kw(0, vec2(atan(f.p.y, f.p.x) * R_ST, f.p.z + 4000.0)));      // papan toko di kawasan cyberpunk: dasar gelap, huruf neon berwarna
+		
+#ifdef TANPA_KAWASAN
+		float kwt = 0.0;
+#else
+		float kwt = f.kw == 1 ? 1.0 : step(acak(n * 7 + f.si, 88), kadar_kw(0, vec2(atan(f.p.y, f.p.x) * R_ST, f.p.z + 4000.0)));
+#endif
+      // papan toko di kawasan cyberpunk: dasar gelap, huruf neon berwarna
 		if (kwt > 0.5) { tk = vec3(0.014, 0.014, 0.018); terang = false; wh = NEON_CY[int(acak(n * 7 + f.si, 89) * 7.99)]; }
-		float kwm = f.kw == 2 ? 1.0 : step(acak(n * 7 + f.si, 88), kadar_kw(1, vec2(atan(f.p.y, f.p.x) * R_ST, f.p.z + 4000.0)));      // kawasan modern: papan putih berhuruf gelap, cahaya lembut dari balik papan
+		
+#ifdef TANPA_KAWASAN
+		float kwm = 0.0;
+#else
+		float kwm = f.kw == 2 ? 1.0 : step(acak(n * 7 + f.si, 88), kadar_kw(1, vec2(atan(f.p.y, f.p.x) * R_ST, f.p.z + 4000.0)));
+#endif
+      // kawasan modern: papan putih berhuruf gelap, cahaya lembut dari balik papan
 		if (kwm > 0.5) { tk = vec3(0.60, 0.59, 0.55); terang = true; wh = vec3(0.045, 0.050, 0.052); kwt = 0.0; }
 		alb += b.nama * mix(tk * (0.85 + 0.25 * dr2), wh, h); kasar += b.nama * mix(0.38, 0.3, h);
 		float neon = !terang && (kwt > 0.5 || acak(n * 7 + f.si, 45) < 0.5) ? 1.0 : 0.0; if (kwm > 0.5) tk *= vec3(1.0, 0.86, 0.66); if (kwt > 0.5) emi += b.nama * h * wh * mix(0.5, 1.4, st_malam); emi += b.nama * st_malam * (neon * h * wh * (kwt > 0.5 ? 0.6 : 3.2) + (1.0 - neon) * (tk * (kwm > 0.5 ? 1.0 - 0.94 * h : 1.0) + wh * h) * 0.55 * exp(-pow(abs(f.papan_uv.x) / 1.8, 2.0)));

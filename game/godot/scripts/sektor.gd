@@ -8,7 +8,7 @@ var letak := PackedInt32Array()                           # nomor instans lama -
 
 
 ## data = larik MultiMesh (lebar angka per instans, letak di kolom 3, 7, 11); keliling x panjang = jumlah potongan; jangkau > 0 = potongan yang lebih jauh tidak digambar.
-static func pecah(induk: Node3D, nama: String, mesh: Mesh, data: PackedFloat32Array, lebar: int, keliling: int, panjang: int, bahan: Material = null, jangkau := 0.0, tumbuh := 0.0) -> Sektor:
+static func pecah(induk: Node3D, nama: String, mesh: Mesh, data: PackedFloat32Array, lebar: int, keliling: int, panjang: int, bahan: Material = null, jangkau := 0.0, tumbuh := 0.0, khusus := Callable(), bahan_khusus: Material = null) -> Sektor:
 	var x := Sektor.new()
 	var n := data.size() / lebar
 	x.letak.resize(n)
@@ -17,6 +17,8 @@ static func pecah(induk: Node3D, nama: String, mesh: Mesh, data: PackedFloat32Ar
 		var o := i * lebar
 		var p := Vector3(data[o + 3], data[o + 7], data[o + 11])
 		var q := posmod(int(floor(atan2(p.y, p.x) / TAU * keliling)), keliling) * 64 + clampi(int((p.z + 4000.0) / 8000.0 * panjang), 0, panjang - 1)
+		if khusus.is_valid() and khusus.call(p):              # benda yang butuh bahan lengkap dikumpulkan di potongan sendiri
+			q += 4096
 		if not isi.has(q):
 			isi[q] = PackedInt32Array()
 		isi[q].append(i)
@@ -37,7 +39,9 @@ static func pecah(induk: Node3D, nama: String, mesh: Mesh, data: PackedFloat32Ar
 		s.multimesh = mm
 		s.name = "%s_%d" % [nama, q]
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if bahan:
+		if q >= 4096:
+			s.material_override = bahan_khusus
+		elif bahan:
 			s.material_override = bahan
 		if tumbuh > 0.0:                                      # ukuran sebenarnya baru dihitung di shader
 			var bb := AABB(Vector3(b[3], b[7], b[11]), Vector3.ZERO)

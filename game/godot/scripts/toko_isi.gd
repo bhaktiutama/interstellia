@@ -178,8 +178,10 @@ func siap(modul: Dictionary, bahan: Dictionary) -> void:
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		_kaca[nm] = m
 		_muka_utuh[nm] = modul[nm][0]
-		bahan[nm].set_shader_parameter("daun_pintu", Vector4(PINTU[nm][0], PINTU[nm][1], -1.0 if nm == "toko_ab" else 1.0, 0.0))
-		_bahan[nm] = bahan[nm]
+		for q in [nm, nm + "#"]:
+			if bahan.has(q):
+				bahan[q].set_shader_parameter("daun_pintu", Vector4(PINTU[nm][0], PINTU[nm][1], -1.0 if nm == "toko_ab" else 1.0, 0.0))
+				_bahan[q] = bahan[q]
 		var k: ShaderMaterial = bahan[nm].duplicate()
 		k.shader = load("res://shaders/kaca_toko.gdshader")
 		_bahan_kaca[nm] = k

@@ -12,14 +12,24 @@ uniform vec3 titik_toko = vec3(0.0); uniform float jarak_toko = 0.0;      // tok
 uniform vec4 pintu = vec4(0.0); uniform vec4 daun_pintu = vec4(9.0, 9.0, 1.0, 0.0);      // toko yang pintunya terbuka (letak dan sudut), dan tepi daun pintu modul ini serta sisi engselnya
 varying vec3 v_dunia; varying vec3 v_ref; varying vec3 v_n; varying vec2 v_q; varying float v_ao; varying float v_bk; varying float v_buka;
 varying flat int v_k; varying flat ivec4 v_i; varying flat vec4 v_a; varying flat vec4 v_c; varying flat vec3 v_dd; varying flat float v_naik;
-varying flat int v_kw; varying flat vec3 v_T; varying flat vec3 v_U; varying flat vec3 v_Z;
+
+#ifdef TANPA_KAWASAN
+const int v_kw = 0;
+#else
+varying flat int v_kw;
+#endif
+ varying flat vec3 v_T; varying flat vec3 v_U; varying flat vec3 v_Z;
 
 void vertex() {
 	vec2 a = unpackHalf2x16(floatBitsToUint(INSTANCE_CUSTOM.x)); vec2 b = unpackHalf2x16(floatBitsToUint(INSTANCE_CUSTOM.y)); vec2 c = unpackHalf2x16(floatBitsToUint(INSTANCE_CUSTOM.z));
 	int w = int(INSTANCE_CUSTOM.w + 0.5); v_i = ivec4(w & 15, (w >> 4) & 31, (w >> 9) & 63, (w >> 15) & 63); float p2 = float(w >> 21) / 8.0;
 	v_ref = VERTEX; v_n = NORMAL;
 	v_k = int(CUSTOM0.z * 255.0 / 16.0 + 0.5); v_ao = CUSTOM0.x; v_bk = CUSTOM0.y;
-	v_dd = COLOR.rgb; int sd = int(COLOR.a * 1024.0 + 0.5); v_kw = sd >> 11; sd &= 1023;
+	v_dd = COLOR.rgb; int sd = int(COLOR.a * 1024.0 + 0.5); 
+#ifndef TANPA_KAWASAN
+	v_kw = sd >> 11;
+#endif
+	sd &= 1023;
 	v_a = vec4(a, b); v_c = vec4(c, float(sd), p2);
 	vec3 p = VERTEX;
 	if (jenis == 0) {

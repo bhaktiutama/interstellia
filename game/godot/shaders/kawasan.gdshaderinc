@@ -22,5 +22,9 @@ vec3 neon_kw(vec2 P, float h) {
 	u.y = 0.5 + 0.5 * (P.y - 375.0) / KW_PETA;
 	vec3 c = textureLod(st_neon, u, 0.0).rgb; return c * 2.2 * mix(0.03, 1.0, st_malam) * mix(1.0, 0.10, smoothstep(9.0, 34.0, h));
 }
+#ifdef TANPA_KAWASAN
+vec3 neon_kw3(vec3 p) { return vec3(0.0); }
+#else
 vec3 neon_kw3(vec3 p) { if (st_malam < 0.01 || abs(p.z + 3625.0) > KW_PETA) return vec3(0.0); return neon_kw(vec2(atan(p.y, p.x) * R_ST, p.z + 4000.0), R_ST - length(p.xy)); }
+#endif
 #endif

@@ -118,7 +118,7 @@ func _gambar(nama: String, mip := false) -> Texture2D:
 
 
 func _buat_bahan() -> void:
-	for n in ["padat", "kaca", "gedung"]:
+	for n in ["padat", "kaca", "gedung", "gedung_biasa"]:
 		_mat[n] = _shader(n)
 	_mat["gedung_bayang"] = _shader("gedung")
 	_mat["gedung_bayang"].set_shader_parameter("susut", 0.42)
@@ -237,7 +237,7 @@ func _buat_tanah() -> void:
 	_mat["padat"].set_shader_parameter("derau", derau)
 	_mat["padat"].set_shader_parameter("kota_dasar", load("res://assets/kota/T_Kota_Dasar.webp"))
 	_mat["padat"].set_shader_parameter("kota_rinci", load("res://assets/kota/T_Kota_Rinci.webp"))
-	for q in ["gedung", "gedung_bayang"]:
+	for q in ["gedung", "gedung_biasa", "gedung_bayang"]:
 		KotaDekat.isi_bahan(_mat[q], derau)
 	m.set_shader_parameter("derau", derau)
 	m.set_shader_parameter("jalan_dasar", load("res://assets/distrik_cooper/T_Jalan_Dasar.webp"))
@@ -573,17 +573,23 @@ func _buat_set() -> void:
 	var induk := Node3D.new()
 	induk.name = "Jauh"
 	add_child(induk)
+	var isi := {}
 	for d in h["set"]:
 		var nm: String = d["nama"]
-		var mat: Material = _mat["gedung"] if d["custom"] else (_mat["kaca"] if d["alfa"] < 1.0 else _mat["padat"])
 		var data := blok(nm + ".b").to_float32_array()
-		var lebar := 20 if d["custom"] else 16
 		if d["custom"]:                                # alfa warna bangunan = benih 0..1023 / 1024 (kota_dekat.gd menambah 1 saat modul dekat tampil)
 			for i in range(data.size() / 20):
 				data[i * 20 + 15] = KotaDekat.benih(data[i * 20 + 3], data[i * 20 + 7], data[i * 20 + 11]) / 1024.0
 			data = monumen.kumpulkan(nm, data, _jenis_distrik)
-			if nm == "gedung_flat":
-				data = Mahkota.saring(data)
+		isi[nm] = {"data": data, "lebar": 20 if d["custom"] else 16}
+	Peralihan.terapkan(isi, h["distrik"])
+	for d in h["set"]:
+		var nm: String = d["nama"]
+		var mat: Material = _mat["gedung"] if d["custom"] else (_mat["kaca"] if d["alfa"] < 1.0 else _mat["padat"])
+		var data: PackedFloat32Array = isi[nm]["data"]
+		var lebar: int = isi[nm]["lebar"]
+		if nm == "gedung_flat":
+			data = Mahkota.saring(data)
 		if nm == "i585":                                  # bangku polos terminal, diganti kursi terminal_dalam.gd
 			data.fill(0.0)
 		var mesh := _mesh(nm, mat)
@@ -596,7 +602,7 @@ func _buat_set() -> void:
 			var tri := int(d["tri"]) * data.size() / lebar
 			# i58 = 15.074 tiang lampu setinggi 6 m: lewat 420 m tebalnya kurang dari sepertiga piksel dan hanya berkelip
 			var k := Vector2i(13, 16) if nm == "i58" else Vector2i(8, 5) if tri > 80000 else Vector2i(6, 4) if tri > 30000 else Vector2i(1, 1)
-			_set[nm]["jauh"] = Sektor.pecah(induk, nm, mesh, data, lebar, k.x, k.y, null, 420.0 if nm == "i58" else 0.0)
+			_set[nm]["jauh"] = Sektor.pecah(induk, nm, mesh, data, lebar, k.x, k.y, _mat["gedung_biasa"] if lebar == 20 else null, 420.0 if nm == "i58" else 0.0, 0.0, Kawasan.dekat if lebar == 20 else Callable(), _mat["gedung"] if lebar == 20 else null)
 
 
 # ---------- kaca Skyway dan end cap ----------
@@ -779,7 +785,7 @@ func _buat_sel(id: int) -> void:
 
 # ---------- tabrakan ----------
 func _siapkan_kolisi() -> void:
-	_kol_data = blok("kolisi").to_float32_array()
+	_kol_data = Peralihan.kolisi(blok("kolisi").to_float32_array())
 	_kol_data.append_array(isian.kolisi(self))
 	_petakan_kolisi(0)
 

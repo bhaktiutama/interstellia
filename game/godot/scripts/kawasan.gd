@@ -57,6 +57,15 @@ var _papan_di := {}                                       # nama papan -> letak 
 
 
 ## Kadar kawasan j (0 cyberpunk, 1 modern future) di (s, za).
+## Titik dunia p berada di dalam atau di tepi salah satu kawasan (jangkauan peralihannya)?
+static func dekat(p: Vector3) -> bool:
+	var k := Stasiun.koord(p)
+	for q: Vector2 in PUSAT:
+		if absf(Stasiun.bungkus(k.x - q.x)) < 240.0 and absf(k.y - q.y) < 240.0:
+			return true
+	return false
+
+
 static func kadar(j: int, s: float, za: float) -> float:
 	var d := Vector2(Stasiun.bungkus(s - PUSAT[j].x), za - PUSAT[j].y)
 	if absf(d.x) > 226.0 or absf(d.y) > 226.0:
@@ -689,11 +698,11 @@ func _drone() -> void:
 
 ## Kawanan cahaya di atas persimpangan modern future: 120 lembar sayap putih yang beriring seperti kawanan burung. Semua geraknya di shader.
 func _kawanan() -> void:
-	var v := PackedVector3Array([Vector3(0, 0, 0.30), Vector3(0, 0, -0.22), Vector3(-0.42, 0.02, -0.20), Vector3(0.42, 0.02, -0.20)])
+	var v := PackedVector3Array([Vector3(-1, -1, 0), Vector3(1, -1, 0), Vector3(-1, 1, 0), Vector3(1, 1, 0)])
 	var ar := []
 	ar.resize(Mesh.ARRAY_MAX)
 	ar[Mesh.ARRAY_VERTEX] = v
-	ar[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 3, 1])
+	ar[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 1, 3, 2])
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
 	var mm := MultiMesh.new()

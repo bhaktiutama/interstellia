@@ -22,7 +22,7 @@ vec3 pantulan_lunak(vec3 p, vec3 r, float kasar) {
 	vec2 bt = texture(derau, P / 0.37).rg * 0.6 + texture(derau, P / 1.27).gb * 0.4 - 0.5; d += vec2(-d.y, d.x) * bt.x * (0.012 + 2.4 * max(kasar - 0.045, 0.0));
 	float lebar = 0.02 + 0.62 * kasar; float t = 0.6 + bt.y * 1.6 * min(kasar * 3.0, 1.0); float A = 0.0; vec3 pohon = vec3(0.0); float gd = 0.0; vec4 c = vec4(0.0); float tg = 0.0; float dt_kena = 0.0;
 	// kerucut lebar cukup langkah jarang
-	bool lebar_ = kasar > 0.14; int langkah = 18 - st_hemat * (lebar_ ? 7 : 4); float laju = 0.20 + (lebar_ ? 0.16 : 0.06) * float(st_hemat); float tepi = 1.0 - smoothstep(0.05, 0.14, kasar);
+	bool lebar_ = kasar > 0.14; int langkah = 18 - st_hemat * (lebar_ ? 10 : 5); float laju = 0.20 + (lebar_ ? 0.30 : 0.09) * float(st_hemat); float tepi = 1.0 - smoothstep(0.05, 0.14, kasar);
 	for (int i = 0; i < langkah; i++) {
 		float dt = 1.0 + t * laju; float tm = t + dt * 0.5; vec2 q = P + d * tm; float h = h0 + dh * tm - d.x * d.x * tm * tm / (2.0 * R_ST); if (h > 150.0) break; float s = 0.35 + lebar * tm * 0.7;
 		if (h - s < 21.0) {
