@@ -173,10 +173,11 @@ func sisa_beli(p: String, k: String) -> int:
 	return 1 << 30 if q["batas"] == 0 else int(q["batas"]) * Usaha.KOTAK - int(jual_hari.get(p + ":" + k, 0))
 
 
-## Yang akan terjual ke pembeli p dari wadah-wadah ini: [satuan, kredit]
+## Yang akan terjual ke pembeli p dari wadah-wadah ini: [satuan, kredit, kotak]
 func tawar(p: String, wadah: Array) -> Array:
 	var n := 0
 	var u := 0
+	var kt := {}
 	var sisa := {}
 	for w: Dictionary in wadah:
 		for k in w:
@@ -185,8 +186,9 @@ func tawar(p: String, wadah: Array) -> Array:
 			var b := mini(int(w[k]), sisa[k])
 			sisa[k] -= b
 			n += b
+			kt[k] = int(kt.get(k, 0)) + b
 			u += b * int(Usaha.PEMBELI[p]["harga"].get(k, 0))
-	return [n, u]
+	return [n, u, Usaha.jml_kotak(kt)]
 
 
 func jual(p: String, wadah: Array) -> Array:

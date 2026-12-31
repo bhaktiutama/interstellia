@@ -24,7 +24,10 @@ const LAHAN := [
 
 ## Pembeli: harga per satuan, dan batas per tanaman per hari dalam kotak (0 = berapa pun).
 const PEMBELI := {
-	"toko": {"nama": "toko GROCER", "harga": {"jagung": 4}, "batas": 2},
+	"toko": {"nama": "toko GROCER", "harga": {"jagung": 4}, "batas": 2, "ket": "harga terbaik, sedikit"},
+	"pasar": {"nama": "New York Market", "harga": {"jagung": 3}, "batas": 8, "ket": "setengah pikap sehari"},
+	"tani": {"nama": "Nile Park Farmers Market", "harga": {"jagung": 3}, "batas": 8, "ket": "setengah pikap sehari, lebih dekat"},
+	"pabrik": {"nama": "Harvest Mill", "harga": {"jagung": 2}, "batas": 0, "ket": "berapa pun, paling dekat"},
 }
 const HARGA_PIKAP := 900
 const HARGA_RAK := 60

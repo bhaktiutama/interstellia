@@ -93,6 +93,14 @@ func _ke_kasir() -> void:
 	await _bingkai(12)
 
 
+func _ke_titik(o: Transform3D) -> void:
+	pl.global_position = o * Vector3(-0.4, 0.05, 2.4)
+	main.peta.perbarui(pl.global_position, true)
+	await _bingkai(3)
+	_hadap(o * (TitikJual.PAPAN + Vector3(0, 0.6, 0)))
+	await _bingkai(4)
+
+
 func _malam(n: int) -> void:
 	for i in range(n):
 		g.tidur()
@@ -196,14 +204,14 @@ func _ready() -> void:
 	await _bingkai(2)
 	main.motor.turun(true)
 	await _ke_kasir()
-	cek("toko hanya mau 2 kotak sehari", t.aksi()[1] == "Jual 96 tongkol, 384 kredit", str(t.aksi()))
+	cek("toko hanya mau 2 kotak sehari", t.aksi()[1] == "Jual 2 kotak ke toko GROCER, 384 kredit", str(t.aksi()))
 	var u0: int = g.uang
 	await _tekan()
 	cek("terjual 96, sisa 48 tetap di motor", g.uang == u0 + 384 and g.muatan == 48, "%d %s" % [g.uang, g.muat])
-	cek("toko sudah cukup hari ini", t.aksi()[1].begins_with("Toko sudah cukup"), str(t.aksi()))
+	cek("toko sudah cukup hari ini", t.aksi()[1].begins_with("Pembelian hari ini sudah penuh"), str(t.aksi()))
 	await _malam(1)
 	await _bingkai(20)
-	cek("besok toko membeli lagi", t.aksi()[0] == "jual", str(t.aksi()))
+	cek("besok toko membeli lagi", t.aksi()[0] == "jual_toko", str(t.aksi()))
 	await _tekan()
 	cek("semua terjual, riwayat sama dengan uang", g.muatan == 0 and _riwayat() == g.uang and g.uang == u0 + 576)
 	# ---------- mobil pinjaman ----------
@@ -255,11 +263,39 @@ func _ready() -> void:
 	cek("kotak ikut pikap", t.muatan.tumpuk["pikap"].global_position.distance_to(main.mobil.global_position) < 1.0)
 	main.mobil.turun(true)
 	await _bingkai(3)
-	cek("pikap terparkir di dekat toko, kotak terlihat", t.muatan.jarak("pikap", t._titik_toko()) < 60.0 and t.muatan.tumpuk["pikap"].visible, "%.0f m" % t.muatan.jarak("pikap", t._titik_toko()))
+	cek("pikap terparkir di dekat toko, kotak terlihat", t.muatan.jarak("pikap", t._titik("toko")) < 60.0 and t.muatan.tumpuk["pikap"].visible, "%.0f m" % t.muatan.jarak("pikap", t._titik("toko")))
 	await _ke_kasir()
 	u0 = g.uang
 	await _tekan()
 	cek("menjual langsung dari bak pikap", g.uang == u0 + 384 and Usaha.jml_kotak(g.muat["pikap"]) == 14, "%d %s" % [g.uang - u0, g.muat])
+	# ---------- pasar dan pabrik ----------
+	for q in [["pasar", 8, 1152], ["tani", 6, 864]]:
+		var ox: Transform3D = t.titik.titik[q[0]]["o"]
+		if q[0] == "tani":
+			g.muat["pikap"] = {"jagung": 6 * 48}
+		else:
+			g.muat["pikap"] = {"jagung": 14 * 48}
+		var kq: Vector2 = t._titik(q[0])
+		t.muatan._angkat_pikap()
+		g.pikap_pos = [kq.x - 9.0, kq.y, 0.0]
+		t.muatan._taruh_pikap()
+		await _ke_titik(ox)
+		cek("%s: ajakan jual %d kotak" % [q[0], q[1]], t.aksi()[0] == "jual_" + q[0] and t.aksi()[1].begins_with("Jual %d kotak" % q[1]), str(t.aksi()))
+		u0 = g.uang
+		await _tekan()
+		cek("%s membayar %d" % [q[0], q[2]], g.uang == u0 + q[2], "%d" % (g.uang - u0))
+		await _bingkai(20)
+		cek("%s: kotak yang diantar terlihat, penerima ada" % q[0], t.titik.titik[q[0]]["tumpukan"].jumlah() == q[1] and main.orang.tamu_toko.size() > 0)
+	g.muat["pikap"] = {"jagung": 16 * 48}
+	t.muatan._angkat_pikap()
+	var kp: Vector2 = t._titik("pabrik")
+	g.pikap_pos = [kp.x - 8.0, kp.y, 0.0]
+	t.muatan._taruh_pikap()
+	await _ke_titik(t.titik.titik["pabrik"]["o"])
+	u0 = g.uang
+	await _tekan()
+	cek("pabrik menerima satu pikap penuh, 1.536 kredit", g.uang == u0 + 1536 and g.muatan == 0, "%d" % (g.uang - u0))
+	g.muat["pikap"] = {"jagung": 14 * 48}
 	# ---------- simpanan ----------
 	var simpan := [g.uang, g.kotak, g.lahan_milik, g.stok.duplicate(), g.muat["pikap"].duplicate(), g.pikap_pos.duplicate(), g.buku.size(), main.ladang.lahan[2].state]
 	main.simpan()

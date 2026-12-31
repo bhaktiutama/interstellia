@@ -878,7 +878,7 @@ func _buat_setelan() -> Control:
 
 
 # ---------- buku usaha ----------
-const KODE_BUKU := {"jual_toko": "Jual ke toko GROCER", "benih_jagung": "Benih jagung", "kotak": "Kotak panen", "rak": "Rak motor", "lahan": "Sewa lahan", "pikap": "Pikap"}
+const KODE_BUKU := {"jual_toko": "Jual ke toko GROCER", "jual_pasar": "Jual ke New York Market", "jual_tani": "Jual ke Nile Park Farmers Market", "jual_pabrik": "Jual ke Harvest Mill", "benih_jagung": "Benih jagung", "kotak": "Kotak panen", "rak": "Rak motor", "lahan": "Sewa lahan", "pikap": "Pikap"}
 
 
 func _buat_usaha() -> Control:

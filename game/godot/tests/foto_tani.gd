@@ -327,3 +327,32 @@ func _mobil2() -> void:
 	main.motor.v = 0.0
 	main.motor.turun(true)
 	_lihat(Stasiun.pos(236.4, 7288.6, main.peta.tinggi(236.4, 7288.6)), Stasiun.pos(233.4, 7287.6, 0.9))
+
+
+func _ke_jual(id: String, dari: Vector3, ke: Vector3) -> void:
+	_bersih()
+	main.player.camera.fov = 70.0
+	GameState.jual_hari = {"pasar:jagung": 8 * 48, "tani:jagung": 5 * 48, "pabrik:jagung": 9 * 48}
+	GameState._pagi_jual = GameState.nomor_pagi(GameState.station_hours)
+	var o: Transform3D = main.tani.titik.titik[id]["o"]
+	_lihat(o * dari, o * ke)
+
+
+func _pasar() -> void:
+	_ke_jual("pasar", Vector3(-0.8, 0.02, 4.6), Vector3(0.4, 1.0, 0))
+
+
+func _pasar2() -> void:
+	_ke_jual("pasar", Vector3(3.0, 0.02, 12.0), Vector3(0, 1.6, 0))
+
+
+func _tani() -> void:
+	_ke_jual("tani", Vector3(-0.8, 0.02, 5.0), Vector3(0.4, 1.0, 0))
+
+
+func _pabrik() -> void:
+	_ke_jual("pabrik", Vector3(3.0, 0.02, 14.0), Vector3(3.0, 3.4, 0))
+
+
+func _pabrik2() -> void:
+	_ke_jual("pabrik", Vector3(-0.8, 0.02, 4.4), Vector3(0.4, 1.0, 0))

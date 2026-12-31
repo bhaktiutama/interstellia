@@ -29,6 +29,7 @@ var _lampu: OmniLight3D
 var _peti_toko: TumpukanPeti                              # tiga kotak terakhir yang diantar, tampil di toko
 var _letak_toko: Array = []
 var muatan: Muatan
+var titik: TitikJual
 var _bawa: Node3D
 var _tumpuk_tangan: TumpukanPeti
 var _tanda: Sprite3D
@@ -48,6 +49,10 @@ func pasang(m) -> void:
 	muatan.name = "Muatan"
 	add_child(muatan)
 	muatan.pasang(m)
+	titik = TitikJual.new()
+	titik.name = "TitikJual"
+	add_child(titik)
+	titik.pasang(m)
 	_pasang_ranjang()
 	_cari_toko()
 	_isi_toko()
@@ -257,11 +262,14 @@ func langkah() -> Dictionary:
 	if bawa > 0 and stok > 0 and di_ladang < 25.0 and kn != "":
 		return {"judul": "Muat kotak lagi ke %s" % Muatan.NAMA[kn], "ket": "Masih ada %d kotak di samping ladang. Tekan E di tumpukannya." % stok, "tuju": tempat_peti(), "tempat": "peti"}
 	if bawa > 0:
-		var ket := "Masuk, lalu tekan E di meja kasir." if jauh < 60.0 else ("Lurus di jalan trem sampai New York." if pemain.kendaraan else "C memanggil motor. M membuka peta.")
-		var ada := Usaha.jml_kotak(g.muat["tangan"]) + Usaha.jml_kotak(g.muat["motor"]) + Usaha.jml_kotak(g.muat["mobil"]) + Usaha.jml_kotak(g.muat["pikap"])
-		if g.tawar("toko", g.muat.values())[0] == 0:
-			return {"judul": "Toko sudah cukup hari ini", "ket": "Toko membeli lagi besok setelah pukul 07.00. %d kotak masih kamu bawa." % ada, "tuju": pintu_toko, "tempat": "toko"}
-		return {"judul": "Antar %d kotak ke toko %s" % [ada, NAMA_TOKO], "ket": ket, "tuju": pintu_toko, "tempat": "toko"}
+		var ada := _kotak_dibawa()
+		var pb := _pembeli_terbaik()
+		if pb == "":
+			return {"judul": "Pembelian hari ini sudah penuh", "ket": "Semua pembeli membeli lagi besok setelah pukul 07.00. %d kotak masih kamu bawa." % ada, "tuju": Vector3.INF, "tempat": "toko"}
+		var ke := _letak_pembeli(pb)
+		var dk: bool = pemain.global_position.distance_to(ke) < 60.0
+		var ket := ("Masuk, lalu tekan E di meja kasir." if pb == "toko" else "Tekan E di papannya. Isi kendaraan dalam 60 m ikut terjual.") if dk else ("Lurus di jalan trem." if pemain.kendaraan else "C memanggil motor. M membuka peta.")
+		return {"judul": "Antar %d kotak ke %s" % [ada, Usaha.PEMBELI[pb]["nama"]], "ket": ket, "tuju": ke, "tempat": pb}
 	if jauh < 80.0 and _butuh_benih() > 0 and g.uang >= g.HARGA_BENIH:
 		return {"judul": "Beli benih di toko %s" % NAMA_TOKO, "ket": "Satu paket %d kredit, cukup untuk 12 tanaman." % g.HARGA_BENIH, "tuju": pintu_toko, "tempat": "toko"}
 	if not siap.is_empty() and g.store_ruang("jagung") > 0:
@@ -288,6 +296,27 @@ func langkah() -> Dictionary:
 		return {"judul": "Minta benih di toko %s" % NAMA_TOKO, "ket": "Benih dan uangmu habis. Toko memberi satu paket untuk mulai lagi.", "tuju": pintu_toko, "tempat": "toko"}
 	var r := _ranjang_dekat()
 	return {"judul": "Tidur sampai pagi", "ket": ("Jagung siap besok pagi." if sisa <= 1 else "Jagung siap setelah %d kali tidur." % sisa) + " " + r[1], "tuju": r[0], "tempat": "ranjang"}
+
+
+func _kotak_dibawa() -> int:
+	return GameState.muat.values().reduce(func(n: int, q: Dictionary) -> int: return n + Usaha.jml_kotak(q), 0)
+
+
+## Pembeli untuk muatan sekarang: hasil terbesar, dikurangi ongkos waktu di jalan. Yang sudah dekat diutamakan.
+func _pembeli_terbaik() -> String:
+	var a := Stasiun.koord(pemain.global_position)
+	var baik := ""
+	var nilai := 0.0
+	for p: String in Usaha.PEMBELI:
+		if p != "toko" and GameState.lahan_milik == 0:      # sampai lahan pertama, ajaran jalannya satu: toko
+			continue
+		var t: Array = GameState.tawar(p, GameState.muat.values())
+		var k := _titik(p)
+		var n: float = t[1] - 0.022 * Vector2(Stasiun.bungkus(k.x - a.x), k.y - a.y).length()
+		if t[0] > 0 and (baik == "" or n > nilai):
+			nilai = n
+			baik = p
+	return baik
 
 
 ## Pembelian yang masuk akal sekarang: rak atau pikap bila kotaknya sudah lebih banyak dari yang bisa diangkut, lalu lahan berikutnya.
@@ -383,6 +412,9 @@ func aksi() -> Array:
 			if _hadap(_di(KASIR, 1.25), 2.6, 0.62) or _hadap(_di(PENJAGA, 1.35), 2.4, 0.75):
 				return _aksi_kasir()
 		return []
+	var tj := titik.dihadapi(self)
+	if tj != "":
+		return _aksi_jual(tj, _titik(tj))
 	var rl := Stasiun.di(RUMAH.x, RUMAH.y).affine_inverse() * (pemain.global_position as Vector3)
 	if absf(rl.x) < 6.7 and absf(rl.z) < 4.7 and rl.y < 2.0 and _hadap(tempat_ranjang() - Stasiun.atas(pemain.global_position) * 0.55, 3.4, 0.45):
 		return ["tidur", "Tidur sampai pagi"]
@@ -418,21 +450,32 @@ func _aksi_tumpukan() -> Array:
 	return []
 
 
-func _titik_toko() -> Vector2:
+func _titik(p: String) -> Vector2:
+	if p != "toko":
+		return titik.titik[p]["k"]
 	var k := Stasiun.koord(toko["o"])
 	return Vector2(k.x, k.y)
 
 
+func _letak_pembeli(p: String) -> Vector3:
+	return pintu_toko if p == "toko" else titik.titik[p]["o"] * Vector3(0, 1.3, 0.4)
+
+
 func _aksi_kasir() -> Array:
+	return _aksi_jual("toko", _titik("toko"))
+
+
+## Jual dulu, lalu benih. Pembeli yang sudah cukup hari ini mengatakannya.
+func _aksi_jual(p: String, k: Vector2) -> Array:
 	var g := GameState
-	var w := muatan.wadah(_titik_toko())
-	var t: Array = g.tawar("toko", w)
+	var w := muatan.wadah(k)
+	var t: Array = g.tawar(p, w)
 	if t[0] > 0:
-		return ["jual", "Jual %d tongkol, %d kredit" % t]
-	var n := clampi(_butuh_benih(), 1, maxi(g.uang / g.HARGA_BENIH, 1))
+		return ["jual_" + p, "Jual %d kotak ke %s, %d kredit" % [t[2], Usaha.PEMBELI[p]["nama"], t[1]]]
 	var ket := ""
 	if w.any(func(q: Dictionary) -> bool: return Usaha.satuan(q) > 0):
-		ket = "Toko sudah cukup jagung hari ini. "
+		ket = "Pembelian hari ini sudah penuh. "
+	var n := clampi(_butuh_benih(), 1, maxi(g.uang / g.HARGA_BENIH, 1))
 	if g.uang >= g.HARGA_BENIH:
 		return ["benih", ket + "Beli %d paket benih jagung, %d kredit (uangmu %d, benih %d)" % [n, n * g.HARGA_BENIH, g.uang, g.seeds]]
 	if _buntu():
@@ -463,12 +506,6 @@ func lakukan() -> bool:
 			Usaha.pindah(g.muat["tangan"], g.stok, 1 << 20)
 			pesan.emit("Kotak ditaruh kembali di samping ladang.")
 			_bunyi("peti_angkat")
-		"jual":
-			var t: Array = g.jual("toko", muatan.wadah(_titik_toko()))
-			_isi_peti_toko()
-			pesan.emit("%d tongkol terjual, %d kredit. Uangmu %d." % [t[0], t[1], g.uang])
-			_bunyi("kasir")
-			_simpan()
 		"benih":
 			var s0: int = g.seeds
 			pesan.emit(g.beli_benih(_buntu(), clampi(_butuh_benih(), 1, maxi(g.uang / g.HARGA_BENIH, 1))))
@@ -477,7 +514,13 @@ func lakukan() -> bool:
 				_simpan()
 		_:
 			var k := String(a[0]).get_slice("_", 1)
-			if String(a[0]).begins_with("muat_"):
+			if String(a[0]).begins_with("jual_"):
+				var t: Array = g.jual(k, muatan.wadah(_titik(k)))
+				_isi_peti_toko()
+				pesan.emit("%d kotak terjual ke %s, %d kredit. Uangmu %d." % [t[2], Usaha.PEMBELI[k]["nama"], t[1], g.uang])
+				_bunyi("kasir")
+				_simpan()
+			elif String(a[0]).begins_with("muat_"):
 				var n := muatan.muati(k)
 				pesan.emit("%d kotak dimuat. Isi %s sekarang %d dari %d kotak." % [n, Muatan.NAMA[k], Usaha.jml_kotak(g.muat[k]), Muatan.muat_maks(k)])
 			elif String(a[0]).begins_with("pindah_"):
@@ -485,8 +528,10 @@ func lakukan() -> bool:
 			elif String(a[0]).begins_with("turun_"):
 				Usaha.pindah(g.muat[k], g.stok, 1 << 20)
 				pesan.emit("Kotak diturunkan di samping ladang.")
-			_bunyi("peti_angkat")
-	_t_langkah = 0.0
+				pesan.emit("Kotak diturunkan di samping ladang.")
+			if not String(a[0]).begins_with("jual_"):
+				_bunyi("peti_angkat")
+
 	return true
 
 
@@ -662,6 +707,7 @@ func perbarui(dt: float) -> void:
 
 
 func _perbarui_toko() -> void:
+	titik.perbarui(pemain.global_position, main.cahaya.malam)
 	if toko.is_empty():
 		return
 	var d: float = pemain.global_position.distance_to(toko["o"])
@@ -682,6 +728,7 @@ func _perbarui_toko() -> void:
 			var w := Stasiun.koord(pemain.global_position)
 			hd = atan2(Stasiun.bungkus(w.x - k.x), w.y - k.y)
 		p.append([k.x, k.y, hd, 3 if d < 5.0 else 1, 0.0, 0.3, 3, 77, k.z - peta.tinggi(k.x, k.y)])
+	p.append_array(titik.penerima(pemain.global_position))
 	main.orang.tamu_toko = p
 
 

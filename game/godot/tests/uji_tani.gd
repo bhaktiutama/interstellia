@@ -166,7 +166,7 @@ func _ready() -> void:
 	cek("sampai di tepi New York dengan motor", kk.y < 910.0 and absf(Stasiun.bungkus(kk.x - 7.0)) < 12.0, "s %.0f za %.0f, %.0f detik" % [kk.x, kk.y, lama])
 	main.motor.turun(true)
 	pl.pindah(24.0, 872.0, 180.0)
-	cek("kotak tetap di motor yang diparkir", t.muatan.tumpuk["motor"].visible and t.muatan.jarak("motor", t._titik_toko()) < 60.0, "%.0f m" % t.muatan.jarak("motor", t._titik_toko()))
+	cek("kotak tetap di motor yang diparkir", t.muatan.tumpuk["motor"].visible and t.muatan.jarak("motor", t._titik("toko")) < 60.0, "%.0f m" % t.muatan.jarak("motor", t._titik("toko")))
 	await _bingkai(20)
 	cek("petunjuk di dekat toko", t.kini()["ket"].begins_with("Masuk"), t.kini()["ket"])
 	# masuk lewat pintu
@@ -178,7 +178,7 @@ func _ready() -> void:
 	cek("masuk toko GROCER", t.di_toko(), str(Belanja.lokal(t.toko, pl.global_position)))
 	_hadap(t._di(HariTani.KASIR, 1.25))
 	await _bingkai(12)
-	cek("ajakan jual di kasir", not t.aksi().is_empty() and t.aksi()[0] == "jual", str(t.aksi()) + str(main.belanja._sasar))
+	cek("ajakan jual di kasir", not t.aksi().is_empty() and t.aksi()[0] == "jual_toko", str(t.aksi()) + str(main.belanja._sasar))
 	var ajak := 0                                           # dari semua tempat berdiri di sekitar meja
 	var luput := []
 	var berdiri := Vector2(1.2, 2.35)                      # ujung lorong di samping meja
@@ -192,7 +192,7 @@ func _ready() -> void:
 			pl.camera.transform = Transform3D(Basis(Vector3.RIGHT, pl._pitch), Vector3(0, 1.7, 0))
 			main.belanja._sasar = main.belanja._lihat()
 			ajak += 1
-			if t.aksi().is_empty() or t.aksi()[0] != "jual":
+			if t.aksi().is_empty() or t.aksi()[0] != "jual_toko":
 				luput.append([q, main.belanja._sasar])
 	cek("ajakan jual dari semua tempat di depan meja", ajak > 5 and luput.is_empty(), "%d tempat, luput %s" % [ajak, luput.slice(0, 5)])
 	pl.global_position = t._di(berdiri, 0.012)
