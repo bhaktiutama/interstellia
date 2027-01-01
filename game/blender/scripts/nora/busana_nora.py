@@ -39,7 +39,7 @@ def tambahan_cat(nama, r, p, w, rg, tn, ek):
     return w, rg, tn, h
 
 
-def licin_dada(s, r, sela_):
+def licin_dada(s, r, sela_, badan=False):
     """Kain di dada membentang dari puncak ke puncak seperti kain sungguhan, tidak mencetak bentuk tubuh: dihaluskan di sana lalu didorong keluar dari kulit."""
     from scipy.spatial import cKDTree
     a, inv = satukan(r); v = r.v[a].copy(); f = inv[r.f]; n = len(v); e = np.unique(np.sort(np.vstack([np.stack([f[:, i], f[:, (i + 1) % f.shape[1]]], 1) for i in range(f.shape[1])]), 1), axis=0); e = e[e[:, 0] != e[:, 1]]
@@ -54,6 +54,14 @@ def licin_dada(s, r, sela_):
         _, i = T.query(v, k=3); d = np.einsum('ijk,ijk->ij', v[:, None] - kul[i], nk[i]).min(1); v = v + nk[i[:, 0]] * (np.maximum(sela_ - d, 0) * (m > 0.02))[:, None]
     for _ in range(6):
         v = v + (A @ v - v) * (m * 0.6)[:, None]
+    if badan:                                                # rajutan tebal tidak melipat tajam: lipatan kecil di bawah dada, pinggang, dan di atas karet diluruskan
+        tp, jm = np.unique(np.sort(np.vstack([np.stack([f[:, i], f[:, (i + 1) % f.shape[1]]], 1) for i in range(f.shape[1])]), 1), axis=0, return_counts=True); m2 = ss(-0.040, 0.050, y) * ss(0.440, 0.360, y) * ss(0.55, 0.20, wl); m2[tp[jm == 1].ravel()] = 0      # tepi kain tetap, tempat karetnya menempel
+        for k in range(8):
+            for _ in range(22):
+                v = v + (A @ v - v) * (m2 * 0.65)[:, None]
+            _, i = T.query(v, k=3); d = np.einsum('ijk,ijk->ij', v[:, None] - kul[i], nk[i]).min(1); v = v + nk[i[:, 0]] * (np.maximum(sela_ - d, 0) * (m2 > 0.02))[:, None]
+        for _ in range(22):
+            v = v + (A @ v - v) * (m2 * 0.6)[:, None]
     return v[inv]
 
 
@@ -92,7 +100,7 @@ def bangun(nama, folder):
         s.sepatu(K['sepatu']); pickle.dump((s.bagian, s.keras, s.pasang, s.naik), open(sim, 'wb')); print('kain', round(time.time() - t0, 1), flush=True)
     for r in s.bagian:
         if r.jenis == 'atas':
-            r.v = licin_dada(s, r, {'kerja': 0.012, 'harian': 0.014, 'kencan': 0.004}[nama])
+            r.v = licin_dada(s, r, {'kerja': 0.012, 'harian': 0.018, 'kencan': 0.004}[nama], nama == 'harian')
     s.V = s.V + geser(s.V, RAUT); lut = s.S['calf_l'][0]; out = []; C = np.zeros((NB, NB, 3), np.float32); NX = np.zeros((NB, NB, 2), np.float32); RG = np.full((NB, NB), 0.85, np.float32); ada = np.zeros((NB, NB), bool); BH = np.zeros((NB, NB), np.float32)
     VA = np.vstack([s.V[:13380]] + [r.v for r in s.bagian]); of = np.cumsum([13380] + [len(r.v) for r in s.bagian]); FA = np.vstack([segi3(FB)] + [segi3(r.f) + of[i] for i, r in enumerate(s.bagian)])
     kode = {'jaket': 0.25, 'katun': 0.25, 'denim': 0.5, 'rajut': 0.75, 'polos': 1.0}

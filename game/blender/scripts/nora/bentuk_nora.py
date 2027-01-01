@@ -8,17 +8,17 @@ import numpy as np
 import scipy.sparse as sp
 from tubuh import dasar, target, bentuk, tekuk_jari, sendi, bobot22, TULANG
 
-TUBUH = dict(jk=0.0, umur=0.505, otot=0.47, berat=0.42, tinggi=0.55, ras=(0.62, 0.10, 0.28), proporsi=0.95, dada=0.48,
+TUBUH = dict(jk=0.0, umur=0.505, otot=0.47, berat=0.42, tinggi=0.55, ras=(0.62, 0.10, 0.28), proporsi=0.95, dada=0.45,
              lain={'torso/torso-vshape-decr': 0.35, 'torso/measure-shoulder-dist-decr': 0.45, 'torso/torso-scale-horiz-decr': 0.20, 'torso/measure-waist-circ-decr': 0.30, 'hip/hip-scale-horiz-incr': 0.12,
                    'arms/l-upperarm-shoulder-muscle-decr': 0.5, 'arms/r-upperarm-shoulder-muscle-decr': 0.5})
 RAUT = {
-    'head/head-oval': 0.70, 'head/head-invertedtriangular': 0.22, 'head/head-fat-decr': 0.32, 'head/head-back-scale-depth-incr': 0.25, 'head/head-scale-horiz-decr': 0.06, 'head/head-scale-vert-decr': 0.08, 'head/head-age-decr': 0.0,
+    'head/head-oval': 0.70, 'head/head-invertedtriangular': 0.22, 'head/head-fat-decr': 0.32, 'head/head-back-scale-depth-incr': 0.25, 'head/head-scale-horiz-decr': 0.15, 'head/head-scale-vert-decr': 0.08, 'head/head-age-decr': 0.0,
     'forehead/forehead-scale-vert-decr': 0.55, 'forehead/forehead-nubian-incr': 0.18, 'forehead/forehead-temple-incr': 0.30, 'forehead/forehead-trans-forward': 0.05,
     'eyebrows/eyebrows-trans-up': 0.04, 'eyebrows/eyebrows-trans-backward': 0.35, 'eyebrows/eyebrows-angle-up': 0.06,
-    'eyes/@eye-scale-incr': 0.7, 'eyes/@eye-corner2-up': 0.30, 'eyes/@eye-height1-incr': 0.14, 'eyes/@eye-height2-incr': 0.26, 'eyes/@eye-height3-incr': 0.05, 'eyes/@eye-bag-decr': 0.75, 'eyes/@eye-eyefold-concave': 0.35, 'eyes/@eye-eyefold-up': 0.25, 'eyes/@eye-trans-out': 0.06,
+    'eyes/@eye-scale-incr': 0.7, 'eyes/@eye-corner2-up': 0.30, 'eyes/@eye-height1-incr': 0.14, 'eyes/@eye-height2-incr': 0.2, 'eyes/@eye-height3-incr': 0.05, 'eyes/@eye-bag-decr': 0.75, 'eyes/@eye-eyefold-concave': 0.35, 'eyes/@eye-eyefold-up': 0.25, 'eyes/@eye-trans-out': 0.06,
     'nose/nose-width1-decr': 0.35, 'nose/nose-width2-decr': 0.55, 'nose/nose-width3-decr': 0.74, 'nose/nose-hump-decr': 0.25, 'nose/nose-point-up': 0.18, 'nose/nose-volume-decr': 0.7, 'nose/nose-point-width-decr': 0.58, 'nose/nose-scale-depth-decr': 0.18, 'nose/nose-scale-vert-decr': 0.06, 'nose/nose-nostrils-width-decr': 0.30, 'nose/nose-curve-concave': 0.05,
-    'mouth/mouth-lowerlip-volume-incr': 0.62, 'mouth/mouth-upperlip-volume-incr': 0.66, 'mouth/mouth-upperlip-height-incr': 0.22, 'mouth/mouth-lowerlip-height-incr': 0.20, 'mouth/mouth-cupidsbow-incr': 0.35, 'mouth/mouth-scale-horiz-decr': 0.04, 'mouth/mouth-angles-up': 0.2, 'mouth/mouth-philtrum-volume-incr': 0.05, 'mouth/mouth-trans-up': 0.10, 'mouth/mouth-laugh-lines-in': 0.10,
-    'cheek/@cheek-bones-incr': 0.52, 'cheek/@cheek-inner-decr': 0.34, 'cheek/@cheek-volume-incr': 0.02, 'cheek/@cheek-trans-up': 0.30, 'chin/chin-prominent-incr': 0.22, 'chin/chin-width-decr': 0.72, 'chin/chin-bones-decr': 0.40, 'chin/chin-height-decr': 0.0, 'chin/chin-jaw-drop-decr': 0.35, 'chin/chin-triangle': 0.22,
+    'mouth/mouth-lowerlip-volume-incr': 0.62, 'mouth/mouth-upperlip-volume-incr': 0.66, 'mouth/mouth-upperlip-height-incr': 0.22, 'mouth/mouth-lowerlip-height-incr': 0.20, 'mouth/mouth-cupidsbow-incr': 0.35, 'mouth/mouth-scale-horiz-decr': 0.04, 'mouth/mouth-angles-up': 0.2, 'mouth/mouth-philtrum-volume-decr': 0.20, 'mouth/mouth-trans-up': 0.10, 'mouth/mouth-laugh-lines-in': 0.10,
+    'cheek/@cheek-bones-incr': 0.42, 'cheek/@cheek-inner-decr': 0.34, 'cheek/@cheek-volume-incr': 0.02, 'cheek/@cheek-trans-up': 0.30, 'chin/chin-prominent-incr': 0.22, 'chin/chin-width-decr': 0.72, 'chin/chin-bones-decr': 0.40, 'chin/chin-height-decr': 0.0, 'chin/chin-jaw-drop-decr': 0.35, 'chin/chin-triangle': 0.22,
     'neck/neck-scale-horiz-decr': 0.45, 'neck/neck-scale-depth-decr': 0.25, 'neck/neck-scale-vert-incr': 0.22, 'ears/@ear-scale-decr': 0.25, 'ears/@ear-wing-decr': 0.35,
     'expression/units/caucasian/eye-#-opened-up': 0.0, 'expression/units/caucasian/mouth-corner-puller': 0.03,
 }

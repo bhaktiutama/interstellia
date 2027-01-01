@@ -24,7 +24,9 @@ class Penumbuh:
     def akar(s, n, bibit, tepi=None, utama=False):
         P, Q = sebar(s.V, s.kulit, s.N, n, bibit)
         if utama:                                            # daerah poni (poni()) tidak ikut rambut utama
-            m = (garis_rambut(P, s.K) < 0.14) & (P[:, 1] > s.K['mata'] + 0.060) & (P[:, 2] > s.c[2] + 0.030) & (np.abs(P[:, 0] - 0.02) < 0.050); P, Q = P[~m], Q[~m]
+            m = (garis_rambut(P, s.K) < 0.14) & (P[:, 1] > s.K['mata'] + 0.060) & (P[:, 2] > s.c[2] + 0.030) & (np.abs(P[:, 0] - 0.02) < 0.050); 
+            if utama != 'ikat': m |= (P[:, 2] > s.c[2] + 0.046) & (P[:, 1] < s.K['mata'] + 0.058)
+            P, Q = P[~m], Q[~m]      # pelipis depan ditutup poni, tidak ada pangkal helai yang rebah ke belakang di sana
         if tepi:
             g = garis_rambut(P, s.K); m = tepi(P, g) if callable(tepi) else (g > tepi[0]) & (g < tepi[1]); P, Q = P[m], Q[m]
         return P, Q
@@ -52,12 +54,12 @@ def gelombang(J, NN, amp, panjang, mulai, fase, acak):
     return J + sm * (k * np.sin(f))[..., None] + sat(np.cross(sm, tg)) * (k * 0.75 * np.sin(f + 1.35 + acak[:, None]))[..., None]
 
 
-def kartu(J, NN, lebar, jenis, r, miring=0.35):
+def kartu(J, NN, lebar, jenis, r, miring=0.35, t0=0.0):
     """Pita segi empat berpenampang melengkung (3 titik) sepanjang J."""
     M, R = J.shape[:2]; tg = sat(np.gradient(J, axis=1)); sm = sat(np.cross(tg, NN)); up = sat(np.cross(sm, tg)); a = (r.random((M, 1, 1)) - 0.5) * 2 * miring; sm2 = sm * np.cos(a) + up * np.sin(a); up2 = up * np.cos(a) - sm * np.sin(a); t = np.linspace(0, 1, R)
     lb = lebar[:, None, None] * np.interp(t, [0, 0.12, 0.55, 1], [0.70, 1.0, 1.0, 0.55])[None, :, None]; V = np.stack([J - sm2 * lb / 2, J + up2 * lb * 0.16, J + sm2 * lb / 2], 2); hl = sat(NN + up * 0.15); n = np.stack([sat(hl - sm2 * 0.30), hl, sat(hl + sm2 * 0.30)], 2)      # arah permukaan mengikuti kepala, bukan kemiringan tiap kartu, supaya kilapnya menyambung
     u = (jenis[:, None, None] + np.array([0.02, 0.5, 0.98])[None, None]) / 8 * np.ones((M, R, 3)); v = np.broadcast_to(1 - t[None, :, None], (M, R, 3)); o = np.arange(R - 1)[:, None] * 3 + np.arange(2)[None]; f = np.stack([o, o + 1, o + 4, o + 3], -1).reshape(-1, 4); f = (f[None] + np.arange(M)[:, None, None] * R * 3).reshape(-1, 4)
-    return dict(v=V.reshape(-1, 3), n=n.reshape(-1, 3), uv=np.stack([u, v], -1).reshape(-1, 2), f=f, t=np.broadcast_to(t[None, :, None], (M, R, 3)).ravel(), id=np.repeat(r.random(M), R * 3), tg=np.repeat(tg[:, :, None], 3, 2).reshape(-1, 3))
+    return dict(v=V.reshape(-1, 3), n=n.reshape(-1, 3), uv=np.stack([u, v], -1).reshape(-1, 2), f=f, t=np.broadcast_to(np.maximum(t, t0)[None, :, None], (M, R, 3)).ravel(), id=np.repeat(r.random(M), R * 3), tg=np.repeat(tg[:, :, None], 3, 2).reshape(-1, 3))
 
 
 def lengkung(T, n):
@@ -78,17 +80,29 @@ def poni(G, bel, r, banyak=(150, 150, 150, 260), panjang=1.0):
         P, N = G.akar(5200, 31 + lapis, lambda P, g: (g > (0.02 if lapis < 3 else -0.05)) & (g < (0.30 if lapis < 3 else 0.05)) & (P[:, 1] > K['mata'] + 0.056) & (P[:, 2] > c[2] + 0.030) & (np.abs(P[:, 0] - bel) < 0.062)); i = r.permutation(len(P))[:nk]; P, N = P[i], N[i]; M = len(P)
         sg = np.where(P[:, 0] > bel, 1.0, -1.0); u = np.clip(np.abs(P[:, 0] - bel) / 0.060, 0, 1); a = r.random(M); gm = np.round(u * 5 + 0.5 * a) / 5; u2 = 0.35 * u + 0.65 * gm; zm = c[2] + 0.095; o = np.zeros(M)
         samping = np.stack([sg * (0.55 + 0.45 * u), -0.25 - 0.35 * u, 0.75 - 0.55 * u], 1); samping = sat(samping - N * np.einsum('ij,ij->i', samping, N)[:, None]); s1 = P + N * (0.0042 + 0.0016 * lapis) + samping * 0.016
-        s2 = np.stack([bel + sg * (0.022 + 0.034 * u2), my + 0.036 + 0.012 * (1 - u2) + 0.005 * a, zm + 0.004 - 0.026 * u2], 1)
-        s3 = np.stack([sg * (0.050 + 0.020 * u2 + 0.005 * a) + bel * 0.5, my + 0.008 - 0.006 * u2, zm - 0.020 - 0.026 * u2], 1)
-        s4 = np.stack([sg * (0.0685 + 0.010 * u2 + 0.004 * a), my - 0.022 - 0.014 * u2, zm - 0.046 - 0.022 * u2], 1)
-        s5 = np.stack([sg * (0.0700 + 0.012 * u2 + 0.006 * a), my - (0.052 + 0.030 * u2 + 0.020 * a) * panjang, zm - 0.046 - 0.024 * u2], 1)
-        s6 = np.stack([sg * (0.0760 + 0.012 * u2 + 0.010 * a), my - (0.074 + 0.045 * u2 + 0.028 * a) * panjang, zm - 0.042 - 0.026 * u2], 1)
+        kn = np.where(sg < 0, 1.0, 0.0)                         # sisi kanan lebih jauh dari belahan: diangkat supaya lewat di atas ekor alis, tidak menutup mata
+        s2 = np.stack([bel + sg * (0.022 + 0.034 * u2 + 0.014 * kn), my + 0.036 + 0.018 * kn + 0.012 * (1 - u2) + 0.005 * a, zm + 0.004 - 0.026 * u2], 1)
+        s3 = np.stack([sg * (0.050 + 0.020 * u2 + 0.005 * a) + bel * 0.5, my + 0.008 + 0.020 * kn - 0.006 * u2, zm - 0.010 - 0.032 * u2], 1)
+        s4 = np.stack([sg * (0.0685 + 0.010 * u2 + 0.004 * a), my - 0.022 + 0.010 * kn - 0.014 * u2, zm - 0.048 - 0.034 * u2], 1)
+        s5 = np.stack([sg * (0.0700 + 0.012 * u2 + 0.006 * a), my - (0.052 + 0.030 * u2 + 0.020 * a) * panjang, zm - 0.048 - 0.034 * u2], 1)
+        s6 = np.stack([sg * (0.0760 + 0.012 * u2 + 0.010 * a), my - (0.074 + 0.045 * u2 + 0.028 * a) * panjang, zm - 0.044 - 0.034 * u2], 1)
         J = lengkung(np.stack([P - N * 0.0040, s1, s2, s3, s4, s5, s6], 1), 19); ac = r.normal(size=(M, 1, 3)) * np.array([0.0030, 0.0022, 0.0030]) * (1 + lapis * 0.5); J = J + ac * ss(0.0, 0.5, np.linspace(0, 1, 19))[None, :, None]
+        for _ in range(14):                                    # kendurkan di permukaan: tanpa ini ruas di ekor alis menembus tulang pelipis dan poninya tampak terpotong rata
+            q, _, _ = G.luar(J[:, 3:].reshape(-1, 3), 0.0055); J[:, 3:] = q.reshape(M, -1, 3); J[:, 3:-1] += 0.5 * ((J[:, 2:-2] + J[:, 4:]) / 2 - J[:, 3:-1])
+            d = np.concatenate([np.zeros((M, 1)), np.cumsum(np.linalg.norm(np.diff(J[:, 2:], axis=1), axis=2), 1)], 1); d /= d[:, -1:]; tt = np.linspace(0, 1, 17); J[:, 2:] = np.stack([np.stack([np.interp(tt, d[i], J[i, 2:, k]) for k in range(3)], 1) for i in range(M)])
         q = J.reshape(-1, 3); q, _, n = G.luar(q, np.tile(np.interp(np.arange(19), [0, 1, 4, 18], [0.0, 0.0022, 0.0055, 0.0065]) + 0.0012 * lapis, M) + np.repeat(0.018 * np.clip(garis_rambut(P, K), 0, 0.3), 19) * np.tile(ss(0, 3, np.arange(19)), M)); J[:, 1:] = q.reshape(J.shape)[:, 1:]; n = n.reshape(J.shape); tg = sat(np.gradient(J, axis=1)); NN = n.copy()
         for k in range(17, -1, -1):                            # normal dibawa dari ujung ke akar supaya kartu tidak terpuntir saat helai berdiri di akarnya
             a_ = n[:, k] * 0.35 + NN[:, k + 1] * 0.65; NN[:, k] = sat(a_ - tg[:, k] * np.einsum('ij,ij->i', a_, tg[:, k])[:, None])
+        ok = ~((np.abs(J[..., 0]) < 0.0600) & (J[..., 1] < my + 0.024) & (J[..., 2] > c[2] + 0.030)).any(1); J, NN, gm, o = J[ok], NN[ok], gm[ok], o[ok]; M = len(J)      # helai yang tersangkut di sudut mata dibuang
         J = gelombang(J, NN, 0.0009 * np.ones(M), 0.085 * np.ones(M), 0.2, gm * 7, 0 * o); out.append(kartu(J, NN, np.array([0.0120, 0.0080, 0.0045, 0.0028])[lapis] * (0.75 + 0.5 * r.random(M)), np.array([[1, 2, 3], [2, 3, 4], [4, 5, 6], [5, 6, 7]][lapis])[r.integers(0, 3, M)], r, 0.30))
     return out
+
+
+def belah_rapat(G, bel, r, n=900):
+    """Lapis pendek yang rebah tepat di kedua sisi belahan, supaya belahannya segaris tipis dan bukan pita kulit kepala."""
+    K, c = G.K, G.c; P, N = G.akar(16000, 41, lambda P, g: (g > -0.02) & (P[:, 2] > c[2] - 0.055) & (np.abs(P[:, 0] - bel) < 0.0055)); i = r.permutation(len(P))[:n]; P, N = P[i], N[i]; M = len(P); sg = np.where(P[:, 0] + 0.0012 * np.sin(P[:, 2] * 260) > bel, 1.0, -1.0); t = np.linspace(0, 1, 11); pj = 0.030 + 0.030 * r.random(M)
+    mk = np.stack([sg, -0.10 + 0 * sg, 0.35 * r.normal(size=M) + 0.25 * ss(0.0, 0.08, P[:, 2] - c[2])], 1); mk = sat(mk - N * np.einsum('ij,ij->i', mk, N)[:, None]); J = P[:, None] - N[:, None] * 0.001 + mk[:, None] * (pj[:, None] * t[None])[..., None]; q, _, nn = G.luar(J.reshape(-1, 3), 0.0016 + 0.0011 * np.repeat(r.random(M), 11)); n0 = nn.reshape(J.shape); J = q.reshape(J.shape); J[:, 0] = P - N * 0.0008
+    return [kartu(J, n0, 0.0062 * (0.7 + 0.6 * r.random(M)), r.integers(0, 3, M), r, 0.08, 0.11)]
 
 
 def gabung(L):
@@ -114,8 +128,8 @@ def urai(G, leher_y, rapat=1.0):
     for nk, bb, tb, lbr, jns, tepi, amp in ((420, 1, 0.0030, 0.0210, (0, 1), (0.05, 9), 0.0030), (420, 2, 0.0060, 0.0160, (1, 2, 3), (0.04, 9), 0.0042), (330, 3, 0.0090, 0.0115, (3, 4), (0.02, 9), 0.0055), (520, 4, 0.0034, 0.0080, (3, 4, 5), (-0.01, 0.12), 0.0040), (420, 6, 0.0024, 0.0050, (5, 6), (-0.035, 0.05), 0.0030), (110, 5, 0.0125, 0.0055, (6, 7), None, 0.0070), (2600, 8, 0.0026, 0.0075, (2, 3, 4), belahan, 0.0030)):
         P, N = G.akar(int(nk * rapat), bb, tepi, not callable(tepi)); uj = leher_y - 0.070 + 0.030 * r.random(len(P)) + 0.030 * ss(-0.02, 0.08, P[:, 2] - c[2]); pj = np.maximum(P[:, 1] - uj, 0.06) * 1.10 + 0.055 * ss(K['mata'], K['puncak'], P[:, 1]); pj = pj * (0.90 + 0.14 * r.random(len(P))); J, NN = G.tumbuh(P, N, pj, arah, tb + 0.002 * r.random(), 18)
         gm = derau(P, 0.028, 1, 3.0) * 9 + (P[:, 0] > bel) * 2.0; J = gelombang(J, NN, 1.9 * amp * (0.7 + 0.6 * r.random(len(P))), 0.104 + 0.020 * derau(P, 0.05, 1, 1.0), 0.26, gm + 0.35 * r.normal(size=len(P)), 0.4 * r.normal(size=len(P))); s0 = J.shape; Q, _, _ = G.luar(J.reshape(-1, 3), 0.0018); J = Q.reshape(s0)
-        out.append(kartu(J, NN, lbr * (0.75 + 0.5 * r.random(len(P))), np.array(jns)[r.integers(0, len(jns), len(P))], r))
-    return gabung(out + poni(G, bel, r, panjang=1.10))
+        out.append(kartu(J, NN, lbr * (0.75 + 0.5 * r.random(len(P))), np.array(jns)[r.integers(0, len(jns), len(P))], r, 0.35, 0.11 if callable(tepi) else 0.0))
+    return gabung(out + poni(G, bel, r, panjang=1.10) + belah_rapat(G, bel, r))
 
 
 def ikat(G, leher_y, rapat=1.0):
@@ -124,19 +138,21 @@ def ikat(G, leher_y, rapat=1.0):
 
     belahan = lambda P, g: (np.abs(P[:, 0] - bel) < 0.014) & (P[:, 2] > c[2] - 0.02) & (g > 0.0)
 
+    pelipis = lambda P, g: (g > -0.095) & (g < 0.060) & (np.abs(P[:, 0]) > 0.045) & (P[:, 1] > K['mata'] + 0.006) & (P[:, 2] > c[2] - 0.045)
+
     def arah(p, n, t, P):
         dpn = ss(0.02, 0.09, P[:, 2] - c[2]) * ss(0.090, 0.020, G.busur); sg = np.where(P[:, 0] > bel, 1.0, -1.0); e = sat(ik - p) + np.stack([sg * 0.9 * dpn, 0 * dpn, -0.35 * dpn], 1); lekat = ss(0.020, 0.008, G.sd)[:, None]
         return sat(datar(e, n) * lekat + (e - n * 0.5) * (1 - lekat) + 1e-6)
-    for nk, bb, tb, lbr, jns, tepi in ((460, 1, 0.0028, 0.0200, (0, 1), (0.05, 9)), (420, 2, 0.0050, 0.0155, (1, 2), (0.03, 9)), (260, 3, 0.0085, 0.0100, (3, 4), None), (420, 4, 0.0034, 0.0075, (3, 4, 5), (-0.01, 0.12)), (380, 7, 0.0022, 0.0048, (5, 6), (-0.035, 0.05)), (2600, 8, 0.0024, 0.0070, (2, 3, 4), belahan)):
-        P, N = G.akar(int(nk * rapat), bb, tepi, not callable(tepi)); jr = np.linalg.norm(P - ik, axis=1); m = jr > 0.018; P, N, jr = P[m], N[m], jr[m]; pj = jr * (1.04 + 0.42 * (jr / 0.2) ** 2); J, NN = G.tumbuh(P, N, pj, arah, tb, 14, 0.35, False); w = ss(0.55, 1.0, np.linspace(0, 1, 15))[None, :, None]; tuju = ik + sat(J[:, -1:] - ik) * 0.010; J = J * (1 - w) + (J + (tuju - J[:, -1:])) * w
-        J = gelombang(J, NN, 0.0016 * np.ones(len(P)), 0.07 * np.ones(len(P)), 0.1, derau(P, 0.02, 1, 3.0) * 9, 0 * P[:, 0]); s0 = J.shape; Q, _, _ = G.luar(J.reshape(-1, 3), 0.0014); J = Q.reshape(s0); out.append(kartu(J, NN, lbr * (0.8 + 0.4 * r.random(len(P))), np.array(jns)[r.integers(0, len(jns), len(P))], r, 0.2))
+    for nk, bb, tb, lbr, jns, tepi in ((460, 1, 0.0028, 0.0200, (0, 1), (0.05, 9)), (420, 2, 0.0050, 0.0155, (1, 2), (0.03, 9)), (260, 3, 0.0085, 0.0100, (3, 4), None), (420, 4, 0.0034, 0.0075, (3, 4, 5), (-0.01, 0.12)), (380, 7, 0.0022, 0.0048, (5, 6), (-0.035, 0.05)), (2600, 8, 0.0024, 0.0070, (2, 3, 4), belahan), (6000, 9, 0.0030, 0.0130, (1, 2, 3), pelipis)):
+        P, N = G.akar(int(nk * rapat), bb, tepi, False if callable(tepi) else 'ikat'); jr = np.linalg.norm(P - ik, axis=1); m = jr > 0.018; P, N, jr = P[m], N[m], jr[m]; pj = jr * (1.04 + 0.42 * (jr / 0.2) ** 2); J, NN = G.tumbuh(P, N, pj, arah, tb, 14, 0.35, False); w = ss(0.55, 1.0, np.linspace(0, 1, 15))[None, :, None]; tuju = ik + sat(J[:, -1:] - ik) * 0.010; J = J * (1 - w) + (J + (tuju - J[:, -1:])) * w
+        J = gelombang(J, NN, 0.0016 * np.ones(len(P)), 0.07 * np.ones(len(P)), 0.1, derau(P, 0.02, 1, 3.0) * 9, 0 * P[:, 0]); s0 = J.shape; Q, _, _ = G.luar(J.reshape(-1, 3), 0.0014); J = Q.reshape(s0); out.append(kartu(J, NN, lbr * (0.8 + 0.4 * r.random(len(P))), np.array(jns)[r.integers(0, len(jns), len(P))], r, 0.2, 0.11 if callable(tepi) else 0.0))
     # cepol: dua lilitan tali rambut
     pus = ik + [0, -0.004, -0.026]; n = 210; th0 = r.random(n) * 2 * np.pi; ph = r.random(n) * 2 * np.pi; R0, r0 = 0.0200, 0.0165; t = np.linspace(0, 1, 15); a = th0[:, None] + t * 3.6; b = ph[:, None] + t * 2.4; rr = r0 * (0.80 + 0.28 * r.random(n))[:, None]; e1 = np.array([1.0, 0, 0]); e2 = np.array([0, 0.94, 0.34]); e3 = np.cross(e1, e2)
     rad = np.cos(a)[..., None] * e1 + np.sin(a)[..., None] * e2 * 0.86; J = pus + rad * (R0 + rr * np.cos(b))[..., None] + e3 * (rr * np.sin(b))[..., None] * -1; NN = sat(rad * np.cos(b)[..., None] - e3 * np.sin(b)[..., None]); out.append(kartu(J, NN, 0.0125 * (0.7 + 0.5 * r.random(n)), r.integers(0, 4, n), r, 0.25))
     # anak rambut: pelipis, depan telinga, tengkuk
-    P, N = G.akar(1500, 6, (-0.02, 0.07)); az = np.abs(np.arctan2(P[:, 0], P[:, 2] - c[2])); m = ((az > 0.55) & (az < 1.25) & (P[:, 1] > K['mata'] + 0.0)) | (P[:, 1] < K['mata'] - 0.055); P, N = P[m], N[m]; i = r.permutation(len(P))[:64]; P, N = P[i], N[i]; depan = P[:, 2] > c[2]; pj = np.where(depan, 0.085 + 0.075 * r.random(len(P)), 0.030 + 0.03 * r.random(len(P)))
-    ar = lambda p, n, t, P: sat(np.stack([np.sign(P[:, 0]) * (0.22 - 0.5 * t), 0.10 - 1.5 * t - 0.3, np.where(P[:, 2] > c[2], 0.30 - 0.35 * t, -0.35)], 1) + n * 0.25); J, NN = G.tumbuh(P, N, pj, ar, 0.004, 14, 0.6); J = gelombang(J, NN, 0.0055 * np.ones(len(P)), 0.075 * np.ones(len(P)), 0.15, derau(P, 0.02, 1, 5.0) * 9, 0 * P[:, 0]); out.append(kartu(J, NN, 0.0062 * (0.6 + 0.6 * r.random(len(P))), r.integers(5, 8, len(P)), r))
-    return gabung(out + poni(G, bel, r, (120, 130, 130, 240)))
+    P, N = G.akar(1500, 6, (-0.02, 0.07)); az = np.abs(np.arctan2(P[:, 0], P[:, 2] - c[2])); m = ((az > 0.55) & (az < 1.25) & (P[:, 1] > K['mata'] + 0.0)) | (P[:, 1] < K['mata'] - 0.055); P, N = P[m], N[m]; i = r.permutation(len(P))[:40]; P, N = P[i], N[i]; depan = P[:, 2] > c[2]; pj = np.where(depan, 0.050 + 0.050 * r.random(len(P)), 0.030 + 0.03 * r.random(len(P)))
+    ar = lambda p, n, t, P: sat(np.stack([np.sign(P[:, 0]) * (0.10 - 0.35 * t), 0.10 - 1.5 * t - 0.3, np.where(P[:, 2] > c[2], 0.30 - 0.35 * t, -0.35)], 1) + n * 0.25); J, NN = G.tumbuh(P, N, pj, ar, 0.004, 14, 0.6); J = gelombang(J, NN, 0.0055 * np.ones(len(P)), 0.075 * np.ones(len(P)), 0.15, derau(P, 0.02, 1, 5.0) * 9, 0 * P[:, 0]); out.append(kartu(J, NN, 0.0062 * (0.6 + 0.6 * r.random(len(P))), r.integers(5, 8, len(P)), r))
+    return gabung(out + poni(G, bel, r, (120, 130, 130, 240)) + belah_rapat(G, bel, r))
 
 
 def gambar_helai(p, W=2048, H=1024):

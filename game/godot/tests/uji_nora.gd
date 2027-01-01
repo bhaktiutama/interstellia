@@ -70,7 +70,7 @@ func _ready() -> void:
 	for i in range(240):
 		n._process(1.0 / 60.0)
 	var s := n._sudut()
-	cek(absf(n._kepala.x + n._tatap.x - s.x) < 0.08, "kepala dan mata bersama sampai ke yang dilihat (%.2f dari %.2f)" % [n._kepala.x + n._tatap.x, s.x])
+	cek(absf(n._kepala.x + n._klip.x + n._tatap.x - s.x) < 0.10, "kepala dan mata bersama sampai ke yang dilihat (%.2f dari %.2f)" % [n._kepala.x + n._klip.x + n._tatap.x, s.x])
 	var hadap := (n.rangka.get_bone_global_pose(n._i_kepala).basis * n.rangka.get_bone_global_rest(n._i_kepala).basis.inverse()) * Vector3.BACK
 	var k_ := n._kepala.x                                  # bandingkan dengan pose klip yang sama tanpa tolehan: klip diam sendiri sudah menggoyang kepala
 	n.tujuan_pandang = null

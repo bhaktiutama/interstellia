@@ -8,7 +8,7 @@ const BAJU := ["kerja", "harian", "kencan"]
 const TEMPO := {"jalan": 1.0, "diam": 0.22, "bicara": 0.30, "duduk": 0.16, "lambai": 0.55}      # laju klip 30 gambar per detik
 ## Ekspresi = bentuk kunci dan kuatnya. Bentuk kunci lain kembali ke nol dengan lembut.
 const EKSPRESI := {
-	"tenang": {"senyum": 0.16, "sipit": 0.14}, "senyum": {"senyum": 0.55, "sipit": 0.26, "alis_naik": 0.08}, "tertawa": {"senyum_lebar": 0.80, "buka": 0.16, "sipit": 0.38, "alis_naik": 0.15},
+	"tenang": {"senyum": 0.16, "sipit": 0.24}, "senyum": {"senyum": 0.55, "sipit": 0.26, "alis_naik": 0.08}, "tertawa": {"senyum_lebar": 0.80, "buka": 0.16, "sipit": 0.38, "alis_naik": 0.15},
 	"heran": {"alis_naik": 0.75, "lebar": 0.55, "buka": 0.14}, "ragu": {"alis_turun": 0.35, "alis_dalam": 0.30, "manyun": 0.25, "sipit": 0.15}, "sedih": {"alis_dalam": 0.80, "sedih": 0.55, "sipit": 0.12},
 	"marah": {"alis_turun": 0.80, "katup": 0.45, "sipit": 0.30, "hidung": 0.25},
 }
@@ -28,6 +28,7 @@ var _kuat := {}
 var _tatap := Vector2.ZERO
 var _tatap_mau := Vector2.ZERO
 var _kepala := Vector2.ZERO
+var _klip := Vector2.ZERO                              # arah kepala dari klip geraknya sendiri, sebelum ditambah tolehan
 var _t := 0.0
 var _kedip := 2.0
 var _t_kedip := -1.0
@@ -136,9 +137,10 @@ func langsung() -> void:
 		_kuat[b] = float(EKSPRESI[ekspresi].get(b, 0.0))
 	_t_kedip = -1.0
 	_kedip = 9.0
+	_terapkan()
+	_kepala = _sasaran_kepala()
 	_arah_pandang()
 	_tatap = _tatap_mau
-	_kepala = _sasaran_kepala()
 	_terapkan()
 
 
@@ -185,16 +187,18 @@ func _sasaran_kepala() -> Vector2:
 	var s := _sudut()
 	if absf(s.x) > 1.9:                                      # di belakangnya: tidak memutar leher seperti burung hantu
 		return Vector2.ZERO
-	return Vector2(clampf(s.x * 0.72, -0.95, 0.95), clampf(s.y * 0.60, -0.45, 0.35))
+	return Vector2(clampf(s.x * 0.76, -0.95, 0.95), clampf(s.y * 0.60, -0.45, 0.35)) - _klip * 0.8
 
 
 func _arah_pandang() -> void:
 	var s := _sudut()
-	_tatap_mau = Vector2(clampf(s.x - _kepala.x, -0.55, 0.55), clampf(s.y - _kepala.y, -0.40, 0.32)) if absf(s.x) < 1.9 else Vector2.ZERO
+	_tatap_mau = Vector2(clampf(s.x - _kepala.x - _klip.x, -0.55, 0.55), clampf(s.y - _kepala.y - _klip.y, -0.40, 0.32)) if absf(s.x) < 1.9 else Vector2.ZERO
 
 
 func _terapkan(dt := 0.0) -> void:
 	pemutar.advance(dt)                                     # klip dulu, lalu kepala dan wajah di atasnya
+	var hk := (rangka.get_bone_global_pose(_i_kepala).basis * rangka.get_bone_global_rest(_i_kepala).basis.inverse()).orthonormalized() * Vector3.BACK
+	_klip = Vector2(atan2(hk.x, hk.z), asin(clampf(hk.y, -1.0, 1.0)))
 	var k := 0.0
 	if _t_kedip >= 0.0:
 		k = smoothstep(0.0, 0.07, _t_kedip) * (1.0 - smoothstep(0.09, 0.24, _t_kedip))
@@ -214,6 +218,7 @@ func _terapkan(dt := 0.0) -> void:
 		var putar := Quaternion(Vector3.UP, _kepala.x * q[1]) * Quaternion(Vector3.RIGHT, -_kepala.y * q[1])
 		var lokal := dasar_.inverse() * putar * dasar_
 		rangka.set_bone_pose_rotation(q[0], rangka.get_bone_pose_rotation(q[0]) * lokal)
+	_bahan["Gigi"].set_shader_parameter("mulut", smoothstep(0.05, 0.30, maxf(maxf(float(_kuat.get("buka", 0.0)) * 2.0, float(_kuat.get("senyum_lebar", 0.0))), float(_kuat.get("tarik", 0.0)))))
 	_bahan["Wajah"].set_shader_parameter("kerut_kuat", Vector3(maxf(_kuat.get("senyum", 0.0), _kuat.get("senyum_lebar", 0.0)), maxf(_kuat.get("alis_naik", 0.0), _kuat.get("alis_dalam", 0.0) * 0.7), _kuat.get("alis_turun", 0.0)))
 	var bk: Basis = (rangka.global_transform.basis * rangka.get_bone_global_pose(_i_kepala).basis * rangka.get_bone_global_rest(_i_kepala).basis.inverse()).orthonormalized()
 	var dk := 0.0                                              # kedua mata bertemu di titik yang dilihat

@@ -62,7 +62,7 @@ def alis():
 
 def bibir():
     """Topeng bibir atas dan bawah."""
-    t = np.clip(A / 51, 0, 1); q = np.sqrt(np.clip(1 - t ** 1.9, 0, 1)); at = 781 - (27 - 4.5 * gr(A, 7) + 2.5 * gr(A - 13, 8)) * q; bw = 783 + 36 * np.sqrt(np.clip(1 - t ** 2.4, 0, 1)); m = A < 51
+    t = np.clip(A / 51, 0, 1); q = np.sqrt(np.clip(1 - t ** 1.9, 0, 1)); at = 781 - (38 - 3.5 * gr(A, 6) + 2.0 * gr(A - 13, 8)) * q; bw = 783 + 33.5 * np.sqrt(np.clip(1 - t ** 2.4, 0, 1)); m = A < 51
     return ss(-3.2, 3.2, X - at) * ss(3, -1, X - 782) * m, ss(3.4, -4.4, X - bw) * ss(-1, 3, X - 782) * m
 
 
@@ -73,7 +73,7 @@ def lukis(uv, f, V, Nr, Tg, ao, garis_rambut):
     # ---------- darah, pigmen, dan pembuluh ----------
     pipi = bul(664, 122, 50, 48); hid = bul(690, 0, 20, 27) + 0.7 * bul(700, 32, 15, 12); tl = bul(600, 345, 95, 62); lid = bul(558, 82, 15, 34); bwm = bul(604, 78, 11, 30); dagu = bul(872, 0, 28, 40); dahi = bul(430, 0, 80, 150); kum = bul(745, 0, 18, 40)
     pipi = bul(655, 138, 44, 52); m = 0.40 * pipi + 0.26 * hid + 0.55 * tl + 0.10 * lid + 0.05 * bwm + 0.16 * dagu - 0.15 * dahi + 0.05 * kum + 0.34 * d3(0.020) + 0.28 * d3(0.0062, 2, 3.1) + 0.22 * d3(0.0021, 2, 8.7) + 0.02
-    c = 0.62 * lid + 0.06 * bwm + 0.45 * gr(X - 553, 7) * ss(56, 66, A) * ss(122, 104, A) + 0.42 * d3(0.016, 2, 5.5) + 0.30 * d3(0.0045, 2, 9.5) + 0.12 * bul(560, 170, 200, 60) + 0.04; w = w * MERAH ** ka(m) * COKLAT ** ka(c) * UNGU ** ka(0.25 * bwm + 0.10 * lid) * PUCAT ** ka(0.6 * bul(600, 118, 26, 30) + 0.5 * bul(800, 80, 40, 30))
+    c = 0.38 * lid + 0.06 * bwm + 0.45 * gr(X - 553, 7) * ss(56, 66, A) * ss(122, 104, A) + 0.42 * d3(0.016, 2, 5.5) + 0.30 * d3(0.0045, 2, 9.5) + 0.12 * bul(560, 170, 200, 60) + 0.04; w = w * MERAH ** ka(m) * COKLAT ** ka(c) * UNGU ** ka(0.25 * bwm + 0.10 * lid) * PUCAT ** ka(0.6 * bul(600, 118, 26, 30) + 0.5 * bul(800, 80, 40, 30))
     ur = np.abs(np.sin(11 * derau(P, 0.030, 2, 1.7) + 6 * derau(P, 0.012, 1, 2.2))); w = w * (1 - 0.055 * ka(ss(0.10, 0.0, ur) * (bul(520, 215, 90, 40) + 0.6 * bul(575, 80, 30, 45))) * np.array([1.0, 0.45, 0.15]))
     for uk, bb, kuat, jr in ((8.0, 21, 0.30, 1.7), (13.0, 22, 0.42, 2.1), (5.0, 23, 0.22, 1.1)):                     # bintik matahari halus di hidung dan tulang pipi
         d, v = sel(uk, bb); t = ss(jr, jr * 0.30, d + 1.4 * d3(0.0016, 1)) * (v > 0.52) * (0.4 + 0.6 * v); w = w * COKLAT ** ka(kuat * t * (bul(652, 62, 46, 85) + 0.40 * bul(628, 0, 40, 40) + 0.20 * bul(450, 0, 80, 140)))
@@ -99,7 +99,7 @@ def lukis(uv, f, V, Nr, Tg, ao, garis_rambut):
     q = r.choice(ii, 15000, p=(R.ravel()[ii] ** 1.3 + 0.012) / (R.ravel()[ii] ** 1.3 + 0.012).sum()); x0 = (q % N) / HR; y0 = (q // N) / HR
     for i in range(len(q)):
         a = abs(y0[i] - TENGAH); L.append((helai(x0[i], a, np.sign(y0[i] - TENGAH), np.pi - np.interp(a, [0, 150, 260, 330], [0.1, 0.8, 1.7, 2.2]) + r.normal(0, 0.25), r.uniform(7, 17), r.normal(0, 0.35), 4), r.uniform(0.15, 0.62)))
-    g = helai2(L, 0.42); kr = np.clip(0.72 * g + 0.88 * ss(0.12, 0.85, R), 0, 0.93); w = w * (1 - ka(kr)) + hexa('20150f') * ka(kr); rg = rg + 0.15 * kr; tembus *= 1 - 0.8 * kr
+    g = helai2(L, 0.42); kr = np.clip(0.72 * g + 0.97 * ss(0.12, 0.85, R), 0, 0.97); w = w * (1 - ka(kr)) + hexa('20150f') * ka(kr); rg = rg + 0.15 * kr; tembus *= 1 - 0.8 * kr
     pn = np.clip(peneduh * 1.08, 0, 1); w = w * np.stack([pn ** 0.55, pn ** 0.80, pn ** 0.88], -1)
     # ---------- kerut ekspresi (tinggi terpisah): R senyum, G alis naik, B alis turun ----------
     kk = sum(gr((cf - t) * rf, 1.8) * k for t, k in ((-0.80, 0.7), (-0.42, 1.0), (-0.06, 1.0), (0.34, 0.9), (0.72, 0.6))) * ss(5, 14, rf) * ss(58, 22, rf) * (A > 104); y1 = 12 * np.sin(A * 0.030 + 0.6)

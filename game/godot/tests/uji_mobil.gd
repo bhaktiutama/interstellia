@@ -16,13 +16,18 @@ func langkah(n: int) -> void:
 		await get_tree().physics_frame
 
 
-## Semua mobil parkir satu jenis: [s, za, arah maju dunia].
+## Semua mobil parkir satu jenis di kota (versi web).
 func daftar(pt: Peta, nm: String) -> Array:
 	var r := []
 	var d: PackedFloat32Array = pt._set[nm]["data"]
+	var baru := {}                                            # mobil perumahan (mobil_rumah.gd) menghadap ke segala arah; ujinya di uji_sebar_mobil
+	var q := MobilRumah.data()
+	for i in range(0, q.size(), 7):
+		baru[Vector2i(Vector2(Stasiun.bungkus(q[i + 1]), q[i + 2]).round())] = true
 	for i in range(0, d.size(), 16):
 		var k := Stasiun.koord(Vector3(d[i + 3], d[i + 7], d[i + 11]))
-		r.append(Vector2(k.x, k.y))
+		if not baru.has(Vector2i(Vector2(Stasiun.bungkus(k.x), k.y).round())):
+			r.append(Vector2(k.x, k.y))
 	return r
 
 

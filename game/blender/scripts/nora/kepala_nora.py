@@ -29,7 +29,7 @@ class Kepala:
         _, VT, F, FT, G = dasar(); s.V0, s.V = tubuh_nora(); s.W = bobot22(); bd = G == 'body'; s.FB = F[bd]; s.FTB = FT[bd]; s.S = sendi(s.V0)
         s.mata = [bola(s.V[14670:14742]), bola(s.V[14598:14670])]                    # kiri tokoh (+X) dulu? diurutkan di bawah
         s.mata.sort(key=lambda q: -q[0][0]); t = (s.mata[0][0] + s.mata[1][0]) / 2; mk = s.W[:13380, 5] > 0.7; P = s.V[:13380][mk]
-        s.K = {'mata': t[1], 'puncak': P[:, 1].max(), 'pusat': np.array([0, t[1] + 0.02, s.S['head'][0][2] - 0.012]), 'batas': [0.600, 0.590, 0.495, 0.290, 0.00, 0.10, -0.30, -0.62, -0.70]}
+        s.K = {'mata': t[1], 'puncak': P[:, 1].max(), 'pusat': np.array([0, t[1] + 0.02, s.S['head'][0][2] - 0.012]), 'batas': [0.600, 0.580, 0.450, 0.200, -0.04, 0.10, -0.30, -0.62, -0.70]}
         # ekspresi: hitung dulu di jaring dasar, lalu belah semuanya dengan matriks yang sama
         s.D = {n: geser(s.V, K) for n, K in GERAK_MUKA.items()}; s._rapatkan_kelopak(); s.G = G; s.F = F
         cu = VT[s.FTB].mean(1); kp = (cu[:, 0] > 0.64) & (cu[:, 1] > 0.15) & (cu[:, 1] < 0.83); s.kp = kp; Sm, f1, u1 = belah(s.FB, len(s.V)); s.Sm = Sm
