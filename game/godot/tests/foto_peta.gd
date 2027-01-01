@@ -529,6 +529,7 @@ func _nora(main: Node, daftar: PackedStringArray) -> void:
 	_tokoh.pakai(q[0])
 	_tokoh.ekspresi = q[1]
 	_tokoh.main_klip(q[2], 0.0)
+	main.tani._tanda.modulate.a = 0.0             # penunjuk tujuan tidak boleh menutupi wajah di foto
 	_tokoh._terapkan(0.4)
 	var dalam_ := String(OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--ruang") + 1]).split_floats(",") if OS.get_cmdline_user_args().has("--ruang") else PackedFloat64Array()
 	if dalam_.size() > 2:                          # --ruang r,g,b: di dalam ruangan dengan cahaya rata itu
