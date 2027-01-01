@@ -27,6 +27,7 @@ func _ready() -> void:
 			n += 1
 	multimesh = m
 	_b.shader = load("res://shaders/serangga.gdshader")
+	Awan.bawah_awan(_b)
 	material_override = _b
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-1100, -1100, -100), Vector3(2200, 2200, 8200))

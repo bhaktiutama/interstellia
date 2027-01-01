@@ -54,10 +54,10 @@ void sky() {
 			float c2 = cos(putar_planet); float s2 = sin(putar_planet); vec3 j = vec3(c2 * p.x - s2 * p.z, p.y, s2 * p.x + c2 * p.z); float lon = atan(j.z, j.x + 1e-6);
 			vec2 u = vec2(-lon / TAU, 0.5 - lat / PI); float lb = tb * 0.0011 / 71.5 / max(0.15, abs(dot(p, normalize(e)))) * 8192.0 / TAU; k = textureLod(peta_jupiter, u, clamp(log2(max(lb, 1.0)), 0.0, 8.0)).rgb;
 			k *= 0.90 + 0.10 * n3(j * vec3(60.0, 160.0, 60.0)) + 0.10 * n3(j * vec3(170.0, 420.0, 170.0)); k = mix(k, k * vec3(0.78, 0.84, 0.95), smoothstep(1.0, 1.45, abs(lat)));
-		} else if (lat > 1.1) { float lon = atan(q.z, q.x); float co = PI * 0.5 - lat; float R6 = 0.2094 / cos(mod(lon, PI / 3.0) - PI / 6.0); k = mix(k, vec3(0.30, 0.34, 0.38), (1.0 - smoothstep(R6 - 0.006, R6 + 0.006, co)) * 0.55); k *= 1.0 - 0.25 * exp(-pow(abs(co - R6) / 0.008, 2.0)); k *= 1.0 - 0.4 * exp(-pow(co / 0.03, 2.0)); }
+		} else if (lat > 1.1) { float lon = atan(q.z, q.x); float co = PI * 0.5 - lat; float R6 = 0.2094 / cos(mod(lon, PI / 3.0) - PI / 6.0); k = mix(k, vec3(0.30, 0.34, 0.38), (1.0 - smoothstep(R6 - 0.006, R6 + 0.006, co)) * 0.55); k *= 1.0 - 0.25 * exp(-pow(abs(co - R6) / 0.008, 2.0)); k *= 1.0 - 0.4 * exp(-pow(abs(co) / 0.03, 2.0)); }
 		vec3 n = normalize(p / SKALA); vec3 V = -normalize(e); float mu0 = dot(n, sl); float mu = max(dot(n, V), 1e-3); float I = pow(max(mu0, 0.0), jupiter ? 0.85 : 0.9) * pow(mu, jupiter ? -0.15 : -0.1) * smoothstep(-0.02, 0.06, mu0);
 		if (vL.y * sl.y < 0.0) { vec3 h = vL - sl * (vL.y / sl.y); I *= exp(-tau_di(length(h.xz)) / max(abs(sl.y), 0.02)); }
-		col = k * I * 0.95 + k * 0.012 + k * vec3(1.0, 0.95, 0.85) * 0.06 * pow(1.0 - mu, 4.0) * max(mu0, 0.0);
+		col = k * I * 0.95 + k * 0.012 + k * vec3(1.0, 0.95, 0.85) * 0.06 * pow(max(1.0 - mu, 0.0), 4.0) * max(mu0, 0.0);
 	}
 	float tr = jupiter ? -1.0 : -o.y / e.y;
 	if (tr > 0.0 && tr < tb) {

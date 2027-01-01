@@ -34,6 +34,6 @@ void light() {
 		vec3 q = (mix(vec3(d), vec3(dot(v_ng, L)), bagi) + lilit) / (1.0 + lilit); dd = max(vec3(garis_di(q.r, nz), garis_di(q.g, nz), garis_di(q.b, nz)), vec3(0.05)); at = pow(vec3(mix(max(ATTENUATION, 0.62), ATTENUATION, smoothstep(0.05, 0.4, d))), 1.0 - v_tembus * vec3(0.25, 0.0, -0.06));
 	} else { float d = dot(NORMAL, LIGHT); dd = clamp((mix(vec3(d), vec3(dot(v_ng, LIGHT)), bagi) + lilit) / (1.0 + lilit), vec3(0.0), vec3(1.0)); at = vec3(min(ATTENUATION, 0.9)); }
 	DIFFUSE_LIGHT += cw * dd * at;
-	vec3 H = normalize(L + VIEW); float nh = max(dot(NORMAL, H), 0.0); float fk = 0.032 + 0.968 * pow(1.0 - max(dot(VIEW, H), 0.0), 5.0); float a = max(ROUGHNESS * ROUGHNESS, 0.01); float D = mix(dist_ggx(nh, a), dist_ggx(nh, a * 0.38), v_lapis * v_tembus);
+	vec3 H = normalize(L + VIEW); float nh = max(dot(NORMAL, H), 0.0); float fk = 0.032 + 0.968 * pow(1.0 - clamp(dot(VIEW, H), 0.0, 1.0), 5.0); float a = max(ROUGHNESS * ROUGHNESS, 0.01); float D = mix(dist_ggx(nh, a), dist_ggx(nh, a * 0.38), v_lapis * v_tembus);
 	SPECULAR_LIGHT += cw * min(D * 0.25, 24.0) * fk * max(dot(NORMAL, L), 0.0) * at.g;
 }

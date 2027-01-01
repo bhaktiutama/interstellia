@@ -60,6 +60,7 @@ func muat() -> void:
 	monumen.daftarkan_lapak(self)
 	if isian.muat():
 		isian.gabung(self)
+		MobilRumah.gabung(self)
 	perabot.muat(derau, self)
 	_siapkan_kolisi()
 	_buat_kaca()
@@ -826,6 +827,7 @@ func _buat_sel(id: int) -> void:
 func _siapkan_kolisi() -> void:
 	_kol_data = Peralihan.kolisi(blok("kolisi").to_float32_array())
 	_kol_data.append_array(isian.kolisi(self))
+	_kol_data.append_array(MobilRumah.kolisi())
 	_petakan_kolisi(0)
 
 

@@ -7,6 +7,8 @@ extends Node3D
 const MODE := [["auto", "Otomatis"], ["cerah", "Cerah"], ["berawan", "Berawan"], ["mendung", "Mendung"]]
 const SASARAN := {"cerah": 0.14, "berawan": 0.5, "mendung": 0.93}
 const PETA := Vector2i(512, 1024)
+static var rendah: Array[Material] = []                   # benda tembus pandang di bawah awan (hologram, uap, hujan): digambar sesudah awan, kecuali bila kamera di atas awan
+static var _di_atas := false
 const LAPIS := 1 << 16                                    # gambar awan yang ditempel ke layar: tidak masuk cermin dan spion
 
 var mode := "auto"
@@ -220,6 +222,17 @@ func _ikut_kamera() -> void:
 		m.set_shader_parameter("bidang", b)
 	_bv.set_shader_parameter("mata", t.origin)
 	_bv.set_shader_parameter("geser", 1.8 * _sejak)
+	var tinggi := Stasiun.R - Vector2(t.origin.x, t.origin.y).length()
+	if (tinggi > 200.0) != _di_atas:
+		_di_atas = tinggi > 200.0
+		for m in rendah:
+			m.render_priority = 0 if _di_atas else 6
+
+
+## Daftarkan bahan tembus pandang yang selalu lebih rendah daripada awan. Awan ditempel ke layar tanpa menulis kedalaman, jadi urutannya ditentukan di sini.
+static func bawah_awan(m: Material) -> void:
+	rendah.append(m)
+	m.render_priority = 0 if _di_atas else 6
 
 
 func _derau3() -> ImageTexture3D:

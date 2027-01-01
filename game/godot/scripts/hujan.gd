@@ -36,6 +36,7 @@ func _ready() -> void:
 	mm.buffer = b
 	_bahan = ShaderMaterial.new()
 	_bahan.shader = load("res://shaders/hujan.gdshader")
+	Awan.bawah_awan(_bahan)
 	_mm = MultiMeshInstance3D.new()
 	_mm.multimesh = mm
 	_mm.material_override = _bahan

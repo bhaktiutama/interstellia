@@ -29,7 +29,7 @@ class Kepala:
         _, VT, F, FT, G = dasar(); s.V0, s.V = tubuh_nora(); s.W = bobot22(); bd = G == 'body'; s.FB = F[bd]; s.FTB = FT[bd]; s.S = sendi(s.V0)
         s.mata = [bola(s.V[14670:14742]), bola(s.V[14598:14670])]                    # kiri tokoh (+X) dulu? diurutkan di bawah
         s.mata.sort(key=lambda q: -q[0][0]); t = (s.mata[0][0] + s.mata[1][0]) / 2; mk = s.W[:13380, 5] > 0.7; P = s.V[:13380][mk]
-        s.K = {'mata': t[1], 'puncak': P[:, 1].max(), 'pusat': np.array([0, t[1] + 0.02, s.S['head'][0][2] - 0.012]), 'batas': [0.600, 0.595, 0.525, 0.390, 0.05, 0.10, -0.30, -0.62, -0.70]}
+        s.K = {'mata': t[1], 'puncak': P[:, 1].max(), 'pusat': np.array([0, t[1] + 0.02, s.S['head'][0][2] - 0.012]), 'batas': [0.600, 0.590, 0.495, 0.290, 0.00, 0.10, -0.30, -0.62, -0.70]}
         # ekspresi: hitung dulu di jaring dasar, lalu belah semuanya dengan matriks yang sama
         s.D = {n: geser(s.V, K) for n, K in GERAK_MUKA.items()}; s._rapatkan_kelopak(); s.G = G; s.F = F
         cu = VT[s.FTB].mean(1); kp = (cu[:, 0] > 0.64) & (cu[:, 1] > 0.15) & (cu[:, 1] < 0.83); s.kp = kp; Sm, f1, u1 = belah(s.FB, len(s.V)); s.Sm = Sm
@@ -54,16 +54,16 @@ def bulu_mata(s, H):
     for e, (c, R) in enumerate(s.mata):
         sg = np.sign(np.median(y[np.linalg.norm(H['v'] - c, axis=1) < R * 1.25])); a = y * sg; j = np.linalg.norm(H['v'] - c, axis=1)
         for atas in (True, False):
-            nn = 100 if atas else 40; T = np.linspace(0, 1, nn) ** 0.92; cand = np.flatnonzero((a > 58) & (a < 106) & (x > 545) & (x < 610) & (j < R * 1.16) & (H['v'][:, 2] > c[2])); q = H['v'][cand] - c; sisi = q[:, 1] > np.interp(q[:, 0] * (1 if c[0] > 0 else -1), [-R, R], [-0.0012, 0.0010]); cand = cand[sisi == atas]; q = H['v'][cand] - c
+            nn = 210 if atas else 60; T = np.linspace(0, 1, nn) ** 0.92; cand = np.flatnonzero((a > 58) & (a < 106) & (x > 545) & (x < 610) & (j < R * 1.16) & (H['v'][:, 2] > c[2])); q = H['v'][cand] - c; sisi = q[:, 1] > np.interp(q[:, 0] * (1 if c[0] > 0 else -1), [-R, R], [-0.0012, 0.0010]); cand = cand[sisi == atas]; q = H['v'][cand] - c
             hx = q[:, 0] * (1 if c[0] > 0 else -1); lo, hi = np.percentile(hx, 6), np.percentile(hx, 97)
             for t in T:                                          # hx dari dalam (hidung) ke luar
                 tx = lo + (hi - lo) * t + r.normal(0, 0.0002); dk = np.abs(hx - tx) < 0.0011
                 if dk.sum() < 2:
                     continue
                 ii = cand[dk]; qq = H['v'][ii] - c; sk = np.abs(qq[:, 1]) + 3 * np.abs(np.linalg.norm(qq, axis=1) - R * 1.06); i = ii[np.argmin(sk)]; p = H['v'][i]; n = p - c; n /= np.linalg.norm(n); up = np.array([0, 1.0, 0]) if atas else np.array([0, -1.0, 0]); sm = np.array([1.0, 0, 0]) * (1 if c[0] > 0 else -1)
-                pj = (0.0068 + 0.0034 * np.sin(np.pi * min(t * 0.72 + 0.12, 1))) * r.uniform(0.75, 1.1) if atas else (0.0036 + 0.0014 * t) * r.uniform(0.7, 1.1); kip = (t - 0.42) * (1.15 if atas else 0.9) + r.normal(0, 0.10); ruas = 5; tt = np.linspace(0, 1, ruas + 1)
+                pj = (0.0070 + 0.0038 * np.sin(np.pi * min(t * 0.72 + 0.12, 1))) * r.uniform(0.60, 1.1) if atas else (0.0036 + 0.0014 * t) * r.uniform(0.7, 1.1); kip = (t - 0.42) * (1.15 if atas else 0.9) + r.normal(0, 0.16); ruas = 5; tt = np.linspace(0, 1, ruas + 1)
                 arah = np.array([0, 0, 1.0]) * 0.92 + n * 0.25 + sm * kip * 0.55 + up * (-0.12 if atas else 0.22); arah /= np.linalg.norm(arah); J = p + np.outer(tt * pj, arah) + np.outer((0.62 if atas else 0.20) * pj * tt ** 2.0, up); tg = np.gradient(J, axis=0); tg /= np.linalg.norm(tg, axis=1, keepdims=True)
-                lb = (0.000070 if atas else 0.000045) * (1 - tt ** 1.4 * 0.90) * 5.0; sp_ = np.cross(tg, n); sp_ /= np.linalg.norm(sp_, axis=1, keepdims=True); V = np.stack([J - sp_ * lb[:, None], J + sp_ * lb[:, None]], 1).reshape(-1, 3); out['v'].append(V); out['n'].append(np.tile(0.5 * n + 0.5 * np.array([0, 0.3, 0.9]), (len(V), 1))); out['uv'].append(np.stack([np.tile([0, 1.0], ruas + 1), np.repeat(tt, 2)], 1))
+                lb = (0.000092 if atas else 0.000050) * (1 - tt ** 1.4 * 0.90) * 5.0; sp_ = np.cross(tg, n); sp_ /= np.linalg.norm(sp_, axis=1, keepdims=True); V = np.stack([J - sp_ * lb[:, None], J + sp_ * lb[:, None]], 1).reshape(-1, 3); out['v'].append(V); out['n'].append(np.tile(0.5 * n + 0.5 * np.array([0, 0.3, 0.9]), (len(V), 1))); out['uv'].append(np.stack([np.tile([0, 1.0], ruas + 1), np.repeat(tt, 2)], 1))
                 k = np.arange(ruas) * 2 + o; out['f'] += np.stack([k, k + 1, k + 3, k + 2], 1).tolist(); o += len(V)
                 for m, d in H['d'].items():
                     p2 = p + d[i]; a1 = p - c; a2 = p2 - c; a1 = a1 / np.linalg.norm(a1); a2 = a2 / np.linalg.norm(a2); ax = np.cross(a1, a2); sn = np.linalg.norm(ax); L = V - p

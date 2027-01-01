@@ -8,7 +8,7 @@ const BAJU := ["kerja", "harian", "kencan"]
 const TEMPO := {"jalan": 1.0, "diam": 0.22, "bicara": 0.30, "duduk": 0.16, "lambai": 0.55}      # laju klip 30 gambar per detik
 ## Ekspresi = bentuk kunci dan kuatnya. Bentuk kunci lain kembali ke nol dengan lembut.
 const EKSPRESI := {
-	"tenang": {"senyum": 0.10}, "senyum": {"senyum": 0.55, "sipit": 0.18, "alis_naik": 0.08}, "tertawa": {"senyum_lebar": 0.80, "buka": 0.16, "sipit": 0.38, "alis_naik": 0.15},
+	"tenang": {"senyum": 0.16, "sipit": 0.14}, "senyum": {"senyum": 0.55, "sipit": 0.26, "alis_naik": 0.08}, "tertawa": {"senyum_lebar": 0.80, "buka": 0.16, "sipit": 0.38, "alis_naik": 0.15},
 	"heran": {"alis_naik": 0.75, "lebar": 0.55, "buka": 0.14}, "ragu": {"alis_turun": 0.35, "alis_dalam": 0.30, "manyun": 0.25, "sipit": 0.15}, "sedih": {"alis_dalam": 0.80, "sedih": 0.55, "sipit": 0.12},
 	"marah": {"alis_turun": 0.80, "katup": 0.45, "sipit": 0.30, "hidung": 0.25},
 }

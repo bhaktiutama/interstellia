@@ -49,7 +49,7 @@ void light() {
 		if (k > 0.02) {
 			vec3 dd = (mix(vec3(d), vec3(dot(v_ng, L)), bagi) + bungkusan) / (1.0 + bungkusan); vec3 g = max(vec3(garis_di(dd.r, nz), garis_di(dd.g, nz), garis_di(dd.b, nz)), vec3(0.05)); DIFFUSE_LIGHT += garis_awan * g * pow(vec3(at), 1.0 - k * vec3(0.22, 0.0, -0.06));
 		} else DIFFUSE_LIGHT += garis_awan * max(garis_di(d, nz), 0.05) * at;
-		vec3 H = normalize(L + VIEW); float nh = max(dot(NORMAL, H), 0.0); float fk = 0.04 + 0.96 * pow(1.0 - max(dot(VIEW, H), 0.0), 5.0); float a = max(ROUGHNESS * ROUGHNESS, 0.002); float q = nh * nh * (a * a - 1.0) + 1.0; float D = a * a / (3.14159 * q * q);
+		vec3 H = normalize(L + VIEW); float nh = max(dot(NORMAL, H), 0.0); float fk = 0.04 + 0.96 * pow(1.0 - clamp(dot(VIEW, H), 0.0, 1.0), 5.0); float a = max(ROUGHNESS * ROUGHNESS, 0.002); float q = nh * nh * (a * a - 1.0) + 1.0; float D = a * a / (3.14159 * q * q);
 		if (k > 0.02) { float a2 = a * 0.42; q = nh * nh * (a2 * a2 - 1.0) + 1.0; D = mix(D, a2 * a2 / (3.14159 * q * q), 0.28 * k); }
 		SPECULAR_LIGHT += garis_awan * min(D * 0.25, mix(30.0, 60.0, v_kilap)) * fk * max(d, v_kilap * 0.6) * ATTENUATION;
 	} else {

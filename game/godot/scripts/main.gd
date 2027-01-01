@@ -599,7 +599,7 @@ func nama_tempat(k: Vector3) -> String:
 			bd = d
 			b = q["name"]
 	var ds: String = Nama.t(peta.distrik(k.x, k.y))
-	return ds if b == "" else "%s, %s" % [Bahasa.t(b), ds] if ds != "" else Bahasa.t(b)
+	return ds if b == "" else "%s, %s" % [Nama.t(b), ds] if ds != "" else Nama.t(b)
 
 
 # ---------- menu mulai, simpan, muat ----------

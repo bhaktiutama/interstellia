@@ -33,7 +33,7 @@ Rancangan sendiri. Semua merek karangan.
 | Iklan | 8 gambar dan 2 pita teks | `kawasan_iklan.py`, `T_Iklan.webp` |
 | Perabot | tiang lampu, mesin jual, lapak mi, trafo, sampah, kabel, lampion, jembatan layang, pipa, antena, tandon, tiang informasi, drone, kanopi | `kawasan_cyber.py` |
 | Cahaya | peta cahaya semua papan di jalan dan kaki gedung | `ekspor/kawasan_neon.py`, `T_Neon.webp` |
-| Yang bergerak | uap dari kisi jalan, sembilan drone, ngengat cahaya di atas persimpangan | `kawasan.gd` |
+| Yang bergerak | uap dari kisi jalan, sembilan drone, ngengat cahaya 19 m di atas persimpangan, di antara gedung, selalu tampak di bawah awan (`Awan.bawah_awan`) | `kawasan.gd` |
 
 Neon tidak memakai lampu sungguhan. Cahayanya dipanggang ke satu gambar 400 x 400 m, lalu dibaca oleh jalan, dinding, perabot, dan pantulan genangan, jadi
 biayanya satu kali baca gambar berapa pun banyaknya papan.

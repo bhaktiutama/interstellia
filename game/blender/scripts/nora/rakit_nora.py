@@ -69,7 +69,8 @@ for n in BAJU:
     tut = q['pasang'].copy(); sp_ = {'kerja': 0.150, 'harian': 0.080, 'kencan': 0.058}[n]; tut |= (s.W[:, [16, 17, 20, 21]].sum(1)[s.FB].mean(1) > 0.5) & (ys[:, 1] < sp_ + 0.004)
     tut &= ~((s.W[:, [4, 5]].sum(1)[s.FB].mean(1) > 0.35) & (ys[:, 1] > s.S['neck_01'][0][1] - 0.012))      # leher tetap utuh di balik kerah
     if n == 'kencan':
-        hem = pg + (s.S['calf_l'][0][1] - pg) * 1.0 ; tut |= (ys[:, 1] > hem + 0.02) & (ys[:, 1] < pg + 0.12) & (wl < 0.4)
+        hem = np.percentile(kn['v'][:, 1], 0.5) + 0.05;      # betis di balik rok tidak ikut, supaya tidak menembus kainnya saat berjalan
+        tut |= (ys[:, 1] > hem + 0.02) & (ys[:, 1] < pg + 0.12) & (wl < 0.4)
     seg = ~np.tile(tut | s.kp, 4); i, b = s.jaring(seg, s.V1, {}, s.W1); benda('Badan_' + NM, b, bahan('Badan'), b['w'])
     lap_v = np.vstack([s.V[:13380], kn['v']]); lap_n = np.vstack([normal(s.V, s.FB)[:13380], kn['n']]); G = RN.Penumbuh(s.V[:13380], s.FB, lap_n[:13380], s.K, 0.003); from scipy.spatial import cKDTree; G.V, G.N, G.T = lap_v, lap_n, cKDTree(lap_v); ly = s.S['neck_01'][0][1]; R = RN.ikat(G, ly, 0.85) if n == 'kerja' else RN.urai(G, ly, 0.85)
     w = np.zeros((len(R['v']), 22)); bh = np.clip((ly + 0.055 - R['v'][:, 1]) / 0.13, 0, 1); w[:, 5] = 1 - bh; w[:, 4] = bh * 0.35; w[:, 3] = bh * 0.65; benda('Rambut_' + NM, R, bahan('Rambut'), w, None, np.stack([R['t'], R['id'], 0 * R['t'], 1 + 0 * R['t']], 1)); print(n, 'kain', len(kn['f']) * 2, 'badan', len(b['f']) * 2, 'rambut', len(R['f']) * 2, round(time.time() - t0, 1), flush=True)

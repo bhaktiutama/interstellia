@@ -43,25 +43,30 @@ func gabung(p: Peta) -> void:
 			if not isi.has(id):
 				isi[id] = PackedFloat32Array()
 			isi[id].append_array([t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x, t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y, t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z, _d[o + 4], _d[o + 5], _d[o + 6], 1.0])
-		var lama: Dictionary = p._set.get(nm, {"mesh": null, "data": PackedFloat32Array(), "sel": {}, "jarak": JAUH.get(nm, 120.0), "lebar": 16, "tri": 0})
-		var data := PackedFloat32Array()
-		var sel := {}
-		var semua := {}
-		for id in lama["sel"]:
-			semua[id] = true
-		for id in isi:
-			semua[id] = true
-		for id in semua:
-			var awal := data.size() / 16
-			if lama["sel"].has(id):
-				var r: Vector2i = lama["sel"][id]
-				data.append_array(lama["data"].slice(r.x * 16, (r.x + r.y) * 16))
-			if isi.has(id):
-				data.append_array(isi[id])
-			sel[id] = Vector2i(awal, data.size() / 16 - awal)
-		lama["data"] = data
-		lama["sel"] = sel
-		p._set[nm] = lama
+		sisip(p, nm, isi)
+
+
+## Tambahkan benda (16 angka per benda, dikelompokkan per sel peta) ke satu set peta.
+static func sisip(p: Peta, nm: String, isi: Dictionary) -> void:
+	var lama: Dictionary = p._set.get(nm, {"mesh": null, "data": PackedFloat32Array(), "sel": {}, "jarak": JAUH.get(nm, 120.0), "lebar": 16, "tri": 0})
+	var data := PackedFloat32Array()
+	var sel := {}
+	var semua := {}
+	for id in lama["sel"]:
+		semua[id] = true
+	for id in isi:
+		semua[id] = true
+	for id in semua:
+		var awal := data.size() / 16
+		if lama["sel"].has(id):
+			var r: Vector2i = lama["sel"][id]
+			data.append_array(lama["data"].slice(r.x * 16, (r.x + r.y) * 16))
+		if isi.has(id):
+			data.append_array(isi[id])
+		sel[id] = Vector2i(awal, data.size() / 16 - awal)
+	lama["data"] = data
+	lama["sel"] = sel
+	p._set[nm] = lama
 
 
 func kolisi(p: Peta) -> PackedFloat32Array:

@@ -23,6 +23,7 @@ const TAMPIL := {
 	"Puncak bukit": "Hilltop", "Tengah ladang jagung": "Middle of the corn field", "Ladang jagung": "Corn Field", "Ladang gandum dekat bukit": "Wheat field by the hill", "Ladang gandum": "Wheat Field",
 	"Lapangan baseball": "Baseball Field", "Terminal spaceport": "Spaceport Terminal", "Air mancur Coriolis": "Coriolis Fountain", "Air Mancur Coriolis": "Coriolis Fountain", "air mancur Coriolis": "Coriolis Fountain",
 	"Hutan lebat": "Dense Forest", "Lift ke sumbu": "Axis Lift", "Pusat New York": "Downtown New York", "Pasar New York": "New York Market", "Pasar tani Taman Nil": "Nile Park Farmers Market",
+	"Jalan cincin struktur (C = motor)": "Structural Ring Road (C = motorbike)", "Skyway (jendela ke angkasa)": "Skyway (window to space)", "jendela ke angkasa": "window to space",
 	"Stasiun Skyway A": "Skyway A Station", "Stasiun Skyway Tengah": "Skyway Central Station", "Stasiun Skyway B": "Skyway B Station", "Skyway Tengah": "Skyway Central",
 	"Stasiun Cap B Barat": "Cap B West Station", "Stasiun Cap B Skyway": "Cap B Skyway Station", "Cap B Barat": "Cap B West",
 	"Ekspres Skyway": "Skyway Express", "Lingkar Nol-G": "Zero-G Ring", "Akuaduk Skyway dan pipa pompa": "Skyway Aqueduct and pump pipes", "Akuaduk Skyway": "Skyway Aqueduct",

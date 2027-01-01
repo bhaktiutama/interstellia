@@ -13,7 +13,7 @@ void vertex() {
 }
 void fragment() {
 	float d = texture(derau, vec2(UV.x * 0.32 + v_a, UV.y * 0.55 - TIME * 0.11)).g * 0.6 + texture(derau, vec2(UV.x * 0.8 - v_a, UV.y * 1.3 - TIME * 0.23)).b * 0.4;
-	float x = abs(UV.x - 0.5) * 2.0; float a = smoothstep(0.30, 0.85, d) * pow(max(1.0 - x * x, 0.0), 2.2) * smoothstep(0.0, 0.22, UV.y) * pow(1.0 - UV.y, 1.3);
+	float x = abs(UV.x - 0.5) * 2.0; float a = smoothstep(0.30, 0.85, d) * pow(max(1.0 - x * x, 0.0), 2.2) * smoothstep(0.0, 0.22, UV.y) * pow(clamp(1.0 - UV.y, 0.0, 1.0), 1.3);
 	vec3 c = (st_ambien * 0.9 + st_garis * 0.18) * 0.8 + neon_kw3(v_dunia) * 0.40 + vec3(0.012);
 	ALBEDO = c; ALPHA = a * 0.50 * smoothstep(0.8, 3.0, v_jr) * (1.0 - smoothstep(55.0, 75.0, v_jr)); FOG = vec4(0.0);
 }

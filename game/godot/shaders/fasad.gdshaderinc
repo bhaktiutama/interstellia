@@ -319,7 +319,7 @@ vec3 rata_kota(vec3 p, vec3 nd, float ao, float buka, float tinggi, bool g_rumah
 	vec3 sorot = vec3(0.0);
 	if (st_malam > 0.02 && !g_rumah && tinggi < 26.0 && abs(d) < 0.5) {      // lampu sorot dinding di kaki sebagian gedung kota
 		float s = atan(p.y, p.x) * R_ST; vec2 c = floor(vec2(s, p.z) / 34.0); float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
-		if (h < 0.38) { float u = abs(nd.z) > 0.7 ? s : p.z; float w = 0.5 + 0.5 * cos(u / 5.2 * 6.28318); float t = max(tinggi, 0.0); sorot = mix(vec3(1.0, 0.70, 0.40), vec3(0.95, 0.90, 0.80), step(0.25, h)) * 1.5 * st_malam * pow(w, 2.6 / (0.5 + t * 0.22)) * exp(-t / 6.5) * smoothstep(0.1, 0.9, t); }
+		if (h < 0.38) { float u = abs(nd.z) > 0.7 ? s : p.z; float w = 0.5 + 0.5 * cos(u / 5.2 * 6.28318); float t = max(tinggi, 0.0); sorot = mix(vec3(1.0, 0.70, 0.40), vec3(0.95, 0.90, 0.80), step(0.25, h)) * 1.5 * st_malam * pow(max(w, 0.0), 2.6 / (0.5 + t * 0.22)) * exp(-t / 6.5) * smoothstep(0.1, 0.9, t); }
 	}
 	return cahaya_rata(p, nd) * (0.10 + 0.90 * ao) * ng + pantul * (1.0 + 1.1 * (1.0 - ss(2.0, 9.0, tinggi))) * (0.35 + 0.65 * ao) + sorot * (0.4 + 0.6 * ao) + (g_rumah ? vec3(0.0) : neon_kw3(p + nd * 1.4)) * (0.35 + 0.65 * ao);
 }

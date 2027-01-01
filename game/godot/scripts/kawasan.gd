@@ -610,6 +610,7 @@ func _uap() -> void:
 	q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/uap.gdshader")
+	Awan.bawah_awan(m)
 	m.set_shader_parameter("derau", peta.derau)
 	for t in tt:
 		var n := MeshInstance3D.new()
@@ -622,7 +623,7 @@ func _uap() -> void:
 		n.global_transform = t
 
 
-## Ngengat cahaya 15 m di atas persimpangan tengah: tepi sayapnya sama dengan papan LUNA MOTH.
+## Ngengat cahaya 14 m di atas persimpangan tengah, di antara gedung (bukan di atas atap), dengan berkas proyektor dari aspal: tepi sayapnya sama dengan papan LUNA MOTH.
 func _ngengat() -> void:
 	var tepi := [[Vector2(0.05, 0.10), Vector2(0.35, 0.62), Vector2(0.95, 0.86), Vector2(1.20, 0.72), Vector2(0.98, 0.28), Vector2(0.55, 0.02), Vector2(0.05, 0.0)],
 		[Vector2(0.05, -0.02), Vector2(0.60, -0.06), Vector2(0.80, -0.32), Vector2(0.62, -0.62), Vector2(0.70, -1.05), Vector2(0.58, -1.28), Vector2(0.48, -0.95), Vector2(0.30, -0.52), Vector2(0.05, -0.22)]]
@@ -641,7 +642,7 @@ func _ngengat() -> void:
 			for a in range(33):
 				var e := k.sample_baked(k.get_baked_length() * a / 32.0, true)
 				for r in range(9):
-					var c: Vector2 = Vector2(0.05, 0.02).lerp(e, r / 8.0) * 6.2
+					var c: Vector2 = Vector2(0.05, 0.02).lerp(e, r / 8.0) * 5.0
 					v.append(Vector3(sisi * c.x, c.y, 0.0))
 					uv.append(Vector2(r / 8.0, a / 32.0))
 					uv2.append(Vector2(sisi, w))
@@ -658,12 +659,13 @@ func _ngengat() -> void:
 	n.mesh = am
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/holo_ngengat.gdshader")
+	Awan.bawah_awan(m)
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.visibility_range_end = 900.0
 	n.custom_aabb = AABB(Vector3(-9, -9, -7), Vector3(18, 16, 14))
 	add_child(n)
-	var t := Stasiun.di(JALAN_S[1], JALAN_ZA[1], 27.0, PI * 0.25)
+	var t := Stasiun.di(JALAN_S[1], JALAN_ZA[1], 19.0, PI * 0.25)
 	n.global_transform = Transform3D(t.basis * Basis(Vector3.RIGHT, -0.9), t.origin)
 
 
@@ -718,6 +720,7 @@ func _kawanan() -> void:
 	n.multimesh = mm
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/kawanan.gdshader")
+	Awan.bawah_awan(m)
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.visibility_range_end = 700.0
