@@ -4,6 +4,7 @@ extends Node3D
 ## Hanya yang dekat dengan pemain yang dipasang; selebihnya cuma daftar titik.
 
 signal pesan(teks: String)
+signal halaman(teks: String)                              # selembar catatan, ditampilkan sebagai kertas
 
 const F := "res://assets/rahasia/Rahasia.glb"
 const JUMLAH := {"telepon": 34, "mesin": 34, "pintu": 14, "astronot": 7, "peti": 3, "robot": 6, "bebek": 2}
@@ -17,7 +18,30 @@ const KATA_KERTAS := ["\"Lihat ke atas. Ada yang menyiram kebun di atas kepalamu
 	"\"Resep bahagia: roti hangat, sepatu kering, dan satu orang yang menunggumu pulang.\"", "\"Yang menemukan ini: tolong lempar lagi.\""]
 const KALENG := [["angin", "Kaleng berisi angin pagi"], ["selasa", "Soda rasa hari Selasa"], ["hujan", "Air hujan bersoda"], ["senyap", "Kaleng yang isinya sunyi"], ["bintang", "Permen bintang dalam kaleng"], ["kopi_dingin", "Kopi dingin yang mencurigakan"]]
 
+## Benang yang menyambung semuanya: tiap jenis temuan memberi satu halaman dari orang yang membuatnya. Kalau lengkap, pintu berikutnya menuju ruang kerjanya.
+const HALAMAN := {
+	"telepon": "S, kalau telepon ini berdering, aku sedang tidak di rumah. Ada tiga puluh empat, semuanya tersambung ke satu meja. Di mana pun kamu berdiri, selalu ada satu yang cukup dekat untuk kamu angkat.",
+	"mesin": "Kamu pernah bertanya seperti apa rasa hujan. Aku butuh sebelas percobaan, dan masih terlalu manis. Mesinnya gratis. Pertanyaanmu juga gratis.",
+	"astronot": "Aku membuat tujuh, satu untuk tiap ulang tahun yang akan kulewatkan kalau hitunganku benar. Di tempatku nanti, tujuh tahun itu cuma satu jam.",
+	"robot": "Ia menyapu supaya kelihatan berguna. Pekerjaan sebenarnya: berjalan di samping siapa pun yang sendirian. Di samping, tidak pernah di depan.",
+	"kertas": "Semua yang dilempar di sini membelok. Kulipat ratusan, supaya satu saja mendarat tepat di depan kakimu.",
+	"bebek": "Umur dua tahun kamu takut air. Jadi kubuat bebek sebesar rumah, supaya danaunya yang kelihatan kecil.",
+	"balon": "Dari keranjang itu aku menghafal atap rumah kita. Di tempat airnya setinggi bukit, aku butuh sesuatu untuk dibayangkan.",
+	"kunang": "Hati dulu, lalu bintang, lalu paus. Baru anak panah. Aku ingin kamu senang dulu sebelum disuruh ke mana-mana.",
+	"peti": "Koinnya cokelat, karena koin sungguhan tidak bisa dimakan. Apelnya dari pohon yang kita tanam berdua. Semoga pohonnya masih ada.",
+	"teropong": "Teropong ini kuarahkan sebelum berangkat. Ada titik kecil di tepi yang gelap, hampir tidak bergerak. Itu aku, sedang melambai pelan sekali.",
+	"pintu": "Pintu adalah yang terakhir kubuat. Empat belas daun pintu, satu ruangan di baliknya. Ruangan itu baru mau terbuka untuk orang yang sudah mengenal semua yang lain."}
+const REKAMAN := ["(pita berderak) S. Kalau kamu mendengar ini, berarti kamu menemukan semuanya, dan berarti kamu sudah besar.", "Di kusen pintu ada tanda tinggimu waktu umur dua. Garis putus di atasnya cuma tebakanku. Tolong betulkan.", "Di tempatku baru lewat beberapa menit. Sepatuku bahkan belum kering. Aku tidak menghilang. Aku cuma lambat.", "Ada foto di meja ini. Di baliknya kutulis tempatku. Jangan buru-buru. Selama apa pun kamu bersiap, aku belum sempat ke mana-mana."]
+const RUANG_Z := 1408.0
+const RUANG_H := -40.0
+
 var peta: Peta
+var dek: DekSkyway                                         # meminjamkan model ruangannya
+var di_ruang := false
+var _ruang: Node3D
+var _halang_ruang: Array = []
+var _rekam := -1
+var _t_rekam := 0.0
 var pemain: CharacterBody3D
 var malam := 0.0
 var hijau := PackedByteArray()                            # petak 16 m berumput (tumbuhan.gd)
@@ -52,6 +76,7 @@ func pasang(p: Peta, pm: CharacterBody3D) -> void:
 	pemain.rahasia = self
 	Belanja.tambahan["apel_emas"] = ["Apel emas", 0, "apel"]
 	Belanja.tambahan["astronot"] = ["Astronot keramik", 0, ""]
+	Belanja.tambahan["foto_lama"] = ["Foto lama dua orang", 0, ""]
 	for k in KALENG:
 		Belanja.tambahan[k[0]] = [k[1], 0, "kaleng"]
 	_susun()
@@ -245,6 +270,8 @@ func _segarkan() -> void:
 func aksi() -> Array:
 	if pemain.kendaraan:
 		return []
+	if di_ruang:
+		return _aksi_ruang()
 	if not _kertas.is_empty() and _kertas["t"] >= 1.0 and (_kertas["n"] as Node3D).global_position.distance_to(pemain.global_position) < 2.2:
 		return ["kertas", "Baca pesawat kertas"]
 	if _dekat.is_empty():
@@ -264,7 +291,10 @@ func lakukan() -> bool:
 	var a := aksi()
 	if a.is_empty():
 		return false
+	if di_ruang:
+		return _lakukan_ruang(a[0])
 	if a[0] == "kertas":
+		_catat("kertas")
 		pesan.emit(KATA_KERTAS[randi() % KATA_KERTAS.size()])
 		_jeda_kertas = 420.0 + randf() * 600.0
 		(_kertas["n"] as Node).queue_free()
@@ -273,6 +303,8 @@ func lakukan() -> bool:
 	var n: Node3D = ada.get(_dekat[2])
 	if n == null:
 		return false
+	if a[0] != "pintu":
+		_catat(a[0])
 	match a[0]:
 		"telepon":
 			var i: int = int(temu.get("kata", _dekat[1]["no"]))
@@ -342,6 +374,7 @@ func perbarui(dt: float) -> void:
 	_lewat_pintu(dt)
 	_melayang()
 	_cahaya_kecil(dt)
+	_putar_rekaman(dt)
 	for k in ada:
 		var n: Node3D = ada[k]
 		if k.begins_with("bebek"):
@@ -406,7 +439,7 @@ func _ikut(dt: float) -> void:
 func _terbang(dt: float) -> void:
 	if _kertas.is_empty():
 		_jeda_kertas -= dt
-		if _jeda_kertas < 0.0 and pemain.berpijak and pemain.kendaraan == null and pemain.belanja.kini.is_empty() and pemain.gedung.kini.is_empty() and pemain.dek.kini.is_empty() and (pemain.rumah == null or pemain.rumah.kini == null):
+		if _jeda_kertas < 0.0 and not di_ruang and pemain.berpijak and pemain.kendaraan == null and pemain.belanja.kini.is_empty() and pemain.gedung.kini.is_empty() and pemain.dek.kini.is_empty() and (pemain.rumah == null or pemain.rumah.kini == null):
 			var k := Stasiun.koord(pemain.global_position)
 			var ah: float = pemain.arah + randf_range(-0.5, 0.5)
 			var e := Vector2(k.x + sin(ah) * 5.0, k.y + cos(ah) * 5.0)
@@ -448,6 +481,9 @@ func _lewat_pintu(dt: float) -> void:
 	if n:
 		_simpul(n, "daun").rotation.y = -1.5 * smoothstep(0.0, 0.9, _pintu_t)
 	if sebelum < 1.0 and _pintu_t >= 1.0:
+		if lengkap() and (not temu.has("rekaman") or randf() < 0.3):
+			_masuk_ruang()
+			return
 		var lain: Array = titik["pintu"].filter(func(x: Dictionary) -> bool: return x["no"] != q[1]["no"])
 		var x: Dictionary = lain[randi() % lain.size()]
 		var a: float = x["arah"]
@@ -457,6 +493,7 @@ func _lewat_pintu(dt: float) -> void:
 		_segarkan()
 		_putar(null, "lonceng")
 		pesan.emit(["Ini bukan tempat yang tadi.", "Sisi sebaliknya ternyata di sini.", "Pintunya tidak punya alasan. Kamu juga tidak perlu."][randi() % 3])
+		_catat("pintu")
 	if _pintu_t > 2.4:
 		_pintu_t = -1.0
 		if n and is_instance_valid(n):
@@ -482,6 +519,8 @@ func _melayang() -> void:
 	var za := 420.0 + t * 1500.0 + h * 300.0
 	_balon.global_transform = Stasiun.di(s, za, 74.0 + 16.0 * sin(t * 11.0) + 12.0, t * 4.0)
 	_simpul(_balon, "semburan").visible = fmod(jam * 40.0, 7.0) < 1.6
+	if _balon.global_position.distance_to(pemain.global_position) < 150.0 and not pemain.kendaraan:
+		_catat("balon")
 
 
 # ---------- cahaya kecil di malam hari ----------
@@ -515,6 +554,8 @@ func _cahaya_kecil(dt: float) -> void:
 	# lima babak: bertebaran, tiga bentuk, lalu anak panah ke peti terdekat
 	var b := clampf(u / 13.0, 0.0, 4.999)
 	var i0 := int(b)
+	if i0 == 4 and _kunang_o.origin.distance_to(pemain.global_position) < 90.0:
+		_catat("kunang")
 	var f := smoothstep(0.0, 0.42, b - i0)
 	var la: PackedVector3Array = _bentuk[i0]
 	var lb: PackedVector3Array = _bentuk[i0 - 1] if i0 > 0 else _kunang_benih
@@ -643,6 +684,135 @@ func _nada(nama: String) -> AudioStreamWAV:
 	w.data = b
 	_bunyi[nama] = w
 	return w
+
+
+# ---------- halaman dan ruang kerja ----------
+func jumlah_halaman() -> int:
+	return HALAMAN.keys().filter(func(k: String) -> bool: return temu.has("hal " + k)).size()
+
+
+func lengkap() -> bool:
+	return jumlah_halaman() == HALAMAN.size()
+
+
+## Halaman yang sudah ditemukan, menurut urutan ditemukannya.
+func buku() -> Array:
+	return temu.keys().filter(func(k: String) -> bool: return k.begins_with("hal ") and HALAMAN.has(k.substr(4))).map(func(k: String) -> String: return HALAMAN[k.substr(4)])
+
+
+func _catat(jenis: String) -> void:
+	if not HALAMAN.has(jenis) or temu.has("hal " + jenis):
+		return
+	temu["hal " + jenis] = true
+	halaman.emit(HALAMAN[jenis])
+	pesan.emit("Selembar halaman terselip di sini. Kamu menyimpannya di buku biru." if not lengkap() else "Semua halamannya lengkap. Tinggal satu pintu lagi.")
+
+
+func teropong() -> void:
+	pesan.emit("Saturnus memenuhi lensa. Di tepinya ada satu titik yang tidak ikut bergeser.")
+	_catat("teropong")
+
+
+static func kerangka_ruang() -> Transform3D:
+	return Stasiun.di(PI * 1000.0 + 300.0, RUANG_Z, RUANG_H)
+
+
+func _masuk_ruang() -> void:
+	if _ruang == null:
+		_ruang = dek.benda("bengkel")
+		_ruang.name = "Ruang"
+		add_child(_ruang)
+		_ruang.global_transform = kerangka_ruang()
+		_halang_ruang = dek._isi["bengkel"]["halang"].filter(func(b: Array) -> bool: return b[0] < 0.5)
+	di_ruang = true
+	_pintu_t = -1.0
+	pemain.global_position = kerangka_ruang() * Vector3(0, 0.0, -0.9)
+	pemain.velocity = Vector3.ZERO
+	pemain.berpijak = true
+	pemain.arah = PI                                         # menghadap ke dalam
+	pemain._tegakkan()
+	_putar(null, "lonceng")
+	pesan.emit("Ruangan ini berbau kayu dan cat. Lampunya masih menyala.")
+
+
+func keluar_ruang() -> void:
+	di_ruang = false
+	_rekam = -1
+	if _ruang:
+		_ruang.queue_free()
+		_ruang = null
+
+
+func langkah(delta: float, gerak: Vector3) -> bool:
+	if not di_ruang:
+		return false
+	var t := kerangka_ruang()
+	var q := t.affine_inverse() * (pemain.global_position + gerak * delta)
+	var q0 := t.affine_inverse() * pemain.global_position
+	var p := Vector2(q0.x, -q0.z)
+	for c in [Vector2(q.x, -q.z), Vector2(q.x, -q0.z), Vector2(q0.x, -q.z)]:
+		if _lega_ruang(c):
+			p = c
+			break
+	pemain.global_position = t * Vector3(p.x, 0.0, -p.y)
+	pemain.velocity = gerak
+	pemain.berpijak = true
+	return true
+
+
+func _lega_ruang(p: Vector2) -> bool:
+	if absf(p.x) > 2.68 or p.y < 0.32 or p.y > 5.68:
+		return false
+	for b in _halang_ruang:
+		if Vector2(maxf(maxf(b[1] - p.x, p.x - b[2]), 0.0), maxf(maxf(b[3] - p.y, p.y - b[4]), 0.0)).length() < 0.24:
+			return false
+	return true
+
+
+func _aksi_ruang() -> Array:
+	var q := kerangka_ruang().affine_inverse() * pemain.global_position
+	if Vector2(q.x - 1.9, -q.z - 2.0).length() < 1.35:
+		if temu.has("rekaman") and _rekam < 0:
+			return ["foto", "Balik fotonya"] if not temu.has("foto") else ["rekam", "Putar rekaman"]
+		return ["rekam", "Putar rekaman"] if _rekam < 0 else []
+	if absf(q.x) < 0.9 and -q.z < 1.2:
+		return ["keluar", "Keluar lewat pintu"]
+	return []
+
+
+func _lakukan_ruang(a: String) -> bool:
+	match a:
+		"rekam":
+			_rekam = 0
+			_t_rekam = 0.0
+			_putar(null, "klik")
+		"foto":
+			temu["foto"] = true                            # bekal untuk misi utama: ada orang yang menunggu, dan tempatnya
+			GameState.tas["foto_lama"] = 1
+			halaman.emit("Di baliknya: S dan aku, seminggu sebelumnya. Punggung bukit ketiga, lampu merah, satu pasang sesudah pintu ditutup. Datanglah kalau sudah siap.")
+		"keluar":
+			keluar_ruang()
+			var x: Dictionary = titik["pintu"][randi() % titik["pintu"].size()]
+			pemain.pindah(x["s"] + sin(x["arah"]) * 1.5, x["za"] + cos(x["arah"]) * 1.5, rad_to_deg(x["arah"]))
+			peta._antre.clear()
+			peta.perbarui(pemain.global_position, true)
+			_segarkan()
+	return true
+
+
+func _putar_rekaman(dt: float) -> void:
+	if _rekam < 0:
+		return
+	_t_rekam -= dt
+	if _t_rekam > 0.0:
+		return
+	if _rekam >= REKAMAN.size():
+		_rekam = -1
+		temu["rekaman"] = true
+		return
+	halaman.emit(REKAMAN[_rekam])
+	_t_rekam = 5.5 + String(REKAMAN[_rekam]).length() * 0.055
+	_rekam += 1
 
 
 func data_simpan() -> Dictionary:

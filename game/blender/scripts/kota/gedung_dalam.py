@@ -987,6 +987,8 @@ def panggang(tema, nama, H=None):
     s = buat(tema, nama, H)
     P, U, N = np.array(s.P), np.array(s.U), np.array(s.N)
     C = np.repeat(np.array(s.C)[:, None], 4, 1)
+    sel = np.floor(U[:, 0, 0] * 8 + 1e-6) + 8 * np.floor(U[:, 2, 1] * 8 + 1e-6)
+    C = C * np.where(sel == 33, 1.7, 1.0)[:, None, None]           # daun di dalam ruangan jangan sampai hitam
     kc, kl, halus = np.array(s.kaca, bool), np.array(s.kilap), np.array(s.halus, bool)
     G, cg = pusat(s)
     hal = halang(s, G, cg)
@@ -998,7 +1000,9 @@ def panggang(tema, nama, H=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     me = bpy.data.meshes.new("petak")
-    me.from_pydata(P.reshape(-1, 3)[:, [0, 2, 1]].tolist(), [], np.arange(4 * n).reshape(-1, 4).tolist())
+    nq = np.cross(P[:, 1] - P[:, 0], P[:, 3] - P[:, 0])        # muka digeser 1 mm ke luar supaya dua sisi daun dan kain yang berimpit tidak saling menggelapkan
+    Pb = P - (nq / (np.linalg.norm(nq, axis=1)[:, None] + 1e-12) * 0.001)[:, None]
+    me.from_pydata(Pb.reshape(-1, 3)[:, [0, 2, 1]].tolist(), [], np.arange(4 * n).reshape(-1, 4).tolist())
     me.color_attributes.new("dasar", "FLOAT_COLOR", "CORNER").data.foreach_set("color", np.concatenate([np.clip(C * 0.72, 0, 1), np.ones((n, 4, 1))], 2).astype(np.float32).ravel())
     k = me.color_attributes.new("panggang", "FLOAT_COLOR", "CORNER")
     me.color_attributes.active_color = k

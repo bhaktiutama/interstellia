@@ -325,6 +325,65 @@ func pesan(s: String) -> void:
 	tw.tween_callback(p.queue_free)
 
 
+## Selembar catatan: kertas di tengah bawah layar, menghilang sendiri sesudah sempat dibaca.
+var _kertas_kini: Control
+
+func kertas(s: String) -> void:
+	if s == "" or _pesan == null:
+		return
+	if is_instance_valid(_kertas_kini):
+		_kertas_kini.queue_free()
+	var l := _lembar(Bahasa.t(s), 520.0)
+	_kertas_kini = l
+	_pesan.get_parent().add_child(l)
+	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 96)
+	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var tw := l.create_tween()
+	tw.tween_property(l, "modulate:a", 1.0, 0.35).from(0.0)
+	tw.tween_interval(4.5 + s.length() * 0.055)
+	tw.tween_property(l, "modulate:a", 0.0, 0.8)
+	tw.tween_callback(l.queue_free)
+
+
+## Kertas krem dengan tulisan miring bertinta biru tua.
+func _lembar(s: String, lebar: float) -> PanelContainer:
+	var p := PanelContainer.new()
+	var k := _kotak(Color(0.965, 0.94, 0.87, 0.97), 3, Color(0.78, 0.72, 0.60, 0.8), Vector2(24, 18))
+	k.shadow_color = Color(0, 0, 0, 0.35)
+	k.shadow_size = 10
+	p.add_theme_stylebox_override("panel", k)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var f := FontVariation.new()
+	f.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.20, 1), Vector2.ZERO)
+	var l := _label(s, 18, Color(0.16, 0.19, 0.36), f)
+	for c in ["shadow_offset_x", "shadow_offset_y", "shadow_outline_size", "outline_size"]:
+		l.add_theme_constant_override(c, 0)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = lebar
+	p.add_child(l)
+	return p
+
+
+func _buat_buku() -> Control:
+	var q := _panel_tengah(Bahasa.t("Buku biru"), 640.0)
+	var v: VBoxContainer = q[1]
+	var g := ScrollContainer.new()
+	g.custom_minimum_size = Vector2(620, 430)
+	g.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(g)
+	var d := VBoxContainer.new()
+	d.add_theme_constant_override("separation", 12)
+	g.add_child(d)
+	for s: String in main.rahasia.buku():
+		d.add_child(_lembar(Bahasa.t(s), 540.0))
+	if not main.rahasia.lengkap():
+		v.add_child(_label(Bahasa.t("Halaman lain masih tersebar di stasiun."), 14, REDUP))
+	v.add_child(_tombol(Bahasa.t("Kembali"), func(): buka("jeda"), 180.0))
+	return q[0]
+
+
 func _buat_kartu() -> void:
 	_kartu = PanelContainer.new()
 	_kartu.theme = tema
@@ -521,6 +580,7 @@ func buka(nama: String) -> void:
 		"youtube": _halaman[nama] = _buat_youtube()
 		"vr": _halaman[nama] = _buat_vr()
 		"usaha": _halaman[nama] = _buat_usaha()
+		"buku": _halaman[nama] = _buat_buku()
 
 
 ## Saat permainan dijeda main.gd ikut berhenti, jadi Esc dan F1 di menu, setelan, dan bantuan ditangani di sini.
@@ -539,7 +599,7 @@ func _input(event: InputEvent) -> void:
 func kembali() -> void:
 	if main.di_menu:
 		buka("mulai")
-	elif layar in ["setelan", "bantuan"] or (layar in ["langit", "fisika", "usaha"] and get_tree().paused):
+	elif layar in ["setelan", "bantuan"] or (layar in ["langit", "fisika", "usaha", "buku"] and get_tree().paused):
 		buka("jeda")
 	else:
 		buka("")
@@ -572,7 +632,10 @@ func _panel_tengah(judul: String, lebar: float) -> Array:
 func _buat_jeda() -> Control:
 	var q := _panel_tengah(Bahasa.t("Jeda"), 300.0)
 	var v: VBoxContainer = q[1]
-	for b in [["Kembali bermain", func(): buka("")], ["Peta", func(): buka("peta")], ["Buku usaha", func(): buka("usaha")], ["Langit dan waktu", func(): buka("langit")], ["Lab fisika", func(): buka("fisika")], ["Menu VR", func(): buka("vr")] if main.vr else ["Tur sinematik", func(): buka(""); main.tur.ganti()], ["Simpan", func(): main.simpan(); buka("")], ["Setelan", func(): buka("setelan")], ["Bantuan", func(): buka("bantuan")], ["Keluar", func(): main.simpan(); get_tree().quit()]]:
+	var daftar := [["Kembali bermain", func(): buka("")], ["Peta", func(): buka("peta")], ["Buku usaha", func(): buka("usaha")], ["Langit dan waktu", func(): buka("langit")], ["Lab fisika", func(): buka("fisika")], ["Menu VR", func(): buka("vr")] if main.vr else ["Tur sinematik", func(): buka(""); main.tur.ganti()], ["Simpan", func(): main.simpan(); buka("")], ["Setelan", func(): buka("setelan")], ["Bantuan", func(): buka("bantuan")], ["Keluar", func(): main.simpan(); get_tree().quit()]]
+	if main.rahasia.jumlah_halaman() > 0:
+		daftar.insert(3, ["Buku biru", func(): buka("buku")])
+	for b in daftar:
 		v.add_child(_tombol(Bahasa.t(b[0]), b[1], 300.0))
 	(v.get_child(1) as Button).grab_focus()
 	return q[0]

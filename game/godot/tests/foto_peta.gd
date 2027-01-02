@@ -229,6 +229,16 @@ func _ready() -> void:
 					gd.lantai = {}
 					continue_ = true
 				if not continue_: print("LOBI ", gd.lantai["tema"], " ", gd.lantai["nx"], "x", gd.lantai["nz"], " W ", gd.lantai["W"] * 2.0, " D ", gd.lantai["D"], " ", gd.lantai["sel"], " henti ", gd.perhentian(g).map(func(h): return [h["nama"], h.get("nomor", 1)]))
+		if a.has("--ruang"):                   # SPOILER: --ruang x:z:arah:angguk;...
+			var qr := String(ambil.call("--ruang", "0")).split(";")
+			var qs := qr[mini(_no_masuk, qr.size() - 1)].split(":")
+			_no_masuk += 1
+			if not main.rahasia.di_ruang:
+				main.rahasia._masuk_ruang()
+			main.player.global_position = Rahasia.kerangka_ruang() * Vector3(float(qs[0]), 0, -float(qs[1]))
+			main.player.arah = PI - deg_to_rad(float(qs[2]))
+			main.player._tegakkan()
+			main.player.angguk(deg_to_rad(float(qs[3])))
 		if a.has("--dek"):                     # --dek 0:3.0:1.6:0:180:-4 = aula di bawah Skyway: dek, x, z ke dalam, lantai (1 = galeri), arah (0 = menghadap ke dalam), angguk
 			var qa := String(ambil.call("--dek", "0")).split(";")
 			var qm := qa[mini(_no_masuk, qa.size() - 1)].split(":")
