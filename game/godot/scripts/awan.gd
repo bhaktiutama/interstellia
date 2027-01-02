@@ -98,12 +98,12 @@ func percepat(w: float) -> void:
 func perbarui(dt: float, laju: float) -> void:
 	var k := clampf(laju * 60.0, 1.0, 20.0)
 	_dt += dt * k
-	_sejak += dt * k
-	if _dt >= 1.0:
-		hitung(_dt)
-		_lama_dt = _dt
-		_dt = 0.0
+	if _dt >= _lama_dt:                                       # selang tampil = jarak dua peta, sisanya dibawa: awan tidak pernah menunggu atau melompat
+		_dt = minf(_dt - _lama_dt, 1.0)
+		_lama_dt = maxf(1.0, dt * k * 3.0)
+		hitung(_lama_dt)
 		_perbarui_peta()
+	_sejak = _dt
 	_alir()
 
 
@@ -208,7 +208,9 @@ func _perbarui_peta(semua := false) -> void:
 				(q[0][i][0] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 		q[1].set_shader_parameter("baru", (q[0][_giliran][0] as SubViewport).get_texture())
 		q[1].set_shader_parameter("lama", (q[0][1 - _giliran][0] as SubViewport).get_texture())
-	_sejak = _lama_dt if semua else 0.0
+	if semua:
+		_dt = _lama_dt * 0.999
+		_sejak = _dt
 
 
 func _susun_volume() -> void:
