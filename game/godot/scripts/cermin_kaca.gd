@@ -77,7 +77,8 @@ func atur(mutu: int, layar: Vector2) -> void:
 	_jeda = [1, 3, 3, 0, 0][mutu]
 	_ringan = mutu == 2
 	_kamera.cull_mask = LAPIS_RINGAN | LAPIS_KENDARAAN if _ringan else 0xFFFFF & ~(LAPIS_HALUS | LAPIS_RINGAN | ModeVR.LAPIS_TANGAN | Awan.LAPIS)
-	_vp.msaa_3d = Viewport.MSAA_2X if _ringan else Viewport.MSAA_4X
+	if _jeda > 0:                                        # cermin mati di mutu rendah: mengganti MSAA-nya hanya memaksa bahan disusun ulang
+		_vp.msaa_3d = Viewport.MSAA_2X if _ringan else Viewport.MSAA_4X
 	var q: Vector2 = [0.75, 0.5, 0.4, 0.4, 0.4][mutu] * layar
 	_vp.size = Vector2i(maxi(320, int(q.x)), maxi(180, int(q.y)))
 	_jarak_gambar = [420.0, 220.0, 34.0, 34.0, 34.0][mutu]

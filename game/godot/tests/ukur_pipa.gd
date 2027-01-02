@@ -23,24 +23,28 @@ func _ready() -> void:
 		await _catat("nyc", 12)
 		var vp: Viewport = main.get_viewport()
 		var env: Environment = main.cahaya.env
-		for q: Array in [["saring_low", func() -> void: RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)],
-				["atlas1024", func() -> void: RenderingServer.directional_shadow_atlas_set_size(1024, true)],
-				["fxaa", func() -> void: vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA],
-				["tanpaglow", func() -> void: env.glow_enabled = false],
-				["bilinear", func() -> void: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR],
-				["skala05", func() -> void: vp.scaling_3d_scale = 0.5],
-				["ssao", func() -> void: env.ssao_enabled = true],
-				["ssao_mati", func() -> void: env.ssao_enabled = false],
-				["jarakbayang", func() -> void: main.cahaya.matahari.directional_shadow_max_distance = 60.0],
-				["tanpabayang", func() -> void: main.cahaya.matahari.shadow_enabled = false],
-				["bayang", func() -> void: main.cahaya.matahari.shadow_enabled = true],
-				["campur", func() -> void: main.cahaya.matahari.directional_shadow_blend_splits = true],
-				["saring_med", func() -> void: RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)]]:
+		for q: Array in [["sama", func() -> void: Setelan.terapkan(main)],
+				["cermin", func() -> void: main.cermin.atur(3, Vector2(240, 140))],
+				["awan", func() -> void: main.awan.atur(3)],
+				["tumbuhan", func() -> void: main.tumbuhan.atur(0.7, 0.52)],
+				["musim", func() -> void: main.tumbuhan.musim(String(Setelan.isi["daun"]))],
+				["gugur", func() -> void: main.tumbuhan.gugur.jumlah(900)],
+				["bayang70", func() -> void: main.cahaya.matahari.directional_shadow_max_distance = 70.0],
+				["dekat", func() -> void:
+					KotaDekat.jangkau = 28.0
+					KotaDekat.jarak_toko = 18.0
+					KotaDekat.lod0 = 16.0
+					RumahDekat.faktor = 0.25],
+				["hemat", func() -> void: RenderingServer.global_shader_parameter_set("st_hemat", 2)],
+				["cahaya", func() -> void: main.cahaya.mutu = 3],
+				["orang", func() -> void:
+					main.orang.pengali = 0.6
+					main.orang.radius = 120.0],
+				["mutu3", func() -> void:
+					Setelan.isi["mutu"] = 3
+					Setelan.terapkan(main)]]:
 			q[1].call()
 			await _catat(q[0], 4)
-		for k in ["market", "cooper"]:
-			main.ke_tempat(k)
-			await _catat(k, 8)
 		get_tree().quit()
 		return
 	for k in ["cooper", "nyc", "market", "forest", "corn", "spaceport", "skyway", "aerial", "nyc"]:

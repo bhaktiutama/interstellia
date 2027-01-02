@@ -322,9 +322,11 @@ func _pangkas(main: Node) -> void:
 	var kam := vp.get_camera_3d()
 	var jauh := kam.far
 	var sk := vp.scaling_3d_scale
-	for v: String in ["asli", "jauh300", "jauh700", "asli2", "skala07", "skala05", "tanpabayang", "asli3"]:
+	for v: String in ["asli", "lod2", "lod4", "asli2", "skala07", "skala05", "tanpabayang", "asli3"]:
 		if v.begins_with("jauh"):
 			kam.far = float(v.trim_prefix("jauh"))
+		elif v.begins_with("lod"):
+			vp.mesh_lod_threshold = float(v.trim_prefix("lod"))
 		elif v.begins_with("skala"):
 			vp.scaling_3d_scale = sk * float(v.trim_prefix("skala")) / 10.0
 		elif v == "tanpabayang":
@@ -333,6 +335,7 @@ func _pangkas(main: Node) -> void:
 			await get_tree().process_frame
 		print("%s panggilan gambar %d segitiga %d vram MB 0" % [v, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 		kam.far = jauh
+		vp.mesh_lod_threshold = 1.0
 		vp.scaling_3d_scale = sk
 		main.cahaya.matahari.shadow_enabled = true
 
@@ -451,6 +454,9 @@ func _rincian() -> void:
 			tri = m.get_faces().size() / 3
 		var pt := String(g.get_path()).split("/")
 		var nm := "/".join(pt.slice(4, 7)).left(46) + (" BAYANG" if g.cast_shadow == 3 else "")
+		if OS.get_cmdline_user_args().has("--menurut"):    # --menurut bahan: dijumlah per shader, jaring, dan jarak
+			nm = "%s %s" % [_shader(g), (m.resource_name if m.resource_name != "" else m.resource_path.get_file()).left(26)] + (" BAYANG" if g.cast_shadow == 3 else " +bayang" if g.cast_shadow == 1 else "")
+			nm = "%-44s <%4d m" % [nm, [30, 90, 200, 500, 9999][[30, 90, 200, 500, 9999].find_custom(func(q: int) -> bool: return maxf(jr - bb.size.length() * 0.5, 0.0) < q)]]
 		var e: Array = jml.get(nm, [0, 0, 0])
 		jml[nm] = [e[0] + tri * c, e[1] + 1, e[2] + c]
 	var ks := jml.keys()

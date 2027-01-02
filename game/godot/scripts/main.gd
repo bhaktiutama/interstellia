@@ -76,6 +76,7 @@ var _bisu := false
 ## Penyusunan adegan bertahap: layar muat (mulai.gd) menampilkan kemajuannya; uji dan foto menyusun sekaligus.
 func _ready() -> void:
 	Setelan.muat()
+	Setelan.saringan(get_viewport())
 	Paspor.muat()
 	var langkah := [_susun_peta, _susun_kota, _susun_tumbuhan, _susun_ladang, _susun_pemain, _susun_langit, _susun_angkutan, _susun_layar]
 	for i in range(langkah.size()):

@@ -31,6 +31,7 @@ static var _t_longgar := 0.0
 static var _t_seret := 0.0
 static var _pipa := -1                                     # jumlah bahan khusus yang sudah diminta; berubah = kartu masih menyusun
 static var _t_susun := 0.0
+static var _saring := RenderingServer.SHADOW_QUALITY_SOFT_LOW      # bawaan proyek
 
 
 ## Mutu awal menurut nama kartu grafis. GTX 1060 dan sekelasnya mulai di Sedang.
@@ -85,6 +86,17 @@ static func baris() -> Array:
 	return PRESET[int(isi["mutu"])]
 
 
+## Dua setelan yang tertanam di susunan semua bahan. Dipasang sebelum adegan disusun (main.gd), supaya kartu tidak menyusun semuanya dua kali.
+## Jumlah cuplikan bayangan: bila berbeda, kartu menyusun ulang sekitar 170 bahan sambil bermain dan FPS jatuh berkali lipat. Karena itu Sedang ke bawah
+## memakai nilai yang sama, dan fungsinya hanya dipanggil bila nilainya berubah: memanggilnya dengan nilai yang sama pun memaksa penyusunan ulang.
+static func saringan(vp: Viewport) -> void:
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][baris()[4]]
+	var s := RenderingServer.SHADOW_QUALITY_SOFT_HIGH if int(isi["mutu"]) < 2 else RenderingServer.SHADOW_QUALITY_SOFT_LOW
+	if s != _saring:
+		_saring = s
+		RenderingServer.directional_soft_shadow_filter_set_quality(s)
+
+
 static func terapkan(main) -> void:
 	var q := baris()
 	var vp: Viewport = main.get_viewport()
@@ -104,10 +116,8 @@ static func terapkan(main) -> void:
 	main.peta.atur_mutu()
 	main.cahaya.matahari.directional_shadow_max_distance = [200.0, 150.0, 90.0, 70.0, 50.0][m]
 	main.cahaya.matahari.directional_shadow_blend_splits = m < 2
-	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q[4]]
 	RenderingServer.directional_shadow_atlas_set_size(q[1], true)
-	# jumlah cuplikan bayangan tertanam di semua bahan: bila berbeda, kartu grafis menyusun ulang sekitar 170 bahan sambil bermain dan FPS jatuh berkali lipat. Sedang ke bawah harus sama.
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if m < 2 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	saringan(vp)
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if int(isi["mutu"]) < 3 else Viewport.SCREEN_SPACE_AA_FXAA
 	vp.use_taa = bool(isi["taa"]) and q[0] >= 1.0
 	if main.vr == null and main.player and main.player.kendaraan == null:
