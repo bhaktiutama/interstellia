@@ -14,6 +14,8 @@ uniform int banyak_lampu = 0; uniform vec4 letak_lampu[16];      // kepala lampu
 uniform int langkah = 24;          // langkah berkas garis sumbu: 24 Ultra dan Tinggi, 12 Sedang
 uniform float hutan = 0.0;         // berkas di sela tajuk Hutan Lebat
 uniform float halus = 0.0;         // 1 = tanpa TAA (headset): awan di sepanjang berkas diambil tiga kali per langkah supaya tidak bergaris
+uniform float hujan = 0.0;         // kuat hujan: tirai hujan di bawah awan yang jauh
+global uniform sampler2D st_basah_peta : filter_linear, repeat_enable;
 uniform vec3 sinar = vec3(0.0);    // warna sinar Matahari x terang
 
 // Letak di peta awan; batasnya membuat hitungan yang tak hingga (langit di headset) tidak pernah sampai ke pembacaan tekstur.
@@ -59,6 +61,15 @@ void fragment() {
 			e += min(max(g - 0.035, 0.0), 6.0) * (0.30 + 0.70 * smoothstep(-0.35, 0.75, turun)) * letak_lampu[i].w;
 		}
 		tambah += vec3(1.0, 0.72, 0.42) * st_malam * e * lampu;
+	}
+	if (hujan > 0.02) {                                       // tirai hujan: kelabu, bergaris tegak, dari dasar awan sampai tanah; hanya di daerah yang sedang hujan
+		float L = min(D, 3000.0); float tau = 0.0;
+		for (int i = 0; i < 16; i++) {
+			float x = (float(i) + mix(ig, 0.5, halus)) / 16.0; float t = L * x * x; float dt = 2.0 * L * x / 16.0; vec3 q = a + d * t; float h = R_ST - length(q.xy); if (h > 300.0 || h < -5.0 || abs(q.z) > 4000.0) continue;
+			vec2 P = vec2(atan(q.y, q.x) * R_ST, q.z); float m = textureLod(st_basah_peta, vec2(P.x / KEL, 0.5 - P.y / 8000.0), 0.0).g;
+			if (m > 0.01) tau += m * (1.0 - smoothstep(190.0, 290.0, h)) * smoothstep(15.0, 70.0, t) * (0.55 + 0.9 * textureLod(derau, vec2(P.x + P.y * 0.6, h * 0.06 + TIME * 0.35) / 130.0, 1.0).g) * dt;
+		}
+		float k = 1.0 - exp(-tau * 0.0012); vec3 c = st_kabut * 0.84 + st_ambien * 0.08; tambah = mix(tambah, c, k); tutup = 1.0 - (1.0 - tutup) * (1.0 - k);
 	}
 	if (pagi > 0.02) {
 		float L = min(min(D, 6000.0), max((4000.0 - a.z * sign(d.z)) / max(abs(d.z), 1e-4), 1.0)); float tau = 0.0; float x0 = 0.0; float h0 = R_ST - length(a.xy);

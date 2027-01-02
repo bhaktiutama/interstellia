@@ -282,22 +282,15 @@ func _ready() -> void:
 		main.serangga._ada = 1.0
 		Penutup.aktif = not a.has("--tanpa-penutup")
 		if a.has("--basah"):                       # --basah 0.95 = jalan sesudah hujan
-			main.hujan.basah = float(ambil.call("--basah", "0.95"))
-		if a.has("--hujan"):                       # --hujan 0.9 = hujan sedang turun
-			var kuat := float(ambil.call("--hujan", "0.9"))
-			var tebal := GradientTexture2D.new()      # awan hujan tepat di atas titik foto
-			tebal.gradient = Gradient.new()
-			tebal.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE])
-			var pasang := func() -> void:              # waktu antarbingkai di sini belasan detik, jadi kekuatan hujan ditahan tepat sebelum digambar
-				var hj: Node3D = main.hujan
-				hj._mm.visible = true
-				hj._mm.multimesh.visible_instance_count = int(hj.MAKS * minf(1.0, kuat * 1.2))
-				hj._bahan.set_shader_parameter("kekuatan", kuat)
-				hj._bahan.set_shader_parameter("angin", 1.4 + 2.1 * kuat)
-			RenderingServer.global_shader_parameter_set("st_awan", tebal)
-			main.set_meta("tebal", tebal)
-			if not RenderingServer.frame_pre_draw.is_connected(pasang):
-				RenderingServer.frame_pre_draw.connect(pasang)
+			main.hujan.paksa_basah(float(ambil.call("--basah", "0.95")))
+		if a.has("--hujan"):                       # --hujan 0.9 = hujan sedang turun dari awan di atas titik foto; --awan-hujan ds,dza menggeser awannya
+			var gs: PackedStringArray = String(ambil.call("--awan-hujan", "0,0")).split(",")
+			var kh := Stasiun.koord(main.player.global_position)
+			main.awan.mode = "mendung"
+			main.awan._mode_lalu = "mendung"
+			main.awan.tutup = 0.93
+			main.awan.awan_hujan(Vector2(kh.x + float(gs[0]), kh.y + 130.0 + float(gs[1])))
+			main.awan.hitung(0.0)
 		if a.has("--nora"):                        # --nora baju,ekspresi,klip,jarak,putar,bidik,fov[,lirik];... satu per titik: Nora berdiri di depan kamera, kamera membidik tinggi itu
 			_nora(main, String(ambil.call("--nora", "")).split(";"))
 		RenderingServer.render_loop_enabled = false        # bingkai pemanasan tidak digambar: di prosesor tanpa GPU tiap gambar makan belasan detik
@@ -310,6 +303,21 @@ func _ready() -> void:
 				OS.delay_msec(130)
 		main.cahaya.perbarui(GameState.jam(), main.player.global_position, 0.0, main.awan.tutup, main.awan.pekat)      # mata sudah terbiasa dan kabut hutan sudah penuh, seperti sesudah beberapa detik di tempat itu
 		RenderingServer.render_loop_enabled = true
+		if a.has("--hujan") or a.has("--basah"):    # peta awan, hujan, dan basah dilukis dulu beberapa bingkai tanpa menggambar dunianya
+			var hj: Hujan = main.hujan
+			var kuat := float(ambil.call("--hujan", "0.0"))
+			get_viewport().disable_3d = true
+			main.awan._perbarui_peta(true)
+			for i in range(6):
+				await get_tree().process_frame
+				hj.kuat = kuat
+				hj._lukis_peta(GameState.jam())
+				hj._kanvas[hj._giliran][1].set_shader_parameter("naik", 1.0)
+			hj.basah = maxf(kuat, float(ambil.call("--basah", "0.0")))
+			hj.lokal = hj.di(Stasiun.koord(main.player.global_position).x, Stasiun.koord(main.player.global_position).y) / maxf(kuat, 0.01)
+			hj.alas(main.peta, Stasiun.koord(main.player.global_position))
+			print("HUJAN kuat %.2f di sini %.2f lebat %.2f" % [hj.kuat, hj.lokal, main.awan.lebat(Stasiun.koord(main.player.global_position).x, Stasiun.koord(main.player.global_position).y)])
+			get_viewport().disable_3d = false
 		if a.has("--ambil"):                       # ambil barang yang sedang dilihat di toko dan pegang di depan mata
 			print("AMBIL ", main.belanja.aksi(), " ", main.belanja.lakukan())
 			main.belanja._t_tangan = 0.4

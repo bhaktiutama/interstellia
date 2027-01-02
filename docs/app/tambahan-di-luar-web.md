@@ -42,6 +42,10 @@ yang dipindah atau dibuang karenanya.
 | Satu kawasan New York bergaya modern future (sekitar s 362, za 375): dinding, atap hijau, tanaman, pohon surya, bangku, jembatan taman, wahana pengantar, kawanan cahaya | blok timur | `kawasan-new-york.md`; letak jalan, bangunan, toko, dan halte sama |
 | Orang di jalan kecil kedua kawasan, sampai 110 di sekitar pemain | dua kawasan New York | `kawasan_orang.gd` |
 | Butir hujan diterangi papan neon | kawasan cyberpunk | `hujan.gdshader` |
+| Hujan, suaranya, percik, payung, dan jalan basah hanya di bawah awan yang lebat, tepinya landai; di versi web suara dan basahnya merata di seluruh stasiun | semua tempat | `hujan.gd`, `awan_basah.gdshader` |
+| Satu gugus awan hujan tumbuh di atas pemain saat cuaca Mendung dipilih, lalu hanyut seperti awan lain | tempat pemain saat memilih | `awan_hujan` di `awan.gd` |
+| Percik di tanah dan tirai hujan di kejauhan | daerah yang sedang hujan | `percik.gdshader`, `udara.gdshader` |
+| Bintang terang memanjang searah gerak pandangan, bintang redup lebih terang | semua jendela | `langit.gdshader`, `st_gerak` |
 | Tinggi 684 bangunan dan warna 1.069 bangunan di batas rumah, toko, gedung, dan menara digeser supaya kotanya berubah berangsur | pinggiran New York | `peralihan.gd`, `peralihan-kota.md`; letak, lebar, jenis, dan toko tidak berubah |
 | 2.843 mobil parkir di tepi jalan depan rumah, bisa dikemudikan; di versi web mobil parkir hanya ada di New York | semua distrik di luar inti kota | `mobil_rumah.gd`, letaknya dipanggang oleh `tests/mobil_rumah_panggang.tscn` |
 | Lobi dan kantor 3D di 287 dari 308 gedung berlobi, dengan pintu otomatis, lift, dan orang; 48 menara kaca mendapat lobi setinggi 4,6 m di kakinya (dulu dindingnya langsung ke trotoar) | New York, kawasan cyberpunk, kawasan modern future | `gedung-bisa-dimasuki.md`, `gedung_dalam.gd` |

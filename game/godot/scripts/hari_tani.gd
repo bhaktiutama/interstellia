@@ -37,6 +37,8 @@ var _tumpuk_tangan: TumpukanPeti
 var _tanda: Sprite3D
 var _t := 0.0
 var _langkah := {}
+var _t_hujan := 0.0
+var _hujan := 0.0
 var _t_langkah := 0.0
 var _kartu: Control
 var _judul: Label
@@ -782,10 +784,14 @@ func perbarui(dt: float) -> void:
 		if _t_kartu > 3.0:
 			_t_kartu = -1.0
 			_kartu.visible = false
-	if main.hujan.k > 0.3:                                  # hujan ikut menyiram ladang
+	_t_hujan -= dt
+	if _t_hujan <= 0.0:
+		_t_hujan = 1.0
+		_hujan = main.hujan.di(LadangTani.PUSAT.x, LadangTani.PUSAT.y)
+	if _hujan > 0.3:                                        # hujan ikut menyiram ladang, kalau awannya memang di atas ladang
 		for p in main.plots:
 			if p.state == 1 or p.state == 2:
-				p.water = minf(1.0, p.water + dt * 0.03 * main.hujan.k)
+				p.water = minf(1.0, p.water + dt * 0.03 * _hujan)
 	_t_langkah -= dt
 	if _t_langkah <= 0.0:
 		_t_langkah = 0.25

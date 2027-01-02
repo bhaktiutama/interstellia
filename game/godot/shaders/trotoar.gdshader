@@ -46,14 +46,14 @@ void fragment() {
 		float tetes = smoothstep(0.70, 0.76, e2.r) * smoothstep(0.55, 0.7, e1.b); col *= 1.0 - 0.35 * tetes * dkt;
 		n = normalize(n + (T * dn.x - Z * dn.y) * dkt * 0.9);
 	}
-	bool lembap = st_basah > 0.02; vec2 Pd = vec2(atan(v_dunia.y, v_dunia.x) * R_ST, v_dunia.z + 4000.0);
+	vec2 Pd = vec2(atan(v_dunia.y, v_dunia.x) * R_ST, v_dunia.z + 4000.0); vec2 basahi = basah_di(Pd); bool lembap = basahi.x > 0.02;
 	if (lembap) {                                             // beton lembap dan genangan di lempeng yang cekung
-		vec3 atas = atas_di(v_dunia); float ge = 0.30 * smoothstep(0.55, 1.0, genangan(Pd + 7.0, st_basah)) * smoothstep(0.90, 0.985, dot(n, atas)) * step(COLOR.r, 0.5); col *= 1.0 - 0.42 * st_basah; kasar = mix(kasar, min(kasar, 0.42), st_basah * 0.75); kasar = mix(kasar, 0.04, ge);
-		vec2 rk = ge > 0.0 && jarak < 32.0 ? cincin_hujan(Pd, jarak) * 0.05 * ge : vec2(0.0); n = normalize(mix(n, atas, ge * 0.97) + T * rk.x + Z * rk.y);
+		vec3 atas = atas_di(v_dunia); float ge = 0.30 * smoothstep(0.55, 1.0, genangan(Pd + 7.0, basahi.x)) * smoothstep(0.90, 0.985, dot(n, atas)) * step(COLOR.r, 0.5); col *= 1.0 - 0.42 * basahi.x; kasar = mix(kasar, min(kasar, 0.42), basahi.x * 0.75); kasar = mix(kasar, 0.04, ge);
+		vec2 rk = ge > 0.0 && basahi.y > 0.02 && jarak < 32.0 ? cincin_hujan(Pd, jarak, basahi.y) * 0.05 * ge : vec2(0.0); n = normalize(mix(n, atas, ge * 0.97) + T * rk.x + Z * rk.y);
 	}
 	ALBEDO = col * mix(1.0, rong, 0.7); ROUGHNESS = clamp(kasar, 0.1, 1.0); SPECULAR = 0.4; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); v_buka = 1.0;
 	IRRADIANCE = vec4(cahaya_rata(v_dunia, n) * 0.85 + tumpah_toko(vec2(atan(v_dunia.y, v_dunia.x) * R_ST, v_dunia.z + 4000.0)), 1.0); RADIANCE = vec4(mix(pantulan(v_dunia, reflect(-V, n), kasar), st_kabut, 0.3) * 0.7, 1.0); FOG = vec4(st_kabut, kabut_di(jarak));
-	if (lembap && jarak < 120.0) RADIANCE.rgb = mix(RADIANCE.rgb, pantulan_basah(v_dunia, V, normalize(mix(n, atas_di(v_dunia), mix(0.80, 1.0, smoothstep(5.0, 30.0, jarak)))), kasar + 0.10 * smoothstep(20.0, 90.0, jarak)), st_basah * (1.0 - smoothstep(80.0, 120.0, jarak)));
+	if (lembap && jarak < 120.0) RADIANCE.rgb = mix(RADIANCE.rgb, pantulan_basah(v_dunia, V, normalize(mix(n, atas_di(v_dunia), mix(0.80, 1.0, smoothstep(5.0, 30.0, jarak)))), kasar + 0.10 * smoothstep(20.0, 90.0, jarak)), basahi.x * (1.0 - smoothstep(80.0, 120.0, jarak)));
 }
 
 #include "cahaya_kota.gdshaderinc"

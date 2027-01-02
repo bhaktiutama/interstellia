@@ -1,15 +1,18 @@
 // Jalan dan trotoar basah: genangan dan aspal lembap memantulkan gedung, pohon, etalase, dan lampu yang benar-benar ada di atasnya. Sinar pantulnya ditelusuri
 // di peta gedung yang sama dengan kaca toko (pantulan_jalan.gdshaderinc), jadi kota tidak digambar dua kali. Butuh stasiun, pantulan, derau, dan pantulan_jalan.
 // Hanya dihitung selama st_basah > 0; saat kering biayanya nol.
+// Basah di satu titik: hanya di tempat yang dilewati awan hujan, tepinya landai (peta dari hujan.gd; G = sedang hujan).
+global uniform sampler2D st_basah_peta : filter_linear, repeat_enable;
+vec2 basah_di(vec2 P) { return st_basah <= 0.02 ? vec2(0.0) : textureLod(st_basah_peta, vec2(P.x / KEL, 1.0 - P.y / 8000.0), 0.0).rg; }
 // Genangan: sedikit, lebar, bertepi landai, di cekungan besar aspal; dulu kecil dan berserak sehingga tampak seperti pecahan kaca berwarna. Tepinya diambil dari derau yang dihaluskan: air tidak bergerigi.
 float genangan(vec2 P, float basah) { float c = textureLod(derau, P / 47.0, 3.0).g * 0.68 + textureLod(derau, P / 13.0 + 0.3, 3.0).r * 0.32; c = 0.5 + (c - 0.5) * 1.12; return smoothstep(0.560, 0.640, c) * smoothstep(0.45, 0.9, basah); }
-vec2 cincin_hujan(vec2 P, float jarak) {
+vec2 cincin_hujan(vec2 P, float jarak, float hujan) {
 	vec2 rk = vec2(0.0);
 	for (int i = 0; i < 2; i++) {
 		vec2 g = P * (1.6 + float(i) * 0.7) + float(i) * 3.3; vec2 c = floor(g); float a1 = fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); float t = TIME * 1.3 + a1 * 7.0; float u = fract(t);
 		vec2 q = fract(g) - 0.5 - (vec2(fract(a1 * 57.3 + floor(t) * 0.618), fract(a1 * 91.7 + floor(t) * 0.382)) - 0.5) * 0.5; float l = length(q); rk += q / max(l, 0.01) * sin((l - u * 0.42) * 60.0) * exp(-abs(l - u * 0.42) * 26.0) * (1.0 - u);
 	}
-	return rk * (1.0 - smoothstep(12.0, 32.0, jarak));
+	return rk * (1.0 - smoothstep(12.0, 32.0, jarak)) * smoothstep(0.02, 0.35, hujan);
 }
 // Sinar pantul sebagai kerucut: di genangan nyaris cermin, di aspal lembap melebar. Tajuk pohon ditimbun sedikit demi sedikit dari peta tajuk yang dikaburkan
 // menurut lebar kerucut, dan puncak gedung memudar, jadi pantulannya sapuan lembut seperti aspal basah sungguhan, bukan bercak daun bertepi tajam.

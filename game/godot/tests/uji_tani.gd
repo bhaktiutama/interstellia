@@ -261,8 +261,15 @@ func _ready() -> void:
 	# hujan ikut menyiram
 	p.interact()
 	p.water = 0.0
-	main.hujan.k = 1.0
 	t.perbarui(2.0)
+	cek("tanpa hujan petak tetap kering", p.water < 0.01)
+	main.awan.tutup = 0.93
+	main.awan.awan_hujan(LadangTani.PUSAT)
+	main.awan.hitung(0.0)
+	main.hujan.kuat = 1.0
+	t._t_hujan = 0.0
+	t.perbarui(2.0)
+	cek("hujan hanya di bawah awan", main.hujan.di(LadangTani.PUSAT.x, LadangTani.PUSAT.y) > 0.9 and _ada_kering(main))
 	cek("hujan membasahi petak", p.water > 0.03)
 	# nama tempat: ganti semuanya, lalu cari yang tertinggal di seluruh tulisan yang tampil
 	var baru := {}
@@ -301,3 +308,12 @@ func _ready() -> void:
 	cek("nama asli kembali", Bahasa.t("Rumah Cooper") == "Cooper House")
 	print("SELESAI: %d gagal" % gagal)
 	get_tree().quit(1 if gagal else 0)
+
+
+## Saat cuaca mendung harus ada tempat tanpa awan, dan di sana tidak hujan.
+func _ada_kering(main) -> bool:
+	for i in range(60):
+		var s := i * 103.0
+		if main.awan.lebat(s, 3000.0) < 0.2 and main.hujan.di(s, 3000.0) == 0.0:
+			return true
+	return false

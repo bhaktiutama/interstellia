@@ -19,8 +19,6 @@ var gugus: Array = []
 var jumlah := 0
 var _tunggu := 300.0
 var _T := 0.0
-var _bentuk: SubViewport                                  # peta bentuk awan: R lebat, G lebat x tinggi dasar
-var _lukis_b: Node2D
 var _hasil: SubViewport                                   # gambar awan: kiri sisi dekat, kanan sisi seberang
 var _bv: ShaderMaterial
 var _tempel: ShaderMaterial
@@ -28,8 +26,13 @@ var _ujung: MeshInstance3D
 var _puf := PackedFloat32Array()                          # u, v, rx, ry, lebat, tinggi dasar tiap gumpalan
 var _sejak := 0.0
 var skala := 0.5                                          # ukuran gambar awan terhadap layar (setelan)
-var _layar: SubViewport
-var _lukis: Node2D
+var _baur: Array = []                                      # [[dua kanvas bergantian], bahan pembaur] untuk peta bayangan (R bayangan, G tutupan) dan peta bentuk (R lebat, G lebat x tinggi dasar)
+var _giliran := 0
+var pemain := Vector2(0.0, 2000.0)                         # letak pemain (s, za), diisi main tiap bingkai
+var peta_lebat: Texture2D                                  # peta bentuk awan yang sudah dibaurkan: R = lebat awan yang tampak
+var _hujan: Dictionary                                     # gugus awan hujan di atas pemain saat cuaca mendung dipilih
+var _mode_lalu := ""
+var _lama_dt := 1.0                                       # jarak waktu antara dua peta terakhir
 var _cakram: Texture2D
 var _gumpal: Texture2D
 var main_vr = null                                        # mode_vr.gd bila game dijalankan untuk headset
@@ -53,19 +56,12 @@ func _ready() -> void:
 			g["isi"].append({"ds": (rr.call() - 0.5) * 150.0, "dz": (rr.call() - 0.5) * 190.0, "dh": (rr.call() - 0.5) * 30.0, "uk": 80.0 + rr.call() * 70.0, "ph": rr.call() * TAU, "bentuk": int(floor(rr.call() * 4.0)) + 4 * (jumlah % 2), "no": jumlah})
 			jumlah += 1
 		gugus.append(g)
+	_hujan = {"th": 0.0, "za": 2000.0, "h": 285.0, "vs": 0.0, "isi": [], "w": 0.0, "hidup": false}
+	for i in range(22):                                       # lonjong 620 x 760 m, gumpalannya merata (sudut emas)
+		var a := i * 2.39996
+		var d := sqrt((i + 0.5) / 22.0)
+		_hujan["isi"].append({"ds": cos(a) * d * 165.0, "dz": sin(a) * d * 200.0, "dh": 14.0 * sin(i * 1.7), "uk": 125.0 + 22.0 * sin(i * 2.3), "ph": i * 0.9})
 	_susun_volume()
-	_layar = SubViewport.new()
-	_layar.size = PETA
-	_layar.disable_3d = true
-	_layar.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_layar.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
-	add_child(_layar)
-	_lukis = Node2D.new()
-	var cm := CanvasItemMaterial.new()
-	cm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	_lukis.material = cm
-	_layar.add_child(_lukis)
-	_lukis.draw.connect(_gambar_peta)
 	var gr := GradientTexture2D.new()
 	gr.fill = GradientTexture2D.FILL_RADIAL
 	gr.fill_from = Vector2(0.5, 0.5)
@@ -84,9 +80,12 @@ func _ready() -> void:
 			var v := pow(maxf(0.0, 1.0 - d * d), 1.5)
 			im.set_pixel(x, y, Color(v, v, v, 1.0))
 	_gumpal = ImageTexture.create_from_image(im)
-	RenderingServer.global_shader_parameter_set("st_awan", _layar.get_texture())
+	RenderingServer.global_shader_parameter_set("st_awan", _baurkan(false, _gambar_peta))
+	peta_lebat = _baurkan(true, _gambar_bentuk)
+	_bv.set_shader_parameter("peta", peta_lebat)
 	hitung(0.0)
-	_perbarui_peta()
+	_perbarui_peta(true)
+	_alir()
 
 
 ## Tutupan awan menuju sasaran cuaca lebih cepat (tur dan halaman Langit).
@@ -100,11 +99,58 @@ func perbarui(dt: float, laju: float) -> void:
 	var k := clampf(laju * 60.0, 1.0, 20.0)
 	_dt += dt * k
 	_sejak += dt * k
-	if _dt < 1.0:
-		return
-	hitung(_dt)
-	_dt = 0.0
-	_perbarui_peta()
+	if _dt >= 1.0:
+		hitung(_dt)
+		_lama_dt = _dt
+		_dt = 0.0
+		_perbarui_peta()
+	_alir()
+
+
+## Awan hanya dihitung sekali sedetik; dulu petanya juga baru berganti saat itu, sehingga awan dan bayangannya melompat 2 m tiap detik. Sekarang dua peta
+## terakhir digeser searah hanyut dan dibaurkan tiap bingkai, dan gerigi awannya ikut mengalir dengan jam yang sama.
+func _alir() -> void:
+	var b := clampf(_sejak / maxf(_lama_dt, 0.01), 0.0, 1.0)
+	for q in _baur:
+		var m: ShaderMaterial = q[1]
+		m.set_shader_parameter("campur", b)
+		m.set_shader_parameter("maju", Vector2(1.8 * _sejak, 1.8 * (_sejak - _lama_dt)) / Stasiun.L)
+	_bv.set_shader_parameter("waktu", fposmod(_T - _lama_dt + _sejak, 14000.0))
+
+
+func _kanvas(hdr: bool) -> SubViewport:
+	var v := SubViewport.new()
+	v.size = PETA
+	v.disable_3d = true
+	v.use_hdr_2d = hdr
+	v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	v.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	add_child(v)
+	return v
+
+
+## Dua kanvas dilukis bergantian (satu tiap peta baru); keduanya dibaurkan ke satu gambar yang dibaca semua shader.
+func _baurkan(hdr: bool, gambar: Callable) -> Texture2D:
+	var k := []
+	for i in range(2):
+		var v := _kanvas(hdr)
+		var l := Node2D.new()
+		var cm := CanvasItemMaterial.new()
+		cm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		l.material = cm
+		l.draw.connect(gambar.bind(l))
+		v.add_child(l)
+		k.append([v, l])
+	var hasil := _kanvas(hdr)
+	hasil.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var r := ColorRect.new()
+	r.size = PETA
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/awan_baur.gdshader")
+	r.material = m
+	hasil.add_child(r)
+	_baur.append([k, m])
+	return hasil.get_texture()
 
 
 func hitung(w: float) -> void:
@@ -121,13 +167,22 @@ func hitung(w: float) -> void:
 	_isi.clear()
 	_al.clear()
 	_puf.clear()
-	for g in gugus:
+	if mode != _mode_lalu:
+		if mode == "mendung":
+			awan_hujan(pemain)
+		_mode_lalu = mode
+	for g in gugus + ([_hujan] if _hujan["hidup"] else []):
 		g["za"] += (1.8 + 0.6 * sin(g["th"] * 3.0 + _T * 0.002)) * w
 		g["th"] += (g["vs"] + 0.5 * sin(g["za"] / 1200.0 + _T * 0.001)) / (Stasiun.R - g["h"]) * w
 		if g["za"] > 7800.0:
 			g["za"] -= 7500.0
-		var r: float = 0.65 * g["rank"] + 0.35 * (0.5 + 0.5 * sin(_T * g["rate"] + g["ph"]))
-		g["w"] = _ss(r - 0.1, r + 0.1, tutup) * _ss(300.0, 700.0, g["za"]) * (1.0 - _ss(7400.0, 7800.0, g["za"]))
+		if g.has("hidup"):
+			g["w"] = _ss(0.60, 0.88, tutup)
+			g["hidup"] = tutup > 0.60 or mode == "mendung"
+		else:
+			var r: float = 0.65 * g["rank"] + 0.35 * (0.5 + 0.5 * sin(_T * g["rate"] + g["ph"]))
+			g["w"] = _ss(r - 0.1, r + 0.1, tutup)
+		g["w"] *= _ss(300.0, 700.0, g["za"]) * (1.0 - _ss(7400.0, 7800.0, g["za"]))
 		if g["w"] <= 0.005:
 			continue
 		for p in g["isi"]:
@@ -141,34 +196,24 @@ func hitung(w: float) -> void:
 			_al.append(minf(1.0, g["w"] * a))
 			_puf.append_array([fposmod(th / TAU, 1.0) * PETA.x, (1.0 - za / Stasiun.L) * PETA.y, 0.78 * uk / Stasiun.KEL * PETA.x, 0.78 * uk / Stasiun.L * PETA.y, minf(1.0, g["w"] * a), clampf((hh - 240.0) / 200.0, 0.0, 1.0)])
 	_bv.set_shader_parameter("mendung", pekat)
-	_bv.set_shader_parameter("waktu", fposmod(_T, 14000.0))
 
 
-func _perbarui_peta() -> void:
-	_lukis.queue_redraw()
-	_layar.render_target_update_mode = SubViewport.UPDATE_ONCE
-	_lukis_b.queue_redraw()
-	_bentuk.render_target_update_mode = SubViewport.UPDATE_ONCE
-	_sejak = 0.0
+## semua = kedua peta sekaligus, jadi langsung tampak tanpa peralihan (awal permainan, lompat waktu, dan foto).
+func _perbarui_peta(semua := false) -> void:
+	_giliran = 1 - _giliran
+	for q in _baur:
+		for i in range(2):
+			if semua or i == _giliran:
+				(q[0][i][1] as Node2D).queue_redraw()
+				(q[0][i][0] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+		q[1].set_shader_parameter("baru", (q[0][_giliran][0] as SubViewport).get_texture())
+		q[1].set_shader_parameter("lama", (q[0][1 - _giliran][0] as SubViewport).get_texture())
+	_sejak = _lama_dt if semua else 0.0
 
 
 func _susun_volume() -> void:
-	_bentuk = SubViewport.new()
-	_bentuk.size = PETA
-	_bentuk.disable_3d = true
-	_bentuk.use_hdr_2d = true
-	_bentuk.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_bentuk.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
-	add_child(_bentuk)
-	_lukis_b = Node2D.new()
-	var cm := CanvasItemMaterial.new()
-	cm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	_lukis_b.material = cm
-	_bentuk.add_child(_lukis_b)
-	_lukis_b.draw.connect(_gambar_bentuk)
 	_bv = ShaderMaterial.new()
 	_bv.shader = load("res://shaders/awan_volume.gdshader")
-	_bv.set_shader_parameter("peta", _bentuk.get_texture())
 	_bv.set_shader_parameter("derau3", _derau3())
 	_hasil = SubViewport.new()
 	_hasil.disable_3d = true
@@ -221,7 +266,6 @@ func _ikut_kamera() -> void:
 		m.set_shader_parameter("arah", t.basis.orthonormalized())
 		m.set_shader_parameter("bidang", b)
 	_bv.set_shader_parameter("mata", t.origin)
-	_bv.set_shader_parameter("geser", 1.8 * _sejak)
 	var tinggi := Stasiun.R - Vector2(t.origin.x, t.origin.y).length()
 	if (tinggi > 200.0) != _di_atas:
 		_di_atas = tinggi > 200.0
@@ -257,22 +301,47 @@ func atur(mutu: int) -> void:
 	_bv.set_shader_parameter("batas", [190, 150, 120, 92, 70][mutu])
 
 
-func _gambar_bentuk() -> void:
+func _gambar_bentuk(l: Node2D) -> void:
 	for i in range(0, _puf.size(), 6):
 		var a := _puf[i + 4] * 0.85
 		var c := Color(a, a * _puf[i + 5], 0.0)
 		var rx := _puf[i + 2]
 		var ry := _puf[i + 3]
 		for dx in ([0, PETA.x] if _puf[i] - rx < 0.0 else [0, -PETA.x] if _puf[i] + rx > PETA.x else [0]):
-			_lukis_b.draw_texture_rect(_gumpal, Rect2(_puf[i] - rx + dx, _puf[i + 1] - ry, rx * 2.0, ry * 2.0), false, c)
+			l.draw_texture_rect(_gumpal, Rect2(_puf[i] - rx + dx, _puf[i + 1] - ry, rx * 2.0, ry * 2.0), false, c)
 
 
-func _gambar_peta() -> void:
+func _gambar_peta(l: Node2D) -> void:
 	for i in range(_isi.size()):
 		var q := _isi[i]
 		var c := Color(_al[i] * 90.0 / 255.0, _al[i], 0.0)          # merah: bayangan (rumus web); hijau: tutupan untuk pantulan
 		for dx in ([0, PETA.x] if q.x - q.z < 0.0 else [0, -PETA.x] if q.x + q.z > PETA.x else [0]):
-			_lukis.draw_texture_rect(_cakram, Rect2(q.x - q.z + dx, q.y - q.w, q.z * 2.0, q.w * 2.0), false, c)
+			l.draw_texture_rect(_cakram, Rect2(q.x - q.z + dx, q.y - q.w, q.z * 2.0, q.w * 2.0), false, c)
+
+
+## Cuaca mendung baru dipilih: satu gugus awan hujan tumbuh di atas pemain, sedikit di hulu angin, lalu ikut hanyut seperti awan lain. Hujan hanya turun di
+## bawah awan, jadi tanpa ini pemain yang berdiri di celah awan memilih mendung tetapi tetap kering.
+func awan_hujan(k: Vector2) -> void:
+	_hujan["th"] = k.x / Stasiun.R
+	_hujan["za"] = clampf(k.y - 130.0, 760.0, 7200.0)
+	_hujan["hidup"] = true
+
+
+## Lebat awan yang tampak di atas (s, za), rumus sama dengan peta bentuk.
+func lebat(s: float, za: float) -> float:
+	var x := fposmod(s, Stasiun.KEL) / Stasiun.KEL * PETA.x
+	var y := (1.0 - (za - 1.8 * _sejak) / Stasiun.L) * PETA.y
+	var v := 0.0
+	for i in range(0, _puf.size(), 6):
+		var dy := (y - _puf[i + 1]) / _puf[i + 3]
+		if dy * dy >= 1.0:
+			continue
+		var dx := x - _puf[i]
+		dx = (dx - PETA.x * roundf(dx / PETA.x)) / _puf[i + 2]
+		var d := dx * dx + dy * dy
+		if d < 1.0:
+			v += _puf[i + 4] * 0.85 * pow(1.0 - d, 1.5)
+	return v
 
 
 ## Tutupan awan 0..1 tepat di atas (s, za), rumus sama dengan peta bayangan.

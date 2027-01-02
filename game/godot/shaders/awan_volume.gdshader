@@ -7,11 +7,10 @@ render_mode unshaded, blend_disabled;
 uniform sampler2D peta : filter_linear, repeat_enable;             // awan.gd: R lebat, G lebat x tinggi dasar (0..1 = 240..440 m)
 uniform sampler3D derau3 : filter_linear_mipmap, repeat_enable;      // blender/scripts/langit/awan_derau.py
 uniform vec3 mata; uniform mat3 arah; uniform vec2 bidang = vec2(1.0);        // letak, sumbu kamera, tangen setengah bidang pandang
-uniform float geser = 0.0;                                            // hanyut sejak peta terakhir digambar (m)
 uniform float mendung = 0.0; uniform float waktu = 0.0; uniform vec3 fajar = vec3(0.0);
 uniform float langkah = 0.035; uniform int batas = 72;
 
-vec2 peta_di(vec3 q, vec2 g) { return textureLod(peta, vec2(atan(q.y, q.x) / TAU + g.x / KEL, 0.5 - (q.z - geser + g.y) / 8000.0), 0.0).rg; }
+vec2 peta_di(vec3 q, vec2 g) { return textureLod(peta, vec2(atan(q.y, q.x) / TAU + g.x / KEL, 0.5 - (q.z + g.y) / 8000.0), 0.0).rg; }
 // Pinggir gumpalan digeser derau lebar, jadi awan tidak pernah berbentuk bulatan utuh.
 vec2 geser_di(vec3 q) { vec3 p = vec3(atan(q.y, q.x) * R_ST, R_ST - length(q.xy), q.z - waktu * 1.8); return (textureLod(derau3, p * vec3(1.0, 1.6, 1.0) / 349.066, 1.0).rg - vec2(0.5)) * 150.0 + (textureLod(derau3, p * vec3(1.0, 1.4, 1.0) / 130.9 + 0.4, 1.0).gr - vec2(0.5)) * 40.0; }
 

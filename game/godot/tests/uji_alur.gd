@@ -145,6 +145,34 @@ func _ready() -> void:
 	for i in range(300):
 		main.serangga.perbarui(1.0 / 60.0, kp, kp.z, 1.0, true)
 	check("serangga hilang saat hujan", not main.serangga.visible)
+	# memilih mendung mendatangkan awan hujan ke atas pemain; di tempat tanpa awan tetap kering; petanya bergerak tiap bingkai, bukan sekali sedetik
+	main.awan.mode = "cerah"
+	main.awan.pemain = Vector2(kp.x, kp.y)
+	main.awan.perbarui(1.0, 0.0)
+	main.awan.mode = "mendung"
+	main.awan.perbarui(1.0, 0.0)
+	main.awan.percepat(60.0)
+	for i in range(90):
+		main.awan.perbarui(0.5, 0.0)
+		main.hujan.perbarui(0.5, main.awan, main.player, 13.0)
+	check("mendung: hujan turun di atas pemain dan ada awannya (%.2f)" % main.hujan.k, main.hujan.k > 0.9 and main.awan.lebat(kp.x, kp.y) > 0.5)
+	var asal: Vector3 = main.player.global_position
+	var kering := -1.0
+	for i in range(60):
+		if main.awan.lebat(i * 103.0, 3000.0) < 0.05:
+			kering = i * 103.0
+			break
+	main.player.global_position = Stasiun.pos(kering, 3000.0, 2.0)
+	for i in range(30):
+		main.hujan.perbarui(0.5, main.awan, main.player, 13.0)
+	check("tidak hujan di tempat tanpa awan (%.2f)" % main.hujan.k, kering >= 0.0 and main.hujan.k < 0.05 and main.hujan.kuat > 0.9)
+	main.player.global_position = asal
+	var geser := []
+	for i in range(30):
+		main.awan.perbarui(0.1, 0.0)
+		geser.append(main.awan._bv.get_shader_parameter("waktu"))
+	var langkah := range(1, 30).map(func(i): return geser[i] - geser[i - 1])
+	check("awan maju rata tiap bingkai (%.3f sampai %.3f dt)" % [langkah.min(), langkah.max()], langkah.min() > 0.05 and langkah.max() < 0.15)
 
 	print("SELESAI: %d gagal" % fails)
 	get_tree().quit(1 if fails > 0 else 0)

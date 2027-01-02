@@ -720,8 +720,11 @@ func _process(delta: float) -> void:
 		var a := 0.55 + 0.10 * sin(_menu_t * 0.045)
 		_kamera_menu.global_transform = Stasiun.di(268.0 + 6.0 * sin(_menu_t * 0.03), 7246.0, peta.tinggi(268.0, 7246.0) + 9.0 + 1.2 * sin(_menu_t * 0.05), a + PI) * Transform3D(Basis(Vector3.RIGHT, 0.05), Vector3.ZERO)
 		p = _kamera_menu.global_position
+	var di_sini := Stasiun.koord(p)
+	awan.pemain = Vector2(di_sini.x, di_sini.y)
 	awan.perbarui(delta, GameState.speed * 24.0 / GameState.DAY_REAL_S)
 	cahaya.hujan = hujan.k
+	cahaya.hujan_jauh = hujan.kuat
 	cahaya.di_rumah = rumah.kini != null
 	mobil.hujan_k = hujan.k
 	RenderingServer.global_shader_parameter_set("st_mobil", Vector4(mobil.s, mobil.za, sin(mobil.arah), cos(mobil.arah)))

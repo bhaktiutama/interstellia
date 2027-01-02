@@ -20,6 +20,7 @@ var mutu := 1:
 			_isi_tabel = []
 #                                             # 0 Ultra .. 4 Hemat (setelan.gd)
 var hujan := 0.0
+var hujan_jauh := 0.0                                     # kuat cuaca hujan di seluruh stasiun, untuk tirai hujan di kejauhan
 var rona := true
 var mode_rona := "auto"                                  # auto, netral, hangat, film, bw, mati (setelan)
 var lahan_kecil: Image                                   # rata warna daratan 24 x 16, untuk rona ambien dari sisi seberang (versi web 36e)
@@ -31,6 +32,7 @@ var derau: Texture2D
 
 
 func _ready() -> void:
+	process_priority = 1000
 	env = Environment.new()
 	var sky := Sky.new()
 	var sm := ShaderMaterial.new()
@@ -69,6 +71,22 @@ func _ready() -> void:
 	matahari.shadow_normal_bias = 1.4
 	matahari.light_cull_mask = 0xFFFFFFFF & ~(3 << 18)
 	add_child(matahari)
+
+
+var _basis_lalu := Basis.IDENTITY
+
+
+## Putaran kamera sejak bingkai lalu, untuk goresan bintang di langit.gdshader. Dihitung paling akhir, sesudah semua yang menggerakkan kamera.
+func _process(_dt: float) -> void:
+	var kam := get_viewport().get_camera_3d()
+	var w := Vector3.ZERO
+	if kam:
+		var b := kam.global_basis.orthonormalized()
+		var q := (b * _basis_lalu.inverse()).get_rotation_quaternion()
+		_basis_lalu = b
+		if not ModeVR.hidup and q.get_angle() < 0.5:               # lebih dari itu = pindah kamera, bukan menoleh
+			w = q.get_axis() * minf(q.get_angle(), 0.07) if q.get_angle() > 1e-5 else Vector3.ZERO
+	RenderingServer.global_shader_parameter_set("st_gerak", w)
 
 
 static func _ss(a: float, b: float, x: float) -> float:
@@ -186,7 +204,8 @@ func _udara(pagi: float, day: float, senja: float, ov: float, dt: float) -> void
 	var br := (0.0 if mutu > 2 else 1.0) * (0.7 + 0.9 * senja) * (1.0 - 0.6 * ov) * (1.0 if day > 0.02 or senja > 0.05 else 0.0)
 	var lp := (0.10 * hujan + 0.05 * pagi + 0.02 * ov + 0.045) if mutu < 4 and malam > 0.05 else 0.0
 	var ht := hutan * minf(day + 0.6 * senja, 1.0) * (1.0 - ov) if mutu < 4 else 0.0
-	_lembap.visible = not luar and (pagi > 0.02 or br > 0.0 or (lp > 0.0 and _banyak_lampu > 0) or ht > 0.01)
+	_lembap.visible = not luar and (pagi > 0.02 or br > 0.0 or (lp > 0.0 and _banyak_lampu > 0) or ht > 0.01 or hujan_jauh > 0.02)
+	m.set_shader_parameter("hujan", hujan_jauh)
 	m.set_shader_parameter("hutan", ht)
 	m.set_shader_parameter("langkah", 24 if mutu < 2 else 12)
 	m.set_shader_parameter("pagi", pagi)

@@ -22,19 +22,33 @@ float n3(vec3 x) {
 }
 float tau_di(float r) { if (jupiter) return 0.0; float a = textureLod(cincin, vec2((r - 66.9) / 74.1, 0.5), 0.0).a; return r < 66.9 || r > 141.0 ? 0.0 : a * a * 2.5; }
 
-// Satu bintang per sel di muka kubus. lp = lebar satu piksel (rad): bintang lebih kecil dari satu piksel dulu jatuh di sela piksel dan padam-nyala tiap kali
-// kepala menoleh. Sekarang selalu menutup sekurangnya satu piksel, dan terangnya dibagi menurut luasnya, jadi tetap menyala di mutu dan resolusi berapa pun.
-vec3 bintang(vec3 d, float n, float ambang, float besar, float acak_letak, float lp) {
-	vec3 a = abs(d); vec3 q = a.x > a.y && a.x > a.z ? vec3(d.yz / a.x, d.x > 0.0 ? 0.0 : 1.0) : (a.y > a.z ? vec3(d.zx / a.y, d.y > 0.0 ? 2.0 : 3.0) : vec3(d.xy / a.z, d.z > 0.0 ? 4.0 : 5.0));
+// Satu bintang per sel di muka kubus. lp = lebar satu piksel (rad). Dua hal dulu membuat bintang hilang saat kepala menoleh: resolusi gambar turun (skala
+// dinamis) sehingga terangnya ikut dibagi luas piksel yang membesar, dan titik sekecil itu melompat puluhan piksel tiap bingkai sehingga layar dan mata tidak sempat
+// menangkapnya. Sekarang lebarnya selalu lebih dari satu piksel, terangnya jauh lebih sedikit bergantung resolusi, dan selama menoleh bintang-bintang
+// terang menjadi goresan tersambung sepanjang geraknya dalam satu bingkai, yang redup tetap titik (st_gerak, waktu_cahaya.gd). l = gerak layar (rad, kerangka inersia).
+vec3 bintang(vec3 d, vec3 l, float n, float ambang, float besar, float acak_letak, float lp) {
+	vec3 a = abs(d); bool mx = a.x > a.y && a.x > a.z; bool my = a.y > a.z; vec3 q; vec2 dq;
+	if (mx) { q = vec3(d.yz / a.x, d.x > 0.0 ? 0.0 : 1.0); dq = (l.yz - q.xy * l.x * sign(d.x)) / a.x; }
+	else if (my) { q = vec3(d.zx / a.y, d.y > 0.0 ? 2.0 : 3.0); dq = (l.zx - q.xy * l.y * sign(d.y)) / a.y; }
+	else { q = vec3(d.xy / a.z, d.z > 0.0 ? 4.0 : 5.0); dq = (l.xy - q.xy * l.z * sign(d.z)) / a.z; }
 	vec2 g = floor(q.xy * n); vec3 h = h3(vec3(g, q.z + n)); if (h.x > ambang) return vec3(0.0);
-	vec2 f = fract(q.xy * n) - 0.5 - (h.yz - 0.5) * acak_letak; vec3 k = h3(vec3(g, q.z + 7.7 + n)); float r = length(f) / n; float w = max(besar, lp * 0.80); float m = 0.10 + 0.9 * k.x * k.x * k.x * k.x;
-	return mix(vec3(1.0, 0.78, 0.58), vec3(0.68, 0.80, 1.0), smoothstep(0.15, 0.75, k.y)) * m * exp(-r * r / (w * w)) * pow(besar / w, 1.2);
+	vec2 f = (fract(q.xy * n) - 0.5 - (h.yz - 0.5) * acak_letak) / n;
+	vec3 k = h3(vec3(g, q.z + 7.7 + n)); float w = max(besar, lp * 0.90); float m = 0.11 + 0.9 * k.x * k.x * k.x * k.x; float pj = length(dq); float jg = max(0.55 * smoothstep(0.30, 0.42, m), min(0.55, 1.1 * lp / max(pj, 1e-6)));
+	f -= dq * clamp(dot(f, dq) / max(pj * pj, 1e-12), -jg, jg);
+	return mix(vec3(1.0, 0.78, 0.58), vec3(0.68, 0.80, 1.0), smoothstep(0.15, 0.75, k.y)) * m * exp(-dot(f, f) / (w * w)) * pow(besar / w, 0.70);
 }
+global uniform vec3 st_gerak;       // putaran kamera dalam satu bingkai (sumbu x sudut, rad, kerangka stasiun); nol di headset VR
+vec3 redup(vec3 d, vec3 l, float lp) { return bintang(d, l, 61.0, 0.40, 0.00056, 0.7, lp) * 1.5 + bintang(d, l, 140.0, 0.36, 0.00046, 0.45, lp) * 0.62; }
 
 void sky() {
 	float c = cos(st_putar); float s = sin(st_putar); vec3 d = vec3(EYEDIR.x * c - EYEDIR.y * s, EYEDIR.x * s + EYEDIR.y * c, EYEDIR.z);
 	float lp = clamp(max(length(dFdx(EYEDIR)), length(dFdy(EYEDIR))), 0.0002, 0.004);
-	vec3 col = bintang(d, 26.0, 0.42, 0.00072, 0.7, lp) * 3.6 + bintang(d, 61.0, 0.40, 0.00056, 0.7, lp) * 1.5 + bintang(d, 140.0, 0.36, 0.00046, 0.45, lp) * 0.62;
+	vec3 gk = vec3(st_gerak.x * c - st_gerak.y * s, st_gerak.x * s + st_gerak.y * c, st_gerak.z); vec3 l = cross(gk, d); float gp = length(l) / lp; vec3 col;      // gp = gerak dalam piksel
+	if (gp < 1.0) col = bintang(d, vec3(0.0), 26.0, 0.42, 0.00072, 0.7, lp) * 3.6 + redup(d, vec3(0.0), lp);
+	else {                                                                        // goresan dibagi beberapa ruas supaya tidak terpotong di batas sel
+		int n = clamp(int(gp / 9.0) + 1, 1, 7); vec3 lk = l / float(n); col = vec3(0.0); for (int i = 0; i < n; i++) col = max(col, bintang(normalize(d + lk * (float(i) + 0.5 - 0.5 * float(n))), lk, 26.0, 0.42, 0.00072, 0.7, lp));
+		float u = smoothstep(1.0, 12.0, gp); col = col * 3.6 * (1.0 + 0.35 * u) + redup(d, l * min(1.0, 1.6 / gp), lp) * (1.0 + 0.25 * u);
+	}
 	vec3 gl = normalize(vec3(0.35, 0.78, -0.52)); float pt = dot(d, gl);           // pita galaksi
 	if (abs(pt) < 0.42) { float w = n3(d * 4.0) * 0.55 + n3(d * 11.0) * 0.3 + n3(d * 27.0) * 0.15; float debu = smoothstep(0.42, 0.66, n3(d * 7.0 + 3.0) * 0.6 + n3(d * 21.0) * 0.4) * exp(-pt * pt * 90.0); col += mix(vec3(0.030, 0.034, 0.046), vec3(0.060, 0.050, 0.040), exp(-pt * pt * 40.0)) * exp(-pt * pt * 26.0) * 0.55 * smoothstep(0.12, 0.85, w) * (1.0 - 0.75 * debu); }
 	for (int i = 0; i < 8; i++) {                                                 // bulan
