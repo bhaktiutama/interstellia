@@ -281,6 +281,11 @@ func _ready() -> void:
 		RenderingServer.render_loop_enabled = false        # bingkai pemanasan tidak digambar: di prosesor tanpa GPU tiap gambar makan belasan detik
 		for i in range(int(ambil.call("--bingkai", "8"))):
 			await get_tree().process_frame
+			if i == 1:                                   # orang di tempat baru dipilih sekali sedetik: tidak menunggu
+				main.alun_orang._t = 0.0
+				main.peta.kota.dalam._t_orang = 0.0
+			if i < 5:                                    # bingkai tanpa gambar hanya beberapa milidetik: beri waktu untuk utas kerja orang dan lalu lintas
+				OS.delay_msec(130)
 		main.cahaya.perbarui(GameState.jam(), main.player.global_position, 0.0, main.awan.tutup, main.awan.pekat)      # mata sudah terbiasa dan kabut hutan sudah penuh, seperti sesudah beberapa detik di tempat itu
 		RenderingServer.render_loop_enabled = true
 		if a.has("--ambil"):                       # ambil barang yang sedang dilihat di toko dan pegang di depan mata

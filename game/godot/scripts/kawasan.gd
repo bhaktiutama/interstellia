@@ -127,6 +127,7 @@ func pasang(p: Peta) -> void:
 	_susun_cyber()
 	_susun_modern()
 	_perabot_lama()
+	Plaza.susun(self)
 	_daftarkan()
 	RenderingServer.global_shader_parameter_set("st_neon", load(F + "T_Neon.webp"))
 	_uap()
@@ -582,7 +583,7 @@ func _daftarkan() -> void:
 		for id in _isi[nm]:
 			sel[id] = Vector2i(data.size() / 16, _isi[nm][id].size() / 16)
 			data.append_array(_isi[nm][id])
-		peta._set[nm] = {"mesh": null, "data": data, "sel": sel, "jarak": (BENDA_CY if BENDA_CY.has(nm) else BENDA_MD)[nm][1], "lebar": 16, "tri": 0}
+		peta._set[nm] = {"mesh": null, "data": data, "sel": sel, "jarak": (BENDA_CY if BENDA_CY.has(nm) else BENDA_MD if BENDA_MD.has(nm) else Plaza.BENDA)[nm][1], "lebar": 16, "tri": 0}
 	peta.tambah_kolisi(_kol)
 	_isi.clear()
 

@@ -28,3 +28,23 @@ Lobi dan kantor New York dulu lukisan di balik kaca. Sekarang ruang sungguhan: l
 ## Yang berubah dari luar
 
 48 menara kaca yang berdiri langsung di trotoar mendapat lobi setinggi 4,6 m di kakinya. Letak, lebar, dan tinggi gedung tidak berubah. Untuk mengembalikannya, hapus `ds = 4.6` di `tata()` pada `kota_dekat.gd` dan di `fasad.gdshaderinc`.
+
+## Plaza
+
+Delapan alun-alun New York yang dulu kosong kini punya kegiatan masing-masing. Letak alun-alun, pohon, bangku, dan tiang lampunya tidak berubah.
+
+| Alun-alun (s, za) | Isi |
+|---|---|
+| 156, 460 | tiga truk makanan, panggung musik, meja makan, lampion |
+| 41, 657 | air mancur, pelukis, pengamen, gerobak bunga dan es |
+| 96, 712 | empat meja catur, kelompok tai chi, lapak buku, truk kopi |
+| 280, 462 | pohon surya dan bangku modern future, tai chi, panggung musik |
+| -332, 404 | lantai tari, truk mi, catur, lapak buku |
+| -206, 535 | halaman kafe, pengamen, pelukis |
+| -149, 535 | pasar malam dekat kawasan cyberpunk: tujuh lapak mi, lampion, lantai tari |
+| -40, 535 | pasar buku, catur, pelukis |
+
+- Benda: `game/blender/scripts/kota/plaza.py`. Susunan dan tempat orangnya: `game/godot/scripts/plaza.gd`.
+- Delapan gerak baru untuk 16 tokoh (`game/blender/scripts/orang/gerak.py`): memetik gitar, menari, tai chi, makan, mengetik, bertepuk, melukis, melayani pembeli.
+- Ramai siang sampai malam, sepi lewat tengah malam dan saat hujan.
+- Uji: `tests/uji_plaza.tscn`.

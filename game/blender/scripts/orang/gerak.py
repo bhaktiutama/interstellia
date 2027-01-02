@@ -9,6 +9,9 @@ TULANG = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'clav
 INDUK = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16, 0, 18, 19, 20]; T = {k: i for i, k in enumerate(TULANG)}
 GAYA = dict(raka='saku', tomo='lipat', surya='saku', adrian='saku1', bagas='pinggang', harun='lipat', joko='pinggang1', dewi='genggam', sari='saku1', lena='saku1', amina='genggam', marta='genggam', nadia='lipat', rosa='genggam')
 KLIP = [('jalan', 32), ('diam', 48), ('bicara', 48), ('duduk', 32), ('lambai', 32), ('payung_jalan', 32), ('payung_diam', 32), ('payung_duduk', 32)]
+KLIP += [('gitar', 48), ('joget', 64), ('taichi', 96), ('makan', 48), ('ketik', 48), ('tepuk', 32), ('lukis', 48), ('layan', 48)]      # kegiatan di plaza dan kantor; semua 16 klip muat di 4 bit INSTANCE_CUSTOM
+
+GIAT = [k for k, _ in KLIP[8:]]
 
 
 def lengkung(x, y):
@@ -176,6 +179,59 @@ def pose_duduk(b, t, K, pay=False, tinggi=0.45):
     return b
 
 
+def _halus(x):
+    x = min(max(x, 0.0), 1.0); return x * x * (3 - 2 * x)
+
+
+def _puncak(t, a, b, c, d):
+    """0 sebelum a, naik sampai b, tetap 1 sampai c, turun sampai d."""
+    return _halus((t - a) / (b - a)) * (1 - _halus((t - c) / (d - c)))
+
+
+def _tegak(b, K, pel, s1, s2, s3, leher, kepala, geser=0.0, turun=0.0, lebar=0.0, tumpu=0.0):
+    b.badan(pel, s1, s2, s3, leher, kepala); h = b.tinggi / 1.75; b.pin = b.A[0].copy(); b.pin[1] -= (0.012 + turun) * h; b.pin[0] = geser * h; b.pin[2] = -0.01
+    for sd, sg in (('l', 1), ('r', -1)):
+        angkat = max(0.0, tumpu * sg) * 0.5; b.kaki_ke(sd, [sg * (0.105 + lebar + 0.02 * K['jk']) * h, b.h_tumit + 0.05 * angkat * h, -0.03 + 0.03 * sg], (0.16 * sg + lebar * sg, 0, 1), -angkat * 0.6, 0.20 + lebar * 0.5)
+
+
+def pose_giat(b, t, K, n):
+    """Gerak kegiatan: memetik gitar, menari, tai chi, makan, mengetik, bertepuk, melukis, melayani pembeli. +x = kiri tokoh."""
+    a = 2 * np.pi * t; h = b.tinggi / 1.75; s, c = np.sin, np.cos; b.baru(); cd = K['condong']
+    if n == 'gitar':
+        _tegak(b, K, Rz(sudut(1.2 * s(a))) @ Rx(sudut(2)), Rx(sudut(1)), Rx(sudut(1)), Rx(sudut(3)), Rx(sudut(9 + 2.5 * s(4 * a))) @ Ry(sudut(12 + 5 * s(a))), Rx(sudut(4 + 3 * s(4 * a))) @ Ry(sudut(8)), turun=0.012)
+        g = 1.0 + 0.0 * t; b.susun(); geser = 0.05 * s(a) + (0.06 if (t * 4) % 2 > 1 else 0.0)
+        b.tangan_ke('l', np.array([0.43 - geser, 1.235, 0.235]) * h * g, (0.5, -1, 0.1), (0.1, 1, -0.2), None); b.susun(); b.tangan_ke('r', np.array([-0.060, 1.02 + 0.045 * s(8 * a), 0.235]) * h, (-1, -0.1, -0.4), (0.3, 1, 0.3), None)
+    elif n == 'joget':
+        q = s(2 * a); q2 = s(4 * a); r = s(a); _tegak(b, K, Rz(sudut(7 * q)) @ Ry(sudut(9 * r)), Rz(sudut(-5 * q)), Rz(sudut(-4 * q)) @ Rx(sudut(2 * q2)), Ry(sudut(-10 * r)) @ Rx(sudut(2 * q2)), Rz(sudut(-2 * q)) @ Rx(sudut(3)), Rx(sudut(4 * q2)) @ Ry(sudut(12 * r)), geser=0.05 * q, turun=0.035 + 0.025 * c(4 * a), lebar=0.05, tumpu=-q)
+        for sd, sg in (('l', 1), ('r', -1)):
+            b.susun(); z = 0.5 + 0.5 * s(a + (0 if sg > 0 else np.pi)); o = b.pos[3]; b.tangan_ke(sd, o + np.array([sg * (0.30 + 0.05 * q2), -0.06 + 0.42 * z + 0.05 * q2, 0.24 + 0.05 * q * sg]) * h, (sg * 1.0, -0.7, -0.3), (-0.3 * sg, 1, 0.1), None)
+    elif n == 'taichi':
+        q = s(a); _tegak(b, K, Ry(sudut(22 * q)), Rx(sudut(1)), Ry(sudut(4 * q)), Ry(sudut(8 * q)) @ Rx(sudut(1)), Rx(sudut(2)), Ry(sudut(8 * q)), geser=0.16 * q, turun=0.135 + 0.02 * c(2 * a), lebar=0.19)
+        for sd, sg in (('l', 1), ('r', -1)):                       # kedua telapak bergantian mendorong ke depan dan menarik di samping pinggul
+            b.susun(); z = 0.5 + 0.5 * sg * s(a + 0.5); o = b.pos[3]; R = b.G[3]; b.tangan_ke(sd, o + R @ (np.array([sg * (0.24 - 0.14 * z), -0.20 + 0.24 * z + 0.05 * c(2 * a), 0.24 + 0.24 * z]) * h), (sg * 1.0, -0.9, -0.2), (-0.9 * sg, 0.7, 0.1 + 0.3 * z), None)
+    elif n in ('makan', 'ketik'):
+        mk = n == 'makan'; m = _puncak(t, 0.16, 0.32, 0.44, 0.62) if mk else 0.0; lihat = _puncak(t, 0.60, 0.68, 0.84, 0.92) if mk else _puncak(t, 0.55, 0.62, 0.80, 0.88)
+        pose_duduk(b, t * 0, K); b.badan(Rx(sudut(-3)), Rx(sudut(4)), Rx(sudut(4)), Rx(sudut(6 + cd * 0.3 + 2 * m)) @ Ry(sudut(3 * s(a))), Rx(sudut(7 - 3 * lihat + 2 * m)) @ Ry(sudut(16 * lihat)), Rx(sudut(7 * (1 - lihat) + 2 * m)) @ Ry(sudut(18 * lihat)))
+        b.susun(); mulut = b.pos[T['head']] + b.G[T['head']] @ (np.array([-0.035, 0.030, 0.150]) * h); meja = 0.79
+        if mk:
+            p0 = np.array([-0.13, meja, 0.40]); b.tangan_ke('r', p0 * (1 - m) + mulut * m + np.array([0, 0.05 * s(np.pi * m), 0.0]), (-0.9, -0.9, -0.1), (0.4, 1, -0.2), None); b.susun(); b.tangan_ke('l', np.array([0.15, meja, 0.37 + 0.02 * s(a)]), (1, -0.8, -0.5), (-0.5, 0.8, 0.3), None)
+        else:
+            for sd, sg in (('l', 1), ('r', -1)):
+                b.susun(); j = 0.010 * s(9 * a + sg) * (1 - lihat); b.tangan_ke(sd, np.array([sg * 0.115 + 0.02 * s(3 * a + sg), 0.80 + j, 0.39 + 0.012 * s(5 * a - sg)]), (sg * 0.9, -1, -0.5), (-1.0 * sg, 0.5, 0.3), Rx(sudut(8 * s(9 * a + sg) * (1 - lihat))))
+    elif n == 'tepuk':
+        j = 0.5 + 0.5 * c(4 * a); _tegak(b, K, Rx(sudut(2)) @ Rz(sudut(2 * s(a))), Rx(sudut(0)), Rx(sudut(1)), Rx(sudut(cd * 0.4)) @ Ry(sudut(3 * s(a))), Rx(sudut(3)) @ Ry(sudut(5 * s(a))), Rx(sudut(-3 + 2 * s(2 * a))), geser=0.015 * s(a))
+        for sd, sg in (('l', 1), ('r', -1)):
+            b.susun(); b.tangan_ke(sd, b.pos[3] + np.array([sg * (0.030 + 0.13 * j), 0.02 + 0.02 * sg, 0.30 - 0.02 * j]) * h, (sg * 1.0, -0.9, -0.2), (-0.15 * sg, 1, 0.35), None)
+    elif n == 'lukis':
+        u = _puncak(t, 0.05, 0.16, 0.62, 0.74); _tegak(b, K, Rx(sudut(2)) @ Rz(sudut(2)), Rx(sudut(1)), Ry(sudut(4 * u)), Rx(sudut(4 + cd * 0.3)) @ Ry(sudut(4 * u)), Rx(sudut(4 + 8 * (1 - u))) @ Ry(sudut(4 * s(a))), Rx(sudut(1 + 8 * (1 - u))), geser=0.02 * s(a))
+        b.susun(); k = np.array([-0.12 + 0.09 * s(5 * a), 1.34 + 0.07 * c(4 * a), 0.47]) * h; pal = np.array([0.10, 1.10, 0.30]) * h; b.tangan_ke('r', k * u + pal * (1 - u), (-0.9, -0.9, -0.2), (0.4, 1, -0.2), None); b.susun(); b.tangan_ke('l', np.array([0.19, 1.05, 0.26]) * h, (1, -1, -0.5), (0.6, 0.8, 0.3), None)
+    else:                                                          # layan: bekerja di meja lapak, sesekali menatap pembeli
+        u = _puncak(t, 0.55, 0.64, 0.88, 0.97); _tegak(b, K, Rx(sudut(4)) @ Ry(sudut(4 * s(a))), Rx(sudut(3)), Rx(sudut(3)), Rx(sudut(5 + cd * 0.3)) @ Ry(sudut(6 * s(a))), Rx(sudut(12 - 10 * u)) @ Ry(sudut(6 * s(a))), Rx(sudut(10 - 12 * u)), geser=0.03 * s(a), turun=0.005)
+        for sd, sg in (('l', 1), ('r', -1)):
+            b.susun(); g = s(4 * a + (0 if sg > 0 else 1.9)) * (1 - 0.7 * u); b.tangan_ke(sd, np.array([sg * 0.14 + 0.07 * g, 1.05 + 0.035 * abs(g), 0.38 + 0.05 * s(3 * a + sg)]) * [1, 1, 1], (sg * 1.0, -0.8, -0.5), (-0.8 * sg, 0.7, 0.3), None)
+    return b
+
+
 def tokoh(S, K, ibu):
     b = Badan(S, ibu); out = []; w = K['langkah']; K = dict(K, gaya=GAYA.get(K.get('nama'), '')); K = dict(K, stride=b.kaki * 1.62 * w ** 0.8)
     for n, N in KLIP:
@@ -185,6 +241,8 @@ def tokoh(S, K, ibu):
                 pose_jalan(b, t, Kp)
             elif n in ('duduk', 'payung_duduk'):
                 pose_duduk(b, t, Kp, n != 'duduk')
+            elif n in GIAT:
+                pose_giat(b, t, Kp, n)
             else:
                 pose_diam(b, t, Kp, {'diam': 'diam', 'bicara': 'bicara', 'lambai': 'lambai', 'payung_diam': 'payung'}[n])
             out.append(b.matriks())

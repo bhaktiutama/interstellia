@@ -71,7 +71,8 @@ func _susun(x: Dictionary, no: int) -> Array:
 	var c: Vector2 = x["c"]
 	var h: Vector2 = x["h"]
 	var n := clampi(int(h.x * h.y * 4.0 / 28.0), 10, 56)
-	var r := []
+	var r := Plaza.di(c).duplicate()                         # yang memakai truk, panggung, meja, dan lapak (plaza.gd)
+	n = n if r.is_empty() else mini(n, 26) + r.size()
 	var bangku := []
 	var d: PackedFloat32Array = _peta._set["p_bench"]["data"]
 	for i in range(0, d.size(), 16):
@@ -89,14 +90,14 @@ func _susun(x: Dictionary, no: int) -> Array:
 		var t = bangku[i]
 		bangku[i] = bangku[j]
 		bangku[j] = t
-	for i in range(mini(bangku.size(), int(n * 0.38))):
+	for i in range(mini(bangku.size(), int((n - r.size()) * 0.38))):
 		r.append(_satu(rn, bangku[i][0], bangku[i][1], bangku[i][2], 2))
-	var batas := int(n * 0.72)
+	var batas := int(n * (0.72 if Plaza.di(c).is_empty() else 0.86))
 	for coba in range(80):                                  # kelompok dua atau tiga orang yang mengobrol
 		if r.size() >= batas:
 			break
 		var p := c + Vector2(rn.randf_range(-1, 1) * (h.x - 3.0), rn.randf_range(-1, 1) * (h.y - 3.0))
-		if not _kosong(p.x, p.y, 1.5):
+		if not _kosong(p.x, p.y, 1.5) or r.any(func(o): return Vector2(o["s"] - p.x, o["za"] - p.y).length_squared() < 5.0):
 			continue
 		var m := 2 + rn.randi() % 2
 		var a0 := rn.randf() * TAU
@@ -160,5 +161,5 @@ func perbarui(dt: float, k: Vector3, jam: float, hujan: float) -> void:
 			f["za"] = x["c"].y + q[0].y
 			var tuju: float = q[1] + (PI if f["laju"] < 0.0 else 0.0)
 			f["hd"] = lerp_angle(f["hd"], tuju, minf(1.0, dt * 4.0))
-		a.append([fposmod(f["s"], Stasiun.KEL), f["za"], f["hd"], f["pose"], absf(f["laju"]), f["fase"], f["tokoh"], f["benih"], 0.0])
+		a.append([fposmod(f["s"], Stasiun.KEL), f["za"], f["hd"], f["pose"], absf(f["laju"]), f["fase"], f["tokoh"], f["benih"], f.get("naik", 0.0)])
 	orang.tamu_alun = a

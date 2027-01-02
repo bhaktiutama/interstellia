@@ -3,7 +3,7 @@
 global uniform float st_lalu;
 uniform sampler2D gerak : filter_nearest, repeat_disable;
 uniform int baris_tokoh = 0;                  // baris pertama tokoh ini
-const int AWAL[8] = {0, 32, 80, 128, 160, 192, 224, 256}; const int JUMLAH[8] = {32, 48, 48, 32, 32, 32, 32, 32};
+const int AWAL[16] = {0, 32, 80, 128, 160, 192, 224, 256, 288, 336, 400, 496, 544, 592, 624, 672}; const int JUMLAH[16] = {32, 48, 48, 32, 32, 32, 32, 32, 48, 64, 96, 48, 48, 32, 48, 48};
 varying mat3 v_kulit; varying vec3 v_dunia; varying vec4 v_c; varying vec3 v_atas_w; varying vec3 v_bawah_w; varying float v_benih;
 
 mat4 satu(int b, int r) { return mat4(texelFetch(gerak, ivec2(b * 3, r), 0), texelFetch(gerak, ivec2(b * 3 + 1, r), 0), texelFetch(gerak, ivec2(b * 3 + 2, r), 0), vec4(0.0)); }   // kolom = baris matriks kulit

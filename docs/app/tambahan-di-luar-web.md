@@ -45,4 +45,5 @@ yang dipindah atau dibuang karenanya.
 | Tinggi 684 bangunan dan warna 1.069 bangunan di batas rumah, toko, gedung, dan menara digeser supaya kotanya berubah berangsur | pinggiran New York | `peralihan.gd`, `peralihan-kota.md`; letak, lebar, jenis, dan toko tidak berubah |
 | 2.843 mobil parkir di tepi jalan depan rumah, bisa dikemudikan; di versi web mobil parkir hanya ada di New York | semua distrik di luar inti kota | `mobil_rumah.gd`, letaknya dipanggang oleh `tests/mobil_rumah_panggang.tscn` |
 | Lobi dan kantor 3D di 287 dari 308 gedung berlobi, dengan pintu otomatis, lift, dan orang; 48 menara kaca mendapat lobi setinggi 4,6 m di kakinya (dulu dindingnya langsung ke trotoar) | New York, kawasan cyberpunk, kawasan modern future | `gedung-bisa-dimasuki.md`, `gedung_dalam.gd` |
+| Kegiatan di delapan alun-alun: truk makanan, konser kecil, catur, tai chi, lantai tari, pelukis, lapak buku, gerobak bunga dan es, pasar malam | alun-alun New York | `gedung-bisa-dimasuki.md`; hapus baris `Plaza.susun` di `kawasan.gd` |
 | Beberapa hal kecil yang tidak ditulis di sini | di mana saja | berkas berawalan SPOILER |

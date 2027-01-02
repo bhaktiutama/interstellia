@@ -232,7 +232,7 @@ func _lantai(x: KotaDekat.Gd, tr: Transform3D, W: float, D: float, daftar: Array
 				v += Vector2(o[4], o[5]) * (sk - Vector2.ONE)
 			else:
 				v *= sk
-			L["orang"].append([o[0], c + v, o[3], L["orang"].size() + n * 31])
+			L["orang"].append([o[0], c + v, o[3], L["orang"].size() + n * 31, q[0]])
 		if String(q[0]).ends_with("_inti"):
 			L["lift"] = Vector3(c.x, 0.0, c.y + (1.5 - 3.3) + 3.3 * sk.y)      # muka pintu lift tengah; pusat benda inti di z 3,3
 	L["sk"] = sk
@@ -806,4 +806,18 @@ func _orang_lantai(L: Dictionary, am: float) -> void:
 		var hd3 := tr.basis * Vector3(sin(a), 0.0, -cos(a))
 		var up := Stasiun.atas(w)
 		var hd := atan2(hd3.dot(Vector3(up.y, -up.x, 0.0)), hd3.z)
-		tamu.append([fposmod(k.x, Stasiun.KEL), k.y, hd, 2 if o[0] in ["duduk", "sofa"] else 1 if KotaDekat.acak(n, 121) < 0.5 or o[0] == "layan" else 3, 0.0, KotaDekat.acak(n, 122), int(KotaDekat.acak(n, 123) * 14.0), n & 255, k.z - kota.peta.tinggi(k.x, k.y)])
+		tamu.append([fposmod(k.x, Stasiun.KEL), k.y, hd, _sikap(o[0], o[4], KotaDekat.acak(n, 121)), 0.0, KotaDekat.acak(n, 122), int(KotaDekat.acak(n, 123) * 14.0), n & 255, k.z - kota.peta.tinggi(k.x, k.y)])
+
+
+## Yang duduk di meja kerja mengetik, yang di kafe makan atau minum, penjaga kafe bekerja di mejanya.
+static func _sikap(jenis: String, petak_: String, a: float) -> int:
+	match jenis:
+		"sofa":
+			return 2
+		"layan":
+			return Orang.LAYAN if a < 0.75 else 1
+		"duduk":
+			if petak_ in ["k_kerja", "k_gambar", "k_pimpin", "k_lab", "l_meja"]:
+				return Orang.KETIK if a < 0.8 else 2
+			return Orang.MAKAN if petak_ in ["l_kafe", "k_pantri"] and a < 0.65 else 2
+	return 1 if a < 0.5 else 3

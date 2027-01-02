@@ -7,6 +7,16 @@ const JARAK := [7.0, 24.0, 70.0]                          # batas tingkat detail
 const LELAKI := ["raka", "tomo", "surya", "adrian", "bagas", "harun", "joko"]
 const PEREMPUAN := ["dewi", "sari", "lena", "amina", "marta", "nadia", "rosa"]
 const FN := Vector2(40.70, 657.39)                         # air mancur (s, za)
+## Kegiatan tamu: pose 10 ke atas = klip ke (pose - 2) di Gerak.bin; 13 dan 14 duduk. LAJU_GIAT = putaran klip per detik.
+const GITAR := 10
+const JOGET := 11
+const TAICHI := 12
+const MAKAN := 13
+const KETIK := 14
+const TEPUK := 15
+const LUKIS := 16
+const LAYAN := 17
+const LAJU_GIAT := [0.23, 0.44, 0.055, 0.13, 0.17, 1.0, 0.12, 0.13]
 enum {Z, S, KURVA, KELILING, KUNJUNG, RUAS, DIAM, PASANGAN}
 
 var peta: Peta
@@ -668,6 +678,9 @@ func _susun(p: Vector2, jam: float, t: float) -> void:
 		var pay: bool = q.size() > 9 and q[9] > 0.5
 		var kl := (5 if ps == 0 else 6) if pay else 0 if ps == 0 else (3 if ps == 2 else (2 if ps == 3 else 1))
 		var rate: float = q[4] / 1.25 if ps == 0 else 0.12
+		if ps >= GITAR:
+			kl = ps - 2
+			rate = LAJU_GIAT[ps - GITAR]
 		var f: float = q[5] if ps == 0 else fmod(q[5] + t * rate, 1.0)
 		var m := Stasiun.di(q[0], q[1], peta.tinggi(q[0], q[1]) + q[8], q[2])
 		var x := PackedFloat32Array([m.basis.x.x, m.basis.y.x, m.basis.z.x, m.origin.x, m.basis.x.y, m.basis.y.y, m.basis.z.y, m.origin.y, m.basis.x.z, m.basis.y.z, m.basis.z.z, m.origin.z, kl + 16 * int(q[7]), f, rate, q[4]])
