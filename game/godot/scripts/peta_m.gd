@@ -10,7 +10,7 @@ const TANDA := [["1", "Rumah Cooper", 300.0, 7281.0, "cooper", 0], ["2", "Puncak
 	["L", "Lift ke sumbu", 60.0, 18.0, "", 0], ["N", "Pusat New York", 40.7, 657.39, "nyc", 0], ["P", "Pasar New York", 64.17, 1053.5, "market", 0], ["T", "Pasar tani Taman Nil", 50.0, 2931.5, "farmmarket", 0], ["X", "Stasiun Skyway A", 3163.19, 405.0, "r37sx0", 0], ["Y", "Stasiun Skyway Tengah", 3163.19, 3905.0, "r37sx1", 0],
 	["Z", "Stasiun Skyway B", 3163.19, 7655.0, "r37sx2", 0], ["O", "Stasiun Cap B Barat", 25.0, 7981.2, "r37lk0", 0], ["Q", "Stasiun Cap B Skyway", 3171.59, 7981.2, "r37lk1", 0], ["R1", "Apartemen (rumahmu)", 6072.53, 525.28, "h38apt", 0], ["R2", "Rumah tapak (rumahmu)", 2095.07, 374.09, "h38tapak", 0],
 	["D", "Dek pandang menara 175 m", 95.61, 539.26, "@dek", 1], ["H", "Hub nol-g di sumbu", 60.0, 44.0, "@hub", 1], ["A", "Akuaduk Skyway dan pipa pompa", 3141.59, 2381.66, "aqueduct", 1], ["U", "Rumah pompa utilitas", 2979.35, 6481.89, "pump", 1], ["W", "Danau terbesar", 4100.0, 5426.0, "lake", 1],
-	["J", "Jalan cincin struktur", 600.0, 5000.0, "ring", 1], ["B", "Tepi end cap B (sinar Matahari)", 300.0, 7800.0, "capB", 1]]
+	["J", "Jalan cincin struktur", 600.0, 5000.0, "ring", 1], ["B", "Tepi end cap B (sinar Matahari)", 300.0, 7800.0, "capB", 1], ["S", "Dek bawah Skyway", 3116.5, 1412.5, "", 1]]
 
 var main
 var zoom := 1.0

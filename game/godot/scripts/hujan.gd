@@ -63,7 +63,7 @@ func perbarui(dt: float, awan: Awan, pemain: Node3D, jam: float) -> void:
 		_t = 0.4
 		_sasaran = smoothstep(0.02, 0.12, awan.tutupan(p.x, p.y))
 	lokal += (_sasaran - lokal) * minf(1.0, dt / 3.0)
-	var dalam: bool = pemain.rumah != null and pemain.rumah.kini != null
+	var dalam: bool = (pemain.rumah != null and pemain.rumah.kini != null) or p.z < -3.0
 	_mm.visible = k > 0.02 and not dalam
 	if _mm.visible:
 		_mm.multimesh.visible_instance_count = int(MAKS * minf(1.0, k * 1.2))

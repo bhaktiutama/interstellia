@@ -229,6 +229,18 @@ func _ready() -> void:
 					gd.lantai = {}
 					continue_ = true
 				if not continue_: print("LOBI ", gd.lantai["tema"], " ", gd.lantai["nx"], "x", gd.lantai["nz"], " W ", gd.lantai["W"] * 2.0, " D ", gd.lantai["D"], " ", gd.lantai["sel"], " henti ", gd.perhentian(g).map(func(h): return [h["nama"], h.get("nomor", 1)]))
+		if a.has("--dek"):                     # --dek 0:3.0:1.6:0:180:-4 = aula di bawah Skyway: dek, x, z ke dalam, lantai (1 = galeri), arah (0 = menghadap ke dalam), angguk
+			var qa := String(ambil.call("--dek", "0")).split(";")
+			var qm := qa[mini(_no_masuk, qa.size() - 1)].split(":")
+			_no_masuk += 1
+			var dk: DekSkyway = main.dek
+			dk.taruh(int(qm[0]), float(qm[1]), float(qm[2]), int(qm[3]))
+			var bs: Basis = dk._T[int(qm[0])].basis
+			var ar2 := -bs.z * cos(deg_to_rad(float(qm[4]))) + bs.x * sin(deg_to_rad(float(qm[4])))
+			var up2 := Stasiun.atas(main.player.global_position)
+			main.player.arah = atan2(ar2.dot(Vector3(up2.y, -up2.x, 0.0)), ar2.z)
+			main.player._tegakkan()
+			main.player.angguk(deg_to_rad(float(qm[5])))
 		if a.has("--parkir"):                  # motor terparkir di depan kamera, --jarak meter
 			var pm = main.player
 			var arah0: float = pm.arah

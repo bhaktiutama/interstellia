@@ -75,15 +75,20 @@ def batu(dasar, urat, bibit, rapat=3, kuat=0.8, tipis=26):
 
 
 def kayu(c, bibit, papan=4, gelap=0.62):
+    """Papan kayu: serat lurus halus, lingkar tahun yang samar dan memanjang, pori pendek, tiap papan berbeda nada."""
     a = np.zeros((K, K, 3))
     p = K // papan
+    q_ = np.random.default_rng(bibit + 900)
     for i in range(papan):
-        n = derau(1, 2, 5, bibit + i * 7)
-        s = derau(64, 2, 3, bibit + i * 7 + 1, 0.6)
-        x = X / p + n * 1.9
-        cin = 0.5 + 0.5 * np.sin((x * 3.1 + n * 5.0) * np.pi * 2)
-        q = campur(np.array(c) * (1 + 0.14 * np.sin(i * 2.7)), np.array(c) * gelap, np.clip(cin ** 3 * 0.42 + s * 0.40 + n * 0.2, 0, 1))
-        a[:, i * p:(i + 1) * p] = np.roll(q, i * 131, 0)[:, i * p:(i + 1) * p]
+        n = derau(2, 1, 3, bibit + i * 7)
+        serat = derau(150, 2, 2, bibit + i * 7 + 1, 0.6) * 0.6 + derau(48, 1, 2, bibit + i * 7 + 2, 0.6) * 0.4
+        pori = np.clip(derau(230, 14, 1, bibit + i * 7 + 3) - 0.78, 0, 1) * 4.0
+        u = (X % p) / p - q_.uniform(0.2, 0.8) + (n - 0.5) * 0.5
+        busur = 0.5 + 0.5 * np.sin((np.abs(u) * q_.uniform(9, 13) + (Y / K) ** 2 * q_.uniform(-1.4, 1.4) + n * 1.2) * np.pi * 2)
+        t = np.clip(busur ** 2 * 0.16 + (serat - 0.5) * 0.75 + 0.22 + pori * 0.35, 0, 1)
+        nada = 1 + q_.uniform(-0.13, 0.11)
+        q = campur(np.array(c) * nada * [1.0, 1 + q_.uniform(-0.02, 0.02), 1 + q_.uniform(-0.05, 0.03)], np.array(c) * gelap, t)
+        a[:, i * p:(i + 1) * p] = q[:, i * p:(i + 1) * p]
     d = np.minimum(X % p, p - X % p)
     return a * (1 - 0.55 * np.clip(1.6 - d / 1.4, 0, 1))[..., None]
 

@@ -133,10 +133,11 @@ func perbarui(dt: float) -> void:
 	var kam: Vector3 = get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else pl.global_position
 	var k := Stasiun.koord(kam)
 	var luar: bool = main.luar.aktif or main.pelabuhan.aktif()
-	var dalam: float = 0.0 if luar else 1.0
+	var bawah := DekSkyway.dalam(k)                        # aula di bawah Skyway: suara luar hilang, tinggal dengung mesin dan orang
+	var dalam: float = 0.0 if luar or bawah else 1.0
 	var teduh := 1.0 if pl.kendaraan and not (pl.kendaraan is Motor and not pl.kendaraan is Mobil) else 0.0
 	var di_rumah: float = 0.18 if (main.rumah.kini or not main.peta.kota.di_jalan(main)) else 1.0
-	var aula := TerminalDalam.dalam(k)
+	var aula := TerminalDalam.dalam(k) or bawah
 	if aula:                                              # aula terminal: hujan teredam, gema panjang
 		teduh = 1.0
 	var gm: Array = [0.34, 0.92, 0.35] if aula else ([0.42, 0.85, 0.30] if main.pelabuhan.mode == "kapsul" else ([0.10, 0.25, 0.7] if main.rumah.kini else [0.03, 0.5, 0.6]))   # kuat, ukuran, redam
@@ -158,7 +159,7 @@ func perbarui(dt: float) -> void:
 	_atur("angin", dalam * di_rumah * (0.10 * buka * maxf(0.12, gust - 0.2) + 0.12 * (1.0 - tinggi)), dt)
 	_atur("daun", dalam * di_rumah * buka * tinggi * 0.07 * maxf(0.05, gust - 0.2), dt)
 	_atur("kota", dalam * di_rumah * kota * kota * (0.10 + 0.24 * siang), dt)
-	_atur("dengung", dalam * (0.05 if k.y < 150.0 or k.y > 7850.0 or (k.y > 6400.0 and k.y < 6900.0) else 0.0), dt)
+	_atur("dengung", 0.035 if bawah and not luar else dalam * (0.05 if k.y < 150.0 or k.y > 7850.0 or (k.y > 6400.0 and k.y < 6900.0) else 0.0), dt)
 	var rk: float = main.hujan.k * dalam * tinggi
 	# hujan: rintik lalu lapisan deras di luar, ketukan tumpul di atap rumah, ketukan rapat di pelat mobil dan aula, desis di permukaan air
 	var ruang: float = 0.0 if main.rumah.kini == null and main.peta.kota.di_jalan(main) else 1.0
@@ -167,7 +168,7 @@ func perbarui(dt: float) -> void:
 	_atur("hujan_deras", rk * rk * 0.34 * terbuka, dt)
 	_atur("hujan_logam", rk * 0.30 * teduh, dt)
 	_atur("hujan_teduh", rk * 0.30 * ruang * (1.0 - teduh), dt)
-	_atur("ramai", dalam * di_rumah * 0.16 * minf(1.0, main.orang.sekitar.size() / 24.0) * (0.35 + 0.65 * siang), dt)
+	_atur("ramai", (0.9 if bawah and not luar else dalam * di_rumah) * 0.16 * minf(1.0, main.orang.sekitar.size() / 24.0) * (0.35 + 0.65 * siang), dt)
 	var ds := absf(k.y - Peta.sungai(k.x))
 	_atur("sungai", dalam * tinggi * 0.28 * pow(clampf(1.0 - ds / 90.0, 0.0, 1.0), 2.0), dt)
 	_atur("hujan_air", rk * 0.22 * terbuka * clampf(1.0 - ds / 45.0, 0.0, 1.0), dt)

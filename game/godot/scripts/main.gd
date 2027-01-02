@@ -25,6 +25,7 @@ var player  # CharacterBody3D dengan player.gd
 var motor: Motor
 var mobil: Mobil
 var rumah: RumahPemain
+var dek: DekSkyway
 var belanja: Belanja
 var tani: HariTani
 var armada: Armada
@@ -182,6 +183,14 @@ func _susun_langit() -> void:
 	peta.kota.dalam.pemain = player
 	peta.kota.dalam.pesan.connect(_say)
 	player.gedung = peta.kota.dalam
+	dek = DekSkyway.new()
+	dek.name = "DekSkyway"
+	add_child(dek)
+	dek.pasang(peta, player)
+	dek.pesan.connect(_say)
+	dek.feri.connect(func() -> void: ke_tempat("@wahana"))
+	dek.buat_kapal = func(id: String) -> Node3D: return pelabuhan._wahana(id, luar.bahan("luar", {"kaku": true, "warna": Pelabuhan.WARNA_KAPAL[id]}))
+	player.dek = dek
 	rahasia = Rahasia.new()
 	rahasia.name = "Rahasia"
 	add_child(rahasia)
@@ -392,6 +401,7 @@ func ke_tempat(kunci: String) -> void:
 			rumah._keluar()
 			belanja.keluar()
 			peta.kota.dalam.keluar()
+			dek.keluar()
 			aksi.lepas()
 			player.pindah(q["s"], q["za"], q["hd"], q["pt"])
 			peta._antre.clear()
@@ -409,6 +419,7 @@ func ke_titik(s: float, za: float) -> void:
 	rumah._keluar()
 	belanja.keluar()
 	peta.kota.dalam.keluar()
+	dek.keluar()
 	aksi.lepas()
 	player.pindah(s, clampf(za, 2.0, 7998.0), rad_to_deg(player.arah), 0.0)
 	peta._antre.clear()
@@ -756,7 +767,9 @@ func _process(delta: float) -> void:
 	rumah.perbarui(delta)
 	belanja.perbarui(delta)
 	peta.kota.dalam.detak(delta)
-	orang.tamu_gedung = peta.kota.dalam.orang(delta, orang.pengali)
+	dek.perbarui(delta)
+	dek.jam = GameState.jam()
+	orang.tamu_gedung = peta.kota.dalam.orang(delta, orang.pengali) + dek.orang(delta, orang.pengali)
 	peta.kota.dalam.jam = GameState.jam()
 	tani.perbarui(delta)
 	rahasia.malam = cahaya.malam
@@ -769,6 +782,8 @@ func _process(delta: float) -> void:
 	var ar := rumah.aksi()
 	if ar.is_empty():
 		ar = tani.aksi()
+	if ar.is_empty():
+		ar = dek.aksi()
 	if ar.is_empty():
 		ar = peta.kota.dalam.aksi()
 	if ar.is_empty():

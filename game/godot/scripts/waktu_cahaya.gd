@@ -344,7 +344,7 @@ var _mata := 0.0                                          # log2 terang yang sud
 
 func _adaptasi(k: Vector3, day: float, dt: float) -> float:
 	var l := lerpf(0.10, 1.0, day) * (1.0 - 0.55 * hutan)
-	if not luar and (di_rumah or TerminalDalam.dalam(k)):
+	if not luar and (di_rumah or TerminalDalam.dalam(k) or DekSkyway.dalam(k)):
 		l = 0.22
 	var t := log(l) / log(2.0)
 	if dt <= 0.0 or dt > 0.5 or luar:

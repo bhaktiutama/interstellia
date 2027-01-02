@@ -4,6 +4,7 @@ render_mode cull_disabled;
 // kedalaman (sinar pandang diteruskan ke lantai, langit-langit, sekat, dan dinding belakang), bukan gambar datar.
 #include "luar.gdshaderinc"
 uniform bool cincin = false;       // true cincin end cap, false dinding lubang Skyway
+uniform vec2 ruang = vec2(0.0);    // rentang u yang diisi aula sungguhan (dek_skyway.gd): kiri tiga dek, kanan dek terbawah
 global uniform vec3 st_garis;
 varying vec3 v_p;
 varying vec3 v_n;
@@ -25,6 +26,7 @@ void fragment() {
 		alb = vec3(0.23, 0.24, 0.25) * (0.85 + 0.3 * h21(floor(c))) * (1.0 - 0.6 * ln) * (0.8 + 0.4 * m.b); nn = tn * 0.6;
 	} else {
 		float dk = floor((d - 5.0) / 17.66), fl = d - 5.0 - dk * 17.66;
+		if (!cincin && u > ruang.x && u < ruang.y && fl >= 2.0 && (v_p.y > 0.0 || dk > 1.5)) discard;
 		if (fl < 2.0) { alb = vec3(0.26, 0.27, 0.29) * (0.8 + 0.4 * m.b); nn = tn; float g = abs(fract(u / 4.5) - 0.5); alb *= 1.0 - 0.6 * smoothstep(0.47, 0.485, g); em = vec3(1.0, 0.75, 0.45) * step(1.75, fl) * step(fract(u / 9.0), 0.35) * 1.2; }
 		else {                                                          // ruang dek 9 x 15,66 x 11 m
 			float lb = 9.0, tg = 15.66, dl = dk > 1.5 ? 16.0 : 11.0; vec2 c = vec2(floor(u / lb), dk); float h = h21(c * 0.73 + (cincin ? 4.0 : 0.0));

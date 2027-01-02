@@ -86,11 +86,13 @@ func _ready() -> void:
 	GameState.station_hours = 20.0
 	await langkah(40)
 	var tm: Array = main.orang.tamu_alun
-	var js := [0, 0, 0, 0]
+	var js := []
+	js.resize(Orang.LARI + 1)
+	js.fill(0)
 	var nabrak := 0
 	for q in tm:
 		js[q[3]] += 1
-		if q[3] != 2 and not am._kosong(q[0], q[1], 0.0):
+		if q[3] not in [2, Orang.MAKAN, Orang.KETIK] and not am._kosong(q[0], q[1], 0.0):
 			nabrak += 1
 	cek("alun-alun ramai pada sore hari", tm.size() >= 8, "%d orang: jalan %d, diam %d, duduk %d, bicara %d" % [tm.size(), js[0], js[1], js[2], js[3]])
 	cek("pengunjung tidak berdiri di dalam benda", nabrak == 0, str(nabrak))

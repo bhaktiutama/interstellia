@@ -34,6 +34,7 @@ var _kol_buang := {}              # indeks kolisi mobil yang sudah pergi dari te
 var _antre: Array = []
 var perabot := PerabotKota.new()
 var _sel_rinci := {}              # id sel yang perabotnya sudah terdaftar di perabot_kota.gd
+var bahan_lubang: ShaderMaterial                         # dinding lubang Skyway; dek_skyway.gd membuka jendelanya
 var kota: KotaDekat               # muka gedung rinci di pusat New York
 var kawasan: Kawasan              # kawasan cyberpunk dan modern future di New York
 var rumah: RumahDekat             # rumah dan garasi rinci di seluruh stasiun
@@ -683,6 +684,7 @@ func _buat_kaca() -> void:
 	bd.set_shader_parameter("panel_n", load("res://assets/luar/T_Lambung_N.png"))
 	bd.set_shader_parameter("panel_m", load("res://assets/luar/T_Lambung_M.png"))
 	dw.material_override = bd
+	bahan_lubang = bd
 	dw.name = "DindingSkyway"
 	dw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dw)

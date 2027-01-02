@@ -16,6 +16,7 @@ const KETIK := 14
 const TEPUK := 15
 const LUKIS := 16
 const LAYAN := 17
+const LARI := 18                                          # berlari di tempat (mesin lari)
 const LAJU_GIAT := [0.23, 0.44, 0.055, 0.13, 0.17, 1.0, 0.12, 0.13]
 enum {Z, S, KURVA, KELILING, KUNJUNG, RUAS, DIAM, PASANGAN}
 
@@ -678,7 +679,10 @@ func _susun(p: Vector2, jam: float, t: float) -> void:
 		var pay: bool = q.size() > 9 and q[9] > 0.5
 		var kl := (5 if ps == 0 else 6) if pay else 0 if ps == 0 else (3 if ps == 2 else (2 if ps == 3 else 1))
 		var rate: float = q[4] / 1.25 if ps == 0 else 0.12
-		if ps >= GITAR:
+		if ps == LARI:
+			kl = 0
+			rate = 1.9
+		elif ps >= GITAR:
 			kl = ps - 2
 			rate = LAJU_GIAT[ps - GITAR]
 		var f: float = q[5] if ps == 0 else fmod(q[5] + t * rate, 1.0)
