@@ -64,6 +64,7 @@ var tamu: Array = []                                       # orang dari luar daf
 var tamu_alun: Array = []                                  # pengunjung alun-alun terdekat (alun_orang.gd), bentuk isinya sama
 var tamu_kawasan: Array = []                               # orang di dua kawasan New York (kawasan_orang.gd); isian ke-10 = membawa payung terbuka
 var tamu_toko: Array = []                                  # penjaga toko tujuan antar (hari_tani.gd)
+var tamu_gedung: Array = []                                # orang di dalam gedung (gedung_dalam.gd)
 var tamu_kini: Array = []                                  # salinan yang dibaca utas kerja; hanya diganti saat utas diam
 var _mm: Array = []
 var _bayang: Array = []

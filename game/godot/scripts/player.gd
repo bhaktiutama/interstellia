@@ -36,6 +36,7 @@ var mobil: Node = null          # mobil parkir yang bisa dikemudikan (mobil.gd)
 var aksi: AksiStasiun = null    # trem, bus, bangku, lift, dek, plakat
 var rahasia: Rahasia = null
 var lompat_kali := 1.0
+var gedung: GedungDalam = null     # lobi dan lantai kantor yang bisa dimasuki
 var belanja: Belanja = null      # toko yang bisa dimasuki
 var tani: HariTani = null        # tidur, peti panen, dan toko tujuan antar
 var rumah: RumahPemain = null   # rumah pemain: gerak di dalam dan aksi E
@@ -123,6 +124,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if rumah and rumah.lakukan():
 				return
 			if tani and tani.lakukan():
+				return
+			if gedung and gedung.lakukan():
 				return
 			if belanja and belanja.lakukan():
 				return
@@ -271,6 +274,13 @@ func _jalan(delta: float) -> void:
 		if rumah.langkah(delta, global_basis * arah_tombol() * jalan):
 			_tadi_pijak = true
 			_tegakkan()
+			return
+	if gedung and (berpijak or not gedung.kini.is_empty()) and belanja.kini.is_empty():
+		var jalan := WALK if Input.is_physical_key_pressed(KEY_SHIFT) else (2.6 if not gedung.kini.is_empty() else RUN)
+		if gedung.langkah(delta, global_basis * arah_tombol() * jalan):
+			_tadi_pijak = true
+			_tegakkan()
+			_kepala(delta)
 			return
 	if belanja and (berpijak or not belanja.kini.is_empty()):
 		var jalan := WALK if Input.is_physical_key_pressed(KEY_SHIFT) or not belanja.kini.is_empty() else RUN

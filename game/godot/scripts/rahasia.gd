@@ -384,7 +384,7 @@ func _ikut(dt: float) -> void:
 func _terbang(dt: float) -> void:
 	if _kertas.is_empty():
 		_jeda_kertas -= dt
-		if _jeda_kertas < 0.0 and pemain.berpijak and pemain.kendaraan == null and pemain.belanja.kini.is_empty() and (pemain.rumah == null or pemain.rumah.kini == null):
+		if _jeda_kertas < 0.0 and pemain.berpijak and pemain.kendaraan == null and pemain.belanja.kini.is_empty() and pemain.gedung.kini.is_empty() and (pemain.rumah == null or pemain.rumah.kini == null):
 			var k := Stasiun.koord(pemain.global_position)
 			var ah: float = pemain.arah + randf_range(-0.5, 0.5)
 			var e := Vector2(k.x + sin(ah) * 5.0, k.y + cos(ah) * 5.0)

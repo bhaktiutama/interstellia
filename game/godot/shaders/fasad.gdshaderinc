@@ -53,7 +53,7 @@ Tata tata(int g, int n, float W, float H, float p1, float p2, bool atas, int kw)
 	float k1 = acak(n, 1); float k2 = acak(n, 2); int pola = int(acak(n, 3) * 4.0); int q = int(k1 * 4.0);
 	Tata t = Tata(3.2, 3.0, vec4(0.2, 0.8, 0.3, 0.82), 0.0, 6, 0.4);
 	if (g == 1) {
-		t.fh = 3.6 + 0.8 * k2; t.nyala = 0.35;
+		t.fh = 3.6 + 0.8 * k2; t.nyala = 0.35; t.ds = H > 12.0 && !atas ? 4.6 : 0.0;      // menara kaca yang berdiri di tanah: lobi setinggi 4,6 m yang bisa dimasuki
 		if (pola == 0) { t.bay = q == 0 ? 1.2 : q == 1 ? 1.5 : q == 2 ? 1.8 : 2.4; t.lapis = 8; t.jd = vec4(0.0167, 0.9833, 0.2375, 0.965); }
 		else if (pola == 1) { t.bay = q < 2 ? 3.0 : 2.4; t.lapis = 7; t.jd = vec4(0.013, 0.987, 0.22, 0.90); }
 		else if (pola == 2) { t.bay = q < 2 ? 2.4 : 3.0; t.lapis = 6; t.jd = vec4(0.12, 0.88, 0.22, 0.88); }

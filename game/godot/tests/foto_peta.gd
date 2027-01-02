@@ -200,6 +200,35 @@ func _ready() -> void:
 				main.player.arah = atan2(ar2.dot(Vector3(up2.y, -up2.x, 0.0)), ar2.z)
 				main.player._tegakkan()
 				main.player.angguk(deg_to_rad(float(qm[4]) if qm.size() > 4 else -6.0))
+		if a.has("--lobi"):                    # --lobi 1:0:1.5:180:-8 = di dalam gedung berlobi terdekat: perhentian lift, x dan z di kerangka lantai (x 999 = depan lift), arah (0 = menghadap ke dalam), angguk
+			var qa := String(ambil.call("--lobi", "0")).split(";")
+			var qm := qa[mini(_no_masuk, qa.size() - 1)].split(":")
+			_no_masuk += 1
+			var gd: GedungDalam = main.peta.kota.dalam
+			main.peta.kota.perbarui(main.player.global_position, true)
+			gd.perbarui(0.0, main.player.global_position, KotaDekat.jarak_toko, main.peta.kota._aktif.keys(), main.peta.kota._lobi)
+			var g := gd._dekat(main.player.global_position, 60.0)
+			if not g.is_empty():
+				var tr_: Transform3D = g["L"]["tr"]
+				var continue_ := false
+				if int(qm[0]) < 0:                                # -1:x:jarak = berdiri di luar pintu
+					gd.keluar()
+					var kl := Stasiun.koord(tr_ * Vector3(g["r"]["px"] + float(qm[1]), 0, float(qm[2])))
+					var ke := -tr_.basis.z
+					var at := Stasiun.atas(tr_.origin)
+					main.player.pindah(kl.x, kl.y, rad_to_deg(atan2(ke.dot(Vector3(at.y, -at.x, 0.0)), ke.z)))
+					gd.lantai = g["L"]
+				else: gd.taruh(g, mini(int(qm[0]), gd.perhentian(g).size() - 1), Vector2(float(qm[1]), float(qm[2])) if float(qm[1]) < 900.0 else Vector2(1e9, 0))
+				var bs: Basis = gd.lantai["tr"].basis
+				var ar2 := -bs.z * cos(deg_to_rad(float(qm[3]))) + bs.x * sin(deg_to_rad(float(qm[3])))
+				var up2 := Stasiun.atas(main.player.global_position)
+				main.player.arah = atan2(ar2.dot(Vector3(up2.y, -up2.x, 0.0)), ar2.z)
+				main.player._tegakkan()
+				main.player.angguk(deg_to_rad(float(qm[4]) if qm.size() > 4 else -6.0))
+				if int(qm[0]) < 0:
+					gd.lantai = {}
+					continue_ = true
+				if not continue_: print("LOBI ", gd.lantai["tema"], " ", gd.lantai["nx"], "x", gd.lantai["nz"], " W ", gd.lantai["W"] * 2.0, " D ", gd.lantai["D"], " ", gd.lantai["sel"], " henti ", gd.perhentian(g).map(func(h): return [h["nama"], h.get("nomor", 1)]))
 		if a.has("--parkir"):                  # motor terparkir di depan kamera, --jarak meter
 			var pm = main.player
 			var arah0: float = pm.arah

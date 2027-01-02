@@ -179,6 +179,9 @@ func _susun_langit() -> void:
 	add_child(belanja)
 	belanja.pasang(peta, player)
 	belanja.pesan.connect(_say)
+	peta.kota.dalam.pemain = player
+	peta.kota.dalam.pesan.connect(_say)
+	player.gedung = peta.kota.dalam
 	rahasia = Rahasia.new()
 	rahasia.name = "Rahasia"
 	add_child(rahasia)
@@ -388,6 +391,7 @@ func ke_tempat(kunci: String) -> void:
 				mobil.turun(true)
 			rumah._keluar()
 			belanja.keluar()
+			peta.kota.dalam.keluar()
 			aksi.lepas()
 			player.pindah(q["s"], q["za"], q["hd"], q["pt"])
 			peta._antre.clear()
@@ -404,6 +408,7 @@ func ke_titik(s: float, za: float) -> void:
 		mobil.turun(true)
 	rumah._keluar()
 	belanja.keluar()
+	peta.kota.dalam.keluar()
 	aksi.lepas()
 	player.pindah(s, clampf(za, 2.0, 7998.0), rad_to_deg(player.arah), 0.0)
 	peta._antre.clear()
@@ -750,6 +755,9 @@ func _process(delta: float) -> void:
 	rumah.sudut_putar = cahaya._sudut
 	rumah.perbarui(delta)
 	belanja.perbarui(delta)
+	peta.kota.dalam.detak(delta)
+	orang.tamu_gedung = peta.kota.dalam.orang(delta, orang.pengali)
+	peta.kota.dalam.jam = GameState.jam()
 	tani.perbarui(delta)
 	rahasia.malam = cahaya.malam
 	if not menyiapkan:
@@ -761,6 +769,8 @@ func _process(delta: float) -> void:
 	var ar := rumah.aksi()
 	if ar.is_empty():
 		ar = tani.aksi()
+	if ar.is_empty():
+		ar = peta.kota.dalam.aksi()
 	if ar.is_empty():
 		ar = belanja.aksi()
 	if ar.is_empty():

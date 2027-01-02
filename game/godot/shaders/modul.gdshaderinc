@@ -56,6 +56,12 @@ void vertex() {
 #ifndef KACA_TOKO
 	if (jenis == 1 && (v_k == 3 || (VERTEX.z < -0.955 && NORMAL.z > 0.9)) && (v_i.w & 4) != 0 && distance(MODEL_MATRIX[3].xyz, titik_toko) < jarak_toko) p = vec3(0.0);
 #endif
+	if (jenis == 1 && acuan.x < 3.0 && jarak_toko > 0.0) {              // lobi (gedung_dalam.gd): kaca dekat digambar terpisah, dan di petak pintu kaca bawah serta ambangnya dilepas
+#ifdef KACA_TOKO
+		if (distance(MODEL_MATRIX[3].xyz, titik_toko) >= jarak_toko) p = vec3(0.0);
+#endif
+		if ((v_i.w & 8) != 0 && distance(MODEL_MATRIX[3].xyz, titik_toko) < jarak_toko && ((v_k == 3 && VERTEX.y < 2.56) || (v_k == 4 && VERTEX.y < 0.101))) p = vec3(0.0);
+	}
 	v_T = normalize(MODEL_MATRIX[0].xyz); v_U = normalize(MODEL_MATRIX[1].xyz); v_Z = normalize(MODEL_MATRIX[2].xyz);
 	VERTEX = p; v_q = p.xy; v_dunia = (MODEL_MATRIX * vec4(p, 1.0)).xyz; v_naik = max(R_ST - length(MODEL_MATRIX[3].xy) - c.y, 0.0);
 }

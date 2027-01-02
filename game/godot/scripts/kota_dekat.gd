@@ -48,7 +48,14 @@ var _bahan := {}
 var _hadap := Vector3(1e9, 0, 0)
 var _toko := {}                                           # sel -> Array[Dictionary] toko yang boleh berisi sungguhan (toko_isi.gd)
 var isi: TokoIsi
+var _lobi := {}                                           # sel -> Array[Dictionary] gedung berlobi (gedung_dalam.gd)
+var dalam: GedungDalam
 var _hadap_n := -1
+
+
+## Pemain tidak sedang di dalam toko atau gedung.
+func di_jalan(main) -> bool:
+	return main.belanja.kini.is_empty() and dalam.kini.is_empty()
 
 
 static func acak(n: int, k: int) -> float:
@@ -272,6 +279,10 @@ func _muat_modul() -> void:
 	isi.name = "TokoIsi"
 	add_child(isi)
 	isi.siap(_mesh, _bahan)
+	dalam = GedungDalam.new()
+	dalam.name = "GedungDalam"
+	add_child(dalam)
+	dalam.siap(self, _mesh, _bahan)
 
 
 # ---------- aturan tata letak, sama dengan tata() di fasad.gdshaderinc ----------
@@ -331,6 +342,7 @@ static func tata(g: int, n: int, w: float, t: float, p1: float, atas: bool, kw :
 	match g:
 		1:
 			fh = 3.6 + 0.8 * k2
+			ds = 4.6 if t > 12.0 and not atas else 0.0            # menara kaca yang berdiri di tanah: lobi yang bisa dimasuki
 			match pola:
 				0: bay = [1.2, 1.5, 1.8, 2.4][q]; lb = 8
 				1: bay = 3.0 if q < 2 else 2.4; lb = 7
@@ -395,6 +407,7 @@ static func nomor_toko(x: Gd, arah: int, i: int) -> int:
 func _hitung(sel: Vector2i) -> void:
 	var out := {}                                             # [nama, pita] -> PackedFloat32Array
 	var daftar_toko: Array[Dictionary] = []
+	var daftar_lobi: Array[Dictionary] = []
 	var kb := PackedByteArray()
 	kb.resize(16)
 	var tulis := func(nm: String, x: Gd, sisi: Array, u: float, y: float, a: Vector2, w: float, bi: int, fi: int, lb: int, z := 0.0, c := Color(-1, 0, 0)) -> void:
@@ -412,6 +425,7 @@ func _hitung(sel: Vector2i) -> void:
 		var atas := x.naik > 1.0
 		var denah := TokoIsi.denah(self, x, no) if (x.g == 12 or x.g == 2) and not atas else {}
 		var data_toko := {}
+		var lb_ := GedungDalam.rencana(self, x, no)
 		# muka: [arah kanan, arah keluar, jarak bidang, nomor arah, lebar, nomor muka versi web, geser nomor toko]
 		for q in [[Vector3.RIGHT, Vector3.BACK, x.d * 0.5, 0, x.w, 2, 0], [Vector3.LEFT, Vector3.FORWARD, x.d * 0.5, 1, x.w, 1, 16], [Vector3.FORWARD, Vector3.RIGHT, x.w * 0.5, 2, x.d, 4, 32], [Vector3.BACK, Vector3.LEFT, x.w * 0.5, 3, x.d, 3, 48]]:
 			var w: float = q[4]
@@ -478,10 +492,17 @@ func _hitung(sel: Vector2i) -> void:
 						if i == e[0] and _tertutup(x.s + p.x, x.za + p.z, no) - x.naik < 1.0:
 							sudut |= e[2]
 					var kt := Vector2i(q[3], i)
-					tulis.call(nm, x, q, u, 0.0, Vector2(lt, ds), w, si, sudut | (4 if denah.has(kt) else 0), lm)
+					tulis.call(nm, x, q, u, 0.0, Vector2(lt, ds), w, si, sudut | (4 if denah.has(kt) else 0) | GedungDalam.bendera(lb_, kt), lm)
+					if GedungDalam.bendera(lb_, kt) > 0:
+						var semua: PackedFloat32Array = out[[nm, int(floor(x.naik / PITA)), q[3] if absf(x.tr.basis.z.z) > 0.999 else 4]]
+						var satu := semua.slice(semua.size() - 20)
+						lb_["data"].append_array(satu)
+						lb_["titik"].append(Vector3(satu[3], satu[7], satu[11]))
 					if denah.has(kt):
 						var semua: PackedFloat32Array = out[[nm, int(floor(x.naik / PITA)), q[3] if absf(x.tr.basis.z.z) > 0.999 else 4]]
 						data_toko[kt] = semua.slice(semua.size() - 20)
+		if not lb_.is_empty() and not lb_["titik"].is_empty():
+			daftar_lobi.append(lb_)
 		for kt: Vector2i in denah:
 			if denah[kt]["jenis"] == "ikut":
 				continue
@@ -492,6 +513,7 @@ func _hitung(sel: Vector2i) -> void:
 	_kunci.lock()
 	_jadi[sel] = out
 	_toko[sel] = daftar_toko
+	_lobi[sel] = daftar_lobi
 	_kunci.unlock()
 
 
@@ -569,6 +591,7 @@ func perbarui(p: Vector3, tunggu := false) -> void:
 				var hd: Vector2 = n.get_meta("hadap")
 				n.visible = [k.y, -k.y, s, -s, 0.0][int(hd.x)] + lg > hd.y
 		isi.perbarui(p, _aktif.keys(), _toko, jarak_toko)
+		dalam.perbarui(0.0, p, jarak_toko, _aktif.keys(), _lobi)
 	var a := int(floor(s / SEL))
 	var b := int(floor(k.y / SEL))
 	for i in range(-4, 5):

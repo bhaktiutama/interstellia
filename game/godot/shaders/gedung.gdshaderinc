@@ -32,7 +32,8 @@ void vertex() {
 	bool rmh = int(v_g.x + 0.5) == 3 || int(v_g.x + 0.5) == 9; if (rmh && kd >= 1024) ks = max(susut, 0.22);
 	if (kd >= 1024 && (int(v_g.x + 0.5) == 4 || int(v_g.x + 0.5) == 10) && ((v_uk.x < 1.3 && v_uk.z < 1.3) || (v_uk.y < 1.4 && naik > 5.0 && min(v_uk.x, v_uk.z) < 1.8) || (v_uk.y <= 3.6 && naik > 1.0 && max(v_uk.x, v_uk.z) <= 6.2))) VERTEX *= 0.0;
 	if (ks > 0.0 && UV.x < 0.5 && (susut > 0.0 || NORMAL.y < 0.8)) VERTEX.xz *= max(vec2(1.0) - 2.0 * ks / v_uk.xz, vec2(0.02));
-	if (kd >= 1024 && susut == 0.0 && naik < 1.0 && VERTEX.y < 0.5) { int gt = int(v_g.x + 0.5); float dt = gt == 12 ? 4.2 : gt == 2 ? 3.6 : 0.0; if (dt > 0.0 && v_uk.y > dt + 1.0) VERTEX.y = dt / v_uk.y; }      // lantai toko kosong: isinya digambar toko_isi.gd
+	if (kd >= 1024 && susut == 0.0 && naik < 1.0 && VERTEX.y < 0.5) { int gt = int(v_g.x + 0.5); float dt = gt == 12 ? 4.2 : gt == 2 ? 3.6 : gt == 13 ? 5.0 : gt == 11 || (gt == 1 && v_uk.y > 12.0) ? 4.6 : gt == 0 && v_uk.y > 12.0 ? 4.4 : 0.0; if (dt > 0.0 && v_uk.y > dt + 1.0) VERTEX.y = dt / v_uk.y; }      // lantai toko kosong: isinya digambar toko_isi.gd
+	if (COLOR.r < -0.5) VERTEX *= 0.0;      // pemain di lantai atas gedung ini (gedung_dalam.gd): kotaknya dilepas supaya jendelanya tembus
 	v_T = normalize(MODEL_MATRIX[0].xyz); v_U = normalize(MODEL_MATRIX[1].xyz);
 	v_dunia = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	VERTEX = bayang_jauh(VERTEX, v_dunia, MODEL_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
