@@ -30,7 +30,7 @@ G.TEMA["dek"] = dict(lobi=(TERASO, 1.5, (255, 255, 255), 0.5), kantor=(OAK, 1.5,
                      kayu=(OAK, (255, 250, 240)), meja=(PLESTER, (252, 250, 246)), kain=[(206, 200, 188), (196, 104, 62), (64, 110, 118), (226, 176, 92)], kursi=(216, 218, 220), plafon=(PLAFON_K, 1.5, (255, 255, 255)), plafon_k=(PLAFON_K, 1.5, (255, 252, 246)),
                      lampu=(255, 238, 214), garis=(255, 206, 140), kuat=1.0, layar=[1, 5, 3, 7, 4], lukis=[24, 25, 26, 27], permadani=41, dinding=(PLESTER, 1.5, (244, 243, 240)), pot=(236, 234, 228))
 RUAS = ["tangga1", "tangga2", "tangga3", "tangga4", "taman", "kolam", "kafe", "panjat", "gim", "rumah_a", "rumah_b", "teras", "hidro", "lab", "teropong", "arsip", "loket", "tunggu", "gerbang1", "gerbang2", "kargo", "ujung"]
-LAIN = ["jembatan", "kabin", "poros", "sumur", "kios", "tabung"]
+LAIN = ["jembatan", "kabin", "poros", "sumur", "kios", "tabung", "bengkel"]
 LANTAI = {"taman": (OAK, 1.5, (236, 226, 210), 0.2), "kolam": (UBIN, 1.5, (226, 240, 242), 0.45), "kafe": (OAK, 1.5, (255, 248, 236), 0.3), "panjat": (KARPET_T, 1.0, (255, 255, 255), 0.0), "gim": (HITAM, 1.5, (255, 255, 255), 0.12), "rumah_a": (TERASO, 1.5, (250, 244, 234), 0.35),
           "rumah_b": (TERASO, 1.5, (250, 244, 234), 0.35), "teras": (OAK, 1.5, (246, 234, 216), 0.25), "hidro": (UBIN, 1.5, (236, 242, 236), 0.4), "lab": (UBIN, 1.5, (246, 248, 250), 0.5), "teropong": (KARPET, 1.0, (210, 220, 240), 0.0), "arsip": (UBIN, 1.5, (236, 240, 246), 0.5),
           "kargo": (BETON, 1.5, (255, 255, 255), 0.2)}
@@ -615,7 +615,7 @@ def rumah(s, kiri, warna, no):
             p = [(x, 0, zf + 0.14), (x, 0, DZ), (x, 3.14, DZ), (x, 3.14, zf + 0.14)]
             s.ubin([p[1], p[0], p[3], p[2]] if sg < 0 else p, PLESTER, 1.5, np.array(warna) * 0.5 + 125, 0.6)
         for x, z in ((-2.6, 7.3), (0.4, 7.4), (2.8, 7.2), (-2.4, 9.8), (2.6, 9.8)):
-            s.bubut(x, z, [(0.001, 3.10), (0.14, 3.10), (0.15, 3.135)][::-1], (255, 226, 180), 16, nyala=2.6), s.sinar(x, 2.9, z, 42, (255, 222, 176), 0.2)
+            s.bubut(x, z, [(0.001, 3.10), (0.14, 3.10), (0.15, 3.135)][::-1], (255, 226, 180), 16, nyala=2.6), s.sinar(x, 2.9, z, 76, (255, 222, 176), 0.2)
         # sekat kamar tidur
         s.kotak(-a * 0.55 - 0.05, -a * 0.55 + 0.05, 0, 3.14, 8.3, DZ, np.array(warna) * 0.4 + 145, PLESTER, sisi="fkb", ukur=1.5)
     dapur(s, *sorted((a * 0.35, a * 3.9)), DZ, [(96, 128, 116), (190, 110, 76), (70, 96, 120)][no % 3])
@@ -628,7 +628,7 @@ def rumah(s, kiri, warna, no):
     for x in (-3.0, 0.0, 3.0):                                     # lampu dinding luar: muka rumah terang rata
         s.sinar(x, 2.9, 3.9, 62, (255, 232, 200), 0.5), s.sinar(x, 5.6, 4.0, 46, (255, 236, 210), 0.5)
     # teras
-    s.bangku(-a * 2.1, 5.25, math.pi, 1.6), s.pot(-a * 3.6, 5.2, 0.24, 0.42, (196, 104, 62), 1.2), s.pot(a * 3.1, 5.25, 0.26, 0.45, tinggi=1.3), s.pot(a * 0.9, 5.3, 0.18, 0.34, (64, 110, 118), 0.8, 1), s.bak(-a * 2.1 - 1.7, -a * 2.1 + 1.7, 3.0, 3.35, 0.4, n=34, tinggi=0.4, jenis=1)
+    s.bangku(-a * 2.1, 5.25, math.pi, 1.6), s.pot(-a * 3.9, 4.85, 0.24, 0.42, (196, 104, 62), 1.1), s.pot(a * 3.1, 4.85, 0.26, 0.45, tinggi=1.15), s.pot(a * 0.9, 5.3, 0.18, 0.34, (64, 110, 118), 0.8, 1), s.bak(-a * 2.1 - 1.7, -a * 2.1 + 1.7, 3.0, 3.35, 0.4, n=34, tinggi=0.4, jenis=1)
     s.sepeda_kecil(a * 3.4, 4.2) if False else None
     s.segi([(a * 1.9 - 0.5, 0.012, zf - 0.75), (a * 1.9 + 0.5, 0.012, zf - 0.75), (a * 1.9 + 0.5, 0.012, zf - 0.15), (a * 1.9 - 0.5, 0.012, zf - 0.15)], KARPET, (190, 130, 90))
     s.orang += [["berdiri", a * 2.6, 9.7, 20], ["berdiri", a * 1.9, 4.5, 200]]
@@ -644,7 +644,7 @@ def rumah(s, kiri, warna, no):
                 s.ubin([p[1], p[0], p[3], p[2]] if sg < 0 else p, PLESTER, 1.5, np.array(w2) * 0.5 + 125, 0.6)
             s.segi([(-LX + 0.28, 0.005, DZ), (LX, 0.005, DZ), (LX, 3.14, DZ), (-LX + 0.28, 3.14, DZ)][0:0] or [(-LX + 0.28, 0.0, DZ - 0.01), (LX, 0.0, DZ - 0.01), (LX, 3.14, DZ - 0.01), (-LX + 0.28, 3.14, DZ - 0.01)], PLESTER, np.array(w2) * 0.5 + 125, bagi=0.75)
             for x in (-2.8, 0.0, 2.8):
-                s.bubut(x, 9.7, [(0.15, 3.135), (0.14, 3.10), (0.001, 3.10)], (255, 226, 180), 16, nyala=2.6), s.sinar(x, 2.9, 9.7, 46, (255, 222, 176), 0.2)
+                s.bubut(x, 9.7, [(0.15, 3.135), (0.14, 3.10), (0.001, 3.10)], (255, 226, 180), 16, nyala=2.6), s.sinar(x, 2.9, 9.7, 88, (255, 222, 176), 0.2)
         ranjang(s, a * 3.1, 9.75, 1.1, 0.0, s.t["kain"][no % 4]), s.meja_kerja(a * 0.6, 10.35, 1 if False else -1, 1.3, 0.65, layar=1) if False else s.rak_kecil(a * 1.6, 10.75)
         s.sofa(-0.4 * a, 10.4, 1.7, math.pi, s.t["kain"][(no + 3) % 4], 2), s.pot(-a * 4.0, 10.5, 0.2, 0.36, tinggi=1.0)
         s.pot(a * 3.9, 7.9, 0.2, 0.36, (196, 104, 62), 0.9), s.bangku(a * 1.6, 7.85, math.pi, 1.5, False), s.orang.append(["berdiri", -a * 2.0, 7.2, 190])
@@ -1132,6 +1132,135 @@ def ujung(s):
             s.sinar(sg * 3.5, 7.0, z, 520, s.t["lampu"], 0.8), s.sinar(sg * 2.5, 2.6, z, 60, s.t["lampu"], 0.5)
 
 
+def bengkel(s):
+    """Ruang kerja kecil 6 x 6 m tanpa jendela, pintunya di tengah sisi z 0. Lihat docs/app/SPOILER-rahasia.md."""
+    X, D, T = 3.0, 6.0, 2.85
+    k, tx, q = s.t["kayu"][1], s.t["kayu"][0], s.r
+    hg = (255, 206, 150)
+    s.ke_kilap = 0.12
+    s.ubin([(-X, 0, 0), (X, 0, 0), (X, 0, D), (-X, 0, D)], WALNUT, 1.5, (255, 240, 226), 0.5)
+    s.ke_kilap = 0.0
+    w = (226, 206, 176)
+    s.ubin([(-X, 0, D), (X, 0, D), (X, T, D), (-X, T, D)], PLESTER, 1.5, w, 0.4), s.ubin([(-X, 0, 0), (-X, 0, D), (-X, T, D), (-X, T, 0)], PLESTER, 1.5, w, 0.4), s.ubin([(X, 0, D), (X, 0, 0), (X, T, 0), (X, T, D)], PLESTER, 1.5, w, 0.4)
+    for a, b, y0 in ((X, 0.5, 0), (-0.5, -X, 0), (0.5, -0.5, 2.1)):
+        s.ubin([(a, y0, 0), (b, y0, 0), (b, T, 0), (a, T, 0)], PLESTER, 1.5, w, 0.4)
+    s.ubin([(-X, T, D), (X, T, D), (X, T, 0), (-X, T, 0)], OAK, 1.5, (214, 196, 170), 0.5)
+    for z in (1.0, 2.6, 4.2, 5.6):
+        s.kotak(-X, X, T - 0.16, T, z - 0.07, z + 0.07, (150, 118, 86), OAK, sisi="fpu", bagi=0.7)
+    for a in ((-X, -0.62), (0.62, X)):
+        s.kotak(a[0], a[1], 0, 0.12, 0.0, 0.02, (110, 80, 58), OAK, sisi="pt")
+    s.kotak(-X, X, 0, 0.12, D - 0.02, D, (110, 80, 58), OAK, sisi="ft")
+    for a, b in ((-0.62, -0.5), (0.5, 0.62)):                      # kusen; yang kanan memuat tanda tinggi badan
+        s.kotak(a, b, 0, 2.2, -0.02, 0.05, (150, 118, 86), OAK, sisi="pkb", bagi=0.5)
+    s.kotak(-0.62, 0.62, 2.1, 2.2, -0.02, 0.05, (150, 118, 86), OAK, sisi="pu")
+    s.segi([(0.86, 0.72, 0.03), (0.64, 0.72, 0.03), (0.64, 1.60, 0.03), (0.86, 1.60, 0.03)], bagian(37, 0, 0, 0.25, 1), bagi=0.3)
+    s.kotak(-0.48, 0.48, 0.02, 2.08, -0.05, -0.01, (64, 112, 108), PLESTER, sisi="p", bagi=0.5), s.kotak(0.34, 0.40, 1.0, 1.05, -0.01, 0.05, (206, 176, 110), LOGAM, sisi="pkbtu")
+    with s.satu():                                                 # meja kerja sepanjang dinding belakang
+        s.ke_kilap = 0.15
+        s.kotak(-2.9, 1.5, 0.84, 0.90, 5.2, 5.98, (170, 128, 88), OAK, sisi="fkbtu", bagi=0.5)
+        s.ke_kilap = 0.0
+        for x in (-2.8, -0.9, 1.4):
+            s.kotak(x - 0.05, x + 0.05, 0, 0.84, 5.28, 5.38, (120, 88, 60), OAK, sisi="fpkb")
+        s.kotak(-2.8, 1.4, 0.22, 0.26, 5.35, 5.95, (140, 104, 72), OAK, sisi="ft", bagi=0.7)
+        for i in range(9):
+            x = -2.6 + i * 0.45
+            h = q.uniform(0.16, 0.34)
+            s.kotak(x - 0.16, x + 0.16, 0.26, 0.26 + h, 5.45, 5.85, [(196, 104, 62), (64, 110, 118), (206, 176, 92), (150, 130, 110)][i % 4], PLESTER, sisi="fkbt")
+    s.bingkai(-0.55, 0.75, 1.15, 2.45, D, g(38), c=(90, 66, 48)), s.bingkai(-2.75, -0.85, 1.20, 2.35, D, bagian(37, 0.26, 0.0, 1, 1), c=(90, 66, 48))
+    with s.satu():                                                 # benda setengah jadi
+        for i, x in enumerate((-2.55, -2.3, -2.05)):               # patung penerbang kecil: tanah liat, putih, setengah dicat
+            c = [(196, 150, 116), (240, 238, 232), (240, 238, 232)][i]
+            s.bubut(x, 5.62, [(0.045, 0.90), (0.05, 0.94), (0.045, 1.00), (0.03, 1.015)], c, 12), s.bubut(x, 5.62, [(0.02, 1.01), (0.045, 1.03), (0.05, 1.06), (0.035, 1.09), (0.001, 1.10)], c, 12)
+            for a in (-0.055, 0.055):
+                s.balok((x + a * 0.8, 0.985, 5.62), (x + a * 1.5, 1.03 if a > 0 else 0.94, 5.60), 0.018, 0.018, c)
+            if i == 2:
+                s.kotak(x - 0.028, x + 0.028, 1.04, 1.075, 5.565, 5.575, (230, 160, 60), sisi="fkbtu"), s.kotak(x - 0.02, x + 0.02, 0.965, 0.985, 5.565, 5.575, (214, 120, 62), sisi="fkbtu")
+        for i, c in enumerate(((214, 120, 62), (240, 238, 232), (64, 110, 118), (230, 180, 70))):
+            s.bubut(-1.78 + i * 0.09, 5.72 - 0.05 * (i % 2), [(0.03, 0.90), (0.03, 0.96), (0.026, 0.96), (0.001, 0.95)], c, 10)
+        s.bubut(-1.45, 5.55, [(0.17, 0.90), (0.19, 0.94), (0.19, 0.99), (0.12, 1.03), (0.001, 1.04)], (232, 234, 236), 22, tx=PLESTER)      # badan robot penyapu, telinganya masih tergeletak
+        for a in (0.0, 0.16):
+            s.dua([(-1.18 + a, 0.905, 5.42), (-1.08 + a, 0.905, 5.44), (-1.12 + a, 0.91, 5.56), (-1.13 + a, 0.91, 5.56)], PUTIH, (232, 150, 140))
+        for i in range(6):
+            s.bubut(-1.56 + i * 0.045, 5.28 + 0.03 * (i % 2), [(0.008, 0.90), (0.008, 0.91), (0.001, 0.912)], (206, 176, 110), 6)
+        s.bubut(-0.62, 5.62, [(0.07, 0.90), (0.12, 0.93), (0.12, 0.98), (0.07, 1.02), (0.05, 1.03), (0.075, 1.07), (0.07, 1.12), (0.001, 1.15)], (250, 206, 60), 18), s.kotak(-0.63, -0.61, 1.07, 1.085, 5.50, 5.55, (236, 120, 40), sisi="fkbtu")
+        s.bubut(0.98, 5.60, [(0.085, 0.90), (0.09, 0.92), (0.09, 1.10), (0.07, 1.13), (0.07, 1.16), (0.001, 1.165)], (210, 226, 220), 18, nyala=0.25)      # stoples kunang-kunang
+        for i in range(16):
+            a, r = q.uniform(0, 6.28), q.uniform(0.02, 0.10)
+            y = q.uniform(0.95, 1.30)
+            s.bubut(0.98 + r * math.sin(a), 5.60 + r * math.cos(a), [(0.001, y - 0.007), (0.007, y), (0.001, y + 0.007)], (255, 236, 130), 6, nyala=6.0)
+        s.sinar(0.98, 1.10, 5.45, 5, (255, 232, 130), 0.06)
+        for i in range(7):                                         # alat di meja
+            s.balok((0.2 + i * 0.06, 0.905, 5.34), (0.22 + i * 0.06, 0.905, 5.34 + 0.12 + 0.03 * (i % 3)), 0.012, 0.012, [(206, 110, 70), (190, 194, 200), (230, 190, 80)][i % 3])
+        s.bubut(-0.05, 5.80, [(0.09, 0.90), (0.09, 0.915), (0.012, 0.92), (0.012, 1.30)], (64, 112, 108), 16), s.balok((-0.05, 1.30, 5.80), (-0.22, 1.42, 5.56), 0.016, 0.016, (64, 112, 108)), s.bubut(-0.24, 5.54, [(0.10, 1.33), (0.05, 1.45), (0.001, 1.46)], (64, 112, 108), 16), s.bubut(-0.24, 5.54, [(0.001, 1.335), (0.095, 1.332)], (255, 232, 196), 14, nyala=3.5)
+        s.sinar(-0.24, 1.28, 5.52, 22, hg, 0.08)
+    with s.satu():                                                 # papan sambungan telepon di dinding kiri
+        s.kotak(-X, -X + 0.34, 0.72, 2.05, 1.7, 3.3, (120, 86, 60), WALNUT, sisi="fpbt", bagi=0.5)
+        x = -X + 0.345
+        s.segi([(x, 0.95, 1.75), (x, 0.95, 3.25), (x, 2.0, 3.25), (x, 2.0, 1.75)], g(59), (255, 246, 230), bagi=0.5)
+        s.kotak(-X, -X + 0.62, 0.70, 0.76, 1.66, 3.34, (150, 110, 78), OAK, sisi="fpbtu", bagi=0.5), s.kotak(-X, -X + 0.5, 0.0, 0.70, 1.75, 1.83, (120, 88, 60), OAK, sisi="fpb"), s.kotak(-X, -X + 0.5, 0.0, 0.70, 3.17, 3.25, (120, 88, 60), OAK, sisi="fpb")
+        for i in range(11):                                        # kabel sambungan menjuntai
+            z0, z1 = 1.9 + q.uniform(0, 1.2), 1.9 + q.uniform(0, 1.2)
+            y0, y1 = q.uniform(1.2, 1.75), q.uniform(1.2, 1.75)
+            c = [(206, 70, 50), (64, 110, 118), (230, 190, 80), (230, 228, 220)][i % 4]
+            p = [np.array([x + 0.01 + 0.10 * math.sin(math.pi * t), y0 * (1 - t) + y1 * t - 0.36 * math.sin(math.pi * t), z0 * (1 - t) + z1 * t]) for t in np.linspace(0, 1, 9)]
+            for a, b in zip(p[:-1], p[1:]):
+                s.balok(a, b, 0.010, 0.010, c)
+        s.bubut(-X + 0.42, 2.5, [(0.05, 0.76), (0.05, 0.80), (0.02, 0.82)], (30, 30, 34), 12), s.balok((-X + 0.42, 0.86, 2.38), (-X + 0.42, 0.86, 2.62), 0.035, 0.03, (30, 30, 34))
+        s.sinar(-X + 1.1, 2.1, 2.5, 46, hg, 0.15)
+    s.kursi_kafe(-1.95, 2.5, -math.pi / 2)
+    with s.satu():                                                 # rak kaleng dan gulungan kain balon di kanan
+        for y in (0.5, 1.0, 1.5, 2.0):
+            s.kotak(X - 0.34, X, y, y + 0.03, 3.3, 5.0, (150, 110, 78), OAK, sisi="fpktu", bagi=0.6)
+        for z in (3.3, 4.97):
+            s.kotak(X - 0.34, X, 0, 2.3, z, z + 0.03, (150, 110, 78), OAK, sisi="fpkt", bagi=0.6)
+        for j, y in enumerate((0.53, 1.03, 1.53)):
+            for i in range(13):
+                if q.random() < 0.2:
+                    continue
+                c = [(150, 200, 214), (206, 110, 70), (96, 120, 160), (230, 230, 224), (240, 200, 90), (110, 80, 64)][(i + j * 2) % 6]
+                s.bubut(X - 0.18 + q.uniform(-0.03, 0.03), 3.42 + i * 0.12, [(0.032, y), (0.035, y + 0.01), (0.035, y + 0.11), (0.028, y + 0.12), (0.001, y + 0.12)], c, 10, tx=LOGAM)
+        for i in range(5):
+            s.ke_lunak = False
+            s.balok((X - 0.25 - 0.10 * (i % 2), 0.12 + 0.19 * (i // 2), 3.45), (X - 0.25 - 0.10 * (i % 2), 0.12 + 0.19 * (i // 2), 4.85), 0.17, 0.17, [(214, 80, 50), (240, 200, 90), (64, 130, 140)][i % 3], KAIN2)
+    s.meja_kecil(1.9, 2.0)
+    s.sofa(1.5, 0.75 + 0.1, 1.5, 0.0, (120, 92, 74), 2) if False else None
+    with s.satu():                                                 # gantungan baju: kait pakaian terbangnya kosong
+        s.kotak(-2.6, -1.3, 1.70, 1.82, 0.02, 0.05, (150, 110, 78), OAK, sisi="pkbtu")
+        for i in range(4):
+            x = -2.45 + i * 0.33
+            s.balok((x, 1.74, 0.05), (x, 1.78, 0.14), 0.02, 0.02, (206, 176, 110), LOGAM)
+        s.bantal(-2.60, -2.28, 0.95, 1.72, 0.06, 0.20, 0.05, (196, 130, 70), KAIN), s.bantal(-1.90, -1.72, 1.44, 1.70, 0.06, 0.14, 0.03, (64, 110, 118), KAIN)
+    for i, c in enumerate(((150, 74, 54), (222, 204, 170), (64, 104, 108), (222, 204, 170), (190, 140, 80), (222, 204, 170), (64, 104, 108), (222, 204, 170), (150, 74, 54))):      # tikar tenun bergaris
+        s.ubin([(-1.05, 0.012, 1.45 + i * 0.27), (1.15, 0.012, 1.45 + i * 0.27), (1.15, 0.012, 1.72 + i * 0.27), (-1.05, 0.012, 1.72 + i * 0.27)], KAIN2, 1.1, c, 0.55)
+    for i in range(14):                                            # pesawat kertas menggantung
+        x, z, y = q.uniform(-2.0, 2.2), q.uniform(1.2, 4.9), q.uniform(1.95, 2.5)
+        a = q.uniform(0, 6.28)
+        d, e = np.array([math.sin(a), 0.06, math.cos(a)]) * 0.15, np.array([math.cos(a), 0, -math.sin(a)]) * 0.07
+        o = np.array([x, y, z])
+        with s.satu():
+            for sg in (-1, 1):
+                s.dua([o + d, o - d, o - d + e * sg + [0, 0.02, 0], o - d + e * sg + [0, 0.02, 0]], PLESTER, (250, 248, 240)), s.dua([o + d, o - d, o - d - [0, 0.04, 0], o - d * 0.8 - [0, 0.04, 0]], PLESTER, (236, 232, 222))
+            s.balok(o, o + [0, T - y, 0], 0.003, 0.003, (230, 230, 230), PUTIH, (0, 0, 1))
+    s.gantung(0.1, 2.15, 2.7, (64, 112, 108), 95, 0.26)
+    s.sinar(0.1, 2.0, 2.7, 100, hg, 0.25), s.sinar(1.7, 2.0, 1.6, 50, hg, 0.2), s.sinar(0.9, 2.0, 0.9, 20, hg, 0.15)
+
+
+@benda
+def meja_kecil(s, x, z):
+    """Meja bundar: perekam pita, foto berbingkai, cangkir."""
+    s.bubut(x, z, [(0.20, 0), (0.19, 0.03), (0.03, 0.05), (0.03, 0.66)], (120, 88, 60), 16, tx=OAK), s.bubut(x, z, [(0.44, 0.66), (0.45, 0.68), (0.43, 0.70), (0.001, 0.70)], (176, 132, 92), 28, tx=OAK)
+    s.bantal(x - 0.20, x + 0.16, 0.70, 0.80, z - 0.14, z + 0.12, 0.02, (58, 62, 70), PLESTER)
+    for a in (-0.10, 0.06):
+        s.bubut(x + a, z + 0.01, [(0.065, 0.80), (0.065, 0.815), (0.012, 0.816), (0.012, 0.83), (0.001, 0.83)], (214, 206, 190), 16)
+    s.kotak(x - 0.17, x + 0.13, 0.80, 0.806, z - 0.12, z - 0.08, (206, 176, 110), LOGAM, sisi="fpkbt"), s.kotak(x + 0.09, x + 0.115, 0.806, 0.818, z - 0.112, z - 0.088, (230, 60, 40), sisi="fpkbt", nyala=3.0)
+    s.kotak(x - 0.10, x + 0.22, 0.70, 0.90, z + 0.24, z + 0.27, (150, 110, 78), OAK, sisi="fpkbt"), s.segi([(x - 0.085, 0.715, z + 0.238), (x + 0.205, 0.715, z + 0.238), (x + 0.205, 0.885, z + 0.238), (x - 0.085, 0.885, z + 0.238)], bagian(39, 0.03, 0.03, 0.97, 0.47))
+    s.bubut(x + 0.28, z - 0.10, [(0.035, 0.70), (0.042, 0.78), (0.038, 0.78), (0.001, 0.765)], (236, 230, 216), 14)
+    s.kursi_kafe(x - 0.05, z + 0.78, math.pi)
+
+
+Dek.meja_kecil = meja_kecil
+
+
 # ---------- panggang ----------
 def buat(nama):
     G.T.H = H
@@ -1186,7 +1315,7 @@ def panggang(nama):
     C = C * np.where(sel == 33, 2.3, np.where(sel == 3, 2.0, 1.0))[:, None, None]      # daun dan batang di dalam ruangan jangan sampai hitam
     kc, kl, halus = np.array(s.kaca, bool), np.array(s.kilap), np.array(s.halus, bool)
     Gr = np.array(s.gr)
-    hal = halang(s) if nama not in LAIN and nama != "kosong" else []
+    hal = halang(s) if nama not in LAIN[:-1] and nama != "kosong" else []
     u = np.concatenate([np.flatnonzero(~kc), np.flatnonzero(kc)])
     P, U, C, N, kc, kl, halus, Gr = P[u], U[u], C[u], N[u], kc[u], kl[u], halus[u], Gr[u]
     n = len(P)
@@ -1217,7 +1346,7 @@ def panggang(nama):
     sc.world = w
     w.use_nodes = True
     w.node_tree.nodes["Background"].inputs[0].default_value = (1.0, 0.95, 0.88, 1)
-    w.node_tree.nodes["Background"].inputs[1].default_value = 0.62 if nama in LAIN else 0.06
+    w.node_tree.nodes["Background"].inputs[1].default_value = 0.03 if nama == "bengkel" else 0.62 if nama in LAIN else 0.06
     if nama not in LAIN:                                          # aula diteruskan ke kedua sisi: bidang pemantul di x +-13,5 dan lampu tetangga
         def bidang(p, a):
             q = bpy.data.meshes.new("b")

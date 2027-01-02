@@ -183,7 +183,7 @@ func atur(m: float, dekat := 1.0) -> void:
 
 func perbarui(p: Vector3) -> void:
 	var k := Stasiun.koord(p)
-	visible = k.z < 400.0
+	visible = k.z < 400.0 and k.z > -12.0                     # di dek bawah Skyway tumbuhan di permukaan tidak terlihat
 	pohon.perbarui(p)
 	gugur.perbarui(k)
 	for l in _lapis:

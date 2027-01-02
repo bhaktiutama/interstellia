@@ -81,6 +81,15 @@ func _susun() -> void:
 		for no in range(JUMLAH[jenis]):
 			for _coba in range(400):
 				var q: Dictionary = _di_dinding(kota, jenis) if jenis in ["telepon", "mesin"] else _di_alam(kait, jenis, no)
+				if not q.is_empty() and jenis in ["telepon", "mesin"] and _depan_pintu(q["s"], q["za"]):      # dipindah dengan acakan lain, supaya letak benda sesudahnya tetap
+					var utama := _rn
+					_rn = RandomNumberGenerator.new()
+					_rn.seed = GameState.benih_rahasia * 97 + no + (500 if jenis == "mesin" else 0)
+					for _lagi in range(300):
+						q = _di_dinding(kota, jenis)
+						if not q.is_empty() and not _depan_pintu(q["s"], q["za"]):
+							break
+					_rn = utama
 				if not q.is_empty():
 					q["no"] = no
 					titik[jenis].append(q)
@@ -105,6 +114,19 @@ func _di_dinding(kota: Array, jenis: String) -> Dictionary:
 	if not _bebas(s, za, 1.1):
 		return {}
 	return {"s": s, "za": za, "arah": atan2(m[1].x, m[1].z)}
+
+
+## Ada pintu toko atau lobi dalam 2 m.
+func _depan_pintu(s: float, za: float) -> bool:
+	for e in [Vector2(3, 3), Vector2(-3, 3), Vector2(3, -3), Vector2(-3, -3)]:
+		for no: int in peta.kota._petak.get(Vector2i(int(floor((s + e.x) / 32.0)), int(floor((za + e.y) / 32.0))), []):
+			var x: KotaDekat.Gd = peta.kota.gedung[no]
+			if absf(s - x.s) > x.w * 0.5 + 3.0 or absf(za - x.za) > x.d * 0.5 + 3.0 or x.naik >= 1.0:
+				continue
+			for d: Vector2 in TokoIsi.titik_pintu(peta.kota, no):
+				if Vector2(s, za).distance_to(d) < 2.0:
+					return true
+	return false
 
 
 func _bebas(s: float, za: float, r: float) -> bool:

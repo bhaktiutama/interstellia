@@ -159,6 +159,28 @@ static func ruang(x: KotaDekat.Gd, a: Vector2i, dn: Dictionary, semua: Dictionar
 	return r
 
 
+## Letak (s, za) tengah semua pintu toko dan lobi gedung no, di muka gedungnya.
+static func titik_pintu(kota: KotaDekat, no: int) -> Array:
+	var x := kota.gedung[no]
+	var h := []
+	if x.g in [2, 12]:
+		var dn := denah(kota, x, no)
+		for a: Vector2i in dn:
+			if dn[a]["jenis"] == "ikut":
+				continue
+			var r := ruang(x, a, dn[a], dn)
+			for k in r["kaca"]:
+				var c: float = (k["pintu"][0] + k["pintu"][1]) * 0.5
+				var w := Stasiun.koord(r["tr"] * (Vector3(c, 0, 0) if k["sisi"] == 0 else Vector3(-2.1, 0, -c)))
+				h.append(Vector2(Stasiun.bungkus(w.x), w.y))
+	else:
+		var r := GedungDalam.rencana(kota, x, no)
+		if not r.is_empty():
+			var w := Stasiun.koord(GedungDalam.kerangka(x, r) * Vector3(r["px"], 0, 0))
+			h.append(Vector2(Stasiun.bungkus(w.x), w.y))
+	return h
+
+
 func siap(modul: Dictionary, bahan: Dictionary) -> void:
 	var b := FileAccess.get_file_as_bytes(F + "Toko.bin")
 	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(F + "Toko.json"))

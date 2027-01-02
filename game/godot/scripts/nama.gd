@@ -27,7 +27,7 @@ const TAMPIL := {
 	"Stasiun Skyway A": "Skyway A Station", "Stasiun Skyway Tengah": "Skyway Central Station", "Stasiun Skyway B": "Skyway B Station", "Skyway Tengah": "Skyway Central",
 	"Stasiun Cap B Barat": "Cap B West Station", "Stasiun Cap B Skyway": "Cap B Skyway Station", "Cap B Barat": "Cap B West",
 	"Ekspres Skyway": "Skyway Express", "Lingkar Nol-G": "Zero-G Ring", "Akuaduk Skyway dan pipa pompa": "Skyway Aqueduct and pump pipes", "Akuaduk Skyway": "Skyway Aqueduct",
-	"Dek pandang menara 175 m": "Tower Observation Deck, 175 m", "Hub nol-g di sumbu": "Zero-G Hub on the axis", "Rumah pompa utilitas": "Utility Pump House", "Danau terbesar": "Largest Lake",
+	"Dek pandang menara 175 m": "Tower Observation Deck, 175 m", "Hub nol-g di sumbu": "Zero-G Hub on the axis", "Rumah pompa utilitas": "Utility Pump House", "Dek bawah Skyway": "Skyway Lower Decks", "Danau terbesar": "Largest Lake",
 	"Jalan cincin struktur": "Structural Ring Road", "Tepi end cap B (sinar Matahari)": "End Cap B Edge (sunlight)", "Tepi end cap B": "End Cap B Edge",
 	"Menara ikon": "Landmark Tower", "Apartemen (rumahmu)": "Apartment (your home)", "Rumah tapak (rumahmu)": "House (your home)",
 	# --- distrik dan halte ---

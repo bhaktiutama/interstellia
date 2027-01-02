@@ -32,6 +32,15 @@ func _ready() -> void:
 	for j in Rahasia.JUMLAH:
 		penuh = penuh and r.titik[j].size() >= Rahasia.JUMLAH[j] * 0.7
 	cek("semua jenis punya letak", penuh, ", ".join(hitung))
+	var tutup := 0
+	var t0 := Time.get_ticks_msec()
+	for b in range(6):                                        # enam permainan berbeda
+		GameState.benih_rahasia = 1000 + b
+		r._susun()
+		for j in ["telepon", "mesin"]:
+			for q in r.titik[j]:
+				tutup += int(r._depan_pintu(q["s"], q["za"]))
+	cek("tidak menghalangi pintu toko atau lobi", tutup == 0, "%d, %d ms per susunan" % [tutup, (Time.get_ticks_msec() - t0) / 6])
 	for j in ["telepon", "mesin", "astronot", "peti", "robot", "bebek", "pintu"]:
 		var q: Dictionary = r.titik[j][0]
 		var a: float = q["arah"]
