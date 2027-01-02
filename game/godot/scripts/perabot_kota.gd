@@ -85,7 +85,7 @@ static func mesh_custom(m: Mesh) -> ArrayMesh:
 		r[Mesh.ARRAY_TEX_UV] = _tanpa_ao_buta(a)
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r, [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	return am
+	return JaringLod.buat(am)
 
 
 ## Bidang lebar yang semua sudutnya tertanam di benda lain (papan gantung di dalam bingkainya) mendapat keterbukaan panggang 0 dan tampil hitam pekat.
@@ -134,6 +134,8 @@ func muat(derau: Texture2D, induk: Node3D) -> void:
 		if MOBIL.has(nm):                                       # tiga tingkat terdekat dari model baru; siluet jauh tetap yang lama
 			var k := MobilAset.ambil(MOBIL[nm])
 			l = [k["badan"], k["p1"], k["p2"], l[-1]]
+		for i in range(l.size()):
+			l[i].resource_name = "%s_%d" % [nm, i]
 		_mesh[nm] = l
 		_bahan[nm] = bahan(derau, q[3])
 		_bahan_jauh[nm] = bahan(derau, q[3])

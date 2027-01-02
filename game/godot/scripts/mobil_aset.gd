@@ -28,7 +28,7 @@ static func ambil(jenis: String) -> Dictionary:
 		a[Mesh.ARRAY_INDEX] = d.slice(o, o + ni * 4).to_int32_array(); o += ni * 4
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-		r[b["nama"]] = m
+		r[b["nama"]] = JaringLod.buat(m)
 	r["atap"] = _atap(r["p2"]) if jenis in ["sedan", "hatch", "suv"] else Vector4.ZERO
 	r["pelat"] = _pelat(r["badan"])
 	_simpan[jenis] = r

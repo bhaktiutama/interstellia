@@ -284,8 +284,17 @@ func _ready() -> void:
 					print("TOKO %s %d %s s %.1f za %.1f arah %.0f jarak %.0f buka %.2f" % [k, t["jenis"], "/".join(t["kaca"].map(func(q): return q["modul"])), Stasiun.bungkus(kt.x), kt.y, rad_to_deg(atan2(-ps.x, -ps.y)), t["o"].distance_to(get_viewport().get_camera_3d().global_position), t["buka"]])
 		if a.has("--kupas"):
 			await _kupas(k, String(ambil.call("--kupas", "")).split(","))
+		if a.has("--lod"):                         # --lod 1,2,4 = gambar yang sama dengan ambang tingkat rinci itu (piksel)
+			for q in String(ambil.call("--lod", "1")).split(","):
+				get_viewport().mesh_lod_threshold = float(q)
+				for i in range(3):
+					await get_tree().process_frame
+				get_viewport().get_texture().get_image().save_png(out.path_join("lod%s-%s.png" % [q, k]))
+				print("LOD %s %s " % [q, k], await _prim())
 		if a.has("--pangkas"):                     # bersama --gpu-profile: waktu gambar saat satu hal dikurangi (jarak pandang, resolusi, bayangan), ringkasan /tmp/ring.py
 			await _pangkas(main)
+		if a.has("--boros"):
+			_boros()
 		if a.has("--rincian"):
 			_rincian()
 		if a.has("--tunjuk"):                      # --tunjuk 320:190 = benda apa saja yang dilewati sinar dari titik layar itu
@@ -349,6 +358,54 @@ func _tenang() -> void:
 		WorkerThreadPool.add_task(func() -> void: beres[0] = true, false, "penanda")
 		while not beres[0]:
 			await get_tree().process_frame
+
+
+## --boros: segitiga yang terlalu rapat. Tiap instans dibandingkan dengan luasnya di layar (sasaran 8 piksel per segitiga); yang dicetak = segitiga berlebih.
+func _boros() -> void:
+	var kam := get_viewport().get_camera_3d()
+	var f := get_viewport().get_visible_rect().size.y * get_viewport().scaling_3d_scale * 0.5 / tan(deg_to_rad(kam.fov) * 0.5)
+	var bid := kam.get_frustum()
+	var jml := {}
+	for n: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if not g.is_visible_in_tree() or g.cast_shadow == 3 or (g.layers & kam.cull_mask) == 0:
+			continue
+		var m: Mesh = g.mesh if g is MeshInstance3D else g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null
+		if not m is ArrayMesh:
+			continue
+		var bb := g.global_transform * g.get_aabb()
+		var jg := maxf(kam.global_position.distance_to(bb.get_center()) - bb.size.length() * 0.5, 0.0)
+		if g.visibility_range_end > 0.0 and kam.global_position.distance_to(bb.get_center()) > g.visibility_range_end or bid.any(func(b: Plane) -> bool: return b.distance_to(bb.get_support(-b.normal)) > 0.0):
+			continue
+		var tri := 0
+		for i in range(m.get_surface_count()):
+			tri += (m.surface_get_array_index_len(i) if m.surface_get_array_index_len(i) > 0 else m.surface_get_array_len(i)) / 3
+		var tr: Array[Transform3D] = []
+		if g is MultiMeshInstance3D:
+			for i in range(g.multimesh.visible_instance_count if g.multimesh.visible_instance_count >= 0 else g.multimesh.instance_count):
+				tr.append(g.global_transform * g.multimesh.get_instance_transform(i))
+		else:
+			tr.append(g.global_transform)
+		var nm := "%s %s" % [_shader(g), m.resource_name if m.resource_name != "" else String(g.get_path()).split("/")[-1]]
+		var e: Array = jml.get(nm, [0.0, 0, 0, 1e9, 0.0, tri])
+		for t in tr:
+			var q := t * m.get_aabb()
+			var d := maxf(kam.global_position.distance_to(q.get_center()) - q.size.length() * 0.25, 0.5)
+			var sz := q.size
+			var luas := maxf(sz.x * sz.y, maxf(sz.y * sz.z, sz.x * sz.z)) * f * f / (d * d)
+			if bid.any(func(b: Plane) -> bool: return b.distance_to(q.get_support(-b.normal)) > 0.0):
+				e[4] += tri
+				continue
+			e[0] += maxf(tri - luas / 8.0, 0.0)
+			e[1] += tri
+			e[2] += 1
+			e[3] = minf(e[3], d)
+		jml[nm] = e
+	var ks := jml.keys()
+	ks.sort_custom(func(x, y) -> bool: return jml[x][0] + jml[x][4] > jml[y][0] + jml[y][4])
+	for k in ks.slice(0, 50):
+		var e: Array = jml[k]
+		print("BOROS %-44s berlebih %7d di luar layar %7d dari %7d, %4d contoh x %5d, terdekat %.0f m" % [k, e[0], e[4], e[1] + e[4], e[2], e[5], e[3]])
 
 
 func _prim() -> Vector3i:
