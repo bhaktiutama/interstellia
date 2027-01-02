@@ -278,6 +278,12 @@ func _jalan(delta: float) -> void:
 			_tadi_pijak = true
 			_tegakkan()
 			return
+	if rahasia and rahasia.di_ruang:
+		if rahasia.langkah(delta, global_basis * arah_tombol() * (WALK if Input.is_physical_key_pressed(KEY_SHIFT) else 2.2)):
+			_tadi_pijak = true
+			_tegakkan()
+			_kepala(delta)
+			return
 	if dek and (berpijak or not dek.kini.is_empty()):
 		var jalan := WALK if Input.is_physical_key_pressed(KEY_SHIFT) else (3.2 if not dek.kini.is_empty() else RUN)
 		if dek.kini.get("renang", false):

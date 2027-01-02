@@ -197,6 +197,9 @@ func _susun_langit() -> void:
 	rahasia.hijau = tumbuhan._hijau
 	rahasia.pasang(peta, player)
 	rahasia.pesan.connect(_say)
+	rahasia.halaman.connect(func(s: String) -> void: layar.kertas(s))
+	rahasia.dek = dek
+	dek.teropong.connect(rahasia.teropong)
 
 
 func _susun_angkutan() -> void:
@@ -402,6 +405,7 @@ func ke_tempat(kunci: String) -> void:
 			belanja.keluar()
 			peta.kota.dalam.keluar()
 			dek.keluar()
+			rahasia.keluar_ruang()
 			aksi.lepas()
 			player.pindah(q["s"], q["za"], q["hd"], q["pt"])
 			peta._antre.clear()
@@ -420,6 +424,7 @@ func ke_titik(s: float, za: float) -> void:
 	belanja.keluar()
 	peta.kota.dalam.keluar()
 	dek.keluar()
+	rahasia.keluar_ruang()
 	aksi.lepas()
 	player.pindah(s, clampf(za, 2.0, 7998.0), rad_to_deg(player.arah), 0.0)
 	peta._antre.clear()

@@ -5,6 +5,7 @@ extends Node3D
 ## Modelnya assets/kota/Dek.bin (game/blender/scripts/skyway/dek.py). Kerangka dek: x sepanjang dinding, y ke atas, -z masuk ke dalam dek, titik nol di kaki kaca.
 
 signal pesan(teks: String)
+signal teropong
 signal feri                                                   # gerbang kapal: minta main.gd menerbangkan pemain ke dermaga
 
 const F := "res://assets/kota/"
@@ -65,7 +66,7 @@ static func kerangka(i: int) -> Transform3D:
 
 ## Di bawah Skyway: tidak ada hujan, angin, atau burung, dan gemanya gema aula.
 static func dalam(k: Vector3) -> bool:
-	return k.z < -3.0 and absf(k.y - ZA) < 60.0 and absf(Stasiun.bungkus(k.x - SK)) < 60.0
+	return k.z < -3.0 and k.z > -75.0 and absf(k.y - ZA) < 60.0 and absf(Stasiun.bungkus(k.x - SK)) < 420.0
 
 
 func pasang(p: Peta, pl: CharacterBody3D) -> void:
@@ -183,7 +184,8 @@ func _taruh(induk: Node3D, nama: String, tempat: Array, dek := false) -> void:
 ## Dipasang sebagian tiap bingkai supaya tidak tersendat.
 func _susun() -> bool:
 	if _antre.is_empty() and _simpul.is_empty():
-		_buat_bahan()
+		if _bahan.is_empty():
+			_buat_bahan()
 		_dunia = Node3D.new()
 		_dunia.name = "Luar"
 		add_child(_dunia)
@@ -221,6 +223,18 @@ func _susun() -> bool:
 			_taruh(q[0], q[1], q[2], q[3])
 		return _antre.is_empty()
 	return true
+
+
+## Satu benda dari Dek.bin sebagai simpul lepas, untuk ruangan di tempat lain.
+func benda(nama: String) -> Node3D:
+	if _tugas >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tugas)
+		_tugas = -1
+	if _bahan.is_empty():
+		_buat_bahan()
+	var n := Node3D.new()
+	_taruh(n, nama, [Transform3D.IDENTITY])
+	return n
 
 
 func _letak_kabin(y: float) -> void:
@@ -456,6 +470,10 @@ func _dekat() -> Dictionary:
 		for c in _kolam:
 			if absf(q.x - c) < 4.5 and (absf(z - 2.7) < 0.55) and absf(q.y) < 0.5:
 				return {"a": "renang"}
+	if d == 2:
+		var c := (DEK[2]["ruas"].find("teropong") - 3.5) * 9.0
+		if absf(q.x - c) < 1.3 and z > 7.0 and z < 8.9 and absf(q.y) < 0.5:
+			return {"a": "teropong"}
 	if d == 3:
 		for c in [-22.5, 22.5]:
 			if absf(q.x - c) < 1.6 and z < 2.6 and absf(q.y) < 0.5:
@@ -474,6 +492,8 @@ func aksi() -> Array:
 			return ["renang", Bahasa.t("Masuk kolam")]
 		"naik_kolam":
 			return ["renang", Bahasa.t("Naik dari kolam")]
+		"teropong":
+			return ["teropong", Bahasa.t("Lihat lewat teropong")]
 		"feri":
 			return ["feri", Bahasa.t("Naik feri ke dermaga kapal")]
 	return []
@@ -495,6 +515,8 @@ func lakukan() -> bool:
 		"naik_kolam":
 			kini["renang"] = false
 			_geser(2.62, 0.0)
+		"teropong":
+			teropong.emit()
 		"feri":
 			keluar()
 			feri.emit()
