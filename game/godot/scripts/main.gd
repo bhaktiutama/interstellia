@@ -85,8 +85,7 @@ func _ready() -> void:
 			kemajuan.emit(float(i + 1) / langkah.size())
 			await get_tree().process_frame
 			await get_tree().process_frame
-	var t0 := Time.get_ticks_msec()
-	print("JARING LOD ", JaringLod.pasang(self), " ", Time.get_ticks_msec() - t0, " ms")
+	JaringLod.pasang(self)
 	siap = true
 	selesai.emit()
 
