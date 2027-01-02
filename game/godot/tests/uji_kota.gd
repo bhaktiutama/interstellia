@@ -65,7 +65,7 @@ func _ready() -> void:
 	# kolam dan gedung padat
 	c = await jalan(pl, 40.7, 645.0, 0.0, 240)
 	cek("kolam menahan pemain", c.y < 653.2 and c.z < 0.4, "za %.2f, tinggi %.2f m" % [c.y, c.z])
-	c = await jalan(pl, 40.0, 624.4, 180.0, 180)
+	c = await jalan(pl, 45.5, 624.4, 180.0, 180)
 	cek("muka toko menahan pemain", c.y > 622.7 and c.y < 623.6, "za %.2f" % c.y)
 	# air mancur: semburan tengah setinggi rumus web, jatuhnya bergeser ke +s
 	var v := 10.0
