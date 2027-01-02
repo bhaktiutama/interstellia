@@ -284,6 +284,8 @@ func _ready() -> void:
 					print("TOKO %s %d %s s %.1f za %.1f arah %.0f jarak %.0f buka %.2f" % [k, t["jenis"], "/".join(t["kaca"].map(func(q): return q["modul"])), Stasiun.bungkus(kt.x), kt.y, rad_to_deg(atan2(-ps.x, -ps.y)), t["o"].distance_to(get_viewport().get_camera_3d().global_position), t["buka"]])
 		if a.has("--kupas"):
 			await _kupas(k, String(ambil.call("--kupas", "")).split(","))
+		if a.has("--pangkas"):                     # bersama --gpu-profile: waktu gambar saat satu hal dikurangi (jarak pandang, resolusi, bayangan), ringkasan /tmp/ring.py
+			await _pangkas(main)
 		if a.has("--rincian"):
 			_rincian()
 		if a.has("--tunjuk"):                      # --tunjuk 320:190 = benda apa saja yang dilewati sinar dari titik layar itu
@@ -313,6 +315,37 @@ func _tunjuk(xy: String) -> void:
 	hasil.sort()
 	for q in hasil.slice(0, 14):
 		print("TUNJUK %.1f m, ukuran %.1f, %s" % q)
+
+
+func _pangkas(main: Node) -> void:
+	var vp := get_viewport()
+	var kam := vp.get_camera_3d()
+	var jauh := kam.far
+	var sk := vp.scaling_3d_scale
+	for v: String in ["asli", "jauh300", "jauh700", "asli2", "skala07", "skala05", "tanpabayang", "asli3"]:
+		if v.begins_with("jauh"):
+			kam.far = float(v.trim_prefix("jauh"))
+		elif v.begins_with("skala"):
+			vp.scaling_3d_scale = sk * float(v.trim_prefix("skala")) / 10.0
+		elif v == "tanpabayang":
+			main.cahaya.matahari.shadow_enabled = false
+		for i in range(5):
+			await get_tree().process_frame
+		print("%s panggilan gambar %d segitiga %d vram MB 0" % [v, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+		kam.far = jauh
+		vp.scaling_3d_scale = sk
+		main.cahaya.matahari.shadow_enabled = true
+
+
+## Menunggu sampai antrean penyusunan pipeline khusus habis: tugas penanda berprioritas rendah baru jalan sesudah semua yang mengantre lebih dulu.
+func _tenang() -> void:
+	for k in range(2):
+		for i in range(3):
+			await get_tree().process_frame
+		var beres := [false]
+		WorkerThreadPool.add_task(func() -> void: beres[0] = true, false, "penanda")
+		while not beres[0]:
+			await get_tree().process_frame
 
 
 func _prim() -> Vector3i:
@@ -486,11 +519,14 @@ func _banding(folder: String) -> void:
 					sg[f] = Shader.new()
 					sg[f].code = FileAccess.get_file_as_string(folder.path_join(q).path_join(f))
 			versi["lama" if q == "." else q] = sg
-		for r in range(5):
+		var ar := OS.get_cmdline_user_args()
+		for r in range(int(ar[ar.find("--ulang") + 1]) if ar.has("--ulang") else 5):
 			for v: String in versi:
 				for f: String in bahan:
 					for m: ShaderMaterial in bahan[f]:
 						m.shader = versi[v].get(f, bahan[f][m])
+				if r == 0:                                # tunggu versi khususnya selesai disusun: sebelum itu Godot memakai shader serbabisa yang 2 sampai 3 kali lebih berat
+					await _tenang()
 				for i in range(3):
 					print("VAR semua %s %d" % [v, i])
 					await get_tree().process_frame

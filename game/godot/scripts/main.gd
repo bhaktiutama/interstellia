@@ -66,6 +66,7 @@ var vr: ModeVR                                              # hanya ada bila gam
 var bertahap := false                                     # diisi layar muat
 var siap := false
 var di_menu := false
+var menyiapkan := false                                  # panas_shader.gd sedang berkeliling di balik layar muat
 var _kamera_menu: Camera3D
 var _menu_t := 0.0
 var _simpan_t := 0.0
@@ -408,7 +409,7 @@ func ke_titik(s: float, za: float) -> void:
 
 
 func _say(text: String) -> void:
-	if layar:
+	if layar and not menyiapkan:
 		layar.pesan(text)
 
 
@@ -749,9 +750,10 @@ func _process(delta: float) -> void:
 	belanja.perbarui(delta)
 	tani.perbarui(delta)
 	rahasia.malam = cahaya.malam
-	rahasia.perbarui(delta)
+	if not menyiapkan:
+		rahasia.perbarui(delta)
 	cermin.perbarui(player.camera if player.camera.current else null, vr == null and not di_menu and rumah.kini == null and not motor.dikendarai and not mobil.dikendarai and not foto.aktif, delta)
-	if di_menu:
+	if di_menu or menyiapkan:
 		return
 	var t = player.target()
 	var ar := rumah.aksi()

@@ -47,6 +47,15 @@ func _ready() -> void:
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	main.bertahap = true
 	main.kemajuan.connect(func(k: float): _garis.size.x = 420.0 * k)
-	main.selesai.connect(func(): main.buka_menu(); queue_free())
+	main.selesai.connect(_sesudah.bind(main))
 	get_tree().root.add_child(main)
 	get_tree().current_scene = main
+
+
+## Sekali sesudah pembaruan: bahan disusun untuk kartu grafis ini dulu, supaya permainan langsung lancar.
+func _sesudah(main: Node) -> void:
+	if PanasShader.perlu() and not ModeVR.hidup:
+		_teks.text = Bahasa.t("Menyiapkan gambar untuk kartu grafismu, hanya sekali sesudah pembaruan")
+		await PanasShader.jalankan(main, func(k: float): _garis.size.x = 420.0 * k)
+	main.buka_menu()
+	queue_free()

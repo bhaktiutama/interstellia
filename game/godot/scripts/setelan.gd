@@ -29,6 +29,8 @@ const VERSI_GAMBAR := 2
 static var _gagal := {}                                    # mutu yang pernah terlalu berat di sesi ini, tidak dicoba lagi
 static var _t_longgar := 0.0
 static var _t_seret := 0.0
+static var _pipa := -1                                     # jumlah bahan khusus yang sudah diminta; berubah = kartu masih menyusun
+static var _t_susun := 0.0
 
 
 ## Mutu awal menurut nama kartu grafis. GTX 1060 dan sekelasnya mulai di Sedang.
@@ -104,7 +106,8 @@ static func terapkan(main) -> void:
 	main.cahaya.matahari.directional_shadow_blend_splits = m < 2
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q[4]]
 	RenderingServer.directional_shadow_atlas_set_size(q[1], true)
-	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW][int(isi["mutu"])])
+	# jumlah cuplikan bayangan tertanam di semua bahan: bila berbeda, kartu grafis menyusun ulang sekitar 170 bahan sambil bermain dan FPS jatuh berkali lipat. Sedang ke bawah harus sama.
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if m < 2 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if int(isi["mutu"]) < 3 else Viewport.SCREEN_SPACE_AA_FXAA
 	vp.use_taa = bool(isi["taa"]) and q[0] >= 1.0
 	if main.vr == null and main.player and main.player.kendaraan == null:
@@ -139,6 +142,17 @@ static func terapkan(main) -> void:
 ## 8 detik padahal skala sudah di batas bawah; naik satu bila kartu grafis bekerja di bawah 8 ms per bingkai selama 24 detik.
 static func pantau(main, dt: float) -> String:
 	if DisplayServer.get_name() == "headless" or dt <= 0.0 or ModeVR.hidup:      # di headset: mode_vr.gd
+		return ""
+	if PanasShader.jumlah() != _pipa or main.menyiapkan:      # bahan masih disusun: FPS saat ini bukan ukuran yang benar, menurunkan mutu hanya memperparah
+		_pipa = PanasShader.jumlah()
+		_jeda = maxf(_jeda, 5.0)
+		_t_jendela = 0.0
+		_n = 0
+		_t_turun = 0.0
+		_t_seret = 0.0
+		_t_susun = 5.0
+	_t_susun -= dt
+	if _t_susun > 0.0:
 		return ""
 	_jeda -= dt
 	_n += 1
