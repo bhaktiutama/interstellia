@@ -54,3 +54,24 @@ Yang terlihat dari ukuran:
 - Beberapa bingkai pertama sesudah pindah tempat dua kali lebih berat karena Godot masih memakai shader umum sambil menyiapkan yang khusus. Ukur sesudah gambar tenang.
 
 Yang belum diketahui: FPS di GTX 1060 sungguhan. Tombol F4 di dalam gim menampilkannya.
+
+## Putaran 2 Januari 2027
+
+Sumber: [Reducing stutter from shader (pipeline) compilations](https://docs.godotengine.org/en/stable/tutorials/performance/pipeline_compilations.html), [Optimizing 3D performance](https://docs.godotengine.org/en/stable/tutorials/performance/optimizing_3d_performance.html), catatan rilis Godot 4.8 beta 1, "Overdraw in Overdrive" (Self Shadow), dan artikel Cinevva tentang daun dan rumput.
+
+Temuan: Godot memakai shader umum yang 2,7 kali lebih berat untuk setiap bahan yang versi khususnya belum selesai disusun, dan menyusunnya satu per satu di satu utas. Di gim ini itu terjadi sepanjang bermain, di setiap tempat baru, dan terulang sesudah setiap pembaruan gim dan setiap pergantian mutu. Mutu otomatis lalu melihat FPS jatuh, menurunkan mutu, dan dengan begitu memulai penyusunan lagi.
+
+| Cara | Di mana | Sebelum | Sesudah |
+|---|---|---|---|
+| Semua bahan disiapkan di layar muat, sekali sesudah tiap pembaruan gim atau penggerak kartu grafis | `panas_shader.gd`, `mulai.gd` | 140 lebih bahan disusun sambil bermain | 0, kecuali 1 di Skyway |
+| Ganti mutu atau membuka Setelan tidak menyusun ulang bahan | `setelan.gd` `saringan`, `cermin_kaca.gd` | sekitar 177 bahan per pergantian | 0 |
+| Mutu otomatis menunggu sampai bahan siap sebelum menilai FPS | `setelan.gd` `pantau` | menilai saat bahan belum siap | menunggu |
+| Tiga utas, bukan satu, untuk menyusun bahan | `project.godot` `low_priority_thread_ratio` | 1 | 3 (di 4 inti) |
+| Tingkat rinci otomatis untuk jaring yang disusun lewat kode (mobil, perabot jalan, burung, lumbung, monumen, trem) | `jaring_lod.gd`, 2.440 benda | New York 1,96 juta segitiga terlihat dan 1,28 juta di bayangan | 0,80 juta dan 0,36 juta |
+
+Yang berubah di gambar: di Sedang tepi bayangan matahari memakai saringan yang sama dengan Rendah (sedikit lebih sederhana), supaya pergantian mutu tidak menyusun ulang bahan. Tingkat rinci otomatis berganti saat bedanya di bawah satu piksel.
+Harga: muat awal sekitar 2 detik lebih lama di mesin uji, ditambah sekali persiapan bahan sesudah tiap pembaruan gim.
+
+Ditimbang dan tidak dipakai: penggambar di utas terpisah (`thread_model`, belum stabil sampai 4.8 dan gim ini tidak tertahan prosesor), shader tanpa cahaya (hanya 15 persen dari bagian pewarnaan, dan merusak gambar), memendekkan jarak pandang (sekitar 5 persen).
+
+Alat ukur: `tests/ukur_pipa.tscn` (bahan yang disusun sambil bermain), `foto_peta.tscn --boros` (segitiga yang lebih rapat dari piksel), `--lod 1,2,4`, `--banding` (bahan tiruan berpasangan). FPS di GTX 1060 sungguhan tetap belum diketahui; F4 di dalam gim menampilkannya.
