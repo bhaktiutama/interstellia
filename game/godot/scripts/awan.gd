@@ -332,7 +332,7 @@ func awan_hujan(k: Vector2) -> void:
 ## Lebat awan yang tampak di atas (s, za), rumus sama dengan peta bentuk.
 func lebat(s: float, za: float) -> float:
 	var x := fposmod(s, Stasiun.KEL) / Stasiun.KEL * PETA.x
-	var y := (1.0 - (za - 1.8 * _sejak) / Stasiun.L) * PETA.y
+	var y := (1.0 - (za - 1.8 * (_sejak - _lama_dt)) / Stasiun.L) * PETA.y
 	var v := 0.0
 	for i in range(0, _puf.size(), 6):
 		var dy := (y - _puf[i + 1]) / _puf[i + 3]
